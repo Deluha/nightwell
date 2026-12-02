@@ -15,9 +15,29 @@ import process from "node:process";
 import { ConfigurationError } from "../model/errors.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 
-/** A value from outside the process, quoted and encoded for the terminal (R10). */
+export const CONNECTION_STRING_START = /^postgres(ql)?:\/\//i;
+const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
+
+/** True for text that starts like a PostgreSQL URL or is any URL carrying a user name or password. */
+export function isConnectionString(text: string): boolean {
+  const trimmed = text.trim();
+  if (CONNECTION_STRING_START.test(trimmed)) return true;
+  try {
+    const url = new URL(trimmed);
+    return url.username !== "" || url.password !== "";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A value from outside the process, quoted and encoded for the terminal (R10). A connection string,
+ * which a person may have typed in the wrong place, is never echoed (R9).
+ */
 export const quote = (text: string): string =>
-  `"${encodeForTerminal(text).replaceAll('"', '\\"')}"`;
+  isConnectionString(text)
+    ? CONNECTION_STRING_PLACEHOLDER
+    : `"${encodeForTerminal(text).replaceAll('"', '\\"')}"`;
 
 // Absent on Windows, where the link check above stands alone.
 const NO_FOLLOW = (constants as Partial<typeof constants>).O_NOFOLLOW;

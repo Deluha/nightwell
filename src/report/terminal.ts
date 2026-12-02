@@ -157,17 +157,17 @@ function subjects(group: Group, { verbose, width }: Context): string[] {
   if (verbose) {
     return group.findings.map((finding) => {
       const path =
-        finding.evidence.path.length === 0
-          ? ""
-          : `  via ${finding.evidence.path.map((step) => encode(step)).join(" > ")}`;
-      const line = `${encode(subjectDisplay(finding.subject))}  ${encode(finding.confidence)}${path}`;
-      return `${indent}${line.length > room ? `${line.slice(0, room - 1)}…` : line}`;
+        finding.evidence.path.length === 0 ? "" : `  via ${finding.evidence.path.join(" > ")}`;
+      const line = `${subjectDisplay(finding.subject)}  ${finding.confidence}${path}`;
+      return `${indent}${encodeWithin(line, room)}`;
     });
   }
   const rest = group.findings.length - FIRST_SUBJECTS;
   const shown = group.findings.slice(0, FIRST_SUBJECTS).map((finding, index, all) => {
-    const name = encodeWithin(subjectDisplay(finding.subject), room);
-    return rest > 0 && index === all.length - 1 ? `${name} (+${rest} more)` : name;
+    // The suffix and the separator that wrap adds count against the room of the line.
+    const last = index === all.length - 1;
+    const more = rest > 0 && last ? ` (+${rest} more)` : "";
+    return `${encodeWithin(subjectDisplay(finding.subject), room - more.length - (last ? 0 : 1))}${more}`;
   });
   return wrap(shown, ",", indent, width);
 }

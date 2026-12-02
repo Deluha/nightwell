@@ -6,9 +6,10 @@ import {
   type LoadedWords,
   type RulesInput,
 } from "../../scripts/checkers/rules.ts";
-import { subjectMatchesObject } from "../../scripts/lib/fixture-subjects.ts";
+import { MANIFEST_OBJECT, subjectMatchesObject } from "../../scripts/lib/fixture-subjects.ts";
 import { analyze } from "../../src/engine/analyze.ts";
 import { loadRulePack } from "../../src/engine/pack.ts";
+import { SUBJECT_KINDS } from "../../src/model/enumerations.ts";
 import type { Finding, Subject } from "../../src/model/finding.ts";
 import { parseSnapshot } from "../../src/model/parse.ts";
 import { MANIFEST_PATH, manifestEntries } from "../fixture/manifest.ts";
@@ -126,6 +127,29 @@ describe("the primary snapshot (R4)", () => {
       }),
     ).toEqual([expect.stringContaining("db.test.never-fires fires on no finding")]);
   });
+
+  test("a rule that fires only away from every manifest entry", () => {
+    const messages = run((i) => {
+      const rule = { ...structuredClone(only(i.pack.rules[0])), id: "db.test.off-manifest" };
+      i.pack.rules.push(rule);
+      i.findings.push({
+        ...structuredClone(only(i.findings[0])),
+        id: "ffffffffffffffff",
+        rule_id: rule.id,
+        subject: { kind: "table", schema: "nowhere", name: "none", signature: null, parent: null },
+      });
+    });
+    expect(messages).toEqual([
+      expect.stringContaining("db.test.off-manifest fires on no manifest"),
+    ]);
+  });
+
+  test("two findings with one id", () => {
+    const messages = run((i) => {
+      i.findings.push({ ...structuredClone(only(i.findings[0])), rule_id: "db.test.other" });
+    });
+    expect(messages).toEqual(expect.arrayContaining([expect.stringContaining("share the id")]));
+  });
 });
 
 describe("the manifest entries", () => {
@@ -182,6 +206,7 @@ describe("the manifest entries", () => {
       const finding = structuredClone(
         only(i.findings.find((f) => f.severity !== "portable" && f.category !== "api-exposure")),
       );
+      finding.id = "eeeeeeeeeeeeeeee";
       finding.subject = {
         kind: "constraint",
         schema: "public",
@@ -295,6 +320,42 @@ describe("the mapping of location objects to subjects", () => {
       expect(subjectMatchesObject(subject(over), object), JSON.stringify(object)).toBe(expected);
     }
   });
+  test("a grant is held to its schema, except a schema grant, whose name is the schema", () => {
+    const grant = {
+      object: "grant",
+      on: "table",
+      schema: "other",
+      name: "t",
+      role: "anon",
+      privilege: "select",
+    };
+    const stands = (over: Partial<Subject>) =>
+      subject({ kind: "grant", parent: "table:anon:SELECT", ...over });
+    expect(subjectMatchesObject(stands({}), grant)).toBe(false);
+    expect(subjectMatchesObject(stands({ schema: "other" }), grant)).toBe(true);
+    const onSchema = { ...grant, on: "schema", name: "s" };
+    expect(
+      subjectMatchesObject(
+        stands({ schema: null, name: "s", parent: "schema:anon:SELECT" }),
+        onSchema,
+      ),
+    ).toBe(true);
+  });
+
+  test("every subject kind is placed: it stands for a manifest object kind or for none", () => {
+    expect(Object.keys(MANIFEST_OBJECT).sort()).toEqual([...SUBJECT_KINDS].sort());
+    const standing = Object.values(MANIFEST_OBJECT).filter((kind) => kind !== null);
+    expect(new Set(standing).size).toBe(standing.length);
+    // A kind with no finding subject matches no object, whatever the object says.
+    expect(
+      subjectMatchesObject(subject({ kind: "index", name: "i" }), {
+        object: "index",
+        schema: "public",
+        name: "i",
+      }),
+    ).toBe(false);
+  });
+
   test("the committed manifest maps onto findings", () => {
     const on = (id: string): Finding[] =>
       base.findings.filter((f) =>

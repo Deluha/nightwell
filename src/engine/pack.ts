@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { compareText } from "../model/canonical.ts";
 import { InputFormatError } from "../model/errors.ts";
 import type { Matcher, PackManifest, Rule, RuleFile, RulePack } from "../model/rule.ts";
 import { VERSION_PATTERN } from "../model/rule.ts";
@@ -8,7 +9,7 @@ import { validateDocument } from "../model/validate.ts";
 import { MAX_YAML_BYTES, parseYaml } from "./yaml.ts";
 
 export const MAX_MATCHER_DEPTH = 8;
-export const MESSAGE_PLACEHOLDERS: readonly string[] = ["subject", "matched"];
+export const MESSAGE_PLACEHOLDERS: readonly string[] = ["subject", "matched", "schema"];
 const MANIFEST_FILE = "manifest.yaml";
 const DATABASE_ONLY_KINDS: readonly string[] = ["subject-kind", "exposed-schema"];
 
@@ -168,10 +169,6 @@ function checkManifest(manifest: PackManifest): void {
   }
 }
 
-function compareIds(a: Rule, b: Rule): number {
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-}
-
 /** The rules of a pack directory, sorted by id; the built-in pack when no directory is given. */
 export function loadRulePack(dir: URL = new URL("../../packs/", import.meta.url)): RulePack {
   const root = fileURLToPath(dir);
@@ -198,5 +195,5 @@ export function loadRulePack(dir: URL = new URL("../../packs/", import.meta.url)
       rules.push(rule);
     }
   }
-  return { manifest, rules: rules.sort(compareIds) };
+  return { manifest, rules: rules.sort((a, b) => compareText(a.id, b.id)) };
 }

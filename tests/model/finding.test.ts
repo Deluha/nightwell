@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { findingId, type Subject } from "../../src/model/index.ts";
+import { findingId, subjectDisplay, type Subject } from "../../src/model/index.ts";
 
 const subject: Subject = {
   kind: "policy",
@@ -38,5 +38,57 @@ describe("findingId", () => {
     const a = findingId("db.a.b", { ...subject, schema: null, name: "x.y" });
     const b = findingId("db.a.b", { ...subject, schema: "x", name: "y" });
     expect(a).toBe(b);
+  });
+});
+
+describe("subjectDisplay", () => {
+  const of = (kind: Subject["kind"], extra: Partial<Subject>): Subject => ({
+    kind,
+    schema: null,
+    name: "n",
+    signature: null,
+    parent: null,
+    ...extra,
+  });
+
+  test.each<[string, Subject, string]>([
+    ["a table-scoped subject", subject, "public.notes.owner_only"],
+    [
+      "a function",
+      of("function", { schema: "s", name: "f", signature: "a integer" }),
+      "s.f(a integer)",
+    ],
+    [
+      "a grant",
+      of("grant", { schema: "s", name: "t", parent: "table:a:b:SELECT" }),
+      "table s.t to a:b (SELECT)",
+    ],
+    [
+      "an extension, by its name",
+      of("extension", { schema: "extensions", name: "pg_net" }),
+      "pg_net",
+    ],
+    [
+      "a role setting, by its role",
+      of("role-setting", { name: "authenticator", parent: "pgrst.x" }),
+      "authenticator",
+    ],
+    [
+      "default privileges in a schema",
+      of("default-privilege", { schema: "public", name: "table", parent: "owner:anon:SELECT" }),
+      "default privileges of owner in public on table to anon (SELECT)",
+    ],
+    [
+      "default privileges in every schema",
+      of("default-privilege", { name: "function", parent: "owner:anon:EXECUTE" }),
+      "default privileges of owner in all schemas on function to anon (EXECUTE)",
+    ],
+    [
+      "a publication table",
+      of("publication-table", { schema: "s", name: "t", parent: "p" }),
+      "s.t",
+    ],
+  ])("%s", (_, input, text) => {
+    expect(subjectDisplay(input)).toBe(text);
   });
 });

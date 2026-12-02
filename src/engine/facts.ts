@@ -1,5 +1,6 @@
 import { confidenceRank, type Confidence, type Target } from "../model/enumerations.ts";
 import type { Fact, FactBase, FactKind, SubjectFacts } from "../model/facts.ts";
+import { compareText } from "../model/canonical.ts";
 import { qualifiedName, subjectKey, type Subject } from "../model/finding.ts";
 import type { CatalogSnapshot, Token } from "../model/snapshot.ts";
 
@@ -22,6 +23,7 @@ const CALLER_KINDS: ReadonlySet<string> = new Set([
   "materialized-view",
   "column-default",
   "constraint",
+  "column",
 ]);
 const DEPENDENT_KINDS: ReadonlySet<string> = new Set([
   "policy",
@@ -43,7 +45,7 @@ function compare(a: string | null, b: string | null): number {
   if (a === b) return 0;
   if (a === null) return -1;
   if (b === null) return 1;
-  return a < b ? -1 : 1;
+  return compareText(a, b);
 }
 
 function compareSubjects(a: Subject, b: Subject): number {
@@ -63,7 +65,7 @@ function fact(
   confidence: Confidence = "certain",
   target: Target = "static",
 ): Fact {
-  return { kind, value, source, confidence, target, via: null };
+  return { kind, value, source, confidence, target };
 }
 
 /** A fact the catalog states outright. */
@@ -195,18 +197,24 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   const isPlatform = (schema: string | null): boolean =>
     isSystem(schema) || (schema !== null && managedSchemas.has(schema));
 
-  const drafts: { subject: Subject; facts: Fact[]; exposed: boolean }[] = [];
-  const byKey = new Map<string, Fact[]>();
+  const drafts = new Map<string, { subject: Subject; facts: Fact[]; exposed: boolean }>();
   const functionsByName = new Map<string, Fact[][]>();
 
-  function add(subject: Subject, facts: Fact[], exposed = false): Fact[] {
-    drafts.push({ subject, facts, exposed });
-    byKey.set(subjectKey(subject), facts);
+  // One subject per identity: a second source of the same subject (a grant from another grantor, say)
+  // adds its facts to the first, so a finding id is unique.
+  function add(subject: Subject, facts: Fact[], exposed = false): void {
+    const key = subjectKey(subject);
+    const held = drafts.get(key);
+    if (held !== undefined) {
+      held.facts.push(...facts);
+      held.exposed ||= exposed;
+      return;
+    }
+    drafts.set(key, { subject, facts, exposed });
     if (subject.kind === "function") {
       const name = qualifiedName(subject);
       functionsByName.set(name, [...(functionsByName.get(name) ?? []), facts]);
     }
-    return facts;
   }
   const subject = (
     kind: Subject["kind"],
@@ -221,9 +229,16 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
     searchPath: readonly string[] | null = null,
   ): Fact[] => (tokens === undefined ? [] : scan(tokens, level, searchPath));
 
-  // What each pack-named role may do, by object.
+  // What each pack-named role may do, by object. A privilege on an object counts only with USAGE on
+  // its schema: without it the object cannot be reached.
+  const usage = new Set(
+    snapshot.privileges
+      .filter((row) => row.on === "schema" && row.granted.includes("USAGE"))
+      .map((row) => JSON.stringify([row.role, row.name])),
+  );
   const privileges = new Map<string, string[]>();
   for (const row of snapshot.privileges) {
+    if (row.on !== "schema" && !usage.has(JSON.stringify([row.role, row.schema]))) continue;
     const key = JSON.stringify([row.on, row.schema, row.name, row.signature]);
     privileges.set(key, [
       ...(privileges.get(key) ?? []),
@@ -248,6 +263,33 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   for (const routine of snapshot.routines) {
     if (routine.extension !== null) ownedFunctions.add(`${routine.schema}.${routine.name}`);
   }
+
+  // Owner privileges are implicit: a grant to the owner is not a tie.
+  const owners = new Map<string, string>();
+  for (const relation of snapshot.relations) {
+    owners.set(`relation:${relation.schema}.${relation.name}`, relation.owner);
+  }
+  for (const routine of snapshot.routines) {
+    owners.set(`function:${routine.schema}.${routine.name}(${routine.signature})`, routine.owner);
+  }
+  for (const schema of snapshot.schemas) owners.set(`schema:${schema.name}`, schema.owner);
+  const ownerOf = (
+    grant: CatalogSnapshot["grants"][number],
+    objectName: string,
+  ): string | undefined => {
+    switch (grant.on) {
+      case "table":
+      case "column":
+      case "sequence":
+        return owners.get(`relation:${grant.schema}.${objectName}`);
+      case "function":
+        return owners.get(`function:${grant.schema}.${grant.name}(${grant.signature ?? ""})`);
+      case "schema":
+        return owners.get(`schema:${grant.name}`);
+      default:
+        return undefined;
+    }
+  };
 
   const userRelation = (relation: Relation): boolean =>
     relation.extension === null && !isPlatform(relation.schema);
@@ -335,7 +377,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   for (const grant of snapshot.grants) {
     const schema = grant.on === "schema" ? grant.name : grant.schema;
     const objectName = grant.on === "column" ? (grant.name.split(".")[0] ?? "") : grant.name;
-    if (isPlatform(schema)) continue;
+    if (isPlatform(schema) || ownerOf(grant, objectName) === grant.grantee) continue;
     if (grant.on === "function" && ownedFunctions.has(`${grant.schema}.${grant.name}`)) continue;
     if (
       (grant.on === "table" || grant.on === "column") &&
@@ -415,12 +457,12 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
       from.kind === "function"
         ? (functionsByName.get(qualifiedName(from)) ?? [])
         : DEPENDENT_KINDS.has(from.kind)
-          ? [byKey.get(subjectKey(from))].filter((facts) => facts !== undefined)
+          ? [drafts.get(subjectKey(from))?.facts].filter((facts) => facts !== undefined)
           : [];
     for (const facts of targets) facts.push(made);
   }
 
-  const subjects: SubjectFacts[] = drafts
+  const subjects: SubjectFacts[] = [...drafts.values()]
     .map((draft) => ({ ...draft, facts: settle(draft.facts) }))
     .sort((a, b) => compareSubjects(a.subject, b.subject));
 

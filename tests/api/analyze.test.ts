@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   analyze,
+  loadRulePack,
   type CatalogSnapshot,
   type Matcher,
   type Rule,
@@ -154,5 +155,48 @@ describe("analyze", () => {
       expect(analyze(withDatabaseSetting("S:a S:b"), pack).exposed_schemas).toEqual(assumed);
       expect(analyze(withRoleSetting(" , "), pack).exposed_schemas).toEqual(assumed);
     });
+  });
+});
+
+describe("analyze: finding ids", () => {
+  const real = loadRulePack();
+
+  test("a grant from two grantors and a setting in two scopes give one finding each", () => {
+    const input = emptySnapshot();
+    const grant = {
+      on: "function" as const,
+      schema: "public",
+      name: "f",
+      signature: "",
+      grantee: "anon",
+      privilege: "EXECUTE",
+      grantable: false,
+    };
+    input.grants = [
+      { ...grant, grantor: "first" },
+      { ...grant, grantor: "second" },
+    ];
+    const setting = { name: "pgrst.db_pre_request", value: toks("R:1-7") };
+    input.roles = [
+      {
+        name: "authenticator",
+        superuser: false,
+        bypass_rls: false,
+        can_login: true,
+        member_of: [],
+        settings: [
+          { ...setting, database: null },
+          { ...setting, database: "postgres" },
+        ],
+      },
+    ];
+    const { findings } = analyze(input, real);
+    const ids = findings.map((finding) => finding.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(findings.map((finding) => finding.rule_id).sort()).toEqual([
+      "db.rest.pgrst-role-setting",
+      "db.roles.grant-to-api-role",
+    ]);
   });
 });

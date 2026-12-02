@@ -2,13 +2,13 @@ Nightwell audit · pack 0.1.0 · label: local
 Inputs    database: scanned   code: not provided   project config: not provided
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               0           54  |         10           44            0  |         4
+  database               0           22  |         10           12            0  |         4
   auth                   1           33  |          0           34            0  |         0
   storage                8            0  |          0            8            0  |         0
   realtime               7            0  |          0            7            0  |         0
   edge-functions         2            0  |          0            2            0  |         0
-  rest                   0          375  |          0          375            0  |         0
-  total                 18          462  |         10          470            0  |         4
+  rest                   0          372  |          0          372            0  |         0
+  total                 18          427  |         10          435            0  |         4
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
 Findings
@@ -21,94 +21,62 @@ database
       public.new_share_code()  probable
   Extension supplied with PostgreSQL (db.ext.ships-with-postgres)
     severity: portable   tie kind: none   count: 4
-      extensions.pg_stat_statements  certain
-      extensions.uuid-ossp  certain
-      extensions.pgcrypto  certain
-      extensions.postgres_fdw  certain
+      pg_stat_statements  certain
+      uuid-ossp  certain
+      pgcrypto  certain
+      postgres_fdw  certain
   Extension maintained by Supabase (db.ext.supabase-maintained)
     severity: needs-replacement   tie kind: postgres-extension   count: 6
-      extensions.wrappers  certain
-      vault.supabase_vault  certain
-      extensions.index_advisor  certain
-      extensions.pg_net  certain
-      extensions.pg_jsonschema  certain
-      graphql.pg_graphql  certain
+      wrappers  certain
+      supabase_vault  certain
+      index_advisor  certain
+      pg_net  certain
+      pg_jsonschema  certain
+      pg_graphql  certain
   Third-party open source extension (db.ext.third-party)
     severity: needs-replacement   tie kind: postgres-extension   count: 4
-      pg_catalog.pg_cron  certain
-      extensions.hypopg  certain
-      extensions.vector  certain
-      pgmq.pgmq  certain
+      pg_cron  certain
+      hypopg  certain
+      vector  certain
+      pgmq  certain
   Privilege granted to a platform role (db.roles.grant-to-platform-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 40
-      table _realtime.extensions to supabase_admin (MAINTAIN)  certain
-      table _realtime.feature_flags to supabase_admin (UPDATE)  certain
+    severity: needs-replacement   tie kind: open-source-service   count: 8
       database postgres to dashboard_user (TEMPORARY)  certain
-      table _realtime.tenants to supabase_admin (UPDATE)  certain
       table public.members to supabase_auth_admin (SELECT)  certain
-      table _realtime.extensions to supabase_admin (TRUNCATE)  certain
-      table _realtime.schema_migrations to supabase_admin (REFERENCES)  certain
-      table _realtime.tenants to supabase_admin (MAINTAIN)  certain
-      table _realtime.feature_flags to supabase_admin (SELECT)  certain
-      table _realtime.schema_migrations to supabase_admin (MAINTAIN)  certain
       database postgres to dashboard_user (CONNECT)  certain
-      table _realtime.feature_flags to supabase_admin (TRIGGER)  certain
-      table _realtime.schema_migrations to supabase_admin (SELECT)  certain
-      table _realtime.schema_migrations to supabase_admin (UPDATE)  certain
-      table _realtime.extensions to supabase_admin (UPDATE)  certain
-      table _realtime.tenants to supabase_admin (DELETE)  certain
       database postgres to supabase_storage_admin (CREATE)  certain
       database postgres to dashboard_user (CREATE)  certain
-      table _realtime.feature_flags to supabase_admin (INSERT)  certain
-      table _realtime.schema_migrations to supabase_admin (TRUNCATE)  certain
-      table _realtime.feature_flags to supabase_admin (REFERENCES)  certain
-      table _realtime.tenants to supabase_admin (REFERENCES)  certain
-      table _realtime.feature_flags to supabase_admin (DELETE)  certain
-      table _realtime.tenants to supabase_admin (TRIGGER)  certain
-      table _realtime.tenants to supabase_admin (SELECT)  certain
-      table _realtime.feature_flags to supabase_admin (TRUNCATE)  certain
-      table _realtime.feature_flags to supabase_admin (MAINTAIN)  certain
-      table _realtime.schema_migrations to supabase_admin (INSERT)  certain
-      table _realtime.tenants to supabase_admin (TRUNCATE)  certain
-      table _realtime.extensions to supabase_admin (DELETE)  certain
       database postgres to supabase_etl_admin (CREATE)  certain
-      table _realtime.schema_migrations to supabase_admin (DELETE)  certain
-      table _realtime.extensions to supabase_admin (REFERENCES)  certain
       schema public to supabase_auth_admin (USAGE)  certain
-      table _realtime.tenants to supabase_admin (INSERT)  certain
-      table _realtime.extensions to supabase_admin (TRIGGER)  certain
-      table _realtime.extensions to supabase_admin (SELECT)  certain
-      table _realtime.extensions to supabase_admin (INSERT)  certain
       function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)  certa…
-      table _realtime.schema_migrations to supabase_admin (TRIGGER)  certain
 auth
   Call to an auth helper function (db.auth.helper-call)
     severity: needs-replacement   tie kind: open-source-service   count: 28
       public.my_bottles  certain
       public.tasting_notes.tasting_notes_insert_author  certain
-      public.bottles.bottles_select_member  probable  via public.bottles_select_member > app_privat…
+      public.bottles.bottles_select_member  probable  via public.bottles.bottles_select_member > ap…
       public.members.members_select_own  certain
       public.count_rows(target text)  possible
       storage.objects.labels_delete_own_folder  certain
       public.profiles.profiles_admin_all  certain
       public.profiles.profiles_select_own  certain
       storage.objects.labels_select_own_folder  certain
-      public.tasting_notes.tasting_notes_select_member  probable  via public.tasting_notes_select_m…
-      public.announce_pour(cellar uuid)  probable  via public.announce_pour > app_private.is_cellar…
-      public.shelves.shelves_select_member  probable  via public.shelves_select_member > app_privat…
-      public.cellar_summary(cellar uuid)  probable  via public.cellar_summary > app_private.is_cell…
+      public.tasting_notes.tasting_notes_select_member  probable  via public.tasting_notes.tasting_…
+      public.announce_pour(cellar uuid)  probable  via public.announce_pour(cellar uuid) > app_priv…
+      public.shelves.shelves_select_member  probable  via public.shelves.shelves_select_member > ap…
+      public.cellar_summary(cellar uuid)  probable  via public.cellar_summary(cellar uuid) > app_pr…
       storage.objects.labels_update_own_folder  certain
       public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer)  probable
       public.cellar_stats  certain
-      realtime.messages.cellar_members_receive_broadcast  probable  via realtime.cellar_members_rec…
+      realtime.messages.cellar_members_receive_broadcast  probable  via realtime.messages.cellar_me…
       public.profiles.profiles_insert_self  certain
-      public.cellars.cellars_select_member  probable  via public.cellars_select_member > app_privat…
-      realtime.messages.cellar_members_track_presence  probable  via realtime.cellar_members_track_…
+      public.cellars.cellars_select_member  probable  via public.cellars.cellars_select_member > ap…
+      realtime.messages.cellar_members_track_presence  probable  via realtime.messages.cellar_membe…
       public.cellars.created_by  certain
       storage.objects.labels_insert_own_folder  certain
       public.profiles.profiles_id_self  certain
       public.profiles.profiles_update_own  certain
-      public.bottles.bottles_update_member  probable  via public.bottles_update_member > app_privat…
+      public.bottles.bottles_update_member  probable  via public.bottles.bottles_update_member > ap…
       app_private.is_cellar_member(cellar uuid)  probable
       public.bottles.added_by  certain
       public.cellars.cellars_insert_creator  certain
@@ -140,7 +108,7 @@ realtime
     severity: needs-redesign   tie kind: open-source-service   count: 3
       public.broadcast_tasting_room()  probable
       public.announce_pour(cellar uuid)  probable
-      public.bottles.broadcast_tasting_room  probable  via public.broadcast_tasting_room > public.b…
+      public.bottles.broadcast_tasting_room  probable  via public.bottles.broadcast_tasting_room > …
   Policy in the realtime schema (db.realtime.policy)
     severity: needs-redesign   tie kind: open-source-service   count: 2
       realtime.messages.cellar_members_track_presence  certain
@@ -173,15 +141,13 @@ rest
       public.grape_varieties  certain
       public.shelves  certain
   Function exposed through the Data API (db.rest.exposed-routine)
-    severity: needs-replacement   tie kind: open-source-service   count: 27
+    severity: needs-replacement   tie kind: open-source-service   count: 24
       public.count_rows(target text)  certain
       public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer)  certain
       public.bottle_age(vintage integer, in_year integer)  certain
       public.announce_pour(cellar uuid)  certain
       public.handle_new_user()  certain
-      auth.users.on_auth_user_created  certain  via auth.on_auth_user_created > public.handle_new_u…
       public.custom_access_token_hook(event jsonb)  certain
-      public.bottles.broadcast_tasting_room  certain  via public.broadcast_tasting_room > public.br…
       public.reader_label()  certain
       public.canary_text_equals(text, text)  certain
       public.public_cellar_count()  certain
@@ -189,7 +155,6 @@ rest
       public.now()  certain
       public.\x1b[31mfn()  certain
       public.cellar_summary(cellar uuid)  certain
-      public.grape_varieties.grape_varieties_http_request  certain  via public.grape_varieties_http…
       public.new_share_code()  certain
       public.helper_name_text()  certain
       public.<script>fn</script>()  certain
@@ -207,9 +172,9 @@ rest
       authenticator  certain
   Privilege granted to an API role (db.roles.grant-to-api-role)
     severity: needs-replacement   tie kind: open-source-service   count: 307
-      public.table  certain
-      public.table  certain
-      public.table  certain
+      default privileges of postgres in public on table to service_role (TRUNCATE)  certain
+      default privileges of supabase_admin in public on table to service_role (UPDATE)  certain
+      default privileges of supabase_admin in public on table to service_role (TRUNCATE)  certain
       table public.hostile_view to service_role (TRUNCATE)  certain
       table public.<script>alert(1)</script> to service_role (SELECT)  certain
       table public.tasting_notes to authenticated (DELETE)  certain
@@ -219,13 +184,13 @@ rest
       function public.bottle_age(vintage integer, in_year integer) to service_role (EXECUTE)  certa…
       table public.hostile_view to service_role (DELETE)  certain
       function public.public_cellar_count() to authenticated (EXECUTE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to anon (MAINTAIN)  certain
       table public.bottles to service_role (TRIGGER)  certain
       table public.bottles to service_role (TRUNCATE)  certain
       table public.partner_feed to service_role (MAINTAIN)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to service_role (DELETE)  certain
       table public.cellars to authenticated (DELETE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to anon (INSERT)  certain
       sequence public.tasting_notes_id_seq to anon (SELECT)  certain
       function public.helper_name_text() to authenticated (EXECUTE)  certain
       table public.members to service_role (TRUNCATE)  certain
@@ -233,38 +198,38 @@ rest
       function public.request_restock(bottle bigint) to service_role (EXECUTE)  certain
       sequence public.grape_varieties_id_seq to service_role (SELECT)  certain
       function public.\x1b[31mfn() to service_role (EXECUTE)  certain
-      public.sequence  certain
+      default privileges of postgres in public on sequence to service_role (SELECT)  certain
       function public.hostile_text() to authenticated (EXECUTE)  certain
       table public.members to authenticated (SELECT)  certain
       table public.members to service_role (INSERT)  certain
       table public.tasting_notes to service_role (UPDATE)  certain
-      public.function  certain
+      default privileges of supabase_admin in public on function to service_role (EXECUTE)  certain
       table public.my_bottles to service_role (MAINTAIN)  certain
       table public.hostile_view to service_role (UPDATE)  certain
       function public.check_request() to service_role (EXECUTE)  certain
       table public.bottles to service_role (SELECT)  certain
-      public.sequence  certain
+      default privileges of postgres in public on sequence to service_role (USAGE)  certain
       table public.archived_bottles to service_role (TRIGGER)  certain
       table public.profiles to service_role (INSERT)  certain
       table public.profiles to service_role (MAINTAIN)  certain
       table public.<script>alert(1)</script> to service_role (UPDATE)  certain
-      public.table  certain
-      public.table  certain
+      default privileges of postgres in public on table to anon (UPDATE)  certain
+      default privileges of supabase_admin in public on table to service_role (SELECT)  certain
       function public.::error file=x::fn() to authenticated (EXECUTE)  certain
       table public.members to authenticated (INSERT)  certain
       table public.bottles to service_role (REFERENCES)  certain
       table public.shelves to service_role (TRIGGER)  certain
-      public.table  certain
+      default privileges of postgres in public on table to authenticated (MAINTAIN)  certain
       table public.grape_varieties to service_role (DELETE)  certain
       function public.hostile_text() to service_role (EXECUTE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to anon (REFERENCES)  certain
       function public.handle_new_user() to service_role (EXECUTE)  certain
       table public.profiles to service_role (TRUNCATE)  certain
       table public.<script>alert(1)</script> to service_role (TRUNCATE)  certain
       table public.<script>alert(1)</script> to service_role (REFERENCES)  certain
       function public.canary_text_equals(text, text) to authenticated (EXECUTE)  certain
       table public.cellars to service_role (SELECT)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to anon (TRIGGER)  certain
       function public.reader_label() to service_role (EXECUTE)  certain
       table public.archived_bottles to service_role (UPDATE)  certain
       sequence public.tasting_notes_id_seq to service_role (USAGE)  certain
@@ -275,25 +240,25 @@ rest
       function public.\x1b[31mfn() to anon (EXECUTE)  certain
       table public.cellar_stats to service_role (MAINTAIN)  certain
       table public.bottles to authenticated (SELECT)  certain
-      public.sequence  certain
-      public.sequence  certain
-      public.table  certain
-      public.sequence  certain
+      default privileges of supabase_admin in public on sequence to service_role (UPDATE)  certain
+      default privileges of postgres in public on sequence to authenticated (UPDATE)  certain
+      default privileges of supabase_admin in public on table to authenticated (MAINTAIN)  certain
+      default privileges of supabase_admin in public on sequence to service_role (USAGE)  certain
       table public.archived_bottles to service_role (DELETE)  certain
-      public.sequence  certain
-      public.table  certain
+      default privileges of supabase_admin in public on sequence to authenticated (USAGE)  certain
+      default privileges of postgres in public on table to anon (TRIGGER)  certain
       function public.search_bottles(q text) to authenticated (EXECUTE)  certain
       table public.shelves to service_role (UPDATE)  certain
-      public.table  certain
-      public.table  certain
+      default privileges of postgres in public on table to authenticated (TRIGGER)  certain
+      default privileges of supabase_admin in public on table to authenticated (SELECT)  certain
       sequence public.grape_varieties_id_seq to anon (UPDATE)  certain
       table public.bottle_embeddings to service_role (MAINTAIN)  certain
       table public.profiles to service_role (SELECT)  certain
       function public.::error file=x::fn() to service_role (EXECUTE)  certain
       table public.##[group]nightwell to service_role (SELECT)  certain
       function public.hostile_text() to anon (EXECUTE)  certain
-      public.table  certain
-      public.table  certain
+      default privileges of postgres in public on table to anon (MAINTAIN)  certain
+      default privileges of supabase_admin in public on table to authenticated (UPDATE)  certain
       sequence public.grape_varieties_id_seq to authenticated (USAGE)  certain
       table public.partner_feed to service_role (INSERT)  certain
       table public.members to service_role (TRIGGER)  certain
@@ -303,44 +268,44 @@ rest
       table public.partner_feed to service_role (TRIGGER)  certain
       table public.##[group]nightwell to service_role (TRIGGER)  certain
       function public.helper_name_text() to anon (EXECUTE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to authenticated (SELECT)  certain
       table public.shelves to service_role (MAINTAIN)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to service_role (MAINTAIN)  certain
       function app_private.cellar_from_topic(topic text) to authenticated (EXECUTE)  certain
       table public.my_bottles to service_role (TRUNCATE)  certain
       function public.##[group]fn() to anon (EXECUTE)  certain
-      public.table  certain
-      public.sequence  certain
+      default privileges of postgres in public on table to service_role (DELETE)  certain
+      default privileges of postgres in public on sequence to anon (UPDATE)  certain
       table public.cellars to authenticated (INSERT)  certain
       table public.bottle_embeddings to service_role (TRIGGER)  certain
       table public.archived_bottles to service_role (SELECT)  certain
       table public.##[group]nightwell to service_role (MAINTAIN)  certain
       sequence public.bottles_id_seq to anon (SELECT)  certain
-      public.table  certain
+      default privileges of postgres in public on table to authenticated (INSERT)  certain
       table public.tasting_notes to authenticated (INSERT)  certain
       sequence public.bottles_id_seq to service_role (USAGE)  certain
       table public.<script>alert(1)</script> to service_role (INSERT)  certain
       table public.bottles to authenticated (INSERT)  certain
       table public.grape_varieties to service_role (TRUNCATE)  certain
       sequence public.grape_varieties_id_seq to service_role (UPDATE)  certain
-      public.table  certain
-      public.table  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to anon (UPDATE)  certain
+      default privileges of postgres in public on table to service_role (TRIGGER)  certain
+      default privileges of supabase_admin in public on table to authenticated (INSERT)  certain
       table public.hostile_view to service_role (INSERT)  certain
       function public.new_share_code() to anon (EXECUTE)  certain
       table public.grape_varieties to service_role (TRIGGER)  certain
       table public.cellars to service_role (DELETE)  certain
-      public.sequence  certain
-      public.table  certain
+      default privileges of postgres in public on sequence to service_role (UPDATE)  certain
+      default privileges of postgres in public on table to anon (SELECT)  certain
       sequence public.tasting_notes_id_seq to service_role (SELECT)  certain
       table public.shelves to authenticated (SELECT)  certain
       table public.shelves to service_role (REFERENCES)  certain
       sequence public.grape_varieties_id_seq to authenticated (SELECT)  certain
       table public.profiles to service_role (REFERENCES)  certain
       table public.bottle_embeddings to service_role (TRUNCATE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to service_role (SELECT)  certain
       function public.now() to anon (EXECUTE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to anon (REFERENCES)  certain
       sequence public.grape_varieties_id_seq to anon (SELECT)  certain
       table public.cellar_stats to service_role (TRIGGER)  certain
       table public.my_bottles to authenticated (SELECT)  certain
@@ -353,7 +318,7 @@ rest
       table public.grape_varieties to service_role (REFERENCES)  certain
       table public.members to service_role (UPDATE)  certain
       table public.members to authenticated (DELETE)  certain
-      public.sequence  certain
+      default privileges of postgres in public on sequence to authenticated (USAGE)  certain
       function public.http_request() to service_role (EXECUTE)  certain
       sequence public.tasting_notes_id_seq to authenticated (USAGE)  certain
       sequence public.grape_varieties_id_seq to anon (USAGE)  certain
@@ -362,22 +327,22 @@ rest
       function public.fn'quote"double`tick() to anon (EXECUTE)  certain
       table public.shelves to service_role (INSERT)  certain
       table public.archived_bottles to service_role (TRUNCATE)  certain
-      public.sequence  certain
+      default privileges of postgres in public on sequence to anon (USAGE)  certain
       sequence public.tasting_notes_id_seq to authenticated (UPDATE)  certain
       function public.bottle_age(vintage integer, in_year integer) to anon (EXECUTE)  certain
       table public.members to authenticated (UPDATE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to authenticated (UPDATE)  certain
       table public.##[group]nightwell to service_role (DELETE)  certain
       table public.##[group]nightwell to service_role (REFERENCES)  certain
-      public.table  certain
+      default privileges of postgres in public on table to service_role (INSERT)  certain
       table public.bottles to service_role (INSERT)  certain
-      public.function  certain
+      default privileges of postgres in public on function to authenticated (EXECUTE)  certain
       table public.profiles to authenticated (UPDATE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to authenticated (REFERENCES)  certain
       function app_private.canary_policy_check() to authenticated (EXECUTE)  certain
       table public.profiles to service_role (UPDATE)  certain
       table public.tasting_notes to service_role (INSERT)  certain
-      public.sequence  certain
+      default privileges of postgres in public on sequence to anon (SELECT)  certain
       table public.cellars to service_role (TRIGGER)  certain
       function public.handle_new_user() to anon (EXECUTE)  certain
       table public.cellars to service_role (UPDATE)  certain
@@ -390,16 +355,16 @@ rest
       function public.check_request() to anon (EXECUTE)  certain
       table public.cellars to service_role (REFERENCES)  certain
       table public.profiles to service_role (TRIGGER)  certain
-      public.table  certain
+      default privileges of postgres in public on table to anon (TRUNCATE)  certain
       table public.tasting_notes to authenticated (UPDATE)  certain
       table public.shelves to service_role (DELETE)  certain
       table public.cellar_stats to service_role (INSERT)  certain
-      public.sequence  certain
+      default privileges of supabase_admin in public on sequence to anon (USAGE)  certain
       sequence public.tasting_notes_id_seq to service_role (UPDATE)  certain
       function public.search_bottles(q text) to service_role (EXECUTE)  certain
       function public.helper_name_text() to service_role (EXECUTE)  certain
-      public.table  certain
-      public.sequence  certain
+      default privileges of postgres in public on table to anon (DELETE)  certain
+      default privileges of supabase_admin in public on sequence to authenticated (UPDATE)  certain
       table public.bottle_embeddings to service_role (REFERENCES)  certain
       function public.reader_label() to anon (EXECUTE)  certain
       function public.fn'quote"double`tick() to authenticated (EXECUTE)  certain
@@ -410,24 +375,24 @@ rest
       table public.my_bottles to service_role (DELETE)  certain
       table public.tasting_notes to service_role (DELETE)  certain
       schema public to service_role (USAGE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to service_role (MAINTAIN)  certain
       function public.now() to service_role (EXECUTE)  certain
-      public.sequence  certain
-      public.sequence  certain
-      public.sequence  certain
+      default privileges of supabase_admin in public on sequence to authenticated (SELECT)  certain
+      default privileges of postgres in public on sequence to authenticated (SELECT)  certain
+      default privileges of supabase_admin in public on sequence to service_role (SELECT)  certain
       table public.cellar_stats to service_role (SELECT)  certain
       table public.bottles to authenticated (UPDATE)  certain
       function public.reader_label() to authenticated (EXECUTE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to service_role (INSERT)  certain
       table public.cellars to authenticated (SELECT)  certain
       function public.##[group]fn() to service_role (EXECUTE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to anon (SELECT)  certain
       table public.cellar_stats to service_role (REFERENCES)  certain
-      public.function  certain
+      default privileges of supabase_admin in public on function to anon (EXECUTE)  certain
       sequence public.tasting_notes_id_seq to anon (USAGE)  certain
       table public.<script>alert(1)</script> to service_role (DELETE)  certain
       table public.<script>alert(1)</script> to service_role (TRIGGER)  certain
-      public.sequence  certain
+      default privileges of supabase_admin in public on sequence to anon (UPDATE)  certain
       sequence public.bottles_id_seq to authenticated (SELECT)  certain
       function public.##[group]fn() to authenticated (EXECUTE)  certain
       function public.http_request() to anon (EXECUTE)  certain
@@ -445,39 +410,39 @@ rest
       table public.my_bottles to service_role (SELECT)  certain
       table public.cellars to anon (SELECT)  certain
       table public.cellars to authenticated (UPDATE)  certain
-      public.function  certain
-      public.table  certain
+      default privileges of postgres in public on function to anon (EXECUTE)  certain
+      default privileges of supabase_admin in public on table to authenticated (REFERENCES)  certain
       function public.now() to authenticated (EXECUTE)  certain
       sequence public.grape_varieties_id_seq to authenticated (UPDATE)  certain
       table public.hostile_view to service_role (TRIGGER)  certain
       table public.cellars to service_role (INSERT)  certain
-      public.table  certain
+      default privileges of postgres in public on table to authenticated (TRUNCATE)  certain
       table public.cellar_stats to service_role (TRUNCATE)  certain
       function public.custom_access_token_hook(event jsonb) to service_role (EXECUTE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to service_role (TRIGGER)  certain
       table public.my_bottles to service_role (INSERT)  certain
-      public.table  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to anon (DELETE)  certain
+      default privileges of supabase_admin in public on table to anon (INSERT)  certain
       sequence public.bottles_id_seq to authenticated (UPDATE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to authenticated (TRUNCATE)  certain
       sequence public.grape_varieties_id_seq to service_role (USAGE)  certain
       table public.shelves to service_role (SELECT)  certain
       schema public to authenticated (USAGE)  certain
       table public.archived_bottles to service_role (MAINTAIN)  certain
       function public.::error file=x::fn() to anon (EXECUTE)  certain
       sequence public.bottles_id_seq to anon (UPDATE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to authenticated (DELETE)  certain
       table public.members to service_role (MAINTAIN)  certain
       table public.tasting_notes to service_role (MAINTAIN)  certain
       table public.##[group]nightwell to service_role (UPDATE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to authenticated (DELETE)  certain
       schema app_private to authenticated (USAGE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to service_role (UPDATE)  certain
       table public.members to service_role (DELETE)  certain
-      public.table  certain
-      public.function  certain
+      default privileges of supabase_admin in public on table to anon (TRUNCATE)  certain
+      default privileges of postgres in public on function to service_role (EXECUTE)  certain
       sequence public.tasting_notes_id_seq to anon (UPDATE)  certain
-      public.table  certain
+      default privileges of postgres in public on table to service_role (REFERENCES)  certain
       function public.count_rows(target text) to service_role (EXECUTE)  certain
       table public.grape_varieties to service_role (INSERT)  certain
       table public.tasting_notes to service_role (REFERENCES)  certain
@@ -498,13 +463,13 @@ rest
       table public.grape_varieties to service_role (UPDATE)  certain
       function public.cellar_summary(cellar uuid) to service_role (EXECUTE)  certain
       function public.canary_text_equals(text, text) to anon (EXECUTE)  certain
-      public.sequence  certain
-      public.function  certain
+      default privileges of supabase_admin in public on sequence to anon (SELECT)  certain
+      default privileges of supabase_admin in public on function to authenticated (EXECUTE)  certain
       table public.grape_varieties to service_role (SELECT)  certain
       schema public to anon (USAGE)  certain
       table public.partner_feed to service_role (TRUNCATE)  certain
       function public.<script>fn</script>() to anon (EXECUTE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to authenticated (TRIGGER)  certain
       table public.profiles to authenticated (SELECT)  certain
       table public.cellar_stats to service_role (DELETE)  certain
       table public.tasting_notes to service_role (TRUNCATE)  certain
@@ -513,7 +478,7 @@ rest
       table public.my_bottles to service_role (REFERENCES)  certain
       table public.cellars to service_role (TRUNCATE)  certain
       function public.new_share_code() to service_role (EXECUTE)  certain
-      public.table  certain
+      default privileges of supabase_admin in public on table to service_role (REFERENCES)  certain
   Row-level security policy for an API role (db.roles.policy-to-api-role)
     severity: needs-replacement   tie kind: open-source-service   count: 24
       public.tasting_notes.tasting_notes_insert_author  certain

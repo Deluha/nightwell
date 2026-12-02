@@ -84,14 +84,14 @@ test("rejects an unknown command, flag or extra argument with the usage exit cod
   expect((await capture(["audit", "--timeout", "-1"])).err).toContain(
     "Option '--timeout' argument is ambiguous.\n",
   );
-  expect((await capture(["frobnicate"])).err).toContain("Unknown command 'frobnicate'.");
+  expect((await capture(["frobnicate"])).err).toContain("Unknown command.");
   expect((await capture(["snapshot", "--label", "x", "--out", "f"])).err).toContain(
     "--label is not accepted by 'snapshot'",
   );
 });
 
 test("a hostile argument is encoded before it is printed", async () => {
-  const { err } = await capture(["\u001b[31mred"]);
+  const { err } = await capture(["render", "\u001b[31mred"]);
   expect(err).toContain("\\x1b[31mred");
   expect(err).not.toContain("\u001b");
 });

@@ -43,7 +43,8 @@ fixture's URL in `tests/collect/fixture-url.ts`, so the secret-scan allow-list n
 
 Golden files pin output. They are regenerated only for an intended change, through an explicit switch;
 the diff is the reviewable proof, and a missing golden file fails the test. The JSON goldens and every
-committed snapshot are validated against `schema/*.schema.json` (`tests/report/golden-json.test.ts`). The switch is `NIGHTWELL_UPDATE_GOLDEN=1`, for example
+committed snapshot are validated against `schema/*.schema.json` (`tests/report/golden-json.test.ts`).
+`tests/golden/messages.txt` pins one message per rule, chosen by smallest finding id (`tests/report/messages.test.ts`). The switch is `NIGHTWELL_UPDATE_GOLDEN=1`, for example
 `NIGHTWELL_UPDATE_GOLDEN=1 npx vitest run tests/report`.
 
 ## Conventions

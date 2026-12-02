@@ -58,7 +58,7 @@ entries:
         - { object: trigger, schema: auth, table: users, name: on_auth_user_created }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/auth/managing-user-data.mdx", read: 2026-11-26 }
-    expected_rules: [db.auth.users-trigger, db.rest.exposed-routine]
+    expected_rules: [db.auth.users-trigger]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.bottles-quantity-check

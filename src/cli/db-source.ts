@@ -1,11 +1,10 @@
 import { ConfigurationError } from "../model/errors.ts";
-import { quote, readRegularFile } from "./files.ts";
+import { CONNECTION_STRING_START, quote, readRegularFile } from "./files.ts";
 import type { Io } from "./io.ts";
 
 export const DEFAULT_DB_SOURCE = "env:NIGHTWELL_DATABASE_URL";
 const MAX_CONNECTION_STRING_LENGTH = 4096;
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const LITERAL_START = /^postgres(ql)?:\/\//;
 
 function checked(value: string, from: string): string {
   const trimmed = value.trim();
@@ -53,7 +52,7 @@ export async function resolveDatabase(source: string, io: Io): Promise<string> {
   if (source === "-") {
     return checked(await io.stdin(MAX_CONNECTION_STRING_LENGTH + 1), "standard input");
   }
-  if (LITERAL_START.test(source)) {
+  if (CONNECTION_STRING_START.test(source)) {
     io.err(
       "nightwell: warning: a connection string on the command line may be recorded in shell history. Use env:NAME, file:PATH or - instead.\n",
     );

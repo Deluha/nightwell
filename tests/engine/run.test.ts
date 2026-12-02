@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { MESSAGE_PLACEHOLDERS } from "../../src/engine/pack.ts";
 import { runRules } from "../../src/engine/run.ts";
-import type { Confidence, Target } from "../../src/model/enumerations.ts";
+import {
+  CATEGORIES,
+  PROPAGATING_CATEGORIES,
+  type Confidence,
+  type Target,
+} from "../../src/model/enumerations.ts";
 import type { Fact, FactBase, FactKind } from "../../src/model/facts.ts";
 import { findingId, type Subject } from "../../src/model/finding.ts";
 import type { Matcher, Rule, RulePack } from "../../src/model/rule.ts";
@@ -44,7 +50,7 @@ const fact = (
   value: string,
   confidence: Confidence = "certain",
   target: Target = "static",
-): Fact => ({ kind, value, source: "catalog-dependency", confidence, target, via: null });
+): Fact => ({ kind, value, source: "catalog-dependency", confidence, target });
 const fn = (name: string, signature = "uuid"): Subject => ({
   kind: "function",
   schema: "app",
@@ -115,11 +121,53 @@ describe("runRules", () => {
       evidence: {
         fact_source: "transitive",
         matched: "auth.uid",
-        path: ["app.top", "app.middle", "app.owner"],
+        path: ["app.top(uuid)", "app.middle(uuid)", "app.owner(uuid)"],
       },
-      message: "app.top(uuid) uses auth.uid",
+      message:
+        "app.top(uuid) reaches auth.uid through app.top(uuid) → app.middle(uuid) → app.owner(uuid)",
     });
     expect(findings.find((f) => f.subject.name === "middle")?.confidence).toBe("certain");
+  });
+
+  test.each(CATEGORIES.map((category) => [category]))(
+    "a finding of the category %s has transitive findings only if the category propagates",
+    (category) => {
+      const { findings } = runRules(pack(rule("db.auth.helper", helper.match, { category })), base);
+      const transitive = findings.filter((f) => f.evidence.fact_source === "transitive");
+      const spreads = (PROPAGATING_CATEGORIES as readonly string[]).includes(category);
+      expect(transitive.length > 0).toBe(spreads);
+      for (const finding of transitive) expect(PROPAGATING_CATEGORIES).toContain(finding.category);
+    },
+  );
+
+  test("every placeholder the loader accepts is replaced, and no other text is", () => {
+    const text = MESSAGE_PLACEHOLDERS.map((name) => `{${name}}`).join(" ");
+    const facts: FactBase = {
+      subjects: [subjectFacts(fn("owner"), [fact("calls-routine", "auth.uid")])],
+      database: [],
+      calls: [],
+    };
+    const { findings } = runRules(
+      pack(rule("db.auth.helper", helper.match, { message: text })),
+      facts,
+    );
+    expect(findings[0]?.message).toBe("app.owner(uuid) auth.uid app");
+  });
+
+  test("a privilege fact shows as its role in the message, and whole in the evidence", () => {
+    const facts: FactBase = {
+      subjects: [subjectFacts(fn("owner"), [fact("privilege", "we:ird:EXECUTE")], true)],
+      database: [],
+      calls: [],
+    };
+    const exposed = rule(
+      "db.rest.exposed",
+      { privilege: { role: { exact: ["we:ird"] }, privilege: ["EXECUTE"] } },
+      { message: "{subject} is executable by the role {matched}" },
+    );
+    const { findings } = runRules(pack(exposed), facts);
+    expect(findings[0]?.message).toBe("app.owner(uuid) is executable by the role we:ird");
+    expect(findings[0]?.evidence.matched).toBe("we:ird:EXECUTE");
   });
 
   test("applies_when gates a rule on the database-wide facts", () => {

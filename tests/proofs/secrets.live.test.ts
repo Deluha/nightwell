@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { analyze, collectSnapshot, loadRulePack, render } from "../../src/index.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { capture, tempDir } from "../cli/harness.ts";
+import { urlSlots } from "../cli/url-slots.ts";
 import {
   LIVE,
   createScanRole,
@@ -136,6 +137,16 @@ describe.skipIf(!LIVE)("secrets never leave", () => {
       ]);
     }
   }, 120_000);
+
+  test("the connection string typed into any argument is never echoed", async () => {
+    for (const { slot, argv } of urlSlots(url)) {
+      const typed = await capture(argv);
+      expectNoSecret(`the output for ${slot}`, `${typed.out}${typed.err}`, [
+        ...parts,
+        role?.name ?? "",
+      ]);
+    }
+  }, 60_000);
 
   test("an error from a wrong password and one from a spent deadline hold none of them, stack included", async () => {
     const password = WRONG_PASSWORD;

@@ -1,18 +1,25 @@
 import { describe, expect, test } from "vitest";
 import { propagate } from "../../src/engine/closure.ts";
-import type { Confidence, Target } from "../../src/model/enumerations.ts";
+import {
+  CATEGORIES,
+  PROPAGATING_CATEGORIES,
+  type Category,
+  type Confidence,
+  type Target,
+} from "../../src/model/enumerations.ts";
 import type { FactBase } from "../../src/model/facts.ts";
 import type { Subject } from "../../src/model/finding.ts";
 
 interface Item {
   rule_id: string;
+  category: Category;
   subject: Subject;
   confidence: Confidence;
   target: Target;
   evidence: { path: string[] };
 }
 
-const fn = (name: string, signature = ""): Subject => ({
+const fn = (name: string, signature: string | null = null): Subject => ({
   kind: "function",
   schema: "s",
   name,
@@ -28,6 +35,7 @@ const policy = (name: string): Subject => ({
 });
 const direct = (subject: Subject, extra: Partial<Item> = {}): Item => ({
   rule_id: "db.x.y",
+  category: "function-call",
   subject,
   confidence: "certain",
   target: "static",
@@ -67,7 +75,7 @@ describe("propagate", () => {
     expect(summary(findings)).toEqual([
       "b certain static s.b>s.a",
       "c certain static s.c>s.b>s.a",
-      "p certain static s.p>s.c>s.b>s.a",
+      "p certain static s.t.p>s.c>s.b>s.a",
     ]);
   });
 
@@ -83,7 +91,7 @@ describe("propagate", () => {
       make,
     );
     expect(summary(findings).filter((s) => s.startsWith("top"))).toEqual([
-      "top certain static s.top>s.b>s.d",
+      "top certain static s.t.top>s.b>s.d",
     ]);
     expect(findings).toHaveLength(3);
   });
@@ -130,7 +138,7 @@ describe("propagate", () => {
     ];
     expect(summary(propagate([direct(fn("a"))], calls, make).findings)).toEqual([
       "b certain static s.b>s.a",
-      "p certain static s.p>s.b>s.a",
+      "p certain static s.t.p>s.b>s.a",
     ]);
   });
 
@@ -148,8 +156,8 @@ describe("propagate", () => {
       "long certain static s.long>s.m1>s.a",
       "m1 certain static s.m1>s.a",
       "m2 certain static s.m2>s.a",
-      "p certain static s.p>s.m1>s.a",
-      "q certain static s.q>s.a",
+      "p certain static s.t.p>s.m1>s.a",
+      "q certain static s.t.q>s.a",
     ]);
   });
 
@@ -186,14 +194,19 @@ describe("propagate", () => {
     ).toEqual(["e certain static s.e>s.a"]);
   });
 
-  test("two paths of the same text: the static one wins", () => {
+  test("two overloads: the smaller path text decides, the targets follow it", () => {
     const calls = [
       call(fn("m", "x"), "s.a", "certain", "dynamic"),
       call(fn("m", "y"), "s.a"),
       call(policy("p"), "s.m"),
     ];
     const findings = propagate([direct(fn("a"))], calls, make).findings;
-    expect(findings.find((f) => f.subject.name === "p")?.target).toBe("static");
+    expect(findings.find((f) => f.subject.name === "p")?.evidence.path).toEqual([
+      "s.t.p",
+      "s.m(x)",
+      "s.a",
+    ]);
+    expect(findings.find((f) => f.subject.name === "p")?.target).toBe("dynamic");
   });
 
   test("per rule and caller one finding; a caller with its own direct finding gets none", () => {
@@ -214,13 +227,22 @@ describe("propagate", () => {
       make,
     ).findings;
     const byRule = (rule: string): string[] => summary(findings.filter((f) => f.rule_id === rule));
-    expect(byRule("db.x.y")).toEqual(["p certain static s.p>s.a"]);
+    expect(byRule("db.x.y")).toEqual(["p certain static s.t.p>s.a"]);
     expect(byRule("db.x.z")).toEqual([
       "b possible static s.b>s.a",
-      "p certain static s.p>s.a",
-      "q certain static s.q>s.a",
+      "p certain static s.t.p>s.a",
+      "q certain static s.t.q>s.a",
     ]);
   });
+
+  test.each(CATEGORIES.map((category) => [category]))(
+    "a direct finding of the category %s spreads only if the category propagates",
+    (category) => {
+      const { findings } = propagate([direct(fn("a"), { category })], [call(fn("b"), "s.a")], make);
+      const spreads = (PROPAGATING_CATEGORIES as readonly Category[]).includes(category);
+      expect(findings).toHaveLength(spreads ? 1 : 0);
+    },
+  );
 
   test("a callee is matched by schema and name, so every overload reaches it", () => {
     const { findings } = propagate(
@@ -240,7 +262,7 @@ describe("propagate", () => {
       parent: null,
     };
     const { findings } = propagate([direct(bare)], [call(fn("a"), "g")], make);
-    expect(summary(findings)).toEqual(["a certain static s.a>g"]);
+    expect(summary(findings)).toEqual(["a certain static s.a>g()"]);
   });
 
   test("no direct function finding, no derived finding", () => {

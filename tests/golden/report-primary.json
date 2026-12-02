@@ -248,13 +248,16 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["public.bottles_select_member", "app_private.is_cellar_member"]
+        "path": [
+          "public.bottles.bottles_select_member",
+          "app_private.is_cellar_member(cellar uuid)"
+        ]
       },
       "id": "0479f2820e6abd36",
       "location": {
         "input": "database"
       },
-      "message": "public.bottles.bottles_select_member calls auth.uid, which is defined by Supabase Auth.",
+      "message": "public.bottles.bottles_select_member reaches auth.uid through public.bottles.bottles_select_member → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -500,13 +503,16 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["public.tasting_notes_select_member", "app_private.is_cellar_member"]
+        "path": [
+          "public.tasting_notes.tasting_notes_select_member",
+          "app_private.is_cellar_member(cellar uuid)"
+        ]
       },
       "id": "556cf950dfb73d3a",
       "location": {
         "input": "database"
       },
-      "message": "public.tasting_notes.tasting_notes_select_member calls auth.uid, which is defined by Supabase Auth.",
+      "message": "public.tasting_notes.tasting_notes_select_member reaches auth.uid through public.tasting_notes.tasting_notes_select_member → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -536,13 +542,13 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["public.announce_pour", "app_private.is_cellar_member"]
+        "path": ["public.announce_pour(cellar uuid)", "app_private.is_cellar_member(cellar uuid)"]
       },
       "id": "5cf38d53350951ef",
       "location": {
         "input": "database"
       },
-      "message": "public.announce_pour(cellar uuid) calls auth.uid, which is defined by Supabase Auth.",
+      "message": "public.announce_pour(cellar uuid) reaches auth.uid through public.announce_pour(cellar uuid) → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -572,13 +578,16 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["public.shelves_select_member", "app_private.is_cellar_member"]
+        "path": [
+          "public.shelves.shelves_select_member",
+          "app_private.is_cellar_member(cellar uuid)"
+        ]
       },
       "id": "6562f8a8dfe0feb1",
       "location": {
         "input": "database"
       },
-      "message": "public.shelves.shelves_select_member calls auth.uid, which is defined by Supabase Auth.",
+      "message": "public.shelves.shelves_select_member reaches auth.uid through public.shelves.shelves_select_member → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -608,13 +617,13 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["public.cellar_summary", "app_private.is_cellar_member"]
+        "path": ["public.cellar_summary(cellar uuid)", "app_private.is_cellar_member(cellar uuid)"]
       },
       "id": "68a17f2bb7f5000a",
       "location": {
         "input": "database"
       },
-      "message": "public.cellar_summary(cellar uuid) calls auth.uid, which is defined by Supabase Auth.",
+      "message": "public.cellar_summary(cellar uuid) reaches auth.uid through public.cellar_summary(cellar uuid) → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -752,13 +761,16 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["realtime.cellar_members_receive_broadcast", "app_private.is_cellar_member"]
+        "path": [
+          "realtime.messages.cellar_members_receive_broadcast",
+          "app_private.is_cellar_member(cellar uuid)"
+        ]
       },
       "id": "9210ae8fc40d53d2",
       "location": {
         "input": "database"
       },
-      "message": "realtime.messages.cellar_members_receive_broadcast calls auth.uid, which is defined by Supabase Auth.",
+      "message": "realtime.messages.cellar_members_receive_broadcast reaches auth.uid through realtime.messages.cellar_members_receive_broadcast → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -824,13 +836,16 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["public.cellars_select_member", "app_private.is_cellar_member"]
+        "path": [
+          "public.cellars.cellars_select_member",
+          "app_private.is_cellar_member(cellar uuid)"
+        ]
       },
       "id": "c13bb25bbbd51729",
       "location": {
         "input": "database"
       },
-      "message": "public.cellars.cellars_select_member calls auth.uid, which is defined by Supabase Auth.",
+      "message": "public.cellars.cellars_select_member reaches auth.uid through public.cellars.cellars_select_member → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -860,13 +875,16 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["realtime.cellar_members_track_presence", "app_private.is_cellar_member"]
+        "path": [
+          "realtime.messages.cellar_members_track_presence",
+          "app_private.is_cellar_member(cellar uuid)"
+        ]
       },
       "id": "c9582e0dee4bca28",
       "location": {
         "input": "database"
       },
-      "message": "realtime.messages.cellar_members_track_presence calls auth.uid, which is defined by Supabase Auth.",
+      "message": "realtime.messages.cellar_members_track_presence reaches auth.uid through realtime.messages.cellar_members_track_presence → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -1040,13 +1058,16 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "auth.uid",
-        "path": ["public.bottles_update_member", "app_private.is_cellar_member"]
+        "path": [
+          "public.bottles.bottles_update_member",
+          "app_private.is_cellar_member(cellar uuid)"
+        ]
       },
       "id": "e55574387b34583e",
       "location": {
         "input": "database"
       },
-      "message": "public.bottles.bottles_update_member calls auth.uid, which is defined by Supabase Auth.",
+      "message": "public.bottles.bottles_update_member reaches auth.uid through public.bottles.bottles_update_member → app_private.is_cellar_member(cellar uuid)",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -1514,7 +1535,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension pg_stat_statements is installed in extensions.pg_stat_statements.",
+      "message": "The extension pg_stat_statements is installed in the schema extensions.",
       "rule_id": "db.ext.ships-with-postgres",
       "severity": "portable",
       "sources": [
@@ -1546,7 +1567,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension uuid-ossp is installed in extensions.uuid-ossp.",
+      "message": "The extension uuid-ossp is installed in the schema extensions.",
       "rule_id": "db.ext.ships-with-postgres",
       "severity": "portable",
       "sources": [
@@ -1578,7 +1599,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension pgcrypto is installed in extensions.pgcrypto.",
+      "message": "The extension pgcrypto is installed in the schema extensions.",
       "rule_id": "db.ext.ships-with-postgres",
       "severity": "portable",
       "sources": [
@@ -1610,7 +1631,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension postgres_fdw is installed in extensions.postgres_fdw.",
+      "message": "The extension postgres_fdw is installed in the schema extensions.",
       "rule_id": "db.ext.ships-with-postgres",
       "severity": "portable",
       "sources": [
@@ -1642,7 +1663,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension wrappers is installed in extensions.wrappers.",
+      "message": "The extension wrappers is installed in the schema extensions.",
       "rule_id": "db.ext.supabase-maintained",
       "severity": "needs-replacement",
       "sources": [
@@ -1678,7 +1699,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension supabase_vault is installed in vault.supabase_vault.",
+      "message": "The extension supabase_vault is installed in the schema vault.",
       "rule_id": "db.ext.supabase-maintained",
       "severity": "needs-replacement",
       "sources": [
@@ -1714,7 +1735,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension index_advisor is installed in extensions.index_advisor.",
+      "message": "The extension index_advisor is installed in the schema extensions.",
       "rule_id": "db.ext.supabase-maintained",
       "severity": "needs-replacement",
       "sources": [
@@ -1750,7 +1771,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension pg_net is installed in extensions.pg_net.",
+      "message": "The extension pg_net is installed in the schema extensions.",
       "rule_id": "db.ext.supabase-maintained",
       "severity": "needs-replacement",
       "sources": [
@@ -1786,7 +1807,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension pg_jsonschema is installed in extensions.pg_jsonschema.",
+      "message": "The extension pg_jsonschema is installed in the schema extensions.",
       "rule_id": "db.ext.supabase-maintained",
       "severity": "needs-replacement",
       "sources": [
@@ -1822,7 +1843,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension pg_graphql is installed in graphql.pg_graphql.",
+      "message": "The extension pg_graphql is installed in the schema graphql.",
       "rule_id": "db.ext.supabase-maintained",
       "severity": "needs-replacement",
       "sources": [
@@ -1858,7 +1879,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension pg_cron is installed in pg_catalog.pg_cron.",
+      "message": "The extension pg_cron is installed in the schema pg_catalog.",
       "rule_id": "db.ext.third-party",
       "severity": "needs-replacement",
       "sources": [
@@ -1890,7 +1911,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension hypopg is installed in extensions.hypopg.",
+      "message": "The extension hypopg is installed in the schema extensions.",
       "rule_id": "db.ext.third-party",
       "severity": "needs-replacement",
       "sources": [
@@ -1922,7 +1943,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension vector is installed in extensions.vector.",
+      "message": "The extension vector is installed in the schema extensions.",
       "rule_id": "db.ext.third-party",
       "severity": "needs-replacement",
       "sources": [
@@ -1954,7 +1975,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The extension pgmq is installed in pgmq.pgmq.",
+      "message": "The extension pgmq is installed in the schema pgmq.",
       "rule_id": "db.ext.third-party",
       "severity": "needs-replacement",
       "sources": [
@@ -1972,70 +1993,6 @@
       },
       "target": "static",
       "tie_kind": "postgres-extension"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "0554e48af9c6388f",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.extensions to supabase_admin (MAINTAIN) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "extensions",
-        "parent": "table:supabase_admin:MAINTAIN",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "0603f1a408a145d9",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.feature_flags to supabase_admin (UPDATE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "feature_flags",
-        "parent": "table:supabase_admin:UPDATE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
     },
     {
       "area": "database",
@@ -2064,38 +2021,6 @@
         "name": "postgres",
         "parent": "database:dashboard_user:TEMPORARY",
         "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "11b6e8fc08e8ee63",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.tenants to supabase_admin (UPDATE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "tenants",
-        "parent": "table:supabase_admin:UPDATE",
-        "schema": "_realtime",
         "signature": null
       },
       "target": "static",
@@ -2139,166 +2064,6 @@
       "confidence": "certain",
       "evidence": {
         "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "12ccb56e1e23eff8",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.extensions to supabase_admin (TRUNCATE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "extensions",
-        "parent": "table:supabase_admin:TRUNCATE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "153a8fe4c341b6d1",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.schema_migrations to supabase_admin (REFERENCES) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "schema_migrations",
-        "parent": "table:supabase_admin:REFERENCES",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "17742054ef201208",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.tenants to supabase_admin (MAINTAIN) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "tenants",
-        "parent": "table:supabase_admin:MAINTAIN",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "1ed14f830faeddb5",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.feature_flags to supabase_admin (SELECT) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "feature_flags",
-        "parent": "table:supabase_admin:SELECT",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "2bd7ffa725a290fe",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.schema_migrations to supabase_admin (MAINTAIN) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "schema_migrations",
-        "parent": "table:supabase_admin:MAINTAIN",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
         "matched": "dashboard_user",
         "path": []
       },
@@ -2320,166 +2085,6 @@
         "name": "postgres",
         "parent": "database:dashboard_user:CONNECT",
         "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "32a223109c44d855",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.feature_flags to supabase_admin (TRIGGER) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "feature_flags",
-        "parent": "table:supabase_admin:TRIGGER",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "339cdb69fc060f9a",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.schema_migrations to supabase_admin (SELECT) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "schema_migrations",
-        "parent": "table:supabase_admin:SELECT",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "349ebb725e6a016b",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.schema_migrations to supabase_admin (UPDATE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "schema_migrations",
-        "parent": "table:supabase_admin:UPDATE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "36d6694da397a81e",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.extensions to supabase_admin (UPDATE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "extensions",
-        "parent": "table:supabase_admin:UPDATE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "391c129ebfe27ac1",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.tenants to supabase_admin (DELETE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "tenants",
-        "parent": "table:supabase_admin:DELETE",
-        "schema": "_realtime",
         "signature": null
       },
       "target": "static",
@@ -2555,390 +2160,6 @@
       "confidence": "certain",
       "evidence": {
         "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "42c7b8e694f0da6b",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.feature_flags to supabase_admin (INSERT) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "feature_flags",
-        "parent": "table:supabase_admin:INSERT",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "457dbe4f1a3c7585",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.schema_migrations to supabase_admin (TRUNCATE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "schema_migrations",
-        "parent": "table:supabase_admin:TRUNCATE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "4d7cfa693c26f9e4",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.feature_flags to supabase_admin (REFERENCES) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "feature_flags",
-        "parent": "table:supabase_admin:REFERENCES",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "52467380333431b3",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.tenants to supabase_admin (REFERENCES) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "tenants",
-        "parent": "table:supabase_admin:REFERENCES",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "5b5c1642d37b7275",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.feature_flags to supabase_admin (DELETE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "feature_flags",
-        "parent": "table:supabase_admin:DELETE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "618d946390f5ff09",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.tenants to supabase_admin (TRIGGER) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "tenants",
-        "parent": "table:supabase_admin:TRIGGER",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "6dd09c7f93fc8db3",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.tenants to supabase_admin (SELECT) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "tenants",
-        "parent": "table:supabase_admin:SELECT",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "76b864f0c9a22588",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.feature_flags to supabase_admin (TRUNCATE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "feature_flags",
-        "parent": "table:supabase_admin:TRUNCATE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "840a078f933715e5",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.feature_flags to supabase_admin (MAINTAIN) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "feature_flags",
-        "parent": "table:supabase_admin:MAINTAIN",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "8ec91c0f9718f319",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.schema_migrations to supabase_admin (INSERT) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "schema_migrations",
-        "parent": "table:supabase_admin:INSERT",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "8ef291399988f83b",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.tenants to supabase_admin (TRUNCATE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "tenants",
-        "parent": "table:supabase_admin:TRUNCATE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "921d44ebf8173bb6",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.extensions to supabase_admin (DELETE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "extensions",
-        "parent": "table:supabase_admin:DELETE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
         "matched": "supabase_etl_admin",
         "path": []
       },
@@ -2960,70 +2181,6 @@
         "name": "postgres",
         "parent": "database:supabase_etl_admin:CREATE",
         "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "99c5020dd4e30728",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.schema_migrations to supabase_admin (DELETE) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "schema_migrations",
-        "parent": "table:supabase_admin:DELETE",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "ab43a5ac72d1a602",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.extensions to supabase_admin (REFERENCES) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "extensions",
-        "parent": "table:supabase_admin:REFERENCES",
-        "schema": "_realtime",
         "signature": null
       },
       "target": "static",
@@ -3067,134 +2224,6 @@
       "confidence": "certain",
       "evidence": {
         "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "cb46722962bfa37e",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.tenants to supabase_admin (INSERT) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "tenants",
-        "parent": "table:supabase_admin:INSERT",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "da3c91d925eec720",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.extensions to supabase_admin (TRIGGER) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "extensions",
-        "parent": "table:supabase_admin:TRIGGER",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "e431577737af2233",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.extensions to supabase_admin (SELECT) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "extensions",
-        "parent": "table:supabase_admin:SELECT",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "e701afb853b057d2",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.extensions to supabase_admin (INSERT) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "extensions",
-        "parent": "table:supabase_admin:INSERT",
-        "schema": "_realtime",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
         "matched": "supabase_auth_admin",
         "path": []
       },
@@ -3217,38 +2246,6 @@
         "parent": "function:supabase_auth_admin:EXECUTE",
         "schema": "public",
         "signature": "event jsonb"
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_admin",
-        "path": []
-      },
-      "id": "fa092e0c1e44a1a8",
-      "location": {
-        "input": "database"
-      },
-      "message": "table _realtime.schema_migrations to supabase_admin (TRIGGER) grants a privilege to the role supabase_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "schema_migrations",
-        "parent": "table:supabase_admin:TRIGGER",
-        "schema": "_realtime",
-        "signature": null
       },
       "target": "static",
       "tie_kind": "open-source-service"
@@ -3396,13 +2393,13 @@
       "evidence": {
         "fact_source": "transitive",
         "matched": "realtime.broadcast_changes",
-        "path": ["public.broadcast_tasting_room", "public.broadcast_tasting_room"]
+        "path": ["public.bottles.broadcast_tasting_room", "public.broadcast_tasting_room()"]
       },
       "id": "9efec88b6acec493",
       "location": {
         "input": "database"
       },
-      "message": "public.bottles.broadcast_tasting_room calls realtime.broadcast_changes, which is defined by Supabase Realtime.",
+      "message": "public.bottles.broadcast_tasting_room reaches realtime.broadcast_changes through public.bottles.broadcast_tasting_room → public.broadcast_tasting_room()",
       "rule_id": "db.realtime.broadcast-call",
       "severity": "needs-redesign",
       "sources": [
@@ -3574,7 +2571,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.profiles is reachable by authenticated:SELECT in an exposed schema.",
+      "message": "public.profiles is reachable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3618,7 +2615,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.bottles is reachable by authenticated:DELETE in an exposed schema.",
+      "message": "public.bottles is reachable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3662,7 +2659,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.archived_bottles is reachable by service_role:DELETE in an exposed schema.",
+      "message": "public.archived_bottles is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3706,7 +2703,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.##[group]nightwell is reachable by service_role:DELETE in an exposed schema.",
+      "message": "public.##[group]nightwell is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3750,7 +2747,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.members is reachable by authenticated:DELETE in an exposed schema.",
+      "message": "public.members is reachable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3794,7 +2791,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.partner_feed is reachable by service_role:DELETE in an exposed schema.",
+      "message": "public.partner_feed is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3838,7 +2835,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.<script>alert(1)</script> is reachable by service_role:DELETE in an exposed schema.",
+      "message": "public.<script>alert(1)</script> is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3882,7 +2879,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.tasting_notes is reachable by authenticated:DELETE in an exposed schema.",
+      "message": "public.tasting_notes is reachable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3926,7 +2923,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.my_bottles is reachable by authenticated:SELECT in an exposed schema.",
+      "message": "public.my_bottles is reachable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -3970,7 +2967,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.cellars is reachable by anon:SELECT in an exposed schema.",
+      "message": "public.cellars is reachable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -4014,7 +3011,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.cellar_stats is reachable by service_role:DELETE in an exposed schema.",
+      "message": "public.cellar_stats is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -4058,7 +3055,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.hostile_view is reachable by service_role:DELETE in an exposed schema.",
+      "message": "public.hostile_view is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -4102,7 +3099,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.bottle_embeddings is reachable by service_role:DELETE in an exposed schema.",
+      "message": "public.bottle_embeddings is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -4146,7 +3143,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.grape_varieties is reachable by service_role:DELETE in an exposed schema.",
+      "message": "public.grape_varieties is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -4190,7 +3187,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.shelves is reachable by authenticated:SELECT in an exposed schema.",
+      "message": "public.shelves is reachable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -4234,7 +3231,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.count_rows(target text) is executable by service_role:EXECUTE in an exposed schema.",
+      "message": "public.count_rows(target text) is executable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4278,7 +3275,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) is executable by authenticated:EXECUTE in an exposed schema.",
+      "message": "public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) is executable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4322,7 +3319,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.bottle_age(vintage integer, in_year integer) is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.bottle_age(vintage integer, in_year integer) is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4366,7 +3363,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.announce_pour(cellar uuid) is executable by authenticated:EXECUTE in an exposed schema.",
+      "message": "public.announce_pour(cellar uuid) is executable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4410,7 +3407,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.handle_new_user() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.handle_new_user() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4446,50 +3443,6 @@
       "category": "api-exposure",
       "confidence": "certain",
       "evidence": {
-        "fact_source": "transitive",
-        "matched": "anon:EXECUTE",
-        "path": ["auth.on_auth_user_created", "public.handle_new_user"]
-      },
-      "id": "23497bb25930055d",
-      "location": {
-        "input": "database"
-      },
-      "message": "auth.users.on_auth_user_created is executable by anon:EXECUTE in an exposed schema.",
-      "rule_id": "db.rest.exposed-routine",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/using-custom-schemas.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/functions.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts"
-        }
-      ],
-      "subject": {
-        "kind": "trigger",
-        "name": "on_auth_user_created",
-        "parent": "auth.users",
-        "schema": "auth",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "rest",
-      "category": "api-exposure",
-      "confidence": "certain",
-      "evidence": {
         "fact_source": "catalog-dependency",
         "matched": "service_role:EXECUTE",
         "path": []
@@ -4498,7 +3451,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.custom_access_token_hook(event jsonb) is executable by service_role:EXECUTE in an exposed schema.",
+      "message": "public.custom_access_token_hook(event jsonb) is executable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4534,50 +3487,6 @@
       "category": "api-exposure",
       "confidence": "certain",
       "evidence": {
-        "fact_source": "transitive",
-        "matched": "service_role:EXECUTE",
-        "path": ["public.broadcast_tasting_room", "public.broadcast_tasting_room"]
-      },
-      "id": "3aa75639d06bd290",
-      "location": {
-        "input": "database"
-      },
-      "message": "public.bottles.broadcast_tasting_room is executable by service_role:EXECUTE in an exposed schema.",
-      "rule_id": "db.rest.exposed-routine",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/using-custom-schemas.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/functions.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts"
-        }
-      ],
-      "subject": {
-        "kind": "trigger",
-        "name": "broadcast_tasting_room",
-        "parent": "public.bottles",
-        "schema": "public",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "rest",
-      "category": "api-exposure",
-      "confidence": "certain",
-      "evidence": {
         "fact_source": "catalog-dependency",
         "matched": "anon:EXECUTE",
         "path": []
@@ -4586,7 +3495,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.reader_label() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.reader_label() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4630,7 +3539,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.canary_text_equals(text, text) is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.canary_text_equals(text, text) is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4674,7 +3583,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.public_cellar_count() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.public_cellar_count() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4718,7 +3627,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.broadcast_tasting_room() is executable by service_role:EXECUTE in an exposed schema.",
+      "message": "public.broadcast_tasting_room() is executable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4762,7 +3671,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.now() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.now() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4806,7 +3715,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.\u001b[31mfn() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.\u001b[31mfn() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4850,7 +3759,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.cellar_summary(cellar uuid) is executable by authenticated:EXECUTE in an exposed schema.",
+      "message": "public.cellar_summary(cellar uuid) is executable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4886,50 +3795,6 @@
       "category": "api-exposure",
       "confidence": "certain",
       "evidence": {
-        "fact_source": "transitive",
-        "matched": "anon:EXECUTE",
-        "path": ["public.grape_varieties_http_request", "public.http_request"]
-      },
-      "id": "9ba7bdd364533abb",
-      "location": {
-        "input": "database"
-      },
-      "message": "public.grape_varieties.grape_varieties_http_request is executable by anon:EXECUTE in an exposed schema.",
-      "rule_id": "db.rest.exposed-routine",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/using-custom-schemas.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/functions.mdx"
-        },
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts"
-        }
-      ],
-      "subject": {
-        "kind": "trigger",
-        "name": "grape_varieties_http_request",
-        "parent": "public.grape_varieties",
-        "schema": "public",
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "rest",
-      "category": "api-exposure",
-      "confidence": "certain",
-      "evidence": {
         "fact_source": "catalog-dependency",
         "matched": "anon:EXECUTE",
         "path": []
@@ -4938,7 +3803,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.new_share_code() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.new_share_code() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -4982,7 +3847,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.helper_name_text() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.helper_name_text() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5026,7 +3891,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.<script>fn</script>() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.<script>fn</script>() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5070,7 +3935,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.search_bottles(q text) is executable by authenticated:EXECUTE in an exposed schema.",
+      "message": "public.search_bottles(q text) is executable by the role authenticated in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5114,7 +3979,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.fn'quote\"double`tick() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.fn'quote\"double`tick() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5158,7 +4023,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.##[group]fn() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.##[group]fn() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5202,7 +4067,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.hostile_text() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.hostile_text() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5246,7 +4111,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.check_request() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.check_request() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5290,7 +4155,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.http_request() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.http_request() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5334,7 +4199,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.request_restock(bottle bigint) is executable by service_role:EXECUTE in an exposed schema.",
+      "message": "public.request_restock(bottle bigint) is executable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5378,7 +4243,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.::error file=x::fn() is executable by anon:EXECUTE in an exposed schema.",
+      "message": "public.::error file=x::fn() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -5422,7 +4287,7 @@
       "location": {
         "input": "database"
       },
-      "message": "authenticated sets pgrst.cellar_partner_key on a role.",
+      "message": "The role authenticated has the setting pgrst.cellar_partner_key.",
       "rule_id": "db.rest.pgrst-role-setting",
       "severity": "needs-replacement",
       "sources": [
@@ -5454,7 +4319,7 @@
       "location": {
         "input": "database"
       },
-      "message": "authenticator sets pgrst.db_pre_request on a role.",
+      "message": "The role authenticator has the setting pgrst.db_pre_request.",
       "rule_id": "db.rest.pgrst-role-setting",
       "severity": "needs-replacement",
       "sources": [
@@ -5486,7 +4351,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on table to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -5522,7 +4387,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on table to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -5558,7 +4423,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on table to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -5918,7 +4783,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on table to anon (MAINTAIN) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -6062,7 +4927,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on table to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -6134,7 +4999,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on table to anon (INSERT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -6422,7 +5287,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on sequence to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -6602,7 +5467,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.function grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on function to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -6782,7 +5647,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on sequence to service_role (USAGE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -6962,7 +5827,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on table to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -6998,7 +5863,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on table to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -7178,7 +6043,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on table to authenticated (MAINTAIN) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -7286,7 +6151,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on table to anon (REFERENCES) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -7538,7 +6403,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on table to anon (TRIGGER) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -7934,7 +6799,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on sequence to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -7970,7 +6835,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on sequence to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8006,7 +6871,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on table to authenticated (MAINTAIN) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8042,7 +6907,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on sequence to service_role (USAGE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8114,7 +6979,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on sequence to authenticated (USAGE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8150,7 +7015,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on table to anon (TRIGGER) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8258,7 +7123,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on table to authenticated (TRIGGER) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8294,7 +7159,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on table to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8546,7 +7411,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on table to anon (MAINTAIN) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8582,7 +7447,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on table to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -8942,7 +7807,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on table to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9014,7 +7879,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on table to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9158,7 +8023,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on table to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9194,7 +8059,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on sequence to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9410,7 +8275,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on table to authenticated (INSERT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9662,7 +8527,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on table to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9698,7 +8563,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on table to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9734,7 +8599,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on table to authenticated (INSERT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9914,7 +8779,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on sequence to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -9950,7 +8815,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on table to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -10202,7 +9067,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on table to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -10274,7 +9139,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on table to anon (REFERENCES) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -10742,7 +9607,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on sequence to authenticated (USAGE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -11066,7 +9931,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on sequence to anon (USAGE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -11210,7 +10075,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on table to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -11318,7 +10183,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on table to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -11390,7 +10255,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.function grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on function to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -11462,7 +10327,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on table to authenticated (REFERENCES) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -11606,7 +10471,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on sequence to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -12074,7 +10939,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on table to anon (TRUNCATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -12218,7 +11083,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on sequence to anon (USAGE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -12362,7 +11227,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on table to anon (DELETE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -12398,7 +11263,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on sequence to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -12794,7 +11659,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on table to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -12866,7 +11731,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on sequence to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -12902,7 +11767,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on sequence to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -12938,7 +11803,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on sequence to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -13082,7 +11947,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on table to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -13190,7 +12055,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on table to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -13262,7 +12127,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.function grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on function to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -13406,7 +12271,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on sequence to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14054,7 +12919,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.function grants a privilege to the role anon.",
+      "message": "default privileges of postgres in public on function to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14090,7 +12955,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on table to authenticated (REFERENCES) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14270,7 +13135,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on table to authenticated (TRUNCATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14378,7 +13243,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on table to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14450,7 +13315,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on table to anon (DELETE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14486,7 +13351,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on table to anon (INSERT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14558,7 +13423,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on table to authenticated (TRUNCATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14810,7 +13675,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of postgres in public on table to authenticated (DELETE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -14954,7 +13819,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on table to authenticated (DELETE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -15026,7 +13891,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on table to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -15098,7 +13963,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on table to anon (TRUNCATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -15134,7 +13999,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.function grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on function to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -15206,7 +14071,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of postgres in public on table to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -15962,7 +14827,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.sequence grants a privilege to the role anon.",
+      "message": "default privileges of supabase_admin in public on sequence to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -15998,7 +14863,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.function grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on function to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -16178,7 +15043,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role authenticated.",
+      "message": "default privileges of supabase_admin in public on table to authenticated (TRIGGER) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [
@@ -16502,7 +15367,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.table grants a privilege to the role service_role.",
+      "message": "default privileges of supabase_admin in public on table to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "sources": [

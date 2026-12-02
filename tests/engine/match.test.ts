@@ -12,7 +12,7 @@ const fact = (
   confidence: Confidence = "certain",
   target: Target = "static",
   source: FactSource = "catalog-dependency",
-): Fact => ({ kind, value, source, confidence, target, via: null });
+): Fact => ({ kind, value, source, confidence, target });
 const table: Subject = {
   kind: "table",
   schema: "public",

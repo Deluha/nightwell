@@ -29,6 +29,13 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+/** The categories of a tie a caller inherits from the function it calls; no other tie spreads. */
+export const PROPAGATING_CATEGORIES = [
+  "function-call",
+  "outbound-request",
+  "object-reference",
+] as const satisfies readonly Category[];
+
 export const FACT_SOURCES = ["catalog-dependency", "token-stream", "transitive"] as const;
 export type FactSource = (typeof FACT_SOURCES)[number];
 

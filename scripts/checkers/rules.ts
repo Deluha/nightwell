@@ -1,8 +1,9 @@
 // Holds the rule pack to R3, R4 and R11, and the fixture manifest to the rules: every rule has a unique
 // id and cites accepted sources read on a plausible date; no rule text uses a loaded word; every rule
-// fires on the committed primary snapshot; the findings on each manifest entry equal the rule ids it
-// lists; no control yields a tie other than the REST-exposure ties. The lists are data in
-// `scripts/data/`; a change to a list is reviewed like the rules themselves.
+// fires on the committed primary snapshot and on at least one manifest entry; finding ids are unique;
+// the findings on each manifest entry equal the rule ids it lists; no control yields a tie other than
+// the REST-exposure ties. The lists are data in `scripts/data/`; a change to a list is reviewed like
+// the rules themselves.
 import type { Finding } from "../../src/model/finding.ts";
 import type { Rule, RulePack } from "../../src/model/rule.ts";
 import { subjectMatchesObject, type LocationObject } from "../lib/fixture-subjects.ts";
@@ -107,10 +108,12 @@ function findingsOn(entry: ManifestEntry, findings: readonly Finding[]): Finding
   );
 }
 
+/** Checks each entry against its findings; returns the rule ids that fired on some entry. */
 function checkEntries(
   input: RulesInput,
   add: (message: string, file: string | undefined) => void,
-): void {
+): Set<string> {
+  const firedOnEntries = new Set<string>();
   const known = new Set(input.pack.rules.map((rule) => rule.id));
   for (const entry of input.entries) {
     const found = findingsOn(entry, input.findings);
@@ -118,6 +121,7 @@ function checkEntries(
     const id = String(entry["id"]);
     const expected = strings(entry["expected_rules"]);
     const fired = new Set(found.map((finding) => finding.rule_id));
+    for (const ruleId of fired) firedOnEntries.add(ruleId);
     const pending = entry["pending"] === true;
     const here = (message: string) => {
       add(`entry ${id}: ${message}`, input.manifestFile);
@@ -144,6 +148,7 @@ function checkEntries(
       }
     }
   }
+  return firedOnEntries;
 }
 
 /** Every check; the caller supplies the loaded pack and the findings, and prints the problems. */
@@ -165,6 +170,20 @@ export function checkRules(input: RulesInput): Problem[] {
       add(`rule ${rule.id} fires on no finding of the primary snapshot (R4)`, input.files[rule.id]);
     }
   }
-  checkEntries(input, add);
+  const ids = new Map<string, string>();
+  for (const finding of input.findings) {
+    const held = ids.get(finding.id);
+    if (held !== undefined) {
+      add(`findings of rules ${held} and ${finding.rule_id} share the id ${finding.id}`, undefined);
+    }
+    ids.set(finding.id, finding.rule_id);
+  }
+
+  const firedOnEntries = checkEntries(input, add);
+  for (const rule of input.pack.rules) {
+    if (fired.has(rule.id) && !firedOnEntries.has(rule.id)) {
+      add(`rule ${rule.id} fires on no manifest entry (R4)`, input.files[rule.id]);
+    }
+  }
   return problems;
 }

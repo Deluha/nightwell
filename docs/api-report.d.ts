@@ -259,8 +259,6 @@ export interface Fact {
   source: FactSource;
   confidence: Confidence;
   target: Target;
-  /** The qualified routine name through which a privilege or exposure fact applies; otherwise null. */
-  via: string | null;
 }
 export interface FactBase {
   subjects: SubjectFacts[];

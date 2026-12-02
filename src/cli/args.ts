@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { OUTPUT_FORMATS, type OutputFormat } from "../model/enumerations.ts";
 import { UsageError } from "../model/errors.ts";
 import { encodeForTerminal as escapeForTerminal } from "../report/encode.ts";
+import { isConnectionString } from "./files.ts";
 
 export const COMMANDS = ["audit", "snapshot", "render"] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -89,6 +90,11 @@ export function parseArguments(argv: readonly string[]): Arguments {
       tokens: true,
     });
   } catch (error) {
+    // The parser quotes an unknown option, which may hold a connection string: that is not echoed.
+    // Its other messages name only the options declared above.
+    if ((error as { code?: unknown }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
+      throw usage("Unknown option.");
+    }
     const reason =
       error instanceof Error ? error.message.split(/\.(?:\s|$)|\n/)[0] : "invalid arguments";
     throw usage(`${escapeForTerminal(reason ?? "invalid arguments")}.`);
@@ -97,7 +103,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
 
   const [name, ...extra] = positionals;
   if (name !== undefined && !(COMMANDS as readonly string[]).includes(name)) {
-    throw usage(`Unknown command '${escapeForTerminal(name)}'.`);
+    throw usage("Unknown command.");
   }
   const command = (name as Command | undefined) ?? null;
   if (command === "render" && !(values.help ?? false)) {
@@ -173,6 +179,7 @@ function schemaList(text: string | undefined): string[] | undefined {
 
 function label(text: string | undefined): string | null {
   if (text === undefined) return null;
+  if (isConnectionString(text)) throw usage("The flag --label does not take a connection string.");
   if (text.length > MAX_LABEL_LENGTH || hasControlCharacter(text)) {
     throw usage(
       `The flag --label takes text of at most ${MAX_LABEL_LENGTH} characters without control characters.`,

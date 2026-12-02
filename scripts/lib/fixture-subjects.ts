@@ -2,27 +2,45 @@
 // references/domain/findings.md), so the rule checker and the live tests hold a manifest entry to the
 // findings on it the same way. A kind that no finding subject stands for (an index, a schema, a
 // comment and the like) matches nothing.
+import type { SubjectKind } from "../../src/model/enumerations.ts";
 import type { Subject } from "../../src/model/finding.ts";
 
 export type LocationObject = Record<string, unknown>;
 
-// The finding subject kind of each manifest object kind that has one.
-const SUBJECT_KIND: Record<string, Subject["kind"]> = {
+// The manifest object kind that a finding subject of each kind stands for; null where no finding has
+// a subject of that kind. Every kind is listed, so a new one has to be placed here.
+export const MANIFEST_OBJECT: Record<SubjectKind, string | null> = {
+  schema: null,
   table: "table",
-  view: "view",
-  "materialized-view": "materialized-view",
-  "foreign-table": "foreign-table",
   column: "column",
   "column-default": "column-default",
   constraint: "constraint",
+  index: null,
   policy: "policy",
-  trigger: "trigger",
+  rls: null,
   function: "function",
+  trigger: "trigger",
+  view: "view",
+  "materialized-view": "materialized-view",
   grant: "grant",
   "default-privilege": "default-privilege",
   extension: "extension",
+  publication: null,
   "publication-table": "publication-table",
+  "replica-identity": null,
   "role-setting": "role-setting",
+  "cron-job": null,
+  "vault-secret": null,
+  queue: null,
+  "foreign-server": null,
+  "user-mapping": null,
+  "foreign-table": "foreign-table",
+  bucket: null,
+  comment: null,
+  operator: null,
+  role: null,
+  "event-trigger": null,
+  type: null,
 };
 
 // The object type a default privilege's subject carries, by the plural the manifest writes.
@@ -36,7 +54,7 @@ const text = (object: LocationObject, field: string): string => {
 /** True when the finding subject stands for the manifest's location object. */
 export function subjectMatchesObject(subject: Subject, object: LocationObject): boolean {
   const kind = text(object, "object");
-  if (SUBJECT_KIND[kind] !== subject.kind) return false;
+  if (MANIFEST_OBJECT[subject.kind] !== kind) return false;
   const name = text(object, "name");
   const schema = text(object, "schema");
   const table = `${schema}.${text(object, "table")}`;
@@ -61,7 +79,9 @@ export function subjectMatchesObject(subject: Subject, object: LocationObject): 
     case "grant": {
       const parent = `${text(object, "on")}:${text(object, "role")}:${text(object, "privilege").toUpperCase()}`;
       const signature = text(object, "args");
+      // A schema grant has no schema of its own; its name is the schema.
       return (
+        (text(object, "on") === "schema" || subject.schema === schema) &&
         subject.name === name &&
         subject.parent === parent &&
         (signature === "" || subject.signature === signature)

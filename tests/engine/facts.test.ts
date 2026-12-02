@@ -76,6 +76,14 @@ describe("subjects and their facts", () => {
           signature: null,
           granted: ["SELECT", "INSERT"],
         },
+        {
+          role: "anon",
+          on: "schema",
+          schema: "public",
+          name: "public",
+          signature: null,
+          granted: ["USAGE"],
+        },
       ],
     });
     const t = find(base.subjects, "table", "t");
@@ -105,8 +113,11 @@ describe("subjects and their facts", () => {
     );
     expect(find(base.subjects, "materialized-view", "m").exposed).toBe(true);
     expect(find(base.subjects, "foreign-table", "f").exposed).toBe(true);
-    // Only the view-like and function-like callers produce call entries.
-    expect(base.calls.map((c) => `${c.caller.kind}:${c.callee}`)).toEqual(["view:ext.g"]);
+    // Only the callers that can hold a call produce call entries; a generated column is one.
+    expect(base.calls.map((c) => `${c.caller.kind}:${c.callee}`)).toEqual([
+      "column:auth.f",
+      "view:ext.g",
+    ]);
   });
 
   test("constraint, trigger and function", () => {
@@ -156,6 +167,14 @@ describe("subjects and their facts", () => {
           name: "f",
           signature: "a integer",
           granted: ["EXECUTE"],
+        },
+        {
+          role: "anon",
+          on: "schema",
+          schema: "public",
+          name: "public",
+          signature: null,
+          granted: ["USAGE"],
         },
       ],
     });
@@ -747,5 +766,147 @@ describe("order", () => {
       ["policy", "p", null, "public.t2"],
       ["role-setting", "r", null, "s"],
     ]);
+  });
+});
+
+describe("identity and privileges", () => {
+  describe("a subject has one identity", () => {
+    const grant = (grantor: string): CatalogSnapshot["grants"][number] => ({
+      on: "function",
+      schema: "public",
+      name: "f",
+      signature: "a integer",
+      grantor,
+      grantee: "anon",
+      privilege: "EXECUTE",
+      grantable: false,
+    });
+    const setting = (database: string | null) => ({
+      name: "s",
+      database,
+      value: toks("R:1-7"),
+    });
+
+    test("grants from two grantors and a setting in two scopes each make one subject", () => {
+      const base = run({
+        grants: [grant("g1"), grant("g2")],
+        roles: [
+          {
+            name: "r",
+            superuser: false,
+            bypass_rls: false,
+            can_login: false,
+            member_of: [],
+            settings: [setting(null), setting("postgres")],
+          },
+        ],
+      });
+      expect(base.subjects.filter((s) => s.subject.kind === "grant")).toHaveLength(1);
+      expect(base.subjects.filter((s) => s.subject.kind === "role-setting")).toHaveLength(1);
+      const keys = base.subjects.map((s) => JSON.stringify(s.subject));
+      expect(new Set(keys).size).toBe(keys.length);
+    });
+  });
+
+  describe("privileges and ownership", () => {
+    const held = (
+      on: "relation" | "schema",
+      schema: string,
+      name: string,
+      granted: string[],
+    ): CatalogSnapshot["privileges"][number] => ({
+      role: "anon",
+      on,
+      schema,
+      name,
+      signature: null,
+      granted,
+    });
+
+    test("a relation or function privilege counts only with USAGE on its schema", () => {
+      const patch = {
+        relations: [relation("app_private", "t"), relation("public", "u")],
+        routines: [routine("app_private", "f", null)],
+      };
+      const without = run({
+        ...patch,
+        privileges: [
+          held("relation", "app_private", "t", ["SELECT"]),
+          held("relation", "public", "u", ["SELECT"]),
+          held("schema", "public", "public", ["USAGE"]),
+          {
+            role: "anon",
+            on: "function",
+            schema: "app_private",
+            name: "f",
+            signature: "",
+            granted: ["EXECUTE"],
+          },
+        ],
+      });
+      const values = (name: string) =>
+        pairs(find(without.subjects, "table", name).facts).filter((f) => f.startsWith("privilege"));
+      expect(values("t")).toEqual([]);
+      expect(values("u")).toEqual(["privilege anon:SELECT catalog-dependency certain static"]);
+      expect(
+        pairs(find(without.subjects, "function", "f").facts).filter((f) =>
+          f.startsWith("privilege"),
+        ),
+      ).toEqual([]);
+    });
+
+    test("a schema without USAGE for the role gives no privilege, with USAGE it does", () => {
+      const rows = [held("relation", "s", "t", ["SELECT"])];
+      const facts = (extra: CatalogSnapshot["privileges"]) =>
+        pairs(
+          find(
+            run({ relations: [relation("s", "t")], privileges: [...rows, ...extra] }).subjects,
+            "table",
+            "t",
+          ).facts,
+        ).filter((f) => f.startsWith("privilege"));
+      expect(facts([])).toEqual([]);
+      expect(facts([{ ...held("schema", "s", "s", ["USAGE"]), role: "other" }])).toEqual([]);
+      expect(facts([held("schema", "s", "s", ["USAGE"])])).toHaveLength(1);
+    });
+
+    test("a grant to the owner of the object is skipped, a grant to another role is kept", () => {
+      const grant = (
+        on: CatalogSnapshot["grants"][number]["on"],
+        name: string,
+        grantee: string,
+        extra: Partial<CatalogSnapshot["grants"][number]> = {},
+      ): CatalogSnapshot["grants"][number] => ({
+        on,
+        schema: on === "schema" ? null : "public",
+        name,
+        signature: null,
+        grantor: "g",
+        grantee,
+        privilege: "SELECT",
+        grantable: false,
+        ...extra,
+      });
+      const base = run({
+        relations: [relation("public", "t", { owner: "owner_t" })],
+        routines: [routine("public", "f", null, { owner: "owner_f", signature: "a integer" })],
+        schemas: [{ name: "public", owner: "owner_s", extension: null }],
+        grants: [
+          grant("table", "t", "owner_t"),
+          grant("table", "t", "anon"),
+          grant("column", "t.c", "owner_t"),
+          grant("function", "f", "owner_f", { signature: "a integer" }),
+          grant("function", "f", "anon", { signature: "a integer" }),
+          grant("schema", "public", "owner_s"),
+          grant("schema", "public", "anon"),
+        ],
+      });
+      expect(
+        base.subjects
+          .filter((s) => s.subject.kind === "grant")
+          .map((s) => s.subject.parent)
+          .sort(),
+      ).toEqual(["function:anon:SELECT", "schema:anon:SELECT", "table:anon:SELECT"]);
+    });
   });
 });

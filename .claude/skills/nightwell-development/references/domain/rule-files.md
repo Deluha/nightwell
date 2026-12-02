@@ -27,7 +27,9 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `category`, `severity`, `tie_kind`, `status` (`experimental`, `stable`, `deprecated`), `since` (the
   pack version the rule arrived in, three numbers, a version of the changelog), `verified`, `component` (`name`, `licence`), `rationale`, `resolution`, `message`, `sources` (url and
   date read), an optional `applies_when` and `match`.
-- A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). `tie_kind` is null exactly when
+- A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). The family part is a short
+  family name and need not equal the file's family: the `extensions` family holds `db.ext.*` rules and the
+  `webhooks` family `db.webhook.*` rules. `tie_kind` is null exactly when
   the severity is `portable`.
 - `match` and `applies_when` are matchers: `all`, `any` and `not` over the kinds `subject-kind`,
   `in-schema`, `calls-routine`, `references-relation`, `references-type`, `names-role`, `reads-setting`,
@@ -61,7 +63,8 @@ Checks beyond the schemas, each naming the file and the rule id:
 - `since` is a version of the changelog and not later than `pack_version` (compared as three numbers);
 - `applies_when` uses no `subject-kind` and no `exposed-schema`;
 - a matcher nests at most 8 deep, a leaf counting 1;
-- `message` uses only the placeholders `{subject}` and `{matched}`.
+- `message` uses only the placeholders `{subject}`, `{matched}` and `{schema}` (`MESSAGE_PLACEHOLDERS`
+  in `src/engine/pack.ts`).
 
 The accepted-host check (R3) belongs to `check-rules`, not the loader. Rules are returned sorted by id.
 
@@ -92,14 +95,16 @@ null.
 every subject, giving one finding per rule and subject, then adds the closure. `evidence.matched` is the
 matched fact's value, or the subject's qualified name when the match has no evidence; a match without
 evidence reports the fact source `catalog-dependency`. A derived finding has fact source `transitive`,
-the path, and the origin's matched value. In a message, `{subject}` is the subject's display name
-(`subjectDisplay`, see `findings.md`) and `{matched}` the matched value; the text is not encoded there, the
-renderers encode it. Findings are sorted by area, rule id, then id. Deprecated rules still run.
+the path, the origin's matched value and a fixed message that is not the rule's:
+`{subject} reaches {matched} through {path}`, the path being display names joined with `→`. In a message, `{subject}` is the subject's display name
+(`subjectDisplay`, see `findings.md`), `{matched}` the matched value (a privilege fact `role:PRIVILEGE`
+shows as its role; the evidence keeps the whole value) and `{schema}` the subject's schema, empty when it
+has none; the text is not encoded there, the renderers encode it. Findings are sorted by area, rule id, then id. Deprecated rules still run.
 
 ## Facts
 
 `extractFacts` (`src/engine/facts.ts`) turns a catalog snapshot into a `FactBase`: per subject a list of
-facts (`kind`, `value`, `source`, `confidence`, `target`, `via`), an `exposed` flag, the database-wide
+facts (`kind`, `value`, `source`, `confidence`, `target`), an `exposed` flag, the database-wide
 facts and the call edges. A fact kind is a matcher kind that tests a value. Values are `schema.name`;
 an unquoted identifier is lower case, a quoted one keeps its case and loses its quotes.
 
@@ -113,6 +118,11 @@ an unquoted identifier is lower case, a quoted one keeps its case and loses its 
 | function                                      | `in-schema`, `privilege` (`role:EXECUTE`), `exposed` by schema, expressions of the body                                        |
 | grant, default-privilege                      | `names-role` (the grantee), `in-schema` (the object's schema, when there is one)                                               |
 | role-setting, extension, publication-table    | `role-setting` and `names-role`; `extension` and `in-schema`; `publication-member` and `references-relation`                   |
+
+A relation or function `privilege` fact is given only when the role also holds `USAGE` on the object's
+schema (the snapshot's `privileges` rows with `on` `schema`): without it the object cannot be reached.
+Subjects of one identity (kind, schema, name, signature, parent) are one subject whatever the number of
+sources, such as a grant from two grantors: their facts are united.
 
 Facts come from three places. A fact the catalog states outright (a field, a privilege row, a recorded
 dependency) has source `catalog-dependency`. A name found in a token stream has source `token-stream`.
@@ -141,14 +151,19 @@ A subject is a user object. Skipped: anything in `pg_catalog` or `information_sc
 `platform.managed_schemas` (the analyzer has no other way to tell platform from user objects until the
 platform inventory exists). Kept although the schema is managed: policies and triggers on a table there
 (users add them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included. Grants on objects in a managed schema are platform grants and
-are skipped.
+are skipped, and so is a grant whose grantee is the object's owner (owner privileges are implicit).
+Database-level grants are not skipped.
 
 ## Closure
 
-`propagate` (`src/engine/closure.ts`) takes direct findings and the call edges. Every caller that
-reaches a function with a direct finding, through any chain, gets a derived finding with source
+`propagate` (`src/engine/closure.ts`) takes direct findings and the call edges. Only a tie that is
+carried by a call spreads: the origins are the direct findings, on a function, of a rule whose category
+is in `PROPAGATING_CATEGORIES` (`src/model/enumerations.ts`: `function-call`, `outbound-request`,
+`object-reference`). A finding of any other category (`api-exposure`, `role-reference`, `role-setting`,
+`extension`, `publication`, `policy-on-platform-table`) states a fact about its own subject and never
+propagates. Every caller that reaches an origin, through any chain, gets a derived finding with source
 `transitive`. A call edge names a function by schema and name, so overloads are not told apart. The path
-runs from the caller down to the tied function. The confidence is the weakest along the chain and the
+runs from the caller down to the tied function, each step as its display name. The confidence is the weakest along the chain and the
 target is `dynamic` when the origin or any edge is. One derived finding is kept per rule and caller:
 the strongest, then the shortest path, then the smaller path. A caller that has its own direct finding
 for the rule gets none. Cycles end. The closure stops at a cap of derived findings (100 000) and reports

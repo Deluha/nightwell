@@ -1,16 +1,20 @@
 import {
   CONFIDENCES,
+  PROPAGATING_CATEGORIES,
   confidenceRank,
+  type Category,
   type Confidence,
   type Target,
 } from "../model/enumerations.ts";
 import type { FactBase } from "../model/facts.ts";
-import { qualifiedName, subjectKey, type Subject } from "../model/finding.ts";
+import { compareText } from "../model/canonical.ts";
+import { qualifiedName, subjectDisplay, subjectKey, type Subject } from "../model/finding.ts";
 
 export const DEFAULT_CLOSURE_CAP = 100_000;
 
 interface Direct {
   rule_id: string;
+  category: Category;
   subject: Subject;
   confidence: Confidence;
   target: Target;
@@ -28,10 +32,6 @@ interface Candidate<F> {
 interface Reach {
   path: string[];
   dynamic: boolean;
-}
-
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function comparePaths(a: readonly string[], b: readonly string[]): number {
@@ -55,7 +55,8 @@ function betterThan<F>(a: Candidate<F>, b: Candidate<F>): boolean {
 }
 
 /**
- * Derived findings for every caller that reaches a function with a direct finding, transitively.
+ * Derived findings for every caller that reaches a function with a direct finding of a propagating
+ * category, transitively.
  * A call edge matches a function by schema and name. Per rule and caller, the strongest chain is
  * kept: the weakest link sets the confidence, then the shortest path, then the smaller path.
  */
@@ -82,11 +83,15 @@ export function propagate<F extends Direct>(
 
   const directKeys = new Set(direct.map((f) => `${f.rule_id}\0${subjectKey(f.subject)}`));
   const origins = direct
-    .filter((f) => f.subject.kind === "function")
+    .filter(
+      (f) =>
+        f.subject.kind === "function" &&
+        (PROPAGATING_CATEGORIES as readonly Category[]).includes(f.category),
+    )
     .sort(
       (a, b) =>
-        a.rule_id.localeCompare(b.rule_id) ||
-        subjectKey(a.subject).localeCompare(subjectKey(b.subject)),
+        compareText(a.rule_id, b.rule_id) ||
+        compareText(subjectKey(a.subject), subjectKey(b.subject)),
     );
 
   const kept = new Map<string, Candidate<F>>();
@@ -126,7 +131,7 @@ export function propagate<F extends Direct>(
       const reached = new Map<string, Reach>([
         [
           originKey,
-          { path: [qualifiedName(origin.subject)], dynamic: origin.target === "dynamic" },
+          { path: [subjectDisplay(origin.subject)], dynamic: origin.target === "dynamic" },
         ],
       ]);
       for (const key of order.slice(1)) {
@@ -136,7 +141,7 @@ export function propagate<F extends Direct>(
           const below = reached.get(parent);
           if (below === undefined || caller === undefined) continue;
           const candidate = {
-            path: [qualifiedName(caller), ...below.path],
+            path: [subjectDisplay(caller), ...below.path],
             dynamic: dynamic || below.dynamic,
           };
           const cmp = best === null ? -1 : comparePaths(candidate.path, best.path);

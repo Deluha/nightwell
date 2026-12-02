@@ -6,7 +6,7 @@ import type {
   ObjectRef,
   RoutineRef,
 } from "../model/snapshot.ts";
-import { canonicalJson } from "../model/canonical.ts";
+import { canonicalJson, compareText } from "../model/canonical.ts";
 import { foldIdentifier, lex } from "./lexer.ts";
 import { lengthBucket, type Redactor } from "./redact.ts";
 import type { Row } from "./connection.ts";
@@ -73,12 +73,10 @@ const list = (row: Row, key: string): string[] => {
 const lookup = <V>(table: Readonly<Record<string, V>>, letter: string): V | undefined =>
   Object.hasOwn(table, letter) ? table[letter] : undefined;
 
-/** Code-unit order, so the result does not depend on the locale. */
 function compareKeys(a: readonly string[], b: readonly string[]): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    const x = a[i] ?? "";
-    const y = b[i] ?? "";
-    if (x !== y) return x < y ? -1 : 1;
+    const order = compareText(a[i] ?? "", b[i] ?? "");
+    if (order !== 0) return order;
   }
   return a.length - b.length;
 }
@@ -408,7 +406,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
         name: text(row, "name"),
         command,
         permissive: flag(row, "permissive"),
-        roles: list(row, "roles").sort(compareStrings),
+        roles: list(row, "roles").sort(compareText),
         using: expression("policies", textOrNull(row, "using_expression")),
         with_check: expression("policies", textOrNull(row, "check_expression")),
       };
@@ -497,7 +495,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       superuser: flag(row, "superuser"),
       bypass_rls: flag(row, "bypass_rls"),
       can_login: flag(row, "can_login"),
-      member_of: [...new Set(members.get(name) ?? [])].sort(compareStrings),
+      member_of: [...new Set(members.get(name) ?? [])].sort(compareText),
       settings: sorted(settings.get(name) ?? [], (s) => [s.name, s.database]),
     };
   });
@@ -574,7 +572,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
     if (granted.length === 0) return;
     const key = JSON.stringify([role, on, schema, name, signature]);
     const entry = held.get(key) ?? { role, on, schema, name, signature, granted: [] };
-    entry.granted = [...new Set([...entry.granted, ...granted])].sort(compareStrings);
+    entry.granted = [...new Set([...entry.granted, ...granted])].sort(compareText);
     held.set(key, entry);
   };
   for (const row of of("relation-privileges")) {
@@ -715,7 +713,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
           schemas: of("publication-schemas")
             .filter((s) => text(s, "publication_name") === name)
             .map((s) => text(s, "schema_name"))
-            .sort(compareStrings),
+            .sort(compareText),
         };
       }),
       (p) => [p.name],
@@ -750,10 +748,6 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       c.on.parent,
     ]),
   };
-}
-
-function compareStrings(a: string, b: string): number {
-  return compareKeys([a], [b]);
 }
 
 function routineRef(row: Row): RoutineRef {
@@ -803,7 +797,7 @@ function rollUpByTable<T>(
     const seen = new Set<string>();
     const kept: T[] = [];
     const ordered = group.sort(
-      (a, b) => Number(a.partition) - Number(b.partition) || compareStrings(a.whole, b.whole),
+      (a, b) => Number(a.partition) - Number(b.partition) || compareText(a.whole, b.whole),
     );
     for (const { item, partition } of ordered) {
       const body = content(item);

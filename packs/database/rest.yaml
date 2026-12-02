@@ -13,7 +13,7 @@ rules:
     component: { name: Supabase Data API, licence: not assessed }
     rationale: "Settings that begin with pgrst. on a role configure the Data API. The securing guide describes pgrst.db_pre_request on the authenticator role."
     resolution: "The destination needs a service that reads the same settings, or the behaviour they configure has to be set in that service's own configuration."
-    message: "{subject} sets {matched} on a role."
+    message: "The role {subject} has the setting {matched}."
     sources:
       - {
           url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx",
@@ -35,7 +35,7 @@ rules:
     component: { name: Supabase Data API, licence: not assessed }
     rationale: "A function in an exposed schema that an API role may execute is callable through the Data API rpc path. The exposed schemas are public and graphql_public unless the setting says otherwise."
     resolution: "The destination needs a service that serves these functions over HTTP, or callers have to connect to the database directly."
-    message: "{subject} is executable by {matched} in an exposed schema."
+    message: "{subject} is executable by the role {matched} in an exposed schema."
     sources:
       - {
           url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx",
@@ -72,7 +72,7 @@ rules:
     component: { name: Supabase Data API, licence: not assessed }
     rationale: "A relation in an exposed schema on which an API role holds a privilege is reachable through the Data API. The exposed schemas are public and graphql_public unless the setting says otherwise."
     resolution: "The destination needs a service that serves these relations over HTTP, or callers have to connect to the database directly."
-    message: "{subject} is reachable by {matched} in an exposed schema."
+    message: "{subject} is reachable by the role {matched} in an exposed schema."
     sources:
       - {
           url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx",

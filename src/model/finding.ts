@@ -69,26 +69,39 @@ const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
   "trigger",
 ];
 
+/** Splits `<first>:<middle>:<last>`: the middle part is a role name and may hold a colon itself. */
+function splitParent(parent: string): [string, string, string] | null {
+  const first = parent.indexOf(":");
+  const last = parent.lastIndexOf(":");
+  return first > 0 && last > first
+    ? [parent.slice(0, first), parent.slice(first + 1, last), parent.slice(last + 1)]
+    : null;
+}
+
 /**
  * The name a person reads: a table-scoped subject as `<table>.<name>` (the table's qualified name
- * is its parent), a grant as `<on> <object> to <grantee> (<privilege>)`, a routine with its
- * identity arguments, and anything else as its qualified name. Unencoded: each renderer encodes.
+ * is its parent), a grant as `<on> <object> to <grantee> (<privilege>)`, default privileges as
+ * their grantor, scope, object type, grantee and privilege, an extension or a role setting as its
+ * extension or role, a routine with its identity arguments, and anything else as its qualified
+ * name. Unencoded: each renderer encodes.
  */
 export function subjectDisplay(subject: Subject): string {
   const { kind, parent, signature } = subject;
   if (TABLE_SCOPED_KINDS.includes(kind) && parent !== null) return `${parent}.${subject.name}`;
+  if (kind === "extension" || kind === "role-setting") return subject.name;
   const name = qualifiedName(subject);
+  const parts = parent === null ? null : splitParent(parent);
+  if (kind === "default-privilege" && parts !== null) {
+    const [grantor, grantee, privilege] = parts;
+    return `default privileges of ${grantor} in ${subject.schema ?? "all schemas"} on ${subject.name} to ${grantee} (${privilege})`;
+  }
   const object =
     signature !== null && (kind === "function" || kind === "grant")
       ? `${name}(${signature})`
       : name;
-  if (kind === "grant" && parent !== null) {
-    // `<on>:<grantee>:<privilege>`: the grantee is a role name and may hold a colon itself.
-    const first = parent.indexOf(":");
-    const last = parent.lastIndexOf(":");
-    if (first > 0 && last > first) {
-      return `${parent.slice(0, first)} ${object} to ${parent.slice(first + 1, last)} (${parent.slice(last + 1)})`;
-    }
+  if (kind === "grant" && parts !== null) {
+    const [on, grantee, privilege] = parts;
+    return `${on} ${object} to ${grantee} (${privilege})`;
   }
   return object;
 }

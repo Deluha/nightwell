@@ -1,5 +1,6 @@
 import { propagate } from "./closure.ts";
 import { evaluate, type Match } from "./match.ts";
+import { compareText } from "../model/canonical.ts";
 import type { FactBase } from "../model/facts.ts";
 import {
   findingId,
@@ -10,16 +11,23 @@ import {
 } from "../model/finding.ts";
 import type { Rule, RulePack } from "../model/rule.ts";
 
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+// One pass, so a replaced value that looks like a placeholder is never expanded again. The text is
+// not encoded here; each renderer encodes for its output. The names are `MESSAGE_PLACEHOLDERS`.
+function render(template: string, subject: Subject, matched: string): string {
+  const values: Record<string, string> = {
+    subject: subjectDisplay(subject),
+    matched,
+    schema: subject.schema ?? "",
+  };
+  return template.replace(/\{([^{}]*)\}/g, (whole, name: string) => values[name] ?? whole);
 }
 
-// One pass, so a replaced value that looks like a placeholder is never expanded again. The text is
-// not encoded here; each renderer encodes for its output.
-function render(template: string, subject: Subject, matched: string): string {
-  return template.replace(/\{(subject|matched)\}/g, (_, name: string) =>
-    name === "subject" ? subjectDisplay(subject) : matched,
-  );
+/** What `{matched}` shows: a privilege fact, `role:PRIVILEGE`, as its role; any other fact as is. */
+function shown(evidence: Match["evidence"], fallback: string): string {
+  if (evidence === null) return fallback;
+  return evidence.kind === "privilege"
+    ? evidence.value.slice(0, evidence.value.lastIndexOf(":"))
+    : evidence.value;
 }
 
 function direct(rule: Rule, subject: Subject, match: Match): Finding {
@@ -37,7 +45,7 @@ function direct(rule: Rule, subject: Subject, match: Match): Finding {
     location: { input: "database" },
     // A match on the subject alone has no fact behind it; the catalog stated the subject itself.
     evidence: { fact_source: match.evidence?.source ?? "catalog-dependency", matched, path: [] },
-    message: render(rule.message, subject, matched),
+    message: render(rule.message, subject, shown(match.evidence, matched)),
     sources: rule.sources,
   };
 }
@@ -51,10 +59,8 @@ export function runRules(
   facts: FactBase,
 ): { findings: Finding[]; capped: boolean } {
   const databaseTarget = { subject: null, facts: facts.database, exposed: false };
-  const templates = new Map<string, string>();
   const found: Finding[] = [];
   for (const rule of pack.rules) {
-    templates.set(rule.id, rule.message);
     if (rule.applies_when !== undefined && evaluate(rule.applies_when, databaseTarget) === null) {
       continue;
     }
@@ -74,7 +80,8 @@ export function runRules(
       target,
       subject: caller,
       evidence: { fact_source: "transitive", matched: origin.evidence.matched, path },
-      message: render(templates.get(origin.rule_id) ?? "", caller, origin.evidence.matched),
+      // A fixed text, not the rule's: the rule's template describes the origin's own tie.
+      message: `${subjectDisplay(caller)} reaches ${origin.evidence.matched} through ${path.join(" → ")}`,
     }),
   );
 

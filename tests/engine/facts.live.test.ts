@@ -6,27 +6,13 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { collectSnapshot } from "../../src/collect/collect.ts";
 import { propagate } from "../../src/engine/closure.ts";
 import { extractFacts } from "../../src/engine/facts.ts";
-import type { Confidence, Target } from "../../src/model/enumerations.ts";
+import { loadRulePack } from "../../src/engine/pack.ts";
+import type { Category, Confidence, Target } from "../../src/model/enumerations.ts";
 import type { Fact, FactBase, SubjectFacts } from "../../src/model/facts.ts";
 import type { Subject } from "../../src/model/finding.ts";
 
 const URL_TEXT = FIXTURE_DATABASE_URL;
-const MANAGED = [
-  "auth",
-  "storage",
-  "realtime",
-  "vault",
-  "extensions",
-  "graphql",
-  "graphql_public",
-  "supabase_functions",
-  "supabase_migrations",
-  "cron",
-  "net",
-  "pgmq",
-  "pgsodium",
-  "pgbouncer",
-];
+const MANAGED = loadRulePack().manifest.platform.managed_schemas;
 
 function find(base: FactBase, kind: string, name: string): SubjectFacts {
   const found = base.subjects.find((s) => s.subject.kind === kind && s.subject.name === name);
@@ -107,6 +93,7 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("facts of the fixture", (
     expect(origin.schema).toBe("app_private");
     interface Item {
       rule_id: string;
+      category: Category;
       subject: Subject;
       confidence: Confidence;
       target: Target;
@@ -114,6 +101,7 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("facts of the fixture", (
     }
     const seed: Item = {
       rule_id: "db.synthetic.helper",
+      category: "function-call",
       subject: origin,
       confidence: "certain",
       target: "static",
@@ -143,8 +131,8 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("facts of the fixture", (
     }
     const one = findings.find((f) => f.subject.name === "cellars_select_member");
     expect(one?.evidence.path).toEqual([
-      "public.cellars_select_member",
-      "app_private.is_cellar_member",
+      "public.cellars.cellars_select_member",
+      "app_private.is_cellar_member(cellar uuid)",
     ]);
     expect(one?.confidence).toBe("certain");
   });

@@ -17,7 +17,7 @@ rules:
       }
     rationale: "The extensions pg_graphql, pg_net, supabase_vault, pg_jsonschema, wrappers and index_advisor are in the extension list of the Supabase Postgres image and are maintained in Supabase repositories."
     resolution: "The destination has to offer the extension, or the objects that use it have to be replaced."
-    message: "The extension {matched} is installed in {subject}."
+    message: "The extension {matched} is installed in the schema {schema}."
     sources:
       - {
           url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/nix/ext/versions.json",
@@ -52,7 +52,7 @@ rules:
       }
     rationale: "The extensions vector, pg_cron, pgmq, hypopg, pgjwt and plv8 are in the extension list of the Supabase Postgres image and are maintained outside Supabase."
     resolution: "The extension is portable where the destination offers it; where it does not, the objects that use it have to be replaced."
-    message: "The extension {matched} is installed in {subject}."
+    message: "The extension {matched} is installed in the schema {schema}."
     sources:
       - {
           url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/nix/ext/versions.json",
@@ -74,7 +74,7 @@ rules:
     component: { name: PostgreSQL supplied modules, licence: PostgreSQL }
     rationale: "The modules pgcrypto, uuid-ossp, pg_stat_statements and postgres_fdw are listed in the supplied modules appendix of the PostgreSQL 17 documentation."
     resolution: "The module is part of the PostgreSQL distribution; the destination has to have it installed and enabled."
-    message: "The extension {matched} is installed in {subject}."
+    message: "The extension {matched} is installed in the schema {schema}."
     sources:
       - { url: "https://www.postgresql.org/docs/17/contrib.html", read: 2026-12-02 }
     match:

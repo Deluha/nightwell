@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { analyze } from "../../src/engine/analyze.ts";
 import { extractFacts } from "../../src/engine/facts.ts";
+import { loadRulePack } from "../../src/engine/pack.ts";
 import { subjectKey } from "../../src/model/finding.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import { seededRandom } from "../collect/random.ts";
-import { emptySnapshot, policy, relation, routine } from "./build.ts";
+import { emptySnapshot, policy, relation, routine, toks } from "./build.ts";
 
 const options = { exposedSchemas: ["public"], managedSchemas: ["auth"] };
 const WORDS = [
@@ -95,6 +97,68 @@ describe("properties", () => {
         expect(after.get(subjectKey(entry.subject))).toEqual(entry);
       }
       expect(extractFacts(large, options).database).toEqual(before.database);
+    },
+  );
+});
+
+describe("finding ids", () => {
+  const pack = loadRulePack();
+
+  // Many grantors and many scopes of one setting: the sources that used to repeat a subject.
+  function crowded(seed: number): CatalogSnapshot {
+    const random = seededRandom(seed);
+    const snapshot = generate(seed, 12);
+    snapshot.schemas.push({ name: "public", owner: "o", extension: null });
+    for (let i = 0; i < 12; i++) {
+      const grantor = pick(random, ["g1", "g2", "g3"]);
+      snapshot.grants.push(
+        {
+          on: "function",
+          schema: "public",
+          name: `f${i % 4}`,
+          signature: `a${i % 4}`,
+          grantor,
+          grantee: pick(random, ["anon", "authenticated", "service_role"]),
+          privilege: "EXECUTE",
+          grantable: random() < 0.5,
+        },
+        {
+          on: "table",
+          schema: "public",
+          name: `t${i % 4}`,
+          signature: null,
+          grantor,
+          grantee: pick(random, ["anon", "supabase_admin"]),
+          privilege: "SELECT",
+          grantable: false,
+        },
+      );
+    }
+    snapshot.roles.push({
+      name: "authenticator",
+      superuser: false,
+      bypass_rls: false,
+      can_login: true,
+      member_of: [],
+      settings: Array.from({ length: 6 }, () => ({
+        name: pick(random, ["pgrst.db_schemas", "pgrst.db_pre_request", "statement_timeout"]),
+        database: pick(random, [null, "postgres", "other"]),
+        value: toks(pick(random, ["S:public", "R:1-7"])),
+      })),
+    });
+    snapshot.database_settings.push(
+      { name: "pgrst.db_schemas", database: null, value: toks("S:public") },
+      { name: "pgrst.db_schemas", database: "postgres", value: toks("S:public") },
+    );
+    return snapshot;
+  }
+
+  test.each([21, 22, 23, 24, 25, 26, 27, 28])(
+    "analyze gives every finding its own id (seed %i)",
+    (seed) => {
+      const { findings } = analyze(crowded(seed), pack);
+      expect(findings.length).toBeGreaterThan(0);
+      expect(new Set(findings.map((finding) => finding.id)).size).toBe(findings.length);
     },
   );
 });

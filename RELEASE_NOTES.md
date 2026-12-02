@@ -42,7 +42,8 @@ Nothing is released yet. Entries are added phase by phase and become the release
   it calls no shadowing or canary function, and that no canary credential and no part of the connection
   string reaches any output, error or stack trace.
 - The connection comes from `--db env:NAME`, `file:PATH` (owner-only) or `-`; a string on the command line
-  is accepted with a warning and never echoed. Only `sslmode` and `application_name` are read from it, no
+  is accepted with a warning. A connection string typed into any other argument (a path, a label, an
+  unknown flag) is never echoed: a path shows as `<a connection string>`, and `--label` refuses one. Only `sslmode` and `application_name` are read from it, no
   `PG*` variable and no password file, and a host that is not this machine needs verified TLS.
 - Commands: `nightwell audit`, `audit --snapshot <file>` (the same findings as a live audit of the same
   database), `snapshot --out <file>` and `render <report.json>`, which prints a saved report in any form
@@ -55,14 +56,22 @@ Nothing is released yet. Entries are added phase by phase and become the release
   never added together), findings grouped by area and rule with their first subjects, coverage gaps, what
   was not assessed and the pack version. A subject of a column, constraint, policy, trigger or similar
   prints with its table (`public.shelves.id`), a function with its arguments, and a grant as
-  `table public.shelves to anon (SELECT)`. Colour follows the terminal, `NO_COLOR`, `TERM=dumb`,
+  `table public.shelves to anon (SELECT)`; an extension prints as its name and default privileges as
+  `default privileges of <grantor> in <schema> on <type> to <grantee> (<privilege>)`. Colour follows the terminal, `NO_COLOR`, `TERM=dumb`,
   `FORCE_COLOR` and the flags, and never goes into a file.
 - The scan uses the `pg` driver, bundled with its dependencies. The pack manifest names the default exposed
   schemas and the setting that holds the list; the collector keeps that setting's value when it is a plain
   schema list.
-- Every value printed to a terminal is encoded by one function: controls, escape, bidirectional and
-  zero-width characters become visible escapes (`\x1b`, `\u202e`) and a backslash is doubled; the JSON
-  report holds none of them raw.
+- Every value printed to a terminal is encoded by one function: every control and format character
+  (escape, bidirectional, zero-width, tag), line and paragraph separator and lone surrogate becomes a
+  visible escape (`\x1b`, `\u202e`, `\u{e0041}`) and a backslash is doubled; the JSON report holds none
+  of them raw.
+- A tie that is carried by a call (a call to a platform function, an outbound request, a reference to a
+  platform object) also reaches every caller of the function, and the message says so: `<caller> reaches
+<value> through <path>`. REST exposure, role, setting, extension, publication and platform-table
+  findings state a fact about their own object and are never passed on to callers. A relation or function
+  counts as exposed only when the role also holds `USAGE` on its schema, and a grant to an object's own
+  owner is not reported.
 - The public API: `collectSnapshot`, `analyze`, `loadRulePack`, `render`, `parseSnapshot` and
   `parseReport`, with the model types, the enumerations and the typed errors. A committed report,
   `docs/api-report.d.ts`, pins it. The JSON schemas for the report, the snapshot and the rule files ship

@@ -2,13 +2,13 @@ Nightwell audit · pack 0.1.0 · label: local
 Inputs    database: scanned   code: not provided   project config: not provided
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               0           54  |         10           44            0  |         4
+  database               0           22  |         10           12            0  |         4
   auth                   1           33  |          0           34            0  |         0
   storage                8            0  |          0            8            0  |         0
   realtime               7            0  |          0            7            0  |         0
   edge-functions         2            0  |          0            2            0  |         0
-  rest                   0          375  |          0          375            0  |         0
-  total                 18          462  |         10          470            0  |         4
+  rest                   0          372  |          0          372            0  |         0
+  total                 18          427  |         10          435            0  |         4
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
 Findings
@@ -19,18 +19,18 @@ database
       public.shelves.id (+1 more)
   Extension supplied with PostgreSQL (db.ext.ships-with-postgres)
     severity: portable   tie kind: none   count: 4
-      extensions.pg_stat_statements, extensions.uuid-ossp, extensions.pgcrypto (+1 more)
+      pg_stat_statements, uuid-ossp, pgcrypto (+1 more)
   Extension maintained by Supabase (db.ext.supabase-maintained)
     severity: needs-replacement   tie kind: postgres-extension   count: 6
-      extensions.wrappers, vault.supabase_vault, extensions.index_advisor (+3 more)
+      wrappers, supabase_vault, index_advisor (+3 more)
   Third-party open source extension (db.ext.third-party)
     severity: needs-replacement   tie kind: postgres-extension   count: 4
-      pg_catalog.pg_cron, extensions.hypopg, extensions.vector (+1 more)
+      pg_cron, hypopg, vector (+1 more)
   Privilege granted to a platform role (db.roles.grant-to-platform-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 40
-      table _realtime.extensions to supabase_admin (MAINTAIN),
-      table _realtime.feature_flags to supabase_admin (UPDATE),
-      database postgres to dashboard_user (TEMPORARY) (+37 more)
+    severity: needs-replacement   tie kind: open-source-service   count: 8
+      database postgres to dashboard_user (TEMPORARY),
+      table public.members to supabase_auth_admin (SELECT),
+      database postgres to dashboard_user (CONNECT) (+5 more)
 auth
   Call to an auth helper function (db.auth.helper-call)
     severity: needs-replacement   tie kind: open-source-service   count: 28
@@ -72,16 +72,18 @@ rest
     severity: needs-replacement   tie kind: open-source-service   count: 15
       public.profiles, public.bottles, public.archived_bottles (+12 more)
   Function exposed through the Data API (db.rest.exposed-routine)
-    severity: needs-replacement   tie kind: open-source-service   count: 27
+    severity: needs-replacement   tie kind: open-source-service   count: 24
       public.count_rows(target text),
       public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer),
-      public.bottle_age(vintage integer, in_year integer) (+24 more)
+      public.bottle_age(vintage integer, in_year integer) (+21 more)
   Role setting with a pgrst prefix (db.rest.pgrst-role-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 2
       authenticated, authenticator
   Privilege granted to an API role (db.roles.grant-to-api-role)
     severity: needs-replacement   tie kind: open-source-service   count: 307
-      public.table, public.table, public.table (+304 more)
+      default privileges of postgres in public on table to service_role (TRUNCATE),
+      default privileges of supabase_admin in public on table to service_role (UPDATE),
+      default privileges of supabase_admin in public on table to service_role (TRUNCATE) (+304 more)
   Row-level security policy for an API role (db.roles.policy-to-api-role)
     severity: needs-replacement   tie kind: open-source-service   count: 24
       public.tasting_notes.tasting_notes_insert_author, storage.objects.labels_insert_own_folder,

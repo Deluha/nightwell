@@ -13,6 +13,9 @@ platform:
     - auth
     - storage
     - realtime
+    # Source: https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/self-hosting/docker.mdx,
+    # read 2026-12-02: Realtime keeps sensitive fields in the _realtime schema.
+    - _realtime
     - vault
     - extensions
     - graphql

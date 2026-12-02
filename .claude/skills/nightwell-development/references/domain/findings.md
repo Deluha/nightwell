@@ -46,14 +46,15 @@ Fields: `id`, `rule_id`, `area`, `category`, `severity`, `confidence`, `tie_kind
 `location`, `evidence`, `message`, `sources`. The location of a database finding is `{ "input":
 "database" }`; code locations arrive with the code scan. Evidence holds the `fact_source`
 (`catalog-dependency`, `token-stream`, `transitive`), the matched text and, for transitive evidence
-only, the path of qualified names.
+only, the path of display names (`subjectDisplay`).
 
 The id is the first 16 lowercase hexadecimal characters of the SHA-256 of `nightwell-finding-v1`, the
 rule id, the subject kind, the qualified name, the signature and the parent, joined by NUL (an absent
 signature or parent is the empty string). The qualified name is `schema.name`, or the name when the
 schema is null. Object ids, line numbers, the message, the severity and the pack version are never
 part of it, so an id survives a re-scan and a new pack. Rule ids are dotted lower case
-(`db.<family>.<name>`) and never reused.
+(`db.<family>.<name>`) and never reused. An id is unique in a report: one subject exists per identity
+(kind, qualified name, signature, parent), however many sources state it.
 
 ## Subject conventions
 
@@ -75,8 +76,10 @@ The display name, `subjectDisplay` in `src/model/finding.ts`, is the one text of
 `{subject}` of a message and the subjects of the terminal summary. A policy, trigger, constraint, column,
 column default, row-security flag or replica identity prints as `<parent>.<name>` (`public.shelves.id`); a
 grant as `<on> <object> to <grantee> (<privilege>)`, the object with its identity arguments on a function; a
-function as `schema.name(arguments)`; everything else, a publication table included, as `schema.name`. It
-is not encoded: each renderer encodes it.
+function as `schema.name(arguments)`; default privileges as `default privileges of <grantor> in <schema or
+all schemas> on <object type> to <grantee> (<privilege>)`; an extension as its name and a role setting as
+its role's name; everything else, a publication table included, as `schema.name`. It is not encoded: each
+renderer encodes it.
 
 ## The report
 
@@ -106,12 +109,17 @@ assessed, the pack version, the two fixed statements of R11 and the next-step co
 - A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose`
   lists every subject with its confidence and evidence path. Severity is always a word; colour (SGR only)
   is decoration and is on only when `color` is set.
-- Every value from the report is encoded by `encodeForTerminal` in `src/report/encode.ts` (R10): controls,
-  bidirectional and zero-width characters and line separators become `\xNN` or `\uNNNN`, and a backslash
-  becomes `\\`. The CLI uses the same function for every value it echoes. The character set is defined
-  once, in `src/model/canonical.ts`, and shared with the JSON form.
-- The layout uses `|` and `-` only, and is fixed in width below 80 characters; the same report and options
-  give the same text.
+- Every value from the report is encoded by `encodeForTerminal` in `src/report/encode.ts` (R10): every
+  control, format (bidirectional, zero-width, tag), line and paragraph separator character and every lone
+  surrogate becomes `\xNN`, `\uNNNN` or, beyond the basic plane, `\u{NNNNN}`, and a backslash becomes
+  `\\`. The CLI uses the same function for every value it echoes, and echoes no connection string (R9): a
+  path that parses as a URL with a user name or password, or starts with `postgres://` or `postgresql://`,
+  is shown as `<a connection string>`. The character set is defined once, in `src/model/canonical.ts`, and
+  shared with the JSON form.
+- The width is 100 characters unless the `width` option gives another, and never below 80. The counts
+  table has fixed columns with `|` between its three blocks; every other line is wrapped, or cut with a
+  closing `…`, to the width, and the header joins its parts with `·`. The same report and options give the
+  same text.
 
 ## The catalog snapshot
 

@@ -92,8 +92,8 @@ null.
 every subject, giving one finding per rule and subject, then adds the closure. `evidence.matched` is the
 matched fact's value, or the subject's qualified name when the match has no evidence; a match without
 evidence reports the fact source `catalog-dependency`. A derived finding has fact source `transitive`,
-the path, and the origin's matched value. In a message, `{subject}` is the qualified name (and
-`(signature)` for a function) and `{matched}` the matched value; the text is not encoded there, the
+the path, and the origin's matched value. In a message, `{subject}` is the subject's display name
+(`subjectDisplay`, see `findings.md`) and `{matched}` the matched value; the text is not encoded there, the
 renderers encode it. Findings are sorted by area, rule id, then id. Deprecated rules still run.
 
 ## Facts

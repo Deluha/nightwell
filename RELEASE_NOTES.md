@@ -28,46 +28,42 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - CI boots the fixture on PostgreSQL 17 and 15 and runs the live tests and the oracle; a manually
   started workflow uploads schema dumps and platform-object query results as artefacts.
 
-### Database collector (Phase 2)
+### Database scan (Phase 2)
 
-- The collector reads a Supabase database through a fixed, read-only statement set (one transaction,
-  savepoints around each page, rolled back at the end) and writes a redacted, canonical catalog snapshot:
-  no literal, long number or comment is stored, partitions are rolled up to their parent, and a coverage
-  entry records every query that did not complete. It uses the `pg` driver, now bundled with its
-  dependencies.
-- The connection string is parsed by Nightwell; only `sslmode` and `application_name` are accepted, no
-  `PG*` variable and no password file is read, and a host that is not this machine needs verified TLS.
-- Review fixes to the collector: only a string after `execute` (or a `format` call that follows it) is
-  read as dynamic SQL; a keyset read ends only at a page with no rows; an operator is scanned to 63
-  characters, which keeps lexing linear; a connection error never names a parameter; the driver's
-  JavaScript client is used whatever `NODE_PG_FORCE_NATIVE` says; relations are keyed by schema and name
-  together; the roll-up of partitions does not depend on row order; a statement failure that no coverage
-  entry records ends the scan with a fixed message; the placeholder length buckets are defined once and
-  the snapshot schema allows no other value.
-
-### Public API and command line (Phase 2)
-
-- The public API: `collectSnapshot`, `analyze`, `loadRulePack`, `render` (JSON), `parseSnapshot` and
+- `nightwell audit` scans a Supabase database and reports its ties to the platform: dependencies on
+  platform functions, roles, schemas, extensions, the realtime publication, outbound requests and REST
+  exposure, each with a severity, a tie kind, a confidence, the rule's public source and a statement of
+  fact. The built-in rule pack is data, versioned with a changelog; a tie is a dependency, not a defect.
+- The scan sends a fixed, read-only statement set (one repeatable-read transaction, a savepoint around each
+  page, rolled back at the end) and the catalog queries shipped with the package, under one deadline. It
+  stores a redacted, canonical snapshot: no literal, long number or comment, partitions rolled up to their
+  parent, and a coverage entry for every query that did not complete. Tests prove against a live server
+  that a scan leaves the database unchanged, that the server's own statement log holds nothing else, that
+  it calls no shadowing or canary function, and that no canary credential and no part of the connection
+  string reaches any output, error or stack trace.
+- The connection comes from `--db env:NAME`, `file:PATH` (owner-only) or `-`; a string on the command line
+  is accepted with a warning and never echoed. Only `sslmode` and `application_name` are read from it, no
+  `PG*` variable and no password file, and a host that is not this machine needs verified TLS.
+- Commands: `nightwell audit`, `audit --snapshot <file>` (the same findings as a live audit of the same
+  database), `snapshot --out <file>` and `render <report.json>`, which prints a saved report in any form
+  without scanning. Flags: `--format terminal|json`, `--out`, `--force`, `--label`, `--timeout`,
+  `--quiet`, `--verbose`, `--color`, `--no-color`, `--allow-gaps` and `--exposed-schemas`. Output files are
+  created with mode 600 and never overwritten without `--force`, which replaces a regular file and never
+  through a link. Results go to standard output, everything else to standard error. Exit codes: 0, 2 usage
+  or configuration, 3 connection or runtime, 4 incomplete coverage (`--allow-gaps` accepts it).
+- The terminal summary shows the inputs, ties by area in two separate blocks (by severity and by tie kind,
+  never added together), findings grouped by area and rule with their first subjects, coverage gaps, what
+  was not assessed and the pack version. A subject of a column, constraint, policy, trigger or similar
+  prints with its table (`public.shelves.id`), a function with its arguments, and a grant as
+  `table public.shelves to anon (SELECT)`. Colour follows the terminal, `NO_COLOR`, `TERM=dumb`,
+  `FORCE_COLOR` and the flags, and never goes into a file.
+- The scan uses the `pg` driver, bundled with its dependencies. The pack manifest names the default exposed
+  schemas and the setting that holds the list; the collector keeps that setting's value when it is a plain
+  schema list.
+- Every value printed to a terminal is encoded by one function: controls, escape, bidirectional and
+  zero-width characters become visible escapes (`\x1b`, `\u202e`) and a backslash is doubled; the JSON
+  report holds none of them raw.
+- The public API: `collectSnapshot`, `analyze`, `loadRulePack`, `render`, `parseSnapshot` and
   `parseReport`, with the model types, the enumerations and the typed errors. A committed report,
-  `docs/api-report.d.ts`, pins it, and the offline suite fails when it drifts.
-- The commands `nightwell audit`, `nightwell audit --snapshot <file>` and `nightwell snapshot --out <file>`.
-  The connection comes from `--db env:NAME`, `file:PATH` (owner-only) or `-`; output files are created with
-  mode 600 and never overwritten. Exit codes: 0, 2 usage or configuration, 3 connection or runtime, 4
-  incomplete coverage (`--allow-gaps` accepts it on `audit`).
-- The pack manifest names the default exposed schemas and the setting that holds the list; the collector
-  keeps that setting's value when it is a plain schema list.
-
-### Renderers and the command-line contract (Phase 2)
-
-- `render(report, "terminal", options)` prints a terminal summary: inputs, ties counted by area in two
-  separate blocks (by severity and by tie kind, never added together), findings grouped by area and
-  rule, coverage gaps, what was not assessed, the pack version, and the statement that a tie is a
-  dependency, not a defect. `RenderOptions` (`color`, `width`, `verbose`) is exported.
-- New flags `--format terminal|json`, `--force`, `--quiet`, `--verbose`, `--color` and `--no-color`, and
-  the command `nightwell render <report.json>`, which renders a saved report without scanning and exits
-  4 on incomplete coverage unless `--allow-gaps`. `--out` still never overwrites a file; `--force`
-  replaces a regular file atomically and never through a link. Colour follows the terminal, `NO_COLOR`,
-  `TERM=dumb`, `FORCE_COLOR` and the flags, and never goes into a file. Each command has its own help.
-- Every value printed to a terminal is encoded by one function: controls, bidirectional and zero-width
-  characters become visible escapes (`\x1b`, `\u202e`) and a backslash is doubled. Messages that quote a
-  path now show these escapes as `\xNN` for characters below U+0100.
+  `docs/api-report.d.ts`, pins it. The JSON schemas for the report, the snapshot and the rule files ship
+  in `schema/`; a committed report and snapshot are validated against them.

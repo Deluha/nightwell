@@ -58,6 +58,41 @@ export function qualifiedName(subject: Pick<Subject, "schema" | "name">): string
   return subject.schema === null ? subject.name : `${subject.schema}.${subject.name}`;
 }
 
+/** The kinds whose `parent` is the table's qualified name (references/domain/findings.md). */
+const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
+  "column",
+  "column-default",
+  "constraint",
+  "policy",
+  "rls",
+  "replica-identity",
+  "trigger",
+];
+
+/**
+ * The name a person reads: a table-scoped subject as `<table>.<name>` (the table's qualified name
+ * is its parent), a grant as `<on> <object> to <grantee> (<privilege>)`, a routine with its
+ * identity arguments, and anything else as its qualified name. Unencoded: each renderer encodes.
+ */
+export function subjectDisplay(subject: Subject): string {
+  const { kind, parent, signature } = subject;
+  if (TABLE_SCOPED_KINDS.includes(kind) && parent !== null) return `${parent}.${subject.name}`;
+  const name = qualifiedName(subject);
+  const object =
+    signature !== null && (kind === "function" || kind === "grant")
+      ? `${name}(${signature})`
+      : name;
+  if (kind === "grant" && parent !== null) {
+    // `<on>:<grantee>:<privilege>`: the grantee is a role name and may hold a colon itself.
+    const first = parent.indexOf(":");
+    const last = parent.lastIndexOf(":");
+    if (first > 0 && last > first) {
+      return `${parent.slice(0, first)} ${object} to ${parent.slice(first + 1, last)} (${parent.slice(last + 1)})`;
+    }
+  }
+  return object;
+}
+
 /** One string per subject identity, for maps and sets. */
 export function subjectKey(subject: Subject): string {
   return JSON.stringify([

@@ -71,6 +71,13 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 
 For a grant, `on` is one of table, column, function, schema, sequence, database, type.
 
+The display name, `subjectDisplay` in `src/model/finding.ts`, is the one text of a subject for a person: the
+`{subject}` of a message and the subjects of the terminal summary. A policy, trigger, constraint, column,
+column default, row-security flag or replica identity prints as `<parent>.<name>` (`public.shelves.id`); a
+grant as `<on> <object> to <grantee> (<privilege>)`, the object with its identity arguments on a function; a
+function as `schema.name(arguments)`; everything else, a publication table included, as `schema.name`. It
+is not encoded: each renderer encodes it.
+
 ## The report
 
 `AuditReport` records the tool and pack versions, the label, the status of each input (`database`,

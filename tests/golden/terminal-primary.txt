@@ -15,7 +15,8 @@ Findings
 database
   Reference to the extensions schema (db.ext.schema-qualified-call)
     severity: needs-replacement   tie kind: open-source-service   count: 4
-      public.flavour_embedding, public.shelves_layout_check, public.id (+1 more)
+      public.bottle_embeddings.flavour_embedding, public.shelves.shelves_layout_check,
+      public.shelves.id (+1 more)
   Extension supplied with PostgreSQL (db.ext.ships-with-postgres)
     severity: portable   tie kind: none   count: 4
       extensions.pg_stat_statements, extensions.uuid-ossp, extensions.pgcrypto (+1 more)
@@ -27,47 +28,54 @@ database
       pg_catalog.pg_cron, extensions.hypopg, extensions.vector (+1 more)
   Privilege granted to a platform role (db.roles.grant-to-platform-role)
     severity: needs-replacement   tie kind: open-source-service   count: 40
-      _realtime.extensions, _realtime.feature_flags, postgres (+37 more)
+      table _realtime.extensions to supabase_admin (MAINTAIN),
+      table _realtime.feature_flags to supabase_admin (UPDATE),
+      database postgres to dashboard_user (TEMPORARY) (+37 more)
 auth
   Call to an auth helper function (db.auth.helper-call)
     severity: needs-replacement   tie kind: open-source-service   count: 28
-      public.my_bottles, public.tasting_notes_insert_author, public.bottles_select_member (+25 more)
+      public.my_bottles, public.tasting_notes.tasting_notes_insert_author,
+      public.bottles.bottles_select_member (+25 more)
   Read of a JWT claim session setting (db.auth.jwt-claim-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 1
-      public.members_select_own_setting
+      public.members.members_select_own_setting
   Foreign key to auth.users (db.auth.users-foreign-key)
     severity: needs-replacement   tie kind: open-source-service   count: 4
-      public.cellars_created_by_fkey, public.profiles_id_fkey,
-      public.tasting_notes_author_id_fkey (+1 more)
+      public.cellars.cellars_created_by_fkey, public.profiles.profiles_id_fkey,
+      public.tasting_notes.tasting_notes_author_id_fkey (+1 more)
   Trigger on auth.users (db.auth.users-trigger)
     severity: needs-redesign   tie kind: open-source-service   count: 1
-      auth.on_auth_user_created
+      auth.users.on_auth_user_created
 storage
   Policy in the storage schema (db.storage.policy)
     severity: needs-redesign   tie kind: open-source-service   count: 8
-      storage.labels_select_own_folder, storage.cellar_photos_public_read,
-      storage.labels_shared_download (+5 more)
+      storage.objects.labels_select_own_folder, storage.objects.cellar_photos_public_read,
+      storage.objects.labels_shared_download (+5 more)
 realtime
   Call to a realtime broadcast function (db.realtime.broadcast-call)
     severity: needs-redesign   tie kind: open-source-service   count: 3
-      public.broadcast_tasting_room, public.announce_pour, public.broadcast_tasting_room
+      public.broadcast_tasting_room(), public.announce_pour(cellar uuid),
+      public.bottles.broadcast_tasting_room
   Policy in the realtime schema (db.realtime.policy)
     severity: needs-redesign   tie kind: open-source-service   count: 2
-      realtime.cellar_members_track_presence, realtime.cellar_members_receive_broadcast
+      realtime.messages.cellar_members_track_presence,
+      realtime.messages.cellar_members_receive_broadcast
   Table in the supabase_realtime publication (db.realtime.publication-member)
     severity: needs-redesign   tie kind: open-source-service   count: 2
       public.bottles, public.tasting_notes
 edge-functions
   Trigger calling supabase_functions.http_request (db.webhook.http-request-trigger)
     severity: needs-redesign   tie kind: open-source-service   count: 2
-      public.grape_webhook, public.new_bottle_webhook
+      public.grape_varieties.grape_webhook, public.bottles.new_bottle_webhook
 rest
   Relation exposed through the Data API (db.rest.exposed-relation)
     severity: needs-replacement   tie kind: open-source-service   count: 15
       public.profiles, public.bottles, public.archived_bottles (+12 more)
   Function exposed through the Data API (db.rest.exposed-routine)
     severity: needs-replacement   tie kind: open-source-service   count: 27
-      public.count_rows, public.add_bottle, public.bottle_age (+24 more)
+      public.count_rows(target text),
+      public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer),
+      public.bottle_age(vintage integer, in_year integer) (+24 more)
   Role setting with a pgrst prefix (db.rest.pgrst-role-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 2
       authenticated, authenticator
@@ -76,8 +84,8 @@ rest
       public.table, public.table, public.table (+304 more)
   Row-level security policy for an API role (db.roles.policy-to-api-role)
     severity: needs-replacement   tie kind: open-source-service   count: 24
-      public.tasting_notes_insert_author, storage.labels_insert_own_folder,
-      public.grape_varieties_partner_header (+21 more)
+      public.tasting_notes.tasting_notes_insert_author, storage.objects.labels_insert_own_folder,
+      public.grape_varieties.grape_varieties_partner_header (+21 more)
 
 Coverage gaps: none
 

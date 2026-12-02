@@ -6,6 +6,9 @@ const strict = { lines: 90, branches: 90 };
 export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
+    // The live proofs create a login role in the shared fixture while they scan, and a snapshot of the
+    // fixture lists every role; live files therefore run one after another.
+    fileParallelism: process.env["NIGHTWELL_LIVE"] !== "1",
     setupFiles: ["tests/setup/offline.ts"],
     coverage: {
       provider: "v8",

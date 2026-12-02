@@ -1,26 +1,24 @@
 import { propagate } from "./closure.ts";
 import { evaluate, type Match } from "./match.ts";
 import type { FactBase } from "../model/facts.ts";
-import { findingId, qualifiedName, type Finding, type Subject } from "../model/finding.ts";
+import {
+  findingId,
+  qualifiedName,
+  subjectDisplay,
+  type Finding,
+  type Subject,
+} from "../model/finding.ts";
 import type { Rule, RulePack } from "../model/rule.ts";
 
 function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** A function is told apart from its overloads by its signature. */
-function subjectName(subject: Subject): string {
-  const name = qualifiedName(subject);
-  return subject.kind === "function" && subject.signature !== null
-    ? `${name}(${subject.signature})`
-    : name;
-}
-
 // One pass, so a replaced value that looks like a placeholder is never expanded again. The text is
 // not encoded here; each renderer encodes for its output.
 function render(template: string, subject: Subject, matched: string): string {
   return template.replace(/\{(subject|matched)\}/g, (_, name: string) =>
-    name === "subject" ? subjectName(subject) : matched,
+    name === "subject" ? subjectDisplay(subject) : matched,
   );
 }
 

@@ -6,7 +6,7 @@ import {
   type Severity,
   type TieKind,
 } from "../model/enumerations.ts";
-import { qualifiedName, type Finding } from "../model/finding.ts";
+import { subjectDisplay, type Finding } from "../model/finding.ts";
 import type { AuditReport, RenderOptions } from "../model/report.ts";
 import { paint, visibleLength, type Style } from "./ansi.ts";
 import { encodeForTerminal as encode, encodeWithin } from "./encode.ts";
@@ -160,13 +160,13 @@ function subjects(group: Group, { verbose, width }: Context): string[] {
         finding.evidence.path.length === 0
           ? ""
           : `  via ${finding.evidence.path.map((step) => encode(step)).join(" > ")}`;
-      const line = `${encode(qualifiedName(finding.subject))}  ${encode(finding.confidence)}${path}`;
+      const line = `${encode(subjectDisplay(finding.subject))}  ${encode(finding.confidence)}${path}`;
       return `${indent}${line.length > room ? `${line.slice(0, room - 1)}…` : line}`;
     });
   }
   const rest = group.findings.length - FIRST_SUBJECTS;
   const shown = group.findings.slice(0, FIRST_SUBJECTS).map((finding, index, all) => {
-    const name = encodeWithin(qualifiedName(finding.subject), room);
+    const name = encodeWithin(subjectDisplay(finding.subject), room);
     return rest > 0 && index === all.length - 1 ? `${name} (+${rest} more)` : name;
   });
   return wrap(shown, ",", indent, width);

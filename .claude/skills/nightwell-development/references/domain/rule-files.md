@@ -7,6 +7,8 @@ the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json
 the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src/engine/`; the schema interpreter is `src/model/validate.ts`. The built-in pack is
 `packs/`.
 
+- The built-in pack's families are `auth`, `roles`, `rest`, `storage`, `realtime`, `webhooks` and
+  `extensions`, one file each at `packs/database/<family>.yaml`.
 - Rules are data in the pack, never code. The pack is one manifest with one version, split into files by
   family.
 - The engine offers a closed set of generic matcher kinds. A new kind is an ask-first item.
@@ -138,7 +140,7 @@ A subject is a user object. Skipped: anything in `pg_catalog` or `information_sc
 `extension` is set (the `extension` subject itself stays); an object in a schema of the pack's
 `platform.managed_schemas` (the analyzer has no other way to tell platform from user objects until the
 platform inventory exists). Kept although the schema is managed: policies and triggers on a table there
-(users add them) and `extension` subjects. Grants on objects in a managed schema are platform grants and
+(users add them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included. Grants on objects in a managed schema are platform grants and
 are skipped.
 
 ## Closure

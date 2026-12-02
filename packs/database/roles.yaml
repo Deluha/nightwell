@@ -1,0 +1,90 @@
+schema_version: 1
+family: roles
+rules:
+  - id: db.roles.grant-to-api-role
+    title: Privilege granted to an API role
+    area: rest
+    category: role-reference
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Postgres image, licence: PostgreSQL }
+    rationale: "The roles anon, authenticated and service_role are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request."
+    resolution: "Roles with these names have to exist in the destination, with the same memberships, before the grant can be applied."
+    message: "{subject} grants a privilege to the role {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [grant, default-privilege] }
+        - { names-role: { exact: [anon, authenticated, service_role] } }
+  - id: db.roles.policy-to-api-role
+    title: Row-level security policy for an API role
+    area: rest
+    category: role-reference
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Postgres image, licence: PostgreSQL }
+    rationale: "The roles anon, authenticated and service_role are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request."
+    resolution: "Roles with these names have to exist in the destination, with the same memberships, before the policy can be created."
+    message: "{subject} applies to the role {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [policy] }
+        - { names-role: { exact: [anon, authenticated, service_role] } }
+  - id: db.roles.grant-to-platform-role
+    title: Privilege granted to a platform role
+    area: database
+    category: role-reference
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Postgres image, licence: PostgreSQL }
+    rationale: "The roles named here are on the reserved-role list of the supautils configuration in the Supabase Postgres image. Platform services connect as them."
+    resolution: "Roles with these names have to exist in the destination, or the grant has to name a role the destination uses for the same service."
+    message: "{subject} grants a privilege to the role {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [grant, default-privilege] }
+        - names-role:
+            exact:
+              - supabase_admin
+              - supabase_auth_admin
+              - supabase_storage_admin
+              - supabase_read_only_user
+              - supabase_realtime_admin
+              - supabase_replication_admin
+              - supabase_etl_admin
+              - dashboard_user
+              - pgbouncer
+              - authenticator
+              - supabase_privileged_role
+              - multigres_probe

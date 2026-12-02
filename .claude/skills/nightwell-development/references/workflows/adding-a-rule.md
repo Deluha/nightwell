@@ -19,13 +19,16 @@ format and the matcher vocabulary are in `../domain/rule-files.md`; read it firs
 
 1. Search the pack for a rule that already covers the dependency (`rg` over `packs/`); extend it
    instead of adding a near-duplicate.
-2. Write the rule in the family file under `packs/`: id (`db.<family>.<name>`, never reused), title,
-   area, category, severity, tie kind, status `experimental`, `since` (the pack version it arrives in),
+2. Write the rule in the family file `packs/database/<family>.yaml`: id (`db.<family>.<name>`, never reused), title,
+   area, category, severity, tie kind, status (`experimental` or `stable`; the first pack's 19 rules are `stable`), `since` (the pack version it arrives in),
    `verified`, component and licence, rationale, resolution, message, sources with the date read, and the
    matcher. The message states facts and uses only `{subject}` and `{matched}` (R11).
 3. Add the id to the `added` list of the changelog version in `packs/manifest.yaml`, and to the
-   manifest's `files` when the file is new. A retired rule moves to `retired` with what replaces it.
-4. Add the rule id to the fixture manifest entries it must fire on, and to no other entry.
+   manifest's `files` (a path relative to `packs/`) when the file is new. A retired rule moves to `retired` with what replaces it.
+4. Add the rule id to the fixture manifest entries it must fire on, and to no other entry: audit the live
+   fixture and map each finding to the entry's location objects by the subject conventions in
+   `../domain/findings.md`. An entry whose tie needs a rule that is not written yet is `pending: true`.
+   A control that gets a finding with a severity other than portable is a false positive to report.
 5. Load the pack: `loadRulePack()` names the file and rule id of any failed check.
 
 ## Verification

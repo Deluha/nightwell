@@ -382,8 +382,8 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
     }
   }
 
+  // Every installed extension is a subject, wherever it is installed (pg_cron, for one, lives in pg_catalog).
   for (const extension of snapshot.extensions) {
-    if (isSystem(extension.schema)) continue;
     add(subject("extension", extension.schema, extension.name), [
       stated("extension", extension.name),
       stated("in-schema", extension.schema),

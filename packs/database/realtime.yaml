@@ -1,0 +1,75 @@
+schema_version: 1
+family: realtime
+rules:
+  - id: db.realtime.policy
+    title: Policy in the realtime schema
+    area: realtime
+    category: policy-on-platform-table
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Realtime, licence: Apache-2.0 }
+    rationale: "Supabase Realtime authorises channel access through policies on realtime.messages, which can call realtime.topic. The authorization guide describes this."
+    resolution: "The destination needs a service that delivers messages to clients and applies its own access rules; the policy applies only if that service reads the same table."
+    message: "{subject} is a policy in the realtime schema."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/realtime/authorization.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [policy] }
+        - { in-schema: { exact: realtime } }
+  - id: db.realtime.publication-member
+    title: Table in the supabase_realtime publication
+    area: realtime
+    category: publication
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Realtime, licence: Apache-2.0 }
+    rationale: "The publication supabase_realtime is created by the Supabase Postgres image. Supabase Realtime reads changes to the tables in it, and the Postgres Changes guide adds tables with alter publication."
+    resolution: "The destination needs a service that reads the logical replication stream of the publication and delivers changes to clients."
+    message: "{subject} is a member of the publication {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/schema-17.sql",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/realtime/postgres-changes.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [publication-table] }
+        - { publication-member: { exact: supabase_realtime } }
+  - id: db.realtime.broadcast-call
+    title: Call to a realtime broadcast function
+    area: realtime
+    category: function-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Realtime, licence: Apache-2.0 }
+    rationale: "The functions realtime.send and realtime.broadcast_changes are defined by Supabase Realtime. The broadcast and database-changes guides show them called from SQL."
+    resolution: "The destination needs a service that accepts these calls and delivers the messages to subscribed clients."
+    message: "{subject} calls {matched}, which is defined by Supabase Realtime."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/realtime/broadcast.mdx",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/realtime/subscribing-to-database-changes.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      calls-routine: { exact: [realtime.send, realtime.broadcast_changes] }

@@ -467,12 +467,12 @@ describe("subjects and their facts", () => {
       "names-role authenticated catalog-dependency certain static",
       "role-setting pgrst.x catalog-dependency certain static",
     ]);
-    // An extension in a managed schema is a subject; one in pg_catalog is not.
+    // Every extension is a subject, also one in a managed schema or in pg_catalog.
     expect(pairs(find(base.subjects, "extension", "pgcrypto").facts)).toEqual([
       "extension pgcrypto catalog-dependency certain static",
       "in-schema ext catalog-dependency certain static",
     ]);
-    expect(base.subjects.some((s) => s.subject.name === "plpgsql")).toBe(false);
+    expect(find(base.subjects, "extension", "plpgsql").subject.schema).toBe("pg_catalog");
     const members = base.subjects.filter((s) => s.subject.kind === "publication-table");
     expect(members).toHaveLength(1);
     expect(pairs(members[0]?.facts ?? [])).toEqual([

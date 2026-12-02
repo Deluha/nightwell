@@ -1,0 +1,105 @@
+schema_version: 1
+family: extensions
+rules:
+  - id: db.ext.supabase-maintained
+    title: Extension maintained by Supabase
+    area: database
+    category: extension
+    severity: needs-replacement
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component:
+      {
+        name: Supabase-maintained PostgreSQL extensions,
+        licence: "Apache-2.0 (index_advisor: PostgreSQL)",
+      }
+    rationale: "The extensions pg_graphql, pg_net, supabase_vault, pg_jsonschema, wrappers and index_advisor are in the extension list of the Supabase Postgres image and are maintained in Supabase repositories."
+    resolution: "The destination has to offer the extension, or the objects that use it have to be replaced."
+    message: "The extension {matched} is installed in {subject}."
+    sources:
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/nix/ext/versions.json",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/extensions.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [extension] }
+        - {
+            extension:
+              {
+                exact: [pg_graphql, pg_net, supabase_vault, pg_jsonschema, wrappers, index_advisor],
+              },
+          }
+  - id: db.ext.third-party
+    title: Third-party open source extension
+    area: database
+    category: extension
+    severity: needs-replacement
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component:
+      {
+        name: Third-party open source PostgreSQL extensions,
+        licence: "per extension; not assessed",
+      }
+    rationale: "The extensions vector, pg_cron, pgmq, hypopg, pgjwt and plv8 are in the extension list of the Supabase Postgres image and are maintained outside Supabase."
+    resolution: "The extension is portable where the destination offers it; where it does not, the objects that use it have to be replaced."
+    message: "The extension {matched} is installed in {subject}."
+    sources:
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/nix/ext/versions.json",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [extension] }
+        - { extension: { exact: [vector, pg_cron, pgmq, hypopg, pgjwt, plv8] } }
+  - id: db.ext.ships-with-postgres
+    title: Extension supplied with PostgreSQL
+    area: database
+    category: extension
+    severity: portable
+    tie_kind: null
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: PostgreSQL supplied modules, licence: PostgreSQL }
+    rationale: "The modules pgcrypto, uuid-ossp, pg_stat_statements and postgres_fdw are listed in the supplied modules appendix of the PostgreSQL 17 documentation."
+    resolution: "The module is part of the PostgreSQL distribution; the destination has to have it installed and enabled."
+    message: "The extension {matched} is installed in {subject}."
+    sources:
+      - { url: "https://www.postgresql.org/docs/17/contrib.html", read: 2026-12-02 }
+    match:
+      all:
+        - { subject-kind: [extension] }
+        - { extension: { exact: [pgcrypto, uuid-ossp, pg_stat_statements, postgres_fdw] } }
+  - id: db.ext.schema-qualified-call
+    title: Reference to the extensions schema
+    area: database
+    category: object-reference
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Postgres image, licence: PostgreSQL }
+    rationale: "The Supabase Postgres image installs extensions in a schema named extensions. The extensions guide describes this."
+    resolution: "The destination needs a schema of this name holding the same extension objects, or the references have to name the schema where they are installed."
+    message: "{subject} refers to {matched} in the extensions schema."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/extensions.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      any:
+        - { calls-routine: { prefix: "extensions." } }
+        - { references-type: { prefix: "extensions." } }

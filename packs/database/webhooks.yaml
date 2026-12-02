@@ -1,0 +1,26 @@
+schema_version: 1
+family: webhooks
+rules:
+  - id: db.webhook.http-request-trigger
+    title: Trigger calling supabase_functions.http_request
+    area: edge-functions
+    category: outbound-request
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component:
+      { name: "Supabase Postgres image (database webhooks, built on pg_net)", licence: PostgreSQL }
+    rationale: "Database webhooks are triggers that run supabase_functions.http_request, which sends an HTTP request through pg_net. The webhooks guide describes this."
+    resolution: "The destination needs a function of the same name that sends the request, and a way to send HTTP requests from the database or from a service that listens for changes."
+    message: "{subject} is a trigger that calls {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/webhooks.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [trigger] }
+        - { calls-routine: { exact: supabase_functions.http_request } }

@@ -32,8 +32,34 @@ platform:
   # Source: https://github.com/supabase/splinter (the "Prior art" row of the evidence base in ROADMAP.md),
   # whose API lints read the exposed-schema list from this setting; read 2026-12-02.
   exposed_schemas_setting: pgrst.db_schemas
-files: []
+files:
+  - database/auth.yaml
+  - database/roles.yaml
+  - database/rest.yaml
+  - database/storage.yaml
+  - database/realtime.yaml
+  - database/webhooks.yaml
+  - database/extensions.yaml
 changelog:
   - version: "0.1.0"
-    added: []
+    added:
+      - db.auth.helper-call
+      - db.auth.jwt-claim-setting
+      - db.auth.users-foreign-key
+      - db.auth.users-trigger
+      - db.ext.schema-qualified-call
+      - db.ext.ships-with-postgres
+      - db.ext.supabase-maintained
+      - db.ext.third-party
+      - db.realtime.broadcast-call
+      - db.realtime.policy
+      - db.realtime.publication-member
+      - db.rest.exposed-relation
+      - db.rest.exposed-routine
+      - db.rest.pgrst-role-setting
+      - db.roles.grant-to-api-role
+      - db.roles.grant-to-platform-role
+      - db.roles.policy-to-api-role
+      - db.storage.policy
+      - db.webhook.http-request-trigger
     retired: []

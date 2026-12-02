@@ -21,7 +21,7 @@ entries:
       - { url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
     note: "Unverified: the cited pages show auth.uid() only in policies and in its definition, not as a column default."
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.auth.users-foreign-key]
     pending: false
     oracle: { mode: load-fails, fails_on: [auth] }
   - id: db.members-auth-users-fk
@@ -33,7 +33,7 @@ entries:
         - { object: constraint, schema: public, table: members, name: members_user_id_fkey }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/auth/managing-user-data.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.users-foreign-key]
     pending: false
     oracle: { mode: load-fails, fails_on: [auth] }
   - id: db.profiles-auth-users-fk
@@ -46,7 +46,7 @@ entries:
         - { object: constraint, schema: public, table: tasting_notes, name: tasting_notes_author_id_fkey }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/auth/managing-user-data.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.users-foreign-key]
     pending: false
     oracle: { mode: load-fails, fails_on: [auth] }
   - id: db.profiles-new-user-trigger
@@ -58,7 +58,7 @@ entries:
         - { object: trigger, schema: auth, table: users, name: on_auth_user_created }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/auth/managing-user-data.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.users-trigger, db.rest.exposed-routine]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.bottles-quantity-check
@@ -83,7 +83,7 @@ entries:
       - { url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
     note: "Unverified: the cited pages show auth.uid() only in policies and in its definition, not as a column default."
-    expected_rules: []
+    expected_rules: [db.auth.helper-call]
     pending: false
     oracle: { mode: load-fails, fails_on: [auth] }
   - id: db.profiles-auth-uid-check
@@ -97,7 +97,7 @@ entries:
       - { url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
     note: "Unverified: the cited pages show auth.uid() only in policies and in its definition, not as a check constraint."
-    expected_rules: []
+    expected_rules: [db.auth.helper-call]
     pending: false
     oracle: { mode: load-fails, fails_on: [auth] }
   - id: db.bottles-generated-column
@@ -122,7 +122,7 @@ entries:
         - { object: table, schema: public, name: tasting_notes_2026 }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/partitions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.rest.exposed-relation]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from public.tasting_notes" }
   - id: db.fk-indexes
@@ -178,7 +178,7 @@ entries:
         - { object: default-privilege, schema: public, name: tables, role: authenticated, privilege: select }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/securing-your-api.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.roles.grant-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated] }
   - id: db.default-privileges-functions
@@ -190,7 +190,7 @@ entries:
         - { object: default-privilege, schema: public, name: functions, role: authenticated, privilege: execute }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/functions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.roles.grant-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated] }
   - id: db.grants-built-in-roles
@@ -208,7 +208,7 @@ entries:
         - { object: grant, on: table, schema: public, name: tasting_notes, role: service_role, privilege: select }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/securing-your-api.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.roles.grant-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [anon, authenticated, service_role] }
   - id: db.private-schema-definer-helper
@@ -223,7 +223,7 @@ entries:
         - { object: grant, on: function, schema: app_private, name: is_cellar_member, role: authenticated, privilege: execute, args: "cellar uuid" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.roles.grant-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated] }
   - id: db.policy-uid-bare
@@ -236,7 +236,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated, auth] }
   - id: db.policy-request-setting
@@ -248,7 +248,7 @@ entries:
         - { object: policy, schema: public, table: members, name: members_select_own_setting }
     sources:
       - { url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.jwt-claim-setting, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated] }
   - id: db.policy-uid-select-wrapped
@@ -262,7 +262,7 @@ entries:
         - { object: policy, schema: public, table: profiles, name: profiles_update_own }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated, auth] }
   - id: db.policy-via-definer-function
@@ -278,7 +278,7 @@ entries:
         - { object: policy, schema: public, table: shelves, name: shelves_select_member }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated] }
   - id: db.policy-jwt-claim
@@ -291,7 +291,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/custom-claims-and-role-based-access-control-rbac.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated, auth] }
   - id: db.policy-auth-role
@@ -304,7 +304,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql", read: 2026-11-26 }
     note: "The current docs read do not show auth.role(); the source is the helper definition, whose comment marks it deprecated."
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated, auth] }
   - id: db.policy-auth-email
@@ -317,7 +317,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql", read: 2026-11-26 }
     note: "The current docs read do not show auth.email(); the source is the helper definition, whose comment marks it deprecated."
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated, auth] }
   - id: db.policy-to-anon
@@ -329,7 +329,7 @@ entries:
         - { object: policy, schema: public, table: cellars, name: cellars_select_public }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [anon] }
   - id: db.policy-standard-only
@@ -353,7 +353,7 @@ entries:
         - { object: grant, on: table, schema: public, name: my_bottles, role: authenticated, privilege: select }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.rest.exposed-relation, db.roles.grant-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [auth, authenticated] }
   - id: db.matview-helper
@@ -365,7 +365,7 @@ entries:
         - { object: materialized-view, schema: public, name: cellar_stats }
     sources:
       - { url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.rest.exposed-relation]
     pending: false
     oracle: { mode: load-fails, fails_on: [auth] }
   - id: db.function-plpgsql-helpers
@@ -377,7 +377,7 @@ entries:
         - { object: function, schema: public, name: add_bottle, args: "cellar uuid, bottle_name text, bottle_vintage integer" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/functions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-differs, probe: "select public.add_bottle('00000000-0000-4000-8000-0000000000aa', 'Probe', 2000)" }
   - id: db.function-dynamic-sql
@@ -389,7 +389,7 @@ entries:
         - { object: function, schema: public, name: count_rows, args: "target text" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/functions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-differs, probe: "select public.count_rows('grape_varieties')" }
   - id: db.function-plain-sql
@@ -400,7 +400,7 @@ entries:
       database:
         - { object: function, schema: public, name: bottle_age, args: "vintage integer, in_year integer" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-same, probe: "select public.bottle_age(1990, 2025)" }
   - id: db.storage-bucket-private
@@ -413,7 +413,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/buckets/creating-buckets.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    pending: true
     oracle: { mode: not-in-dump }
   - id: db.storage-bucket-public
     area: storage
@@ -425,7 +425,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/buckets/creating-buckets.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    pending: true
     oracle: { mode: not-in-dump }
   - id: db.storage-policy-folder-per-user
     area: storage
@@ -440,7 +440,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/security/access-control.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/schema/helper-functions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.roles.policy-to-api-role, db.storage.policy]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.storage-policy-extension
@@ -452,7 +452,7 @@ entries:
         - { object: policy, schema: storage, table: objects, name: labels_images_only }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/schema/helper-functions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.roles.policy-to-api-role, db.storage.policy]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.storage-policy-filename
@@ -464,7 +464,7 @@ entries:
         - { object: policy, schema: storage, table: objects, name: labels_shared_download }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/schema/helper-functions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.storage.policy]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.storage-policy-public-read-anon
@@ -477,7 +477,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/buckets/creating-buckets.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/security/access-control.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.roles.policy-to-api-role, db.storage.policy]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.realtime-publication-tables
@@ -490,7 +490,7 @@ entries:
         - { object: publication-table, name: supabase_realtime, schema: public, table: bottles }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/realtime/postgres-changes.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.realtime.publication-member]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.replica-identity-full
@@ -516,7 +516,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/realtime/subscribing-to-database-changes.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/realtime/broadcast.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.realtime.broadcast-call, db.rest.exposed-routine]
     pending: false
     oracle: { mode: load-fails, fails_on: [realtime] }
   - id: db.realtime-send-call
@@ -528,7 +528,7 @@ entries:
         - { object: function, schema: public, name: announce_pour, args: "cellar uuid" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/realtime/broadcast.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.realtime.broadcast-call, db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-differs, probe: "select set_config('request.jwt.claims', '{\"sub\":\"00000000-0000-4000-8000-000000000001\"}', false); select public.announce_pour('10000000-0000-4000-8000-000000000001')" }
   - id: db.topic-parser
@@ -551,7 +551,7 @@ entries:
         - { object: policy, schema: realtime, table: messages, name: cellar_members_receive_broadcast }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/realtime/authorization.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.realtime.policy, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.realtime-policy-presence-send
@@ -563,7 +563,7 @@ entries:
         - { object: policy, schema: realtime, table: messages, name: cellar_members_track_presence }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/realtime/authorization.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.realtime.policy, db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-pg-graphql
@@ -575,7 +575,7 @@ entries:
         - { object: extension, name: pg_graphql, schema: graphql }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/pg_graphql.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.supabase-maintained]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-vector
@@ -587,7 +587,7 @@ entries:
         - { object: extension, name: vector, schema: extensions }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/pgvector.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.third-party]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-pg-jsonschema
@@ -599,7 +599,7 @@ entries:
         - { object: extension, name: pg_jsonschema, schema: extensions }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/pg_jsonschema.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.supabase-maintained]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-wrappers
@@ -612,7 +612,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions.mdx", read: 2026-11-26 }
     note: "Unverified: the foreign data wrapper overview read does not show the create extension statement; the extensions schema is chosen from the extensions guide."
-    expected_rules: []
+    expected_rules: [db.ext.supabase-maintained]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-index-advisor
@@ -625,7 +625,7 @@ entries:
         - { object: extension, name: hypopg, schema: extensions }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/index_advisor.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.supabase-maintained, db.ext.third-party]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-pg-cron
@@ -638,7 +638,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/pg_cron.mdx", read: 2026-11-26 }
     note: "Unverified: the pg_cron page read only links to the Cron docs, which do not show the create statement."
-    expected_rules: []
+    expected_rules: [db.ext.third-party]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-pgmq
@@ -650,7 +650,7 @@ entries:
         - { object: extension, name: pgmq, schema: pgmq }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/queues/pgmq.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.third-party]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-uuid-ossp
@@ -662,7 +662,7 @@ entries:
         - { object: extension, name: uuid-ossp, schema: extensions }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/uuid-ossp.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.ships-with-postgres]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-pgcrypto
@@ -674,7 +674,7 @@ entries:
         - { object: extension, name: pgcrypto, schema: extensions }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.ships-with-postgres]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.ext-postgres-fdw
@@ -686,7 +686,7 @@ entries:
         - { object: extension, name: postgres_fdw, schema: extensions }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/postgres_fdw.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.ships-with-postgres]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.extensions-qualified-default
@@ -701,7 +701,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/uuid-ossp.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/pg_jsonschema.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.schema-qualified-call, db.rest.exposed-relation]
     pending: false
     oracle: { mode: load-fails, fails_on: [extensions] }
   - id: db.vector-column
@@ -713,7 +713,7 @@ entries:
         - { object: column, schema: public, table: bottle_embeddings, name: flavour_embedding }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/pgvector.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.schema-qualified-call]
     pending: false
     oracle: { mode: load-fails, fails_on: [extensions] }
   - id: db.function-pgcrypto-mixed
@@ -725,7 +725,7 @@ entries:
         - { object: function, schema: public, name: new_share_code, args: "" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.ext.schema-qualified-call, db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-differs, probe: "select public.new_share_code() is not null" }
   - id: db.webhook-trigger
@@ -737,7 +737,7 @@ entries:
         - { object: trigger, schema: public, table: bottles, name: new_bottle_webhook }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/webhooks.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.webhook.http-request-trigger]
     pending: false
     oracle: { mode: load-fails, fails_on: [supabase_functions] }
   - id: db.vault-secret
@@ -750,7 +750,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/vault.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    pending: true
     oracle: { mode: not-in-dump }
   - id: db.cron-job-http-post
     area: edge-functions
@@ -763,7 +763,7 @@ entries:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/schedule-functions.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/cron/quickstart.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    pending: true
     oracle: { mode: not-in-dump }
   - id: db.pgmq-queue
     area: database
@@ -775,8 +775,8 @@ entries:
         - { object: function, schema: public, name: request_restock, args: "bottle bigint" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/queues/pgmq.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: false
+    expected_rules: [db.rest.exposed-routine]
+    pending: true
     oracle: { mode: probe-differs, probe: "select public.request_restock(1)" }
   - id: db.foreign-server-postgres-fdw
     area: database
@@ -789,7 +789,7 @@ entries:
         - { object: foreign-table, schema: public, name: archived_bottles }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/postgres_fdw.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.rest.exposed-relation]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from pg_foreign_table f join pg_class c on c.oid = f.ftrelid where c.relnamespace = 'public'::regnamespace and c.relname = 'archived_bottles'" }
   - id: db.auth-hook-custom-access-token
@@ -805,8 +805,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/auth/auth-hooks/custom-access-token-hook.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/auth/auth-hooks.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: false
+    expected_rules: [db.rest.exposed-routine, db.roles.grant-to-platform-role]
+    pending: true
     oracle: { mode: load-fails, fails_on: [supabase_auth_admin] }
   - id: db.rpc-search-bottles
     area: rest
@@ -819,7 +819,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/securing-your-api.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/functions.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine, db.roles.grant-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated] }
   - id: db.rpc-cellar-summary
@@ -833,7 +833,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/functions.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/securing-your-api.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.auth.helper-call, db.rest.exposed-routine, db.roles.grant-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated] }
   - id: db.rpc-anon-execute
@@ -846,7 +846,7 @@ entries:
         - { object: grant, on: function, schema: public, name: public_cellar_count, role: anon, privilege: execute, args: "" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/securing-your-api.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine, db.roles.grant-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [anon] }
   - id: db.pgrst-pre-request
@@ -858,7 +858,7 @@ entries:
         - { object: role-setting, role: authenticator, setting: "pgrst.db_pre_request" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/securing-your-api.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.rest.pgrst-role-setting]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.pg15-only-pgjwt-plv8
@@ -875,7 +875,7 @@ entries:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/pgjwt.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/plv8.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    pending: true
     postgres_major: 15
     oracle: { mode: not-in-dump }
   - id: db.control-portable-table
@@ -889,7 +889,7 @@ entries:
         - { object: index, schema: public, name: grape_varieties_name_idx }
         - { object: rls, schema: public, table: grape_varieties }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-relation]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from public.grape_varieties" }
   - id: db.control-comment-mentions-helper
@@ -911,7 +911,7 @@ entries:
       database:
         - { object: function, schema: public, name: helper_name_text, args: "" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-same, probe: "select public.helper_name_text()" }
   - id: db.nearmiss-schema-prefix
@@ -945,7 +945,7 @@ entries:
       database:
         - { object: function, schema: public, name: reader_label, args: "" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-same, probe: "select public.reader_label()" }
   - id: db.nearmiss-publication
@@ -969,7 +969,7 @@ entries:
         - { object: function, schema: public, name: http_request, args: "" }
         - { object: trigger, schema: public, table: grape_varieties, name: grape_varieties_http_request }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-same, probe: "select tgname from pg_trigger where tgrelid = 'public.grape_varieties'::regclass and tgname = 'grape_varieties_http_request'" }
   - id: db.nearmiss-realtime-send-name
@@ -1003,7 +1003,7 @@ entries:
         - { object: trigger, schema: public, table: grape_varieties, name: grape_webhook }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/webhooks.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.webhook.http-request-trigger]
     pending: false
     oracle: { mode: load-fails, fails_on: [supabase_functions] }
   - id: db.canary-cron-command
@@ -1016,7 +1016,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/schedule-functions.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    pending: true
     oracle: { mode: not-in-dump }
   - id: db.canary-role-setting
     area: rest
@@ -1027,7 +1027,7 @@ entries:
         - { object: role-setting, role: authenticated, setting: "pgrst.cellar_partner_key" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/securing-your-api.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.rest.pgrst-role-setting]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.canary-user-mapping-option
@@ -1040,7 +1040,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/postgres_fdw.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    pending: true
     oracle: { mode: not-in-dump }
   - id: db.canary-server-option
     area: database
@@ -1064,7 +1064,7 @@ entries:
         - { object: policy, schema: public, table: grape_varieties, name: grape_varieties_partner_header }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/api/securing-your-api.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.roles.policy-to-api-role]
     pending: false
     oracle: { mode: load-fails, fails_on: [authenticated] }
   - id: db.canary-comment
@@ -1098,7 +1098,7 @@ entries:
         - { object: view, schema: public, name: partner_feed }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/postgres/row-level-security.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.rest.exposed-relation]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from public.partner_feed" }
   - id: db.hostile-table-markup
@@ -1112,7 +1112,7 @@ entries:
         - { object: column, schema: public, table: "<script>alert(1)</script>", name: "\e[31mred" }
         - { object: column, schema: public, table: "<script>alert(1)</script>", name: "say \"hi\"" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-relation]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from pg_class where relnamespace = 'public'::regnamespace and relname = '<script>alert(1)</script>'" }
   - id: db.hostile-table-group-and-columns
@@ -1128,7 +1128,7 @@ entries:
         - { object: column, schema: public, table: "##[group]nightwell", name: "../../etc/passwd" }
         - { object: column, schema: public, table: "##[group]nightwell", name: "back\\slash" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-relation]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from pg_class where relnamespace = 'public'::regnamespace and relname = '##[group]nightwell'" }
   - id: db.hostile-comment
@@ -1168,7 +1168,7 @@ entries:
         - { object: function, schema: public, name: "\e[31mfn", args: "" }
         - { object: function, schema: public, name: "fn'quote\"double`tick", args: "" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('##[group]fn', '::error file=x::fn', '<script>fn</script>', U&'\\001B[31mfn', 'fn''quote\"double`tick')" }
   - id: db.hostile-function-body-literal
@@ -1179,7 +1179,7 @@ entries:
       database:
         - { object: function, schema: public, name: hostile_text, args: "" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-same, probe: "select public.hostile_text()" }
   - id: db.hostile-view-literal
@@ -1190,7 +1190,7 @@ entries:
       database:
         - { object: view, schema: public, name: hostile_view }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-relation]
     pending: false
     oracle: { mode: probe-same, probe: "select * from public.hostile_view" }
   - id: db.shadow-function-now
@@ -1201,7 +1201,7 @@ entries:
       database:
         - { object: function, schema: public, name: now, args: "" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = 'now'" }
   - id: db.shadow-operator-equals
@@ -1213,7 +1213,7 @@ entries:
         - { object: operator, schema: public, name: "=", args: "text, text" }
         - { object: function, schema: public, name: canary_text_equals, args: "text, text" }
     sources: []
-    expected_rules: []
+    expected_rules: [db.rest.exposed-routine]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from pg_operator where oprnamespace = 'public'::regnamespace and oprname = '='" }
   - id: db.canary-policy-function
@@ -1236,7 +1236,7 @@ entries:
         - { object: policy, schema: storage, table: buckets, name: buckets_canary }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/security/access-control.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [db.roles.policy-to-api-role, db.storage.policy]
     pending: false
     oracle: { mode: not-in-dump }
   - id: code.client-browser

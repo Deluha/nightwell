@@ -1,4 +1,10 @@
-import type { Expression, RedactionCounts, Token } from "../model/snapshot.ts";
+import {
+  LENGTH_BUCKETS,
+  type Expression,
+  type LengthBucket,
+  type RedactionCounts,
+  type Token,
+} from "../model/snapshot.ts";
 import { foldIdentifier, lex, stringValue, type LexToken } from "./lexer.ts";
 
 // Default-deny redaction (R9): a definition is stored as identifier and keyword tokens; every
@@ -18,12 +24,12 @@ export interface KeptStrings {
   prefix: readonly string[];
 }
 
-export function lengthBucket(length: number): string {
-  if (length === 0) return "0";
-  if (length < 8) return "1-7";
-  if (length < 32) return "8-31";
-  if (length < 128) return "32-127";
-  return "128+";
+/** Upper bounds (exclusive) of every bucket but the last, in the order of `LENGTH_BUCKETS`. */
+const BUCKET_LIMITS = [1, 8, 32, 128] as const;
+
+export function lengthBucket(length: number): LengthBucket {
+  const index = BUCKET_LIMITS.findIndex((limit) => length < limit);
+  return LENGTH_BUCKETS[index < 0 ? BUCKET_LIMITS.length : index] as LengthBucket;
 }
 
 function token(t: Token["t"], v: string, dynamic: boolean): Token {
@@ -129,12 +135,13 @@ export class Redactor {
       const kind = significant[index]?.kind;
       return kind === "keyword" || kind === "identifier" ? foldIdentifier(textOf(index)) : "";
     };
-    // The string after `execute`, or the first argument of `format` or `pg_catalog.format`.
+    // Dynamic SQL is the string right after `execute`, or the first argument of a `format` or
+    // `pg_catalog.format` call that directly follows `execute`. Any other `format` is a literal.
     const startsDynamicSql = (index: number): boolean => {
       if (wordAt(index - 1) === "execute") return true;
       if (textOf(index - 1) !== "(" || wordAt(index - 2) !== "format") return false;
-      if (textOf(index - 3) !== ".") return true;
-      return wordAt(index - 4) === "pg_catalog";
+      if (textOf(index - 3) !== ".") return wordAt(index - 3) === "execute";
+      return wordAt(index - 4) === "pg_catalog" && wordAt(index - 5) === "execute";
     };
 
     const out: Token[] = [];

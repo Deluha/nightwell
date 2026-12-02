@@ -103,8 +103,10 @@ function unique<T>(items: readonly T[]): T[] {
   });
 }
 
-const qualified = (schema: string | null, name: string): string =>
-  schema === null ? name : `${schema}.${name}`;
+/** A relation's identity: a pair, not a dotted name, because `public."a.b"` and `"public.a".b` differ. */
+const relationKey = (schema: string, name: string): string => JSON.stringify([schema, name]);
+
+type RelationName = readonly [schema: string, name: string];
 
 /** The parts of a dotted identity such as `public."My Table".col`, unquoted. */
 function nameParts(identity: string): { parts: string[]; end: number } {
@@ -155,12 +157,22 @@ const OBJECT_TYPES: Readonly<Record<string, SubjectKind>> = {
   type: "type",
 };
 
+interface Identified {
+  object: ObjectRef;
+  /** The relation the object is, or belongs to; null for an object that is neither. */
+  relation: RelationName | null;
+}
+
 /** The object a `pg_identify_object` row names, or null for a kind the snapshot has no word for. */
-function objectRef(
+function identify(
   type: string,
   identity: string,
   viewKinds: ReadonlyMap<string, SubjectKind>,
-): ObjectRef | null {
+): Identified | null {
+  const found = (object: ObjectRef, relation: RelationName | null): Identified => ({
+    object,
+    relation,
+  });
   const { parts, end } = nameParts(identity);
   const relation = (count: number): [string, string] | null =>
     parts.length === count ? [parts[0] ?? "", parts[1] ?? ""] : null;
@@ -170,22 +182,22 @@ function objectRef(
     case "aggregate": {
       const open = identity.indexOf("(", end);
       if (parts.length !== 2 || open < 0 || !identity.endsWith(")")) return null;
-      return ref("function", parts[0] ?? "", parts[1] ?? "", null, identity.slice(open + 1, -1));
+      return found(
+        ref("function", parts[0] ?? "", parts[1] ?? "", null, identity.slice(open + 1, -1)),
+        null,
+      );
     }
     case "table column": {
       if (parts.length !== 3) return null;
-      return ref("column", parts[0] ?? "", parts[2] ?? "", `${parts[0] ?? ""}.${parts[1] ?? ""}`);
+      const table: RelationName = [parts[0] ?? "", parts[1] ?? ""];
+      return found(ref("column", table[0], parts[2] ?? "", table.join(".")), table);
     }
     case "default value": {
       // The identity reads `for schema.table.column`.
       const inner = nameParts(identity.replace(/^for /, ""));
       if (!identity.startsWith("for ") || inner.parts.length !== 3) return null;
-      return ref(
-        "column-default",
-        inner.parts[0] ?? "",
-        inner.parts[2] ?? "",
-        `${inner.parts[0] ?? ""}.${inner.parts[1] ?? ""}`,
-      );
+      const table: RelationName = [inner.parts[0] ?? "", inner.parts[1] ?? ""];
+      return found(ref("column-default", table[0], inner.parts[2] ?? "", table.join(".")), table);
     }
     case "policy":
     case "trigger":
@@ -197,14 +209,16 @@ function objectRef(
       const table = nameParts(on[2]).parts;
       if (own.length !== 1 || table.length !== 2) return null;
       const kind = type === "table constraint" ? "constraint" : type;
-      return ref(kind, table[0] ?? "", own[0] ?? "", `${table[0] ?? ""}.${table[1] ?? ""}`);
+      const relation: RelationName = [table[0] ?? "", table[1] ?? ""];
+      return found(ref(kind, relation[0], own[0] ?? "", relation.join(".")), relation);
     }
     case "rule": {
       const on = /^.* on (.*)$/s.exec(identity);
       const view = nameParts(on?.[1] ?? "").parts;
       if (view.length !== 2) return null;
-      const key = `${view[0] ?? ""}.${view[1] ?? ""}`;
-      return ref(viewKinds.get(key) ?? "view", view[0] ?? "", view[1] ?? "");
+      const relation: RelationName = [view[0] ?? "", view[1] ?? ""];
+      const kind = viewKinds.get(relationKey(...relation)) ?? "view";
+      return found(ref(kind, relation[0], relation[1]), relation);
     }
     default: {
       const kind = OBJECT_TYPES[type];
@@ -217,31 +231,21 @@ function objectRef(
         kind === "event-trigger"
       ) {
         const own = relation(1) ?? (parts.length === 1 ? [parts[0] ?? "", ""] : null);
-        return own === null ? null : ref(kind, null, own[0]);
+        return own === null ? null : found(ref(kind, null, own[0]), null);
       }
       const own = relation(2);
-      return own === null ? null : ref(kind, own[0], own[1]);
+      if (own === null) return null;
+      const isRelation = kind === "table" || kind === "view" || kind === "materialized-view";
+      return found(ref(kind, own[0], own[1]), isRelation ? own : null);
     }
   }
 }
 
-/** The qualified relation an object belongs to, for dropping a dependency of a relation on itself. */
-function relationOf(object: ObjectRef): string | null {
-  switch (object.kind) {
-    case "table":
-    case "view":
-    case "materialized-view":
-      return qualified(object.schema, object.name);
-    case "column":
-    case "column-default":
-    case "constraint":
-    case "policy":
-    case "trigger":
-      return object.parent;
-    default:
-      return null;
-  }
-}
+const objectRef = (
+  type: string,
+  identity: string,
+  viewKinds: ReadonlyMap<string, SubjectKind>,
+): ObjectRef | null => identify(type, identity, viewKinds)?.object ?? null;
 
 const DEPENDENCY_KINDS: ReadonlySet<SubjectKind> = new Set([
   "function",
@@ -272,14 +276,18 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   // Partitions: every relation row, its parent, and the root each partition rolls up to.
   const relationRows = of("relations");
   const byName = new Map(
-    relationRows.map((row) => [qualified(text(row, "schema_name"), text(row, "name")), row]),
+    relationRows.map((row) => [relationKey(text(row, "schema_name"), text(row, "name")), row]),
   );
   const rootOf = (schema: string, name: string): { schema: string; name: string } => {
-    let row = byName.get(qualified(schema, name));
+    let row = byName.get(relationKey(schema, name));
     const start = { schema, name };
     for (let depth = 0; row !== undefined && flag(row, "is_partition") && depth < 32; depth++) {
-      const parent = textOrNull(row, "parent");
-      const next = parent === null ? undefined : byName.get(parent);
+      const parentSchema = textOrNull(row, "parent_schema_name");
+      const parentName = textOrNull(row, "parent_name");
+      const next =
+        parentSchema === null || parentName === null
+          ? undefined
+          : byName.get(relationKey(parentSchema, parentName));
       if (next === undefined) return start;
       row = next;
       start.schema = text(row, "schema_name");
@@ -296,14 +304,14 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   for (const row of relationRows) {
     if (!isRolledUp(row)) continue;
     const root = rootOf(text(row, "schema_name"), text(row, "name"));
-    const key = qualified(root.schema, root.name);
+    const key = relationKey(root.schema, root.name);
     partitionCounts.set(key, (partitionCounts.get(key) ?? 0) + 1);
   }
   const viewKinds = new Map<string, SubjectKind>();
   for (const row of relationRows) {
     const kind = lookup(RELATION_KINDS, text(row, "kind"));
     if (kind === "view" || kind === "materialized-view") {
-      viewKinds.set(qualified(text(row, "schema_name"), text(row, "name")), kind);
+      viewKinds.set(relationKey(text(row, "schema_name"), text(row, "name")), kind);
     }
   }
 
@@ -317,7 +325,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   // Relations and their columns.
   const definitions = new Map(
     of("view-definitions").map((row) => [
-      qualified(text(row, "schema_name"), text(row, "name")),
+      relationKey(text(row, "schema_name"), text(row, "name")),
       textOrNull(row, "definition"),
     ]),
   );
@@ -327,7 +335,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
     const source = expression("columns", textOrNull(row, "expression"));
     const generated = text(row, "generated") !== "";
     const item = {
-      table: qualified(table.schema, table.name),
+      table: relationKey(table.schema, table.name),
       column: {
         name: text(row, "column_name"),
         type: text(row, "type"),
@@ -340,7 +348,6 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   for (const { table, column } of rollUpByTable(
     allColumns,
     (c) => c.table,
-    (c) => c.column.name,
     (c) => JSON.stringify([c.column.type, c.column.default, c.column.generated]),
   )) {
     columnRows.set(table, [...(columnRows.get(table) ?? []), column]);
@@ -349,7 +356,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   for (const row of relationRows) {
     const kind = lookup(RELATION_KINDS, text(row, "kind"));
     if (kind === undefined || isRolledUp(row)) continue;
-    const key = qualified(text(row, "schema_name"), text(row, "name"));
+    const key = relationKey(text(row, "schema_name"), text(row, "name"));
     relations.push({
       schema: text(row, "schema_name"),
       name: text(row, "name"),
@@ -386,8 +393,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       };
       return [{ item, partition: table.partition }];
     }),
-    (c) => `${c.schema}.${c.table}`,
-    (c) => c.name,
+    (c) => relationKey(c.schema, c.table),
     (c) => JSON.stringify([c.kind, c.definition, c.references]),
   );
   const policies = rollUpByTable(
@@ -407,8 +413,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       };
       return [{ item, partition: table.partition }];
     }),
-    (p) => `${p.schema}.${p.table}`,
-    (p) => p.name,
+    (p) => relationKey(p.schema, p.table),
     (p) => JSON.stringify([p.command, p.permissive, p.roles, p.using, p.with_check]),
   );
   const triggers = rollUpByTable(
@@ -424,8 +429,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       };
       return { item, partition: table.partition };
     }),
-    (t) => `${t.schema}.${t.table}`,
-    (t) => t.name,
+    (t) => relationKey(t.schema, t.table),
     (t) => JSON.stringify([t.routine, t.enabled]),
   );
 
@@ -521,29 +525,38 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
 
   const dependencies = unique(
     of("dependencies").flatMap((row) => {
-      const from = rolled(objectRef(text(row, "from_type"), text(row, "from_identity"), viewKinds));
-      const to = rolled(objectRef(text(row, "to_type"), text(row, "to_identity"), viewKinds));
+      const from = identify(text(row, "from_type"), text(row, "from_identity"), viewKinds);
+      const to = identify(text(row, "to_type"), text(row, "to_identity"), viewKinds);
       if (from === null || to === null) return [];
-      if (!DEPENDENCY_KINDS.has(from.kind) || !DEPENDENCY_KINDS.has(to.kind)) return [];
-      const fromRelation = relationOf(from);
-      if (fromRelation !== null && fromRelation === relationOf(to)) return [];
-      return [{ from, to }];
+      if (!DEPENDENCY_KINDS.has(from.object.kind) || !DEPENDENCY_KINDS.has(to.object.kind)) {
+        return [];
+      }
+      // A dependency of a relation on itself says nothing, once its partitions are rolled up.
+      const [fromRoot, toRoot] = [rolled(from), rolled(to)];
+      if (fromRoot.relation !== null && fromRoot.relation === toRoot.relation) return [];
+      return [{ from: fromRoot.object, to: toRoot.object }];
     }),
   );
-  /** An endpoint on a partition is the same object on its root. */
-  function rolled(object: ObjectRef | null): ObjectRef | null {
-    if (object === null) return null;
-    const own = relationOf(object);
-    if (own === null) return object;
-    const [schema = "", ...rest] = own.split(".");
-    const root = rootOf(schema, rest.join("."));
-    const key = qualified(root.schema, root.name);
-    if (key === own) return object;
-    if (object.parent === null) return { ...object, schema: root.schema, name: root.name };
+  /** An endpoint on a partition is the same object on its root; `relation` is then the root's key. */
+  function rolled({ object, relation }: Identified): {
+    object: ObjectRef;
+    relation: string | null;
+  } {
+    if (relation === null) return { object, relation: null };
+    const [schema, name] = relation;
+    const root = rootOf(schema, name);
+    const key = relationKey(root.schema, root.name);
+    if (key === relationKey(schema, name)) return { object, relation: key };
+    if (object.parent === null) {
+      return { object: { ...object, schema: root.schema, name: root.name }, relation: key };
+    }
     return {
-      ...object,
-      parent: key,
-      schema: object.schema === schema ? root.schema : object.schema,
+      object: {
+        ...object,
+        parent: `${root.schema}.${root.name}`,
+        schema: object.schema === schema ? root.schema : object.schema,
+      },
+      relation: key,
     };
   }
 
@@ -769,30 +782,32 @@ function grant(
   };
 }
 
-/** The roll-up of a per-table list: each root keeps its own entries and adds what its partitions add. */
+/**
+ * The roll-up of a per-table list: each root keeps all its own entries and adds what its partitions
+ * add. A partition's entry is dropped only when an entry with the same content is already kept, so an
+ * entry with the same name but other content is kept as well. The partitions' entries are taken in the
+ * order of their whole content, so the result does not depend on the order of the rows.
+ */
 function rollUpByTable<T>(
   items: readonly { item: T; partition: boolean }[],
   table: (item: T) => string,
-  identity: (item: T) => string,
   content: (item: T) => string,
 ): T[] {
-  const groups = new Map<string, { item: T; partition: boolean }[]>();
+  const groups = new Map<string, { item: T; partition: boolean; whole: string }[]>();
   for (const entry of items) {
     const key = table(entry.item);
-    groups.set(key, [...(groups.get(key) ?? []), entry]);
+    groups.set(key, [...(groups.get(key) ?? []), { ...entry, whole: JSON.stringify(entry.item) }]);
   }
   return [...groups.values()].flatMap((group) => {
-    const seenIdentity = new Set<string>();
-    const seenContent = new Set<string>();
+    const seen = new Set<string>();
     const kept: T[] = [];
-    for (const { item, partition } of [...group].sort(
-      (a, b) => Number(a.partition) - Number(b.partition),
-    )) {
-      const id = identity(item);
+    const ordered = group.sort(
+      (a, b) => Number(a.partition) - Number(b.partition) || compareStrings(a.whole, b.whole),
+    );
+    for (const { item, partition } of ordered) {
       const body = content(item);
-      if (partition && (seenIdentity.has(id) || seenContent.has(body))) continue;
-      seenIdentity.add(id);
-      seenContent.add(body);
+      if (partition && seen.has(body)) continue;
+      seen.add(body);
       kept.push(item);
     }
     return kept;

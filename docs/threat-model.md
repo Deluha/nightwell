@@ -40,20 +40,27 @@ What the database scan does with a scanned project, in `src/collect/`.
   `SET LOCAL` preamble sets the search path to `pg_catalog`, a 15 s statement timeout, a 1 s lock
   timeout and a 30 s idle timeout (and a 120 s transaction timeout on PostgreSQL 17 and later); a savepoint
   around each page; the query files of the package; and `ROLLBACK`. Deparse queries run last, in pages
-  of 200 objects; the others in pages of 1000. One deadline (120 s by default) bounds the whole scan and
+  of 200 objects; the others in pages of 1000. A page is keyed on the last row's key and the read ends
+  only at a page with no rows, because the rows of a key may be none (an empty ACL, a table without
+  columns); the queries that page over such keys leave them out of the page. One deadline (120 s by default) bounds the whole scan and
   closes the socket. The transaction is rolled back and the connection closed on every path.
 - **Connection.** The connection string is parsed by Nightwell, which accepts only `sslmode` and
   `application_name`. The driver is given an explicit value for every field it reads, so it reads no `PG*`
   variable and never the password file. A host that is not this machine needs TLS with the certificate
   verified; `sslmode` values that turn it off are refused there. An error names a class of failure in
-  fixed wording and never holds the string, the user, the password or the server's message; a statement
-  the server refuses is recorded in the coverage list by its SQLSTATE only.
+  fixed wording and never holds the string, the user, the password, the name of a parameter or the server's
+  message; a statement the server refuses is recorded in the coverage list by its SQLSTATE only, and one
+  that no coverage entry can record (a savepoint that cannot be rolled back, a refused preamble) ends the
+  scan with an error of fixed wording. The driver's JavaScript client is loaded from its own file, so
+  `NODE_PG_FORCE_NATIVE` cannot switch it to the native binding.
 - **Redaction.** Definitions are stored as keyword, identifier, operator and punctuation tokens. Every
   string, in any form, becomes a placeholder with a length bucket and no hash; numbers longer than six
   characters likewise; comments are dropped. A string the rule pack asks to keep is stored as the matched
-  prefix or the exact value only. The string after `execute`, and the first argument of `format`, is read
-  as SQL: its keywords and identifiers are kept and marked dynamic, its own strings redacted, to two
-  levels. A routine in a language other than SQL and PL/pgSQL has no stored body. A role-setting value is
+  prefix or the exact value only. Only the string right after `execute`, and the first argument of a
+  `format` or `pg_catalog.format` call that directly follows `execute`, is read as SQL: its keywords and
+  identifiers are kept and marked dynamic, its own strings redacted, to two levels. Every other string,
+  including an argument of `format` outside `execute`, is an ordinary literal and a placeholder. The
+  length buckets are defined once in the model and the snapshot schema allows no other placeholder value. A routine in a language other than SQL and PL/pgSQL has no stored body. A role-setting value is
   one placeholder; of a routine's settings only `search_path` is kept. A definition over 1 MiB or 100 000
   tokens is not stored and the query's coverage entry says so.
 - **What redaction cannot hide.** Names — schemas, tables, columns, roles, routines, settings — are kept,
@@ -64,21 +71,21 @@ What the database scan does with a scanned project, in `src/collect/`.
 
 Controls in force today. A checker fails if a row names no test or a test that does not exist.
 
-| #   | Control                                                                                                                                                                                                       | Test                                        |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| C1  | The offline suite cannot open a network or database connection                                                                                                                                                | `tests/setup/offline.test.ts`               |
-| C2  | No platform identifier is hard-coded in the source; detection stays reviewable data                                                                                                                           | `tests/checkers/conventions.test.ts`        |
-| C3  | Only the command-line layer exits the process, writes to the console or reads the environment                                                                                                                 | `tests/checkers/conventions.test.ts`        |
-| C4  | The production dependency tree equals a committed list, has no install script, and every lockfile entry comes from the registry with an integrity hash                                                        | `tests/checkers/conventions.test.ts`        |
-| C5  | No secret file or build artifact is tracked                                                                                                                                                                   | `tests/checkers/conventions.test.ts`        |
-| C6  | An outside pull request cannot change guidance, CI, scripts or scanner configuration unread                                                                                                                   | `tests/checkers/path-guard.test.ts`         |
-| C7  | Protected paths have code owners, and the guidance stays consistent with the tree                                                                                                                             | `tests/checkers/guidance-integrity.test.ts` |
-| C8  | The binary refuses an unsupported runtime and rejects unknown input with a usage error                                                                                                                        | `tests/cli/run.test.ts`                     |
-| C9  | The collector's session sends only the fixed statement set and the shipped query files; any other text is refused before it reaches the socket                                                                | `tests/collect/collect.live.test.ts`        |
-| C10 | The connection reads no `PG*` variable and no password file; a host off this machine needs verified TLS; connection errors carry fixed wording, never the string, the user, the password or the server's text | `tests/collect/connection.test.ts`          |
-| C11 | Redaction is default-deny: strings, long numbers and comments never reach the snapshot, role-setting values are placeholders, and no canary appears in any form                                               | `tests/collect/redact.test.ts`              |
-| C12 | The lexer is total, agrees with the server's scanner, and is capped (1 MiB per definition, 100 000 tokens) and fuzzed                                                                                         | `tests/collect/lexer.test.ts`               |
-| C13 | The snapshot is canonical: no object identifiers, every array sorted, partitions rolled up, a gap recorded for each query that did not complete                                                               | `tests/collect/snapshot.test.ts`            |
+| #   | Control                                                                                                                                                                                                                                                                                               | Test                                                                                                   |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| C1  | The offline suite cannot open a network or database connection                                                                                                                                                                                                                                        | `tests/setup/offline.test.ts`                                                                          |
+| C2  | No platform identifier is hard-coded in the source; detection stays reviewable data                                                                                                                                                                                                                   | `tests/checkers/conventions.test.ts`                                                                   |
+| C3  | Only the command-line layer exits the process, writes to the console or reads the environment                                                                                                                                                                                                         | `tests/checkers/conventions.test.ts`                                                                   |
+| C4  | The production dependency tree equals a committed list, has no install script, and every lockfile entry comes from the registry with an integrity hash                                                                                                                                                | `tests/checkers/conventions.test.ts`                                                                   |
+| C5  | No secret file or build artifact is tracked                                                                                                                                                                                                                                                           | `tests/checkers/conventions.test.ts`                                                                   |
+| C6  | An outside pull request cannot change guidance, CI, scripts or scanner configuration unread                                                                                                                                                                                                           | `tests/checkers/path-guard.test.ts`                                                                    |
+| C7  | Protected paths have code owners, and the guidance stays consistent with the tree                                                                                                                                                                                                                     | `tests/checkers/guidance-integrity.test.ts`                                                            |
+| C8  | The binary refuses an unsupported runtime and rejects unknown input with a usage error                                                                                                                                                                                                                | `tests/cli/run.test.ts`                                                                                |
+| C9  | The collector's session sends only the fixed statement set and the shipped query files; any other text is refused before it reaches the socket; a keyset read ends only at a page with no rows; a statement failure that no coverage entry records leaves as a fixed message                          | `tests/collect/collect.live.test.ts`, `tests/collect/collect.test.ts`, `tests/collect/queries.test.ts` |
+| C10 | The connection reads no `PG*` variable and no password file; a host off this machine needs verified TLS; connection errors carry fixed wording, never the string, the user, the password, a parameter's name or the server's text; the JavaScript client is used whatever `NODE_PG_FORCE_NATIVE` says | `tests/collect/connection.test.ts`                                                                     |
+| C11 | Redaction is default-deny: strings, long numbers and comments never reach the snapshot, role-setting values are placeholders, only `execute` makes a string dynamic SQL, placeholder values are model length buckets, and no canary appears in any form                                               | `tests/collect/redact.test.ts`, `tests/model/schemas.test.ts`                                          |
+| C12 | The lexer is total, agrees with the server's scanner, and is capped (1 MiB per definition, 100 000 tokens, 63 characters per operator) and fuzzed, with linear time on operator runs                                                                                                                  | `tests/collect/lexer.test.ts`                                                                          |
+| C13 | The snapshot is canonical: no object identifiers, every array sorted, partitions rolled up whatever the order of the rows, relations keyed by schema and name together, a gap recorded for each query that did not complete                                                                           | `tests/collect/snapshot.test.ts`                                                                       |
 
 ## Planned controls
 

@@ -18,6 +18,7 @@ import {
   CONSTRAINT_KINDS,
   DEFAULT_PRIVILEGE_OBJECT_TYPES,
   GRANT_TARGETS,
+  LENGTH_BUCKETS,
   POLICY_COMMANDS,
   PRIVILEGE_TARGETS,
   RELATION_KINDS,
@@ -62,9 +63,16 @@ const subject: Schema = object({
   parent: nullable(str),
 });
 
-const token: Schema = object({ t: oneOf(TOKEN_TYPES), v: str, dynamic: { const: true } }, [
-  "dynamic",
-]);
+const token: Schema = {
+  ...object({ t: oneOf(TOKEN_TYPES), v: str, dynamic: { const: true } }, ["dynamic"]),
+  // A placeholder carries a length bucket and nothing else.
+  if: {
+    type: "object",
+    properties: { t: oneOf(["redacted-string", "redacted-number"]) },
+    required: ["t"],
+  },
+  then: { type: "object", properties: { v: oneOf(LENGTH_BUCKETS) } },
+};
 
 const expression: Schema = object({ tokens: list(ref("Token")) });
 
@@ -326,7 +334,7 @@ const snapshotBody = object({
   ),
   database_settings: list(object({ name: str, database: nullable(str), value: ref("Expression") })),
   dependencies: list(object({ from: ref("Subject"), to: ref("Subject") })),
-  comments: list(object({ on: ref("Subject"), length_bucket: str })),
+  comments: list(object({ on: ref("Subject"), length_bucket: oneOf(LENGTH_BUCKETS) })),
 });
 
 const reportBody = object({

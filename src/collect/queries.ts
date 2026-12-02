@@ -15,7 +15,8 @@ const QUERIES_DIR = new URL("../../queries/", import.meta.url);
 const HEADER_LINE = /^-- ([a-z-]+): (.*)$/;
 const KEYS = ["query", "purpose", "min-server-version", "page", "deparse", "params"] as const;
 
-// Only objects built here are accepted by the session, so no other text reaches a database.
+// Only the objects `loadQueries` reads from the package's own files are accepted by the session, so
+// no other text reaches a database.
 const shipped = new WeakSet<ShippedQuery>();
 
 export function isShippedQuery(value: unknown): value is ShippedQuery {
@@ -28,7 +29,7 @@ function malformed(file: string, why: string): never {
   );
 }
 
-/** Parses the comment header and keeps the whole file as the statement text. */
+/** Parses the comment header and keeps the whole file as the statement text; the result is not registered as shipped. */
 export function parseQuery(file: string, sql: string): ShippedQuery {
   const header = new Map<string, string>();
   for (const line of sql.split("\n")) {
@@ -60,7 +61,6 @@ export function parseQuery(file: string, sql: string): ShippedQuery {
     params,
     sql,
   };
-  shipped.add(query);
   return query;
 }
 
@@ -71,6 +71,10 @@ export function loadQueries(): readonly ShippedQuery[] {
   cache ??= readdirSync(QUERIES_DIR)
     .filter((file) => file.endsWith(".sql"))
     .sort()
-    .map((file) => parseQuery(file, readFileSync(new URL(file, QUERIES_DIR), "utf8")));
+    .map((file) => {
+      const query = parseQuery(file, readFileSync(new URL(file, QUERIES_DIR), "utf8"));
+      shipped.add(query);
+      return query;
+    });
   return cache;
 }

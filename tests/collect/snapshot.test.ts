@@ -30,7 +30,14 @@ function build(
   });
 }
 
-const relation = (schema: string, name: string, extra: Record<string, unknown> = {}) => ({
+const relation = (
+  schema: string,
+  name: string,
+  {
+    parent = null,
+    ...extra
+  }: { parent?: readonly [string, string] | null } & Record<string, unknown> = {},
+) => ({
   page_key: "1",
   schema_name: schema,
   name,
@@ -40,7 +47,8 @@ const relation = (schema: string, name: string, extra: Record<string, unknown> =
   rls_forced: false,
   replica_identity: "d",
   is_partition: false,
-  parent: null,
+  parent_schema_name: parent?.[0] ?? null,
+  parent_name: parent?.[1] ?? null,
   extension: null,
   ...extra,
 });
@@ -253,9 +261,9 @@ describe("the canonical snapshot", () => {
     const snapshot = build({
       relations: [
         relation("s", "root", { kind: "p" }),
-        relation("s", "mid", { kind: "p", is_partition: true, parent: "s.root" }),
-        relation("s", "leaf", { is_partition: true, parent: "s.mid" }),
-        relation("s", "other", { is_partition: true, parent: "s.gone" }),
+        relation("s", "mid", { kind: "p", is_partition: true, parent: ["s", "root"] }),
+        relation("s", "leaf", { is_partition: true, parent: ["s", "mid"] }),
+        relation("s", "other", { is_partition: true, parent: ["s", "gone"] }),
       ],
       columns: [
         ...["root", "mid", "leaf"].flatMap((table) => [
@@ -606,7 +614,7 @@ describe("the canonical snapshot", () => {
       relations: [
         relation("s", "t"),
         relation("s", "part", { kind: "p" }),
-        relation("s", "p1", { is_partition: true, parent: "s.part" }),
+        relation("s", "p1", { is_partition: true, parent: ["s", "part"] }),
       ],
       "relation-privileges": [
         {
@@ -755,5 +763,100 @@ describe("the canonical snapshot", () => {
     expect(compareSnapshots(a, later)).toBe(true);
     expect(canonicalJson(a)).not.toBe(canonicalJson(later));
     expect(compareSnapshots(a, { ...a, header: { ...a.header, label: "x" } })).toBe(false);
+  });
+
+  test("relations are keyed by schema and name together: dotted names do not collide", () => {
+    const policy = {
+      page_key: "1",
+      schema_name: "public",
+      table_name: "a.b",
+      name: "p",
+      command: "r",
+      permissive: true,
+      roles: [],
+      using_expression: "true",
+      check_expression: null,
+    };
+    const snapshot = build({
+      relations: [
+        relation("public", "root", { kind: "p" }),
+        relation("public", "a.b"),
+        relation("public.a", "b", { is_partition: true, parent: ["public", "root"] }),
+      ],
+      policies: [policy],
+      dependencies: [
+        {
+          page_key: "1",
+          from_type: "policy",
+          from_identity: 'p on public."a.b"',
+          to_type: "function",
+          to_identity: "public.f()",
+        },
+      ],
+    });
+    expect(snapshot.relations.map((r) => [r.schema, r.name, r.partitions])).toEqual([
+      ["public", "a.b", 0],
+      ["public", "root", 1],
+    ]);
+    expect(snapshot.policies.map((p) => [p.schema, p.table])).toEqual([["public", "a.b"]]);
+    expect(snapshot.dependencies[0]?.from).toMatchObject({
+      schema: "public",
+      parent: "public.a.b",
+    });
+  });
+
+  describe("the roll-up does not depend on the order of the rows", () => {
+    const policy = (table: string, name: string, using: string) => ({
+      page_key: "1",
+      schema_name: "s",
+      table_name: table,
+      name,
+      command: "r",
+      permissive: true,
+      roles: [],
+      using_expression: using,
+      check_expression: null,
+    });
+    const rows = (policies: ReturnType<typeof policy>[]): RowsByQuery => ({
+      relations: [
+        relation("s", "root", { kind: "p" }),
+        relation("s", "p1", { is_partition: true, parent: ["s", "root"] }),
+        relation("s", "p2", { is_partition: true, parent: ["s", "root"] }),
+      ],
+      policies,
+    });
+    const view = (snapshot: ReturnType<typeof build>) =>
+      snapshot.policies.map((p) => [p.name, p.using?.tokens.map((t) => t.v).join(" ")]);
+
+    test("two partitions with a policy of one name and different content keep both", () => {
+      const first = policy("p1", "pol", "a");
+      const second = policy("p2", "pol", "b");
+      const forward = build(rows([first, second]));
+      const backward = build(rows([second, first]));
+      expect(canonicalJson(forward)).toBe(canonicalJson(backward));
+      expect(view(forward)).toEqual([
+        ["pol", "a"],
+        ["pol", "b"],
+      ]);
+    });
+
+    test("partitions with equal content under two names keep the same one in either order", () => {
+      const first = policy("p1", "x", "t");
+      const second = policy("p2", "y", "t");
+      const forward = build(rows([first, second]));
+      expect(canonicalJson(forward)).toBe(canonicalJson(build(rows([second, first]))));
+      expect(view(forward)).toEqual([["x", "t"]]);
+    });
+
+    test("the root's own policy is kept with a partition's of the same name and other content", () => {
+      const result = build(rows([policy("root", "pol", "a"), policy("p1", "pol", "b")]));
+      expect(view(result)).toEqual([
+        ["pol", "a"],
+        ["pol", "b"],
+      ]);
+      expect(view(build(rows([policy("root", "pol", "a"), policy("p1", "other", "a")])))).toEqual([
+        ["pol", "a"],
+      ]);
+    });
   });
 });

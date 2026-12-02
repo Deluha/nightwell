@@ -20,6 +20,7 @@ from (
     and c0.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
     and n0.nspname <> 'pg_catalog' and n0.nspname <> 'information_schema' and n0.nspname <> 'pg_toast'
     and n0.nspname !~ '^pg_temp_' and n0.nspname !~ '^pg_toast_temp_'
+    and (c0.relacl is null or c0.relacl[1] is not null)
   order by c0.oid
   limit $2::pg_catalog.int4
 ) c

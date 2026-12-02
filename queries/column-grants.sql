@@ -23,7 +23,7 @@ from (
     and exists (
       select 1
       from pg_catalog.pg_attribute a0
-      where a0.attrelid = c0.oid and a0.attacl is not null and not a0.attisdropped
+      where a0.attrelid = c0.oid and a0.attacl[1] is not null and not a0.attisdropped
     )
   order by c0.oid
   limit $2::pg_catalog.int4

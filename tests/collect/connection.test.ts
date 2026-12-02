@@ -1,4 +1,7 @@
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import pg from "pg";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
@@ -102,16 +105,24 @@ describe("parsing a connection string", () => {
     expect(clientConfig(parseConnectionString("postgresql://u@localhost/d")).ssl).toBe(false);
   });
 
-  test("an unsupported parameter is named, never its value", () => {
+  test("an unsupported parameter gets one fixed sentence: no name, no value", () => {
+    const sentence =
+      "The connection string has a parameter that is not supported; only sslmode and application_name are accepted.";
+    for (const query of ["options=VALUE-SECRET", "bad%0Aname=x", `${"n".repeat(500)}=1`]) {
+      const message = messageOf(() => parseConnectionString(url(`db.example.com/app?${query}`)));
+      expect(message).toBe(sentence);
+    }
+  });
+
+  test("a password with an unescaped question mark does not leak through the parameter's name", () => {
+    // The URL reads `app:p@ss?wordTail@db.example.com/postgres` as host `ss` and a parameter named
+    // `wordTail@db.example.com/postgres`.
     const message = messageOf(() =>
-      parseConnectionString(url("db.example.com/app?options=VALUE-SECRET")),
+      parseConnectionString(url("ss?wordTail@db.example.com/postgres", "app:p@")),
     );
-    expect(message).toContain("'options'");
-    expect(message).not.toContain("VALUE-SECRET");
-    expect(messageOf(() => parseConnectionString(url("h/d?bad%0Aname=x")))).toContain("bad?name");
-    expect(messageOf(() => parseConnectionString(url(`h/d?${"n".repeat(500)}=1`)))).toContain(
-      "...",
-    );
+    expect(message).not.toContain("wordTail");
+    expect(message).not.toContain("db.example");
+    expect(message).not.toContain("postgres");
   });
 
   test("errors never contain the password, the user or the string", () => {
@@ -172,7 +183,6 @@ function stubEnvironment(): void {
   vi.stubEnv("PGPORT", "61234");
   vi.stubEnv("PGCONNECT_TIMEOUT", "987");
   vi.stubEnv("PGSSLMODE", "no-verify");
-  vi.stubEnv("NODE_PG_FORCE_NATIVE", "");
 }
 
 function everyValue(object: object, seen = new Set<unknown>()): string[] {
@@ -267,6 +277,41 @@ describe("the driver reads no PG variable and no password file", () => {
     }
     expect(stat).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
+  });
+
+  test("a process with NODE_PG_FORCE_NATIVE set still gets the JavaScript client, and opens no socket", () => {
+    const module = pathToFileURL(resolve("src/collect/connection.ts")).href;
+    const script = `
+      import { createRequire } from "node:module";
+      const { createClient, parseConnectionString } = await import(${JSON.stringify(module)});
+      const require = createRequire(import.meta.url);
+      const client = createClient(parseConnectionString("postgresql://app@127.0.0.1:1/d"));
+      const loaded = Object.keys(require.cache);
+      console.log(JSON.stringify({
+        isJavaScriptClient: client instanceof require("pg/lib/client.js"),
+        hasStream: typeof client.connection?.stream === "object",
+        native: loaded.some((file) => /pg[\\/-]native/.test(file)),
+        socketOpened: client.connection?.stream?.connecting === true || client.connection?.stream?.remoteAddress !== undefined,
+      }));
+    `;
+    const output = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+      encoding: "utf8",
+      env: { PATH: process.env["PATH"] ?? "", NODE_PG_FORCE_NATIVE: "1" },
+    });
+    expect(JSON.parse(output)).toEqual({
+      isJavaScriptClient: true,
+      hasStream: true,
+      native: false,
+      socketOpened: false,
+    });
+  });
+
+  test("why: the driver's main module would switch to the native binding", () => {
+    const attempt = spawnSync(process.execPath, ["-e", 'require("pg")'], {
+      encoding: "utf8",
+      env: { PATH: process.env["PATH"] ?? "", NODE_PG_FORCE_NATIVE: "1" },
+    });
+    expect(attempt.status).not.toBe(0);
   });
 
   test("why: an empty string password would have sent the driver to the environment", () => {

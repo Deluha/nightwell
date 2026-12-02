@@ -1,5 +1,5 @@
 -- query: relations
--- purpose: Each table, view, materialized view, foreign table and sequence outside the system schemas, with ownership, row-security flags, replica identity, partition parent and owning extension
+-- purpose: Each table, view, materialized view, foreign table and sequence outside the system schemas, with ownership, row-security flags, replica identity, partition parent (schema and name) and owning extension
 -- min-server-version: 150000
 -- page: keyset
 -- deparse: false
@@ -13,11 +13,8 @@ select c.oid::pg_catalog.int8 as page_key,
   c.relforcerowsecurity as rls_forced,
   c.relreplident as replica_identity,
   c.relispartition as is_partition,
-  (select pn.nspname || '.' || pc.relname
-   from pg_catalog.pg_inherits i
-   join pg_catalog.pg_class pc on pc.oid = i.inhparent
-   join pg_catalog.pg_namespace pn on pn.oid = pc.relnamespace
-   where i.inhrelid = c.oid and c.relispartition) as parent,
+  par.parent_schema_name,
+  par.parent_name,
   (select x.extname
    from pg_catalog.pg_depend dx
    join pg_catalog.pg_class dxc on dxc.oid = dx.classid and dxc.relname = 'pg_class'
@@ -36,4 +33,11 @@ from (
   order by c0.oid
   limit $2::pg_catalog.int4
 ) c
+left join lateral (
+  select pn.nspname as parent_schema_name, pc.relname as parent_name
+  from pg_catalog.pg_inherits i
+  join pg_catalog.pg_class pc on pc.oid = i.inhparent
+  join pg_catalog.pg_namespace pn on pn.oid = pc.relnamespace
+  where i.inhrelid = c.oid and c.relispartition
+) par on true
 order by page_key;

@@ -38,6 +38,8 @@ const OPERATOR_CHARS = "~!@#^&|`?+-*/%<>=";
 /** The characters that may end a multi-character operator only beside one of the others. */
 const NON_SQL_OPERATOR_CHARS = "~!@#^&|`?%";
 const QUOTE = "'";
+/** The server refuses an operator of this many characters or more, so no stored text holds one. */
+const MAX_OPERATOR_LENGTH = 63;
 
 const isDigit = (c: string | undefined): boolean => c !== undefined && c >= "0" && c <= "9";
 const isIdentStart = (c: string | undefined): boolean =>
@@ -192,7 +194,9 @@ function numberEnd(input: string, start: number): number {
 
 function operatorEnd(input: string, start: number): number {
   let end = start;
-  while (end < input.length && OPERATOR_CHARS.includes(input[end] ?? "")) end++;
+  // The cap keeps the scan, and so the whole lex, linear when many operators are cut short below.
+  const limit = Math.min(input.length, start + MAX_OPERATOR_LENGTH);
+  while (end < limit && OPERATOR_CHARS.includes(input[end] ?? "")) end++;
   let length = end - start;
   const text = input.slice(start, end);
   const cuts = [text.indexOf("/*"), text.indexOf("--")].filter((index) => index >= 0);

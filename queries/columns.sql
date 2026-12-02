@@ -20,6 +20,11 @@ from (
     and c0.relkind in ('r', 'p', 'v', 'm', 'f')
     and n0.nspname <> 'pg_catalog' and n0.nspname <> 'information_schema' and n0.nspname <> 'pg_toast'
     and n0.nspname !~ '^pg_temp_' and n0.nspname !~ '^pg_toast_temp_'
+    and exists (
+      select 1
+      from pg_catalog.pg_attribute a0
+      where a0.attrelid = c0.oid and a0.attnum > 0 and not a0.attisdropped
+    )
   order by c0.oid
   limit $2::pg_catalog.int4
 ) c

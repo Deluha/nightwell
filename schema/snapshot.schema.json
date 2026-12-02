@@ -397,7 +397,7 @@
         "type": "object",
         "properties": {
           "on": { "$ref": "#/$defs/Subject" },
-          "length_bucket": { "type": "string" }
+          "length_bucket": { "enum": ["0", "1-7", "8-31", "32-127", "128+"] }
         },
         "required": ["on", "length_bucket"],
         "additionalProperties": false
@@ -500,7 +500,16 @@
         "dynamic": { "const": true }
       },
       "required": ["t", "v"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "type": "object",
+        "properties": { "t": { "enum": ["redacted-string", "redacted-number"] } },
+        "required": ["t"]
+      },
+      "then": {
+        "type": "object",
+        "properties": { "v": { "enum": ["0", "1-7", "8-31", "32-127", "128+"] } }
+      }
     },
     "CoverageEntry": {
       "type": "object",

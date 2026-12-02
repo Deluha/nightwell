@@ -6,6 +6,7 @@ import {
   InputFormatError,
   NightwellError,
   RuntimeError,
+  StatementFailure,
   UsageError,
 } from "../../src/model/index.ts";
 
@@ -17,6 +18,7 @@ describe("typed errors", () => {
     [new ConnectionError("m"), "connection", "ConnectionError"],
     [new RuntimeError("m"), "runtime", "RuntimeError"],
     [new DeadlineError("m"), "runtime", "DeadlineError"],
+    [new StatementFailure("42501"), "runtime", "StatementFailure"],
   ];
   test.each(cases)("%s has its kind and name", (error, kind, name) => {
     expect(error).toBeInstanceOf(NightwellError);
@@ -28,6 +30,13 @@ describe("typed errors", () => {
   test("the subclasses keep their parents", () => {
     expect(new InputFormatError("m", null, [])).toBeInstanceOf(ConfigurationError);
     expect(new DeadlineError("m")).toBeInstanceOf(RuntimeError);
+  });
+
+  test("a statement failure carries its SQLSTATE and no text of the server", () => {
+    const error = new StatementFailure("42501");
+    expect(error).toBeInstanceOf(RuntimeError);
+    expect(error.sqlstate).toBe("42501");
+    expect(error.message).not.toContain("42501");
   });
 
   test("an input format error carries its file and at most 20 problems", () => {

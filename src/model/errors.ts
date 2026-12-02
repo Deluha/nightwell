@@ -43,3 +43,18 @@ export class RuntimeError extends NightwellError {
 export class DeadlineError extends RuntimeError {
   override readonly name = "DeadlineError";
 }
+
+/**
+ * A statement the server rejected. Only its SQLSTATE is kept, never the server's message; the
+ * collector turns it into a coverage entry, and a failure it cannot turn into one is replaced by an
+ * error of fixed wording before it leaves the library.
+ */
+export class StatementFailure extends RuntimeError {
+  override readonly name = "StatementFailure";
+  readonly sqlstate: string;
+
+  constructor(sqlstate: string) {
+    super("The database rejected a statement; the coverage entry of the query names its SQLSTATE.");
+    this.sqlstate = sqlstate;
+  }
+}

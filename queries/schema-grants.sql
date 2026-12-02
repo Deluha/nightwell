@@ -16,6 +16,7 @@ from (
   where n0.oid > $1::pg_catalog.oid
     and n0.nspname <> 'pg_catalog' and n0.nspname <> 'information_schema' and n0.nspname <> 'pg_toast'
     and n0.nspname !~ '^pg_temp_' and n0.nspname !~ '^pg_toast_temp_'
+    and (n0.nspacl is null or n0.nspacl[1] is not null)
   order by n0.oid
   limit $2::pg_catalog.int4
 ) n

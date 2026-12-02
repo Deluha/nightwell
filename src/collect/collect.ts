@@ -1,6 +1,6 @@
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
-import { RuntimeError } from "../model/errors.ts";
-import { openSession, StatementFailure, type Row, type Session } from "./connection.ts";
+import { RuntimeError, StatementFailure } from "../model/errors.ts";
+import { openSession, type Row, type Session } from "./connection.ts";
 import { loadQueries, type ShippedQuery } from "./queries.ts";
 import { Redactor, type KeptStrings } from "./redact.ts";
 import { buildSnapshot, type RowsByQuery } from "./snapshot.ts";
@@ -28,6 +28,8 @@ export interface CollectOptions {
 }
 
 const SERVER_QUERY = "server";
+const STATEMENT_REFUSED =
+  "The database refused a statement the scan needs, so the scan stopped; check the user of the connection and the server.";
 /** A guard against a keyset that does not advance. */
 const MAX_PAGES = 100_000;
 const STATUS_BY_SQLSTATE: Readonly<Record<string, CoverageEntry["status"]>> = {
@@ -66,13 +68,14 @@ async function readQuery(
     } else {
       const size = query.deparse ? DEPARSE_PAGE_SIZE : PAGE_SIZE;
       let after = "0";
+      // A page that holds fewer rows than keys is not the last: the rows of a key may be none. Only
+      // a page without rows ends the read, and the next page starts after the last row's key.
       for (let pages = 0; pages < MAX_PAGES; pages++) {
         const params = query.params === null ? [after, size] : [after, size, roleNames];
         const rowsOfPage = await page(session, query, params);
+        if (rowsOfPage.length === 0) break;
         rows.push(...rowsOfPage);
-        const keys = new Set(rowsOfPage.map((row) => String(row["page_key"])));
         const last = String(rowsOfPage.at(-1)?.["page_key"]);
-        if (keys.size < size) break;
         if (last === after) {
           return { rows, coverage: failedCoverage(query.name, rows.length, "XX000") };
         }
@@ -137,6 +140,10 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       coverage,
       redactor: new Redactor(options.keptStrings),
     });
+  } catch (error) {
+    // A statement failure that no coverage entry records, such as a savepoint that cannot be rolled
+    // back, must not leave the library with a message about a query.
+    throw error instanceof StatementFailure ? new RuntimeError(STATEMENT_REFUSED) : error;
   } finally {
     await session.run(ROLLBACK).catch(() => undefined);
     await session.close();

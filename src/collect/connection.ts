@@ -1,10 +1,12 @@
+import { createRequire } from "node:module";
 import { isIP } from "node:net";
-import pg from "pg";
+import type pg from "pg";
 import {
   ConfigurationError,
   ConnectionError,
   DeadlineError,
   RuntimeError,
+  StatementFailure,
 } from "../model/errors.ts";
 import { isShippedQuery, type ShippedQuery } from "./queries.ts";
 import { DEADLINE_DEFAULT_MS, FIXED_STATEMENTS, QUERY_TIMEOUT_MS } from "./statements.ts";
@@ -23,17 +25,6 @@ export interface SessionOptions {
   deadlineMs?: number;
 }
 
-/** A statement the server rejected: only its SQLSTATE is kept, never the server's message. */
-export class StatementFailure extends RuntimeError {
-  override readonly name = "StatementFailure";
-  readonly sqlstate: string;
-
-  constructor(sqlstate: string) {
-    super("A catalog query failed on the server; the coverage entry names its SQLSTATE.");
-    this.sqlstate = sqlstate;
-  }
-}
-
 const SSL_MODES = ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"] as const;
 type SslMode = (typeof SSL_MODES)[number];
 const PLAIN_MODES: readonly SslMode[] = ["disable", "allow", "prefer"];
@@ -42,7 +33,6 @@ const CLIENT_NAME = "nightwell";
 const CONNECT_TIMEOUT_MS = 10_000;
 const KEEP_ALIVE_DELAY_MS = 10_000;
 const END_GRACE_MS = 2000;
-const MAX_NAME_LENGTH = 40;
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 /** The only column types parsed; every other type reaches the caller as text. */
 const PARSED_TYPES = new Set([16, 21, 23, 1002, 1009]);
@@ -58,12 +48,6 @@ export interface ConnectionTarget {
 
 function invalid(message: string): never {
   throw new ConfigurationError(message);
-}
-
-/** A parameter name from the connection string, safe to show: cut and stripped of anything unusual. */
-function showName(name: string): string {
-  const safe = name.replace(/[^\w.-]/g, "?");
-  return safe.length > MAX_NAME_LENGTH ? `${safe.slice(0, MAX_NAME_LENGTH)}...` : safe;
 }
 
 function decode(part: string): string {
@@ -82,8 +66,8 @@ export function isLoopback(host: string): boolean {
 }
 
 /**
- * Reads a postgres: or postgresql: URL. Errors never contain the string, the user or the password;
- * a rejected parameter is named, never its value.
+ * Reads a postgres: or postgresql: URL. Errors never contain the string, the user, the password or
+ * a parameter's name or value: a password with an unescaped `?` would otherwise turn into a name.
  */
 export function parseConnectionString(text: string): ConnectionTarget {
   let url: URL;
@@ -102,7 +86,7 @@ export function parseConnectionString(text: string): ConnectionTarget {
   for (const [key, value] of url.searchParams) {
     if (!ALLOWED_PARAMETERS.includes(key)) {
       return invalid(
-        `The connection string has the parameter '${showName(key)}', which is not supported; only sslmode and application_name are accepted.`,
+        "The connection string has a parameter that is not supported; only sslmode and application_name are accepted.",
       );
     }
     if (seen.has(key)) return invalid(`The connection string repeats the parameter '${key}'.`);
@@ -145,11 +129,23 @@ export function parseConnectionString(text: string): ConnectionTarget {
   };
 }
 
+// The driver's main module switches to its native binding when NODE_PG_FORCE_NATIVE is set, so the
+// pure-JavaScript parts are loaded from their own files, which the driver's exports allow.
+const driver = createRequire(import.meta.url);
+const Client = driver("pg/lib/client.js") as typeof pg.Client;
+const TypeOverrides = driver("pg/lib/type-overrides.js") as typeof pg.TypeOverrides;
+const defaultTypes = new TypeOverrides();
+
+/** A server error as the driver builds it from the wire; its class is not exported by a file of its own. */
+function isDatabaseError(error: unknown): error is pg.DatabaseError {
+  return error instanceof Error && error.constructor.name === "DatabaseError";
+}
+
 /** Parses the types the collector reads; everything else stays text so no value becomes an object. */
 const types: pg.CustomTypesConfig = {
   getTypeParser: ((oid: number, format?: "text" | "binary") =>
     PARSED_TYPES.has(oid)
-      ? (pg.types.getTypeParser as (oid: number, format?: string) => unknown)(oid, format)
+      ? defaultTypes.getTypeParser(oid, format)
       : (value: string) => value) as pg.CustomTypesConfig["getTypeParser"],
 };
 
@@ -201,7 +197,7 @@ interface ClientInternals {
 
 /** The driver reads `PGOPTIONS`, `PGREPLICATION` and `PGBINARY` whenever the value given is falsy; these three must stay empty. */
 export function createClient(target: ConnectionTarget): pg.Client {
-  const client = new pg.Client({ ...clientConfig(target), binary: false } as pg.ClientConfig);
+  const client = new Client({ ...clientConfig(target), binary: false } as pg.ClientConfig);
   const internals = client as unknown as ClientInternals & Record<string, unknown>;
   internals.connectionParameters["options"] = undefined;
   internals.connectionParameters["replication"] = undefined;
@@ -372,7 +368,7 @@ export async function openSession(
       } catch (error) {
         const earlier = failure();
         if (earlier !== undefined) throw earlier;
-        if (error instanceof pg.DatabaseError) throw new StatementFailure(sqlstateOf(error));
+        if (isDatabaseError(error)) throw new StatementFailure(sqlstateOf(error));
         throw interrupt(connectionError(error));
       }
     },

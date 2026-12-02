@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, test } from "vitest";
-import { buildSchemas, schemaTag } from "../../src/model/index.ts";
+import { buildSchemas, LENGTH_BUCKETS, schemaTag } from "../../src/model/index.ts";
 import { finding, manifest, report, rule, ruleFile, samples, snapshot } from "./samples.ts";
 
 const NAMES = ["report", "snapshot", "rule-file", "pack-manifest"] as const;
@@ -50,6 +50,30 @@ describe("schemas", () => {
     expect(validator("report")({ ...report, inputs: { ...report.inputs, database: "bad" } })).toBe(
       false,
     );
+  });
+
+  test("a placeholder token and a comment length carry one of the length buckets", () => {
+    const validate = validator("snapshot");
+    const withToken = (t: string, v: string) => ({
+      ...snapshot,
+      database_settings: [{ name: "n", database: null, value: { tokens: [{ t, v }] } }],
+    });
+    const subject = { kind: "table", schema: "s", name: "t", signature: null, parent: null };
+    for (const bucket of LENGTH_BUCKETS) {
+      expect(validate(withToken("redacted-string", bucket))).toBe(true);
+      expect(validate(withToken("redacted-number", bucket))).toBe(true);
+      expect(validate({ ...snapshot, comments: [{ on: subject, length_bucket: bucket }] })).toBe(
+        true,
+      );
+    }
+    for (const t of ["redacted-string", "redacted-number"]) {
+      expect(validate(withToken(t, "secret-value"))).toBe(false);
+      expect(validate(withToken(t, "8-32"))).toBe(false);
+    }
+    // Only a placeholder is a bucket; a kept string or an identifier holds its own text.
+    expect(validate(withToken("kept-string", "anything"))).toBe(true);
+    expect(validate(withToken("identifier", "anything"))).toBe(true);
+    expect(validate({ ...snapshot, comments: [{ on: subject, length_bucket: "12" }] })).toBe(false);
   });
 
   test.each(NAMES)("an unknown key in %s fails", (name) => {

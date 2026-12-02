@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { isShippedQuery, loadQueries, parseQuery } from "../../src/collect/queries.ts";
 import * as statements from "../../src/collect/statements.ts";
@@ -29,6 +29,15 @@ describe("the shipped queries", () => {
     expect(queries.find((query) => query.name === "server")?.page).toBe("single");
     expect(loadQueries()).toBe(queries);
     expect(queries.every(isShippedQuery)).toBe(true);
+  });
+
+  test("a parsed header is not shipped: only the loader registers a query", () => {
+    const parsed = parseQuery("sample.sql", `${HEADER}\n\nselect 1;`);
+    expect(isShippedQuery(parsed)).toBe(false);
+    expect(
+      isShippedQuery(parseQuery("server.sql", readFileSync("queries/server.sql", "utf8"))),
+    ).toBe(false);
+    expect(loadQueries().every(isShippedQuery)).toBe(true);
   });
 
   test("only objects built by the loader count as shipped", () => {

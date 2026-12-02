@@ -82,7 +82,11 @@ function generator(schema: Json, random: () => number) {
     }
     if ("if" in node) {
       const branch = validate(node["if"] as Json, out).length === 0 ? node["then"] : node["else"];
-      const overrides = (branch as Json)["properties"] as Record<string, Json>;
+      // A schema may state only one of the two branches.
+      const overrides = ((branch as Json | undefined)?.["properties"] ?? {}) as Record<
+        string,
+        Json
+      >;
       for (const [key, sub] of Object.entries(overrides)) out[key] = make(sub, depth + 1);
     }
     return out;

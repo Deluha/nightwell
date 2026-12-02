@@ -37,3 +37,10 @@ Nothing is released yet. Entries are added phase by phase and become the release
   dependencies.
 - The connection string is parsed by Nightwell; only `sslmode` and `application_name` are accepted, no
   `PG*` variable and no password file is read, and a host that is not this machine needs verified TLS.
+- Review fixes to the collector: only a string after `execute` (or a `format` call that follows it) is
+  read as dynamic SQL; a keyset read ends only at a page with no rows; an operator is scanned to 63
+  characters, which keeps lexing linear; a connection error never names a parameter; the driver's
+  JavaScript client is used whatever `NODE_PG_FORCE_NATIVE` says; relations are keyed by schema and name
+  together; the roll-up of partitions does not depend on row order; a statement failure that no coverage
+  entry records ends the scan with a fixed message; the placeholder length buckets are defined once and
+  the snapshot schema allows no other value.

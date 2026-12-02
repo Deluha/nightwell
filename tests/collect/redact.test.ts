@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { lengthBucket, Redactor, type KeptStrings } from "../../src/collect/redact.ts";
-import type { Token } from "../../src/model/snapshot.ts";
+import { LENGTH_BUCKETS, type Token } from "../../src/model/snapshot.ts";
 
 const canaries = (
   JSON.parse(readFileSync("fixture/canaries.json", "utf8")) as { canaries: { value: string }[] }
@@ -89,6 +89,9 @@ describe("redaction", () => {
       "128+",
       "128+",
     ]);
+    expect(new Set([0, 1, 7, 8, 31, 32, 127, 128, 5000].map(lengthBucket))).toEqual(
+      new Set(LENGTH_BUCKETS),
+    );
   });
 
   test("drops comments and counts them", () => {
@@ -140,6 +143,31 @@ describe("redaction", () => {
     }
     expect(shape(tokensOf("select other.format('select a.b')"))).not.toContain("identifier:b!");
     expect(shape(tokensOf("select x.format('select a.b')"))).toContain("redacted-string:8-31");
+  });
+
+  test("format outside execute is an ordinary call: its literals are redacted", () => {
+    const bearer = "Bearer CANARYBEARER %s";
+    const url = "https://canaryhostlabel.example.test/functions/v1/%s";
+    for (const text of [
+      `select format('${bearer}', x)`,
+      `select format('${url}', fn)`,
+      `select pg_catalog.format('${url}', fn)`,
+      `begin return format('${url}', fn); end`,
+      `perform format('${bearer}', x)`,
+    ]) {
+      const stored = JSON.stringify(tokensOf(text)).toLowerCase();
+      for (const leaked of ["canarybearer", "canaryhostlabel", "functions", "example", "bearer"]) {
+        expect(stored, text).not.toContain(leaked);
+      }
+      expect(shape(tokensOf(text)).some((entry) => entry.endsWith("!"))).toBe(false);
+    }
+  });
+
+  test("execute format keeps the identifiers of its first argument as dynamic tokens", () => {
+    for (const call of ["format", "pg_catalog.format", "FORMAT"]) {
+      const out = shape(tokensOf(`execute ${call}('select %I.uid()', s)`));
+      expect(out).toContain("identifier:uid!");
+    }
   });
 
   test("dynamic SQL inside dynamic SQL is re-lexed twice and no deeper", () => {

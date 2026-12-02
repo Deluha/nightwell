@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { collectSnapshot } from "../../src/collect/collect.ts";
-import { StatementFailure, type Row, type Session } from "../../src/collect/connection.ts";
+import type { Row, Session } from "../../src/collect/connection.ts";
 import { loadQueries, type ShippedQuery } from "../../src/collect/queries.ts";
-import { ConnectionError, RuntimeError } from "../../src/model/errors.ts";
+import { ConnectionError, RuntimeError, StatementFailure } from "../../src/model/errors.ts";
 import * as statements from "../../src/collect/statements.ts";
 
 const opened = vi.hoisted(() => ({ open: vi.fn() }));
@@ -24,8 +24,7 @@ function fakeSession(answers: Record<string, Answer>, sent: Sent[]) {
     run: (statement: string | ShippedQuery, params?: readonly unknown[]) => {
       const sql = typeof statement === "string" ? statement : statement.name;
       sent.push({ sql, params });
-      if (typeof statement === "string") return Promise.resolve([]);
-      const answer = answers[statement.name]?.(params) ?? [];
+      const answer = answers[sql]?.(params) ?? [];
       return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     },
     close,
@@ -64,7 +63,8 @@ describe("collectSnapshot", () => {
   test("sends the preamble, the server query, the transaction timeout on 17, then pages in savepoints, then rolls back", async () => {
     const { snapshot, close } = await collect({
       ...server(170012),
-      schemas: () => [{ page_key: "5", name: "s", owner: "o", extension: null }],
+      schemas: (params) =>
+        params?.[0] === "0" ? [{ page_key: "5", name: "s", owner: "o", extension: null }] : [],
     });
     const names = sent.map((s) => s.sql);
     expect(names.slice(0, 7)).toEqual([
@@ -127,7 +127,7 @@ describe("collectSnapshot", () => {
     expect(snapshot.coverage.find((c) => c.query === "server")?.status).toBe("complete");
   });
 
-  test("keyset paging feeds back the last page key until a page is short", async () => {
+  test("keyset paging feeds back the last page key until a page has no rows", async () => {
     const pages: unknown[][] = [];
     const rows = (from: number, count: number): Row[] =>
       Array.from({ length: count }, (_, i) => ({
@@ -144,17 +144,61 @@ describe("collectSnapshot", () => {
           ? rows(1, 1000)
           : pages.length === 2
             ? rows(1001, 1000)
-            : rows(2001, 3);
+            : pages.length === 3
+              ? rows(2001, 3)
+              : [];
       },
     });
     expect(pages).toEqual([
       ["0", 1000],
       ["1000", 1000],
       ["2000", 1000],
+      ["2003", 1000],
     ]);
     expect(snapshot.schemas).toHaveLength(2003);
     expect(snapshot.coverage.find((c) => c.query === "schemas")?.rows).toBe(2003);
   });
+
+  test.each([7, 1000])(
+    "a key without rows (an empty ACL at key %i) does not end paging early",
+    async (empty) => {
+      const functions = 1500;
+      const asked: unknown[][] = [];
+      const { snapshot } = await collect({
+        ...server(170012),
+        "function-grants": (params) => {
+          asked.push([...(params ?? [])]);
+          const after = Number(params?.[0]);
+          const size = Number(params?.[1]);
+          const keys = Array.from(
+            { length: Math.min(size, functions - after) },
+            (_, i) => after + i + 1,
+          );
+          return keys
+            .filter((key) => key !== empty)
+            .map((key) => ({
+              page_key: String(key),
+              schema_name: "s",
+              name: `f${String(key)}`,
+              arguments: "",
+              grantor: "o",
+              grantee: "g",
+              privilege: "EXECUTE",
+              grantable: false,
+            }));
+        },
+      });
+      expect(snapshot.grants).toHaveLength(functions - 1);
+      expect(snapshot.grants.some((g) => g.name === "f1500")).toBe(true);
+      expect(snapshot.coverage.find((c) => c.query === "function-grants")).toEqual({
+        query: "function-grants",
+        status: "complete",
+        rows: functions - 1,
+        detail: null,
+      });
+      expect(asked.at(-1)).toEqual([String(functions), 1000]);
+    },
+  );
 
   test("a keyset that does not advance is recorded as partial", async () => {
     const { snapshot } = await collect({
@@ -228,6 +272,39 @@ describe("collectSnapshot", () => {
     await expect(collectSnapshot(options)).rejects.toBeInstanceOf(ConnectionError);
     expect(sent.at(-1)?.sql).toBe(statements.ROLLBACK);
     expect(fake.close).toHaveBeenCalledTimes(1);
+  });
+
+  describe("a statement failure that no coverage entry records", () => {
+    const refused =
+      "The database refused a statement the scan needs, so the scan stopped; check the user of the connection and the server.";
+
+    async function failure(answers: Record<string, Answer>): Promise<unknown> {
+      const fake = fakeSession({ ...server(170012), ...answers }, sent);
+      opened.open.mockResolvedValue(fake.session);
+      const error: unknown = await collectSnapshot(options).catch((caught: unknown) => caught);
+      expect(fake.close).toHaveBeenCalledTimes(1);
+      expect(sent.at(-1)?.sql).toBe(statements.ROLLBACK);
+      return error;
+    }
+
+    test("a failed ROLLBACK TO SAVEPOINT is a runtime error of fixed wording; the session is closed", async () => {
+      const error = await failure({
+        roles: () => new StatementFailure("57014"),
+        [statements.ROLLBACK_TO_SAVEPOINT]: () => new StatementFailure("25P02"),
+      });
+      expect(error).toBeInstanceOf(RuntimeError);
+      expect(error).not.toBeInstanceOf(StatementFailure);
+      expect((error as Error).message).toBe(refused);
+    });
+
+    test("a refused preamble statement or server query reads the same", async () => {
+      for (const statement of [statements.PREAMBLE[0], "server"]) {
+        sent = [];
+        const error = await failure({ [statement]: () => new StatementFailure("42501") });
+        expect(error).not.toBeInstanceOf(StatementFailure);
+        expect((error as Error).message).toBe(refused);
+      }
+    });
   });
 
   test("a server that reports no version is refused", async () => {

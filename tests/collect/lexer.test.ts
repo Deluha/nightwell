@@ -260,6 +260,31 @@ describe("the lexer on its own terms", () => {
   });
 });
 
+describe("operator runs", () => {
+  test.each([
+    ["plus signs", "+".repeat(1_000_000)],
+    ["alternating plus and minus", "+-".repeat(500_000)],
+    ["alternating minus and plus", "-+".repeat(500_000)],
+  ])("a million characters of %s are lexed in linear time", (_name, input) => {
+    const started = Date.now();
+    const result = lex(input);
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(result.exceeded).toBe(true);
+    expect(result.tokens).toHaveLength(MAX_TOKENS);
+  });
+
+  test("a run of minus signs is one comment", () => {
+    const result = lex("-".repeat(1_000_000));
+    expect(result).toMatchObject({ exceeded: false });
+    expect(result.tokens).toHaveLength(1);
+  });
+
+  test("an operator is read up to 63 characters, the longest the server accepts", () => {
+    const text = "<".repeat(80);
+    expect(mine(text).map((t) => t.text.length)).toEqual([63, 17]);
+  });
+});
+
 describe("fuzzing", () => {
   test("random strings never throw and respect the caps", () => {
     const random = seededRandom(7);
@@ -300,6 +325,12 @@ describe("fuzzing", () => {
       "0x_".repeat(30_000),
       "1_".repeat(30_000),
       '"'.repeat(40_001),
+      "+".repeat(1_000_000),
+      "-".repeat(1_000_000),
+      "+-".repeat(500_000),
+      "-+".repeat(500_000),
+      "*/".repeat(500_000),
+      "<=+".repeat(300_000),
     ];
     for (const input of inputs) {
       const started = Date.now();

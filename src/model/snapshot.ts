@@ -17,6 +17,10 @@ export const TOKEN_TYPES = [
 ] as const;
 export type TokenType = (typeof TOKEN_TYPES)[number];
 
+/** The buckets a redacted string, a long number or a comment length falls into, shortest first. */
+export const LENGTH_BUCKETS = ["0", "1-7", "8-31", "32-127", "128+"] as const;
+export type LengthBucket = (typeof LENGTH_BUCKETS)[number];
+
 export const RELATION_KINDS = [
   "table",
   "partitioned-table",
@@ -206,5 +210,5 @@ export interface CatalogSnapshot {
   /** Settings that apply to a database for every role. */
   database_settings: { name: string; database: string | null; value: Expression }[];
   dependencies: { from: ObjectRef; to: ObjectRef }[];
-  comments: { on: ObjectRef; length_bucket: string }[];
+  comments: { on: ObjectRef; length_bucket: LengthBucket }[];
 }

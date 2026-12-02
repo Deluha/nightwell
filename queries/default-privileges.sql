@@ -15,6 +15,7 @@ from (
   select da0.oid, da0.defaclrole, da0.defaclnamespace, da0.defaclobjtype, da0.defaclacl
   from pg_catalog.pg_default_acl da0
   where da0.oid > $1::pg_catalog.oid
+    and da0.defaclacl[1] is not null
   order by da0.oid
   limit $2::pg_catalog.int4
 ) da

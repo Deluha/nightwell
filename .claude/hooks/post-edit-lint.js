@@ -34,9 +34,10 @@ if (/\.(ts|js)$/.test(relative)) {
   if (lint?.status === 1 && lint.stdout.trim() !== "") failures.push(lint.stdout);
 }
 if (/\.(ts|js|json|md|ya?ml)$/.test(relative)) {
-  const format = run("prettier/bin/prettier.cjs", ["--check", relative]);
-  // prettier 3 exits 1 on crashes too (bad config, missing plugin); an unformatted file
-  // prints "[warn] <file>" while a crash prints "[error]", so require the warning line.
+  // --no-color keeps the tag plain when the environment forces colour.
+  const format = run("prettier/bin/prettier.cjs", ["--check", "--no-color", relative]);
+  // prettier 3 exits 1 on some crashes too (a missing plugin); an unformatted file prints
+  // "[warn] <file>" while a crash prints "[error]", so require the warning line.
   if (format?.status === 1 && /^\[warn\] /m.test(format.stderr))
     failures.push(`${relative}: not formatted; run 'npm run format'`);
 }

@@ -176,7 +176,11 @@ test("post-edit-lint fails open when prettier crashes", () => {
 });
 
 test("post-edit-lint reports a file prettier would reformat", () => {
-  const prettier = `console.error("[warn] a.ts");\nprocess.exitCode = 1;\n`;
+  // Like prettier under a forced-colour environment: the tag is plain only with --no-color.
+  const prettier =
+    `const plain = process.argv.includes("--no-color");\n` +
+    `console.error(plain ? "[warn] a.ts" : "[\\u001b[33mwarn\\u001b[39m] a.ts");\n` +
+    `process.exitCode = 1;\n`;
   withTools({ prettier }, (run) => {
     const result = run();
     expect(result.status).toBe(2);

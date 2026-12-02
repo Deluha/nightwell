@@ -1,0 +1,106 @@
+// Every closed list of the model, defined once here and imported everywhere (R6). The feature areas
+// live in areas.ts.
+export const SEVERITIES = ["portable", "needs-replacement", "needs-redesign"] as const;
+export type Severity = (typeof SEVERITIES)[number];
+
+export const CONFIDENCES = ["certain", "probable", "possible"] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
+
+export const TARGETS = ["static", "dynamic", "unknown"] as const;
+export type Target = (typeof TARGETS)[number];
+
+export const TIE_KINDS = ["postgres-extension", "open-source-service", "hosted-platform"] as const;
+export type TieKind = (typeof TIE_KINDS)[number];
+
+export const CATEGORIES = [
+  "function-call",
+  "role-reference",
+  "object-reference",
+  "policy-on-platform-table",
+  "publication",
+  "extension",
+  "outbound-request",
+  "api-exposure",
+  "role-setting",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+export const FACT_SOURCES = ["catalog-dependency", "token-stream", "transitive"] as const;
+export type FactSource = (typeof FACT_SOURCES)[number];
+
+export const RULE_STATUSES = ["experimental", "stable", "deprecated"] as const;
+export type RuleStatus = (typeof RULE_STATUSES)[number];
+
+export const INPUT_STATUSES = ["scanned", "not-provided", "incomplete"] as const;
+export type InputStatus = (typeof INPUT_STATUSES)[number];
+
+export const INPUTS = ["database", "code", "project-config"] as const;
+export type Input = (typeof INPUTS)[number];
+
+export const COVERAGE_STATUSES = [
+  "complete",
+  "relation-absent",
+  "no-privilege",
+  "row-filtered",
+  "partial",
+  "limit-exceeded",
+  "lock-timeout",
+] as const;
+export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
+
+export const EXPOSED_SCHEMA_SOURCES = ["flag", "setting", "assumed"] as const;
+export type ExposedSchemaSource = (typeof EXPOSED_SCHEMA_SOURCES)[number];
+
+// The kinds of database object a finding or a dependency can name; `function` is the routine kind.
+export const SUBJECT_KINDS = [
+  "schema",
+  "table",
+  "column",
+  "column-default",
+  "constraint",
+  "index",
+  "policy",
+  "rls",
+  "function",
+  "trigger",
+  "view",
+  "materialized-view",
+  "grant",
+  "default-privilege",
+  "extension",
+  "publication",
+  "publication-table",
+  "replica-identity",
+  "role-setting",
+  "cron-job",
+  "vault-secret",
+  "queue",
+  "foreign-server",
+  "user-mapping",
+  "foreign-table",
+  "bucket",
+  "comment",
+  "operator",
+  "role",
+  "event-trigger",
+] as const;
+export type SubjectKind = (typeof SUBJECT_KINDS)[number];
+
+export const MATCHER_KINDS = [
+  "subject-kind",
+  "in-schema",
+  "calls-routine",
+  "references-relation",
+  "references-type",
+  "names-role",
+  "reads-setting",
+  "role-setting",
+  "extension",
+  "publication-member",
+  "privilege",
+  "exposed-schema",
+] as const;
+export type MatcherKind = (typeof MATCHER_KINDS)[number];
+
+export const ERROR_KINDS = ["usage", "configuration", "connection", "runtime"] as const;
+export type ErrorKind = (typeof ERROR_KINDS)[number];

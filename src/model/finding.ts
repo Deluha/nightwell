@@ -1,0 +1,71 @@
+import { createHash } from "node:crypto";
+import type { FeatureArea } from "./areas.ts";
+import type {
+  Category,
+  Confidence,
+  FactSource,
+  Severity,
+  SubjectKind,
+  Target,
+  TieKind,
+} from "./enumerations.ts";
+
+// The conventions per subject kind are in references/domain/findings.md.
+export interface Subject {
+  kind: SubjectKind;
+  schema: string | null;
+  name: string;
+  signature: string | null;
+  parent: string | null;
+}
+
+export interface SourceRef {
+  url: string;
+  /** The date the source was read, YYYY-MM-DD. */
+  read: string;
+}
+
+export interface Evidence {
+  fact_source: FactSource;
+  matched: string;
+  /** Qualified names along the chain; transitive evidence only, otherwise empty. */
+  path: string[];
+}
+
+export interface DatabaseLocation {
+  input: "database";
+}
+export type Location = DatabaseLocation;
+
+export interface Finding {
+  id: string;
+  rule_id: string;
+  area: FeatureArea;
+  category: Category;
+  severity: Severity;
+  confidence: Confidence;
+  tie_kind: TieKind | null;
+  target: Target;
+  subject: Subject;
+  location: Location;
+  evidence: Evidence;
+  message: string;
+  sources: SourceRef[];
+}
+
+const ID_DOMAIN = "nightwell-finding-v1";
+
+// Only what identifies the finding goes in, so the id survives a re-scan, a new pack version and
+// reworded messages.
+export function findingId(ruleId: string, subject: Subject): string {
+  const qualified = subject.schema === null ? subject.name : `${subject.schema}.${subject.name}`;
+  const material = [
+    ID_DOMAIN,
+    ruleId,
+    subject.kind,
+    qualified,
+    subject.signature ?? "",
+    subject.parent ?? "",
+  ].join("\0");
+  return createHash("sha256").update(material, "utf8").digest("hex").slice(0, 16);
+}

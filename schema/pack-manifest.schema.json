@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/pack-manifest.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "pack_version": { "type": "string" },
+    "pack_format_version": { "const": 1 },
+    "verified_against": {
+      "type": "object",
+      "properties": {
+        "cli": { "type": "string" },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "sdk": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["cli", "images", "sdk"],
+      "additionalProperties": false
+    },
+    "files": { "type": "array", "items": { "type": "string" } },
+    "changelog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "string" },
+          "added": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+          },
+          "retired": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+                "replaced_by": {
+                  "type": "array",
+                  "items": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+                }
+              },
+              "required": ["id", "replaced_by"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["version", "added", "retired"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "pack_version",
+    "pack_format_version",
+    "verified_against",
+    "files",
+    "changelog"
+  ],
+  "additionalProperties": false
+}

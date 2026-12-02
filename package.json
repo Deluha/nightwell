@@ -6,7 +6,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Deluha/project-nightwell.git"
+    "url": "git+https://github.com/Deluha/nightwell.git"
   },
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || ^26.0.0"
@@ -20,11 +20,13 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./schema/*": "./schema/*"
   },
   "files": [
     "bin/",
     "dist/",
+    "schema/",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -35,6 +37,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "schemas": "node scripts/dev/generate-schemas.ts",
     "verify": "node scripts/verify.ts",
     "fixture:start": "bash scripts/fixture/start.sh",
     "fixture:reset": "bash scripts/fixture/reset.sh",
@@ -48,6 +51,7 @@
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.6",
     "@vitest/coverage-v8": "5.1.2",
+    "ajv": "8.20.0",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "libpg-query": "18.2.6",

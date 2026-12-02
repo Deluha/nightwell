@@ -1,0 +1,45 @@
+import type { ErrorKind } from "./enumerations.ts";
+
+// The CLI maps these to exit codes; library code only throws them.
+export abstract class NightwellError extends Error {
+  abstract readonly kind: ErrorKind;
+}
+
+export class UsageError extends NightwellError {
+  override readonly name = "UsageError";
+  readonly kind = "usage";
+}
+
+export class ConfigurationError extends NightwellError {
+  override readonly name: string = "ConfigurationError";
+  readonly kind: ErrorKind = "configuration";
+}
+
+const MAX_PROBLEMS = 20;
+
+// A snapshot, report or rule file that fails its schema.
+export class InputFormatError extends ConfigurationError {
+  override readonly name = "InputFormatError";
+  readonly file: string | null;
+  readonly problems: string[];
+
+  constructor(message: string, file: string | null, problems: readonly string[]) {
+    super(message);
+    this.file = file;
+    this.problems = problems.slice(0, MAX_PROBLEMS);
+  }
+}
+
+export class ConnectionError extends NightwellError {
+  override readonly name = "ConnectionError";
+  readonly kind = "connection";
+}
+
+export class RuntimeError extends NightwellError {
+  override readonly name: string = "RuntimeError";
+  readonly kind: ErrorKind = "runtime";
+}
+
+export class DeadlineError extends RuntimeError {
+  override readonly name = "DeadlineError";
+}

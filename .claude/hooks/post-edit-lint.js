@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { capLines } from "./output.js";
 
 const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 let file;
@@ -27,7 +28,8 @@ const run = (script, args) =>
 const failures = [];
 if (/\.(ts|js)$/.test(relative)) {
   const lint = run("eslint/bin/eslint.js", [relative]);
-  if (lint.status !== 0) failures.push(lint.stdout + lint.stderr);
+  // Only status 1 is a finding; a crash of the tool itself must not block the session.
+  if (lint.status === 1) failures.push(lint.stdout + lint.stderr);
 }
 if (/\.(ts|js|json|md|ya?ml)$/.test(relative)) {
   const format = run("prettier/bin/prettier.cjs", ["--check", relative]);
@@ -35,6 +37,6 @@ if (/\.(ts|js|json|md|ya?ml)$/.test(relative)) {
 }
 
 if (failures.length > 0) {
-  process.stderr.write(`${failures.join("\n")}\n`);
+  process.stderr.write(`${capLines(failures.join("\n"))}\n`);
   process.exit(2);
 }

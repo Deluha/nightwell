@@ -9,12 +9,11 @@ lives in the development skill: start at `.claude/skills/nightwell-development/S
 1. **Flag uncertainties.** Ask, do not assume. Validate each request against the repository's patterns
    and flag a conflict instead of silently complying. Unattended, take the most reasonable reading and
    record the assumption in the reply — except at a sign-off or ask-first gate, where the session stops.
-2. **Roles.** The orchestrator designs and signs off; the writer implements; the reader reads; the
-   reviewer reviews. The session model owns gates, design, briefs and the done gate: it reads the diff
-   and runs the verify itself, and a subagent's summary is never evidence of done. Repository edits go
-   to `implementer`, except a small edit (one file, about 20 changed lines at most, no ask-first item,
-   no new logic). Reads spanning more than three files go to `reader`; every non-trivial diff goes to
-   `reviewer`, who is never its author.
+2. **Roles.** The session model designs, briefs and owns the done gate: it reads the diff and runs the
+   verify itself; a subagent's summary is never evidence of done. Repository edits go to `implementer`,
+   except a small edit (one file, about 20 changed lines at most, no ask-first item, no new logic).
+   Reads spanning more than three files go to `reader`; every non-trivial diff goes to `reviewer`, who
+   is never its author.
 3. **Be concise.** Outcome first; tables and checklists over prose. Never drop the required signals: a
    confidence label on architectural calls, a flag for pattern conflicts, for and against on
    non-trivial approaches, and the better approach when one exists.
@@ -25,12 +24,14 @@ lives in the development skill: start at `.claude/skills/nightwell-development/S
 
 1. Read the routing table in the skill and open the one file it names for the task.
 2. Check the ask-first list below. If the change touches an item, stop and propose it to the owner.
-3. Search before writing: the recipes file has the grep-before-coding commands.
-4. Brief the `implementer` (goal, files, exact change, constraints, acceptance criteria), or make the
-   small edit yourself.
-5. Run `npm run verify`; read the whole table, not the last line.
-6. Send the diff to `reviewer`; fix findings in further commits and have them reviewed again.
-7. Update the area's document in the same pull request (R7) and add the release-notes entry.
+3. Search before writing; brief the `implementer` or make the small edit (recipes: greps, brief format).
+4. Run `npm run verify`, then send the diff to `reviewer`; fix findings in further, re-reviewed commits.
+5. Update the area's document in the same pull request (R7) and add the release-notes entry.
+
+## Commands
+
+- `npm run verify` runs every gate; read its whole table. `npm run lint` is its lint and format rows.
+- `npx vitest run tests/<dir>/<file>.test.ts -t "<name>"` runs one test file, or one test with `-t`.
 
 ## Hard rules (short form)
 
@@ -71,3 +72,9 @@ Stop and get the owner's confirmation before changing any of these:
 - Anything about Supabase's behaviour is read from an accepted source at the time of use and cited;
   what cannot be verified is reported as unverified, never filled in from memory.
 - Commit or push only what the task asked for; never skip a hook or a test to get green.
+- Run `/clear` between unrelated tasks; read a long reference by section, from its contents line.
+
+## Compact instructions
+
+Keep the owner's decisions, the task and its acceptance criteria, the files changed and what is left,
+and the output of failing checks. Drop file dumps and finished exploration.

@@ -11,6 +11,7 @@
 | `tests/golden/`        | Golden files: the terminal summary and the JSON report of the primary snapshot              |
 | `tests/proofs/`        | Live proofs of what a scan does to the scanned database and what it may print (R1, R9, R10) |
 | `tests/checkers/`      | The repository checkers in `scripts/checkers/`                                              |
+| `tests/hooks/`         | The session hooks in `.claude/hooks/`: the output cap and the fail-open paths               |
 | `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                    |
 | `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture  |
 | `tests/snapshots/`     | The committed primary snapshot of the fixture, its provenance and the tests that hold it    |

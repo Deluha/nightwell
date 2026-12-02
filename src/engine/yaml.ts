@@ -1,7 +1,9 @@
 import { isAlias, isMap, isPair, isScalar, isSeq, parseDocument } from "yaml";
 import { InputFormatError } from "../model/errors.ts";
 
-export const MAX_YAML_BYTES = 1024 * 1024;
+// Rule files are a few kilobytes; the cap keeps a hostile file inside the parse-time limit.
+export const MAX_YAML_BYTES = 256 * 1024;
+export const MAX_YAML_SIZE_TEXT = "256 KiB";
 export const MAX_YAML_DEPTH = 32;
 
 // A cheap guard before parsing: the parser is slow on a megabyte of open brackets. It skips comments
@@ -75,11 +77,12 @@ function fail(file: string, reason: string, problems: string[] = []): never {
 
 /**
  * Parses one YAML document of the 1.2 core schema: no aliases, no custom tags, unique keys, at most
- * 1 MiB and 32 levels of nesting. Any failure is an `InputFormatError` that names the file and the
+ * 256 KiB and 32 levels of nesting. Any failure is an `InputFormatError` that names the file and the
  * position but never the text.
  */
 export function parseYaml(text: string, file: string): unknown {
-  if (Buffer.byteLength(text, "utf8") > MAX_YAML_BYTES) fail(file, "the file is over 1 MiB");
+  if (Buffer.byteLength(text, "utf8") > MAX_YAML_BYTES)
+    fail(file, `the file is over ${MAX_YAML_SIZE_TEXT}`);
   if (flowDepthExceeds(text, MAX_YAML_DEPTH)) {
     fail(file, `it nests deeper than ${MAX_YAML_DEPTH} levels`);
   }

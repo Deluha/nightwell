@@ -51,9 +51,9 @@ commas and spaces.
 `loadRulePack(dir?)` reads the manifest of the pack directory (the built-in one is `packs/manifest.yaml`), validates it against `pack-manifest`, then reads each listed
 file and validates it against `rule-file`; a document is checked by `validate` (`src/model/validate.ts`),
 which interprets only the keywords the generated schemas use and fails on any other. YAML is read by
-`parseYaml`: at most 1 MiB, the 1.2 core schema, no alias, no custom tag, unique keys, at most 32 levels
+`parseYaml`: at most 256 KiB, the 1.2 core schema, no alias, no custom tag, unique keys, at most 32 levels
 of nesting. A file path is relative, has no `..`, ends in `.yaml`, and no part of it is a symbolic link;
-the file is a regular file under 1 MiB. Every failure is an `InputFormatError` that names the file (and
+the file is a regular file under 256 KiB. Every failure is an `InputFormatError` that names the file (and
 the rule id) and never quotes the file's text.
 
 Checks beyond the schemas, each naming the file and the rule id:

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
+import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT } from "../../src/engine/yaml.ts";
 import { collectorInputs, loadRulePack } from "../../src/engine/pack.ts";
 import { InputFormatError } from "../../src/model/errors.ts";
 
@@ -155,9 +156,9 @@ describe("loadRulePack", () => {
       expect(failure(dir).problems[0]).toContain("regular file");
     });
 
-    test("a file over 1 MiB is refused", () => {
-      const big = `# ${"x".repeat(1024 * 1024)}\n`;
-      expect(failure(pack({ "auth.yaml": big })).problems[0]).toContain("1 MiB");
+    test("a file over the cap is refused", () => {
+      const big = `# ${"x".repeat(MAX_YAML_BYTES)}\n`;
+      expect(failure(pack({ "auth.yaml": big })).problems[0]).toContain(MAX_YAML_SIZE_TEXT);
     });
 
     test("text that is not UTF-8 is refused", () => {

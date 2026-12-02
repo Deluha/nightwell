@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseYaml } from "../../src/engine/yaml.ts";
+import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "../../src/engine/yaml.ts";
 import { InputFormatError } from "../../src/model/errors.ts";
 import { buildSchemas, SCHEMA_NAMES, validate } from "../../src/model/index.ts";
 import { seededRandom } from "../collect/random.ts";
@@ -123,26 +123,28 @@ describe("parseYaml fuzz", () => {
     ["a set tag", "a: !!set {x}\n"],
     ["two documents", "a: 1\n---\nb: 2\n"],
     ["a binary tag", "a: !!binary aGVsbG8=\n"],
-    ["many distinct keys", Array.from({ length: 80_000 }, (_, i) => `${i}: 1`).join("\n")],
+    ["many distinct keys", Array.from({ length: 30_000 }, (_, i) => `${i}: 1`).join("\n")],
     [
       "many distinct flow keys",
-      `{${Array.from({ length: 60_000 }, (_, i) => `${i}:1`).join(",")}}`,
+      `{${Array.from({ length: 30_000 }, (_, i) => `${i}:1`).join(",")}}`,
     ],
     ["a collection as a key", "? [a, b]\n: 1\n"],
     ["a null byte", "a: \u0000\n"],
-    ["a long scalar", `a: ${"x".repeat(900_000)}\n`],
+    ["a long scalar", `a: ${"x".repeat(250_000)}\n`],
   ])("hostile: %s", (_, text) => {
     test("ends with a value or an InputFormatError within the limit", () => {
       attempt(text);
     });
   });
 
-  test("a file of 1 MiB plus one byte is refused before parsing", () => {
-    const over = `${"a".repeat(1024 * 1024)}b`;
-    expect(attempt(over).error?.message).toContain("1 MiB");
-    expect(attempt("a".repeat(1024 * 1024)).error).toBeNull();
+  test("a file of the cap plus one byte is refused before parsing", () => {
+    const over = `${"a".repeat(MAX_YAML_BYTES)}b`;
+    expect(attempt(over).error?.message).toContain(MAX_YAML_SIZE_TEXT);
+    expect(attempt("a".repeat(MAX_YAML_BYTES)).error).toBeNull();
     // Counted in bytes, not characters.
-    expect(attempt("é".repeat(600_000)).error?.message).toContain("1 MiB");
+    expect(attempt("é".repeat(MAX_YAML_BYTES / 2 + 1)).error?.message).toContain(
+      MAX_YAML_SIZE_TEXT,
+    );
   });
 
   test.each([

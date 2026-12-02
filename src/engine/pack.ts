@@ -6,7 +6,7 @@ import { InputFormatError } from "../model/errors.ts";
 import type { Matcher, PackManifest, Rule, RuleFile, RulePack } from "../model/rule.ts";
 import { VERSION_PATTERN } from "../model/rule.ts";
 import { validateDocument } from "../model/validate.ts";
-import { MAX_YAML_BYTES, parseYaml } from "./yaml.ts";
+import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "./yaml.ts";
 
 export const MAX_MATCHER_DEPTH = 8;
 export const MESSAGE_PLACEHOLDERS = ["subject", "matched", "schema"] as const;
@@ -51,7 +51,7 @@ function readPackFile(root: string, file: string): string {
       fail(file, "the path must be a regular file");
     }
     if (index === parts.length - 1 && stat.size > MAX_YAML_BYTES) {
-      fail(file, "the file is over 1 MiB");
+      fail(file, `the file is over ${MAX_YAML_SIZE_TEXT}`);
     }
   });
   try {

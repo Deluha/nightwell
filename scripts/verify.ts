@@ -9,6 +9,7 @@ interface Step {
 const steps: Step[] = [
   { name: "check-conventions", args: ["scripts/check-conventions.ts"] },
   { name: "check-queries", args: ["scripts/check-queries.ts"] },
+  { name: "check-rules", args: ["scripts/check-rules.ts"] },
   { name: "check-guidance-integrity", args: ["scripts/check-guidance-integrity.ts"] },
   { name: "check-docs-sync", args: ["scripts/check-docs-sync.ts"] },
   { name: "lint", args: ["node_modules/eslint/bin/eslint.js", "."] },

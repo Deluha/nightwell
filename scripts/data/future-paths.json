@@ -1,5 +1,4 @@
 {
-  "tests/snapshots/": "Phase 2",
   "data/": "Phase 3",
   "src/codescan/": "Phase 4",
   "src/score/": "Phase 5",

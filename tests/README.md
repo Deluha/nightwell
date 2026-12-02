@@ -10,6 +10,7 @@
 | `tests/checkers/`      | The repository checkers in `scripts/checkers/`                                             |
 | `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                   |
 | `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture |
+| `tests/snapshots/`     | The committed primary snapshot of the fixture, its provenance and the tests that hold it   |
 
 ## Running
 

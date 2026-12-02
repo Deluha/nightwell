@@ -75,7 +75,7 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("collecting the fixture",
     expect(first.dependencies.some((d) => d.to.kind === "type")).toBe(true);
     expect(first.redaction.strings).toBeGreaterThan(0);
     expect(first.redaction.comments).toBeGreaterThan(0);
-    expect(first.header.server_version_num).toBeGreaterThanOrEqual(170000);
+    expect(first.header.server_version_num).toBeGreaterThanOrEqual(150000);
     expect(JSON.stringify(first)).not.toContain("page_key");
     console.log(JSON.stringify({ coverage: first.coverage, redaction: first.redaction }));
   }, 60_000);

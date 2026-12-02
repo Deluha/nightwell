@@ -1,6 +1,7 @@
 // Holds fixture/manifest.yaml to the fixture: its shape, and the `planted:` markers in both directions.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import { acceptedSource } from "../../scripts/lib/accepted-sources.ts";
 import { FEATURE_AREAS } from "../../src/model/areas.ts";
 import {
   isObjectKind,
@@ -29,23 +30,6 @@ const ENTRY_KEYS = [
   "postgres_major",
 ];
 const nonEmpty = (value: unknown): value is string => typeof value === "string" && value !== "";
-
-// The accepted source hosts: supabase.com and postgresql.org only under /docs, and github.com/supabase
-// only at a pinned commit (/blob/<40 hex>/ or /tree/<40 hex>/).
-function acceptedSource(url: URL): boolean {
-  if (url.protocol !== "https:") return false;
-  const parts = url.pathname.split("/");
-  switch (url.hostname) {
-    case "supabase.com":
-    case "postgresql.org":
-    case "www.postgresql.org":
-      return parts[1] === "docs";
-    case "github.com":
-      return parts[1] === "supabase" && ["blob", "tree"].includes(parts[3] ?? "") && /^[0-9a-f]{40}$/.test(parts[4] ?? "");
-    default:
-      return false;
-  }
-}
 
 function sourceProblems(source: unknown): string[] {
   if (!isRow(source)) return ["a source is not a mapping"];
@@ -218,31 +202,6 @@ describe("fixture/manifest.yaml", () => {
   test("gives every entry a unique id", () => {
     const ids = entries.map((entry) => entry["id"]);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  test("accepts sources only on the accepted hosts and paths", () => {
-    const sha = "0123456789abcdef0123456789abcdef01234567";
-    const accepted = [
-      `https://github.com/supabase/supabase/blob/${sha}/apps/docs/a.mdx`,
-      `https://github.com/supabase/auth/tree/${sha}/migrations`,
-      "https://supabase.com/docs/guides/auth",
-      "https://www.postgresql.org/docs/17/postgres-fdw.html",
-      "https://postgresql.org/docs/current/sql-grant.html",
-    ];
-    const refused = [
-      "https://supabase.com/blog/post",
-      "https://supabase.com/",
-      "https://github.com/supabase/supabase/blob/main/README.md",
-      `https://github.com/supabase/supabase/blob/${sha.slice(1)}/a.md`,
-      `https://github.com/supabase/supabase/raw/${sha}/a.md`,
-      `https://github.com/other/repo/blob/${sha}/a.md`,
-      "https://www.postgresql.org/about/news",
-      "https://postgresql.org/",
-      "https://docs.supabase.com/docs/x",
-      `http://github.com/supabase/supabase/blob/${sha}/a.md`,
-    ];
-    expect(accepted.filter((url) => !acceptedSource(new URL(url)))).toEqual([]);
-    expect(refused.filter((url) => acceptedSource(new URL(url)))).toEqual([]);
   });
 
   test("flags a probe that names none of its entry's objects, and a misplaced or missing fails_on", () => {

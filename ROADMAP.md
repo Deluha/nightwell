@@ -67,7 +67,7 @@ this repository.
 |---|---|
 | Finding | One rule match on one subject |
 | Tie | A finding whose severity is not `portable`. A tie is a dependency, not a defect |
-| Control | A fixture entry that must yield no tie; it may yield a `portable` finding |
+| Control | A fixture entry that must yield no tie; it may yield a `portable` finding, and, in an exposed schema, the REST-exposure ties every such object carries (owner, 2026-12-02) |
 | Item | A database object or a code call site |
 | Pack | The built-in rule set: one manifest, one version, split into files by family |
 | Coverage status | Per collector query or scanned input: `complete`, `relation-absent`, `no-privilege`, `row-filtered`, `partial`, `limit-exceeded`, `lock-timeout`; for code: files parsed, skipped (with reason), failed, `unsupported-language` |
@@ -654,6 +654,10 @@ Confirmed by the owner on 2026-12-02 (the Phase 2 sign-off; nothing remains open
   differential test, so `ajv` stays a development dependency (owner, 2026-12-02, replacing `ajv`'s
   standalone mode, whose generated code would have needed a lint exclusion).
 - The `./schema/*` export arrives in commit 1, with the repository URL in the package manifest corrected.
+- Decided during the phase (owner, 2026-12-02): `www.postgresql.org` is allowed in the session's network,
+  so rules can cite PostgreSQL's documentation; a control may carry the REST-exposure ties every object in
+  an exposed schema with API-role privileges carries (the glossary says so), and the manifest lists them;
+  `ci-fixture` runs every live test, not only the fixture's.
 
 ### Phase 3 — Trilliax: database scan hardening
 

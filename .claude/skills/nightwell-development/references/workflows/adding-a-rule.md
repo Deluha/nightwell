@@ -33,7 +33,9 @@ format and the matcher vocabulary are in `../domain/rule-files.md`; read it firs
 
 ## Verification
 
-- `npm run verify` passes, including the rule tests and `check-rules` once it exists.
+- `npm run verify` passes, including the rule tests and `check-rules`, which holds the rule to R3 and R11 and to the fixture
+  (it fires on the primary snapshot; the findings on each manifest entry equal its `expected_rules`).
+  A new rule changes the findings, so regenerate the primary snapshot only if the fixture changed.
 - The findings on each fixture manifest entry equal the rule ids it lists.
 
 ## Docs to update

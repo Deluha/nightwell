@@ -66,6 +66,7 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | publication-table                                                          | `schema` and `name` are the table; `parent` is the publication                                                                                                                            |
 | grant                                                                      | `schema` and `name` are the object (for a column grant `name` is `table.column`); `signature` is the routine's identity arguments on a function; `parent` is `<on>:<grantee>:<privilege>` |
 | default-privilege                                                          | `schema` is the schema or null; `name` is the object type; `parent` is `<grantor>:<grantee>:<privilege>`                                                                                  |
+| type                                                                       | `schema` and `name` are the type; no parent or signature                                                                                                                                  |
 | role-setting                                                               | `schema` is null; `name` is the role; `parent` is the setting name                                                                                                                        |
 
 For a grant, `on` is one of table, column, function, schema, sequence, database, type.
@@ -84,3 +85,14 @@ result, never an empty result.
 `CatalogSnapshot` holds redacted text only: literals and long numbers are placeholders, definitions are
 token lists, and nothing in it identifies a host, a project or a user (R9). Every array is sorted
 canonically by the collector.
+
+Beside the objects, the snapshot holds three kinds of fact that are not objects:
+
+- `privileges`: what each role the rule pack names may do — `on` is `relation` (granted `SELECT`,
+  `INSERT`, `UPDATE`, `DELETE`), `function` (`EXECUTE`, with `signature` the identity arguments, as in
+  `routines`) or `schema` (`USAGE`); `granted` is sorted and a row with nothing granted is omitted.
+  A partition's row is its root's.
+- `database_settings`: settings that apply to a database for every role, with the value redacted as a
+  role setting is.
+- `dependencies` and `comments` refer to objects by subject; a dependency on a sequence, or on an
+  object of a kind not listed in `SUBJECT_KINDS`, is dropped.

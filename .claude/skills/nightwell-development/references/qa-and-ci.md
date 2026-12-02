@@ -72,7 +72,8 @@ The demo project lives in `fixture/`; the CLI project directory is `fixture/supa
   but not from the secret scan. Dependency review has no path filter, so it still reviews the fixture's
   manifests; only its Flutter package is exempt from the licence check (owner, 2026-11-27).
 - Canary credentials live in `fixture/canaries.json` and are allow-listed by exact value in
-  `.gitleaks.toml`.
+  `.gitleaks.toml`. A second allow-list there holds the exact synthetic connection strings the
+  collector's tests use, scoped to `tests/collect/` (owner, 2026-12-02).
 - Live tests run with `NIGHTWELL_LIVE=1` against a started fixture.
 - `fixture/manifest.yaml` lists every planted feature; the oracle loads the dumped non-managed schemas
   into stock PostgreSQL 17 and checks each entry's declared mode. A mismatch means the manifest is wrong.

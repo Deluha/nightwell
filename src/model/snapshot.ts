@@ -46,6 +46,8 @@ export const GRANT_TARGETS = [
   "database",
   "type",
 ] as const;
+/** What a role's effective privileges are asked about: a relation, a routine or a schema's USAGE. */
+export const PRIVILEGE_TARGETS = ["relation", "function", "schema"] as const;
 export const DEFAULT_PRIVILEGE_OBJECT_TYPES = [
   "table",
   "sequence",
@@ -192,6 +194,17 @@ export interface CatalogSnapshot {
     schemas: string[];
   }[];
   extensions: { name: string; version: string; schema: string }[];
+  /** Effective privileges of the roles the rule pack names; a row with nothing granted is omitted. */
+  privileges: {
+    role: string;
+    on: (typeof PRIVILEGE_TARGETS)[number];
+    schema: string;
+    name: string;
+    signature: string | null;
+    granted: string[];
+  }[];
+  /** Settings that apply to a database for every role. */
+  database_settings: { name: string; database: string | null; value: Expression }[];
   dependencies: { from: ObjectRef; to: ObjectRef }[];
   comments: { on: ObjectRef; length_bucket: string }[];
 }

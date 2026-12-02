@@ -1,0 +1,85 @@
+import { readdirSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { isShippedQuery, loadQueries, parseQuery } from "../../src/collect/queries.ts";
+import * as statements from "../../src/collect/statements.ts";
+import { RuntimeError } from "../../src/model/errors.ts";
+
+const HEADER = [
+  "-- query: sample",
+  "-- purpose: A sample",
+  "-- min-server-version: 150000",
+  "-- page: keyset",
+  "-- deparse: false",
+].join("\n");
+
+describe("the shipped queries", () => {
+  test("every query file loads with a typed header", () => {
+    const files = readdirSync("queries").filter((file) => file.endsWith(".sql"));
+    const queries = loadQueries();
+    expect(queries.map((query) => `${query.name}.sql`)).toEqual(files.sort());
+    expect(queries.find((query) => query.name === "columns")).toMatchObject({
+      minServerVersion: 150000,
+      page: "keyset",
+      deparse: true,
+      params: null,
+    });
+    expect(queries.find((query) => query.name === "relation-privileges")?.params).toBe(
+      "role-names",
+    );
+    expect(queries.find((query) => query.name === "server")?.page).toBe("single");
+    expect(loadQueries()).toBe(queries);
+    expect(queries.every(isShippedQuery)).toBe(true);
+  });
+
+  test("only objects built by the loader count as shipped", () => {
+    const forged = { ...loadQueries()[0] };
+    expect(isShippedQuery(forged)).toBe(false);
+    expect(isShippedQuery("select 1")).toBe(false);
+    expect(isShippedQuery(null)).toBe(false);
+  });
+});
+
+describe("parsing a header", () => {
+  test("accepts the documented fields", () => {
+    const query = parseQuery("sample.sql", `${HEADER}\n-- params: role-names\n\nselect 1;`);
+    expect(query).toMatchObject({ name: "sample", params: "role-names", deparse: false });
+    expect(query.sql).toContain("select 1;");
+  });
+
+  test.each([
+    ["a line that is not a header", `${HEADER}\nselect`],
+    ["an unknown key", `${HEADER}\n-- color: red\n\nselect 1`],
+    ["a repeated key", `${HEADER}\n-- page: single\n\nselect 1`],
+    ["a missing key", "-- query: sample\n\nselect 1"],
+    ["a name that differs from the file", HEADER.replace("sample", "other")],
+    ["a bad version", HEADER.replace("150000", "soon")],
+    ["a bad page", HEADER.replace("keyset", "all")],
+    ["a bad deparse", HEADER.replace("false", "maybe")],
+    ["a bad params", `${HEADER}\n-- params: anything\n`],
+  ])("refuses %s", (_name, text) => {
+    expect(() => parseQuery("sample.sql", text)).toThrow(RuntimeError);
+  });
+});
+
+describe("the fixed statement set", () => {
+  test("is the statements of R1, nothing else", () => {
+    expect([...statements.FIXED_STATEMENTS].sort()).toEqual(
+      [
+        "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
+        "SET LOCAL statement_timeout = '15s'",
+        "SET LOCAL lock_timeout = '1s'",
+        "SET LOCAL idle_in_transaction_session_timeout = '30s'",
+        "SET LOCAL search_path = pg_catalog",
+        "SET LOCAL transaction_timeout = '120s'",
+        "SAVEPOINT nightwell_page",
+        "RELEASE SAVEPOINT nightwell_page",
+        "ROLLBACK TO SAVEPOINT nightwell_page",
+        "ROLLBACK",
+      ].sort(),
+    );
+    expect(statements.PREAMBLE).toHaveLength(5);
+    expect(statements.PAGE_SIZE).toBe(1000);
+    expect(statements.DEPARSE_PAGE_SIZE).toBe(200);
+    expect(statements.DEADLINE_DEFAULT_MS).toBe(120_000);
+  });
+});

@@ -35,6 +35,10 @@
     "doc": "tests/README.md"
   },
   {
+    "area": ["src/collect/**"],
+    "doc": "docs/threat-model.md"
+  },
+  {
     "area": ["src/model/**", "schema/**"],
     "doc": ".claude/skills/nightwell-development/references/domain/findings.md"
   }

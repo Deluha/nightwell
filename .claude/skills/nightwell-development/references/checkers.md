@@ -18,7 +18,7 @@ offline suite.
 | File                                        | Holds                                                                                                                            |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `scripts/data/docs-map.json`                | The area-to-document map (R7)                                                                                                    |
-| `scripts/data/production-dependencies.json` | The allowed production dependency tree                                                                                           |
+| `scripts/data/production-dependencies.json` | The allowed production dependency tree: `pg` and its dependencies, bundled into the package                                      |
 | `queries/allow-list.json`                   | The relations with their columns, the functions with their signatures, the settings and the types a collector query may use (R1) |
 | `queries/deny-list.json`                    | The relations and functions no query may name, even if the allow-list does; simple globs (R1)                                    |
 | `scripts/data/future-paths.json`            | Paths the guidance names for phases not yet built; an entry fails once its path exists                                           |

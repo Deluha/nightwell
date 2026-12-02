@@ -27,3 +27,13 @@ Nothing is released yet. Entries are added phase by phase and become the release
   control loads; cascades are listed apart and never counted as proof.
 - CI boots the fixture on PostgreSQL 17 and 15 and runs the live tests and the oracle; a manually
   started workflow uploads schema dumps and platform-object query results as artefacts.
+
+### Database collector (Phase 2)
+
+- The collector reads a Supabase database through a fixed, read-only statement set (one transaction,
+  savepoints around each page, rolled back at the end) and writes a redacted, canonical catalog snapshot:
+  no literal, long number or comment is stored, partitions are rolled up to their parent, and a coverage
+  entry records every query that did not complete. It uses the `pg` driver, now bundled with its
+  dependencies.
+- The connection string is parsed by Nightwell; only `sslmode` and `application_name` are accepted, no
+  `PG*` variable and no password file is read, and a host that is not this machine needs verified TLS.

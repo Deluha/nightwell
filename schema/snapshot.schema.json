@@ -350,6 +350,35 @@
         "additionalProperties": false
       }
     },
+    "privileges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": { "type": "string" },
+          "on": { "enum": ["relation", "function", "schema"] },
+          "schema": { "type": "string" },
+          "name": { "type": "string" },
+          "signature": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "granted": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["role", "on", "schema", "name", "signature", "granted"],
+        "additionalProperties": false
+      }
+    },
+    "database_settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "database": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "value": { "$ref": "#/$defs/Expression" }
+        },
+        "required": ["name", "database", "value"],
+        "additionalProperties": false
+      }
+    },
     "dependencies": {
       "type": "array",
       "items": {
@@ -392,6 +421,8 @@
     "default_privileges",
     "publications",
     "extensions",
+    "privileges",
+    "database_settings",
     "dependencies",
     "comments"
   ],
@@ -431,7 +462,8 @@
             "comment",
             "operator",
             "role",
-            "event-trigger"
+            "event-trigger",
+            "type"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

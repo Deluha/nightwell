@@ -1,0 +1,251 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { collectSnapshot } from "../../src/collect/collect.ts";
+import { StatementFailure, type Row, type Session } from "../../src/collect/connection.ts";
+import { loadQueries, type ShippedQuery } from "../../src/collect/queries.ts";
+import { ConnectionError, RuntimeError } from "../../src/model/errors.ts";
+import * as statements from "../../src/collect/statements.ts";
+
+const opened = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock("../../src/collect/connection.ts", async (importActual) => ({
+  ...(await importActual<typeof import("../../src/collect/connection.ts")>()),
+  openSession: opened.open,
+}));
+
+type Answer = (params: readonly unknown[] | undefined) => Row[] | Error;
+
+interface Sent {
+  sql: string;
+  params: readonly unknown[] | undefined;
+}
+
+function fakeSession(answers: Record<string, Answer>, sent: Sent[]) {
+  const close = vi.fn(() => Promise.resolve());
+  const session: Session = {
+    run: (statement: string | ShippedQuery, params?: readonly unknown[]) => {
+      const sql = typeof statement === "string" ? statement : statement.name;
+      sent.push({ sql, params });
+      if (typeof statement === "string") return Promise.resolve([]);
+      const answer = answers[statement.name]?.(params) ?? [];
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
+    close,
+  };
+  return { session, close };
+}
+
+const options = {
+  connectionString: "postgresql://u:pw@localhost/d",
+  keptStrings: { exact: [], prefix: [] },
+  roleNames: ["anon", "authenticated"],
+  toolVersion: "1.2.3",
+};
+
+const server = (version: number): Record<string, Answer> => ({
+  server: () => [{ server_version_num: version }],
+});
+
+let sent: Sent[];
+beforeEach(() => {
+  sent = [];
+  opened.open.mockReset();
+});
+
+async function collect(
+  answers: Record<string, Answer>,
+  extra: Partial<typeof options> & Record<string, unknown> = {},
+) {
+  const fake = fakeSession(answers, sent);
+  opened.open.mockResolvedValue(fake.session);
+  const snapshot = await collectSnapshot({ ...options, ...extra });
+  return { snapshot, ...fake };
+}
+
+describe("collectSnapshot", () => {
+  test("sends the preamble, the server query, the transaction timeout on 17, then pages in savepoints, then rolls back", async () => {
+    const { snapshot, close } = await collect({
+      ...server(170012),
+      schemas: () => [{ page_key: "5", name: "s", owner: "o", extension: null }],
+    });
+    const names = sent.map((s) => s.sql);
+    expect(names.slice(0, 7)).toEqual([
+      ...statements.PREAMBLE,
+      "server",
+      statements.SET_TRANSACTION_TIMEOUT,
+    ]);
+    expect(names.at(-1)).toBe(statements.ROLLBACK);
+    const at = names.indexOf("schemas");
+    expect(names.slice(at - 1, at + 2)).toEqual([
+      statements.SAVEPOINT,
+      "schemas",
+      statements.RELEASE_SAVEPOINT,
+    ]);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(snapshot.header).toMatchObject({
+      tool_version: "1.2.3",
+      server_version_num: 170012,
+      label: null,
+    });
+    expect(snapshot.schemas).toHaveLength(1);
+    expect(snapshot.coverage.every((c) => c.status === "complete")).toBe(true);
+    expect(snapshot.coverage.find((c) => c.query === "schemas")?.rows).toBe(1);
+    expect(snapshot.coverage.map((c) => c.query)).toContain("server");
+  });
+
+  test("deparse queries run after all the others; single-page queries take no parameters", async () => {
+    await collect(server(170012));
+    const order = sent.map((s) => s.sql).filter((sql) => loadQueries().some((q) => q.name === sql));
+    const deparse = new Set(
+      loadQueries()
+        .filter((q) => q.deparse)
+        .map((q) => q.name),
+    );
+    const firstDeparse = order.findIndex((name) => deparse.has(name));
+    expect(order.slice(firstDeparse).every((name) => deparse.has(name))).toBe(true);
+    expect(order.slice(0, firstDeparse).some((name) => deparse.has(name))).toBe(false);
+    expect(sent.find((s) => s.sql === "database-grants")?.params).toBeUndefined();
+    expect(sent.find((s) => s.sql === "schemas")?.params).toEqual(["0", 1000]);
+    expect(sent.find((s) => s.sql === "columns")?.params).toEqual(["0", 200]);
+    expect(sent.find((s) => s.sql === "routine-privileges")?.params).toEqual([
+      "0",
+      1000,
+      ["anon", "authenticated"],
+    ]);
+  });
+
+  test("below PostgreSQL 17 the transaction timeout is not sent; below the minimum every query is relation-absent", async () => {
+    await collect(server(160004));
+    expect(sent.map((s) => s.sql)).not.toContain(statements.SET_TRANSACTION_TIMEOUT);
+    sent = [];
+    const { snapshot } = await collect(server(140000));
+    expect(sent.some((s) => s.sql === "schemas")).toBe(false);
+    expect(snapshot.coverage.find((c) => c.query === "schemas")).toEqual({
+      query: "schemas",
+      status: "relation-absent",
+      rows: 0,
+      detail: null,
+    });
+    expect(snapshot.coverage.find((c) => c.query === "server")?.status).toBe("complete");
+  });
+
+  test("keyset paging feeds back the last page key until a page is short", async () => {
+    const pages: unknown[][] = [];
+    const rows = (from: number, count: number): Row[] =>
+      Array.from({ length: count }, (_, i) => ({
+        page_key: String(from + i),
+        name: `s${String(from + i)}`,
+        owner: "o",
+        extension: null,
+      }));
+    const { snapshot } = await collect({
+      ...server(170012),
+      schemas: (params) => {
+        pages.push([...(params ?? [])]);
+        return pages.length === 1
+          ? rows(1, 1000)
+          : pages.length === 2
+            ? rows(1001, 1000)
+            : rows(2001, 3);
+      },
+    });
+    expect(pages).toEqual([
+      ["0", 1000],
+      ["1000", 1000],
+      ["2000", 1000],
+    ]);
+    expect(snapshot.schemas).toHaveLength(2003);
+    expect(snapshot.coverage.find((c) => c.query === "schemas")?.rows).toBe(2003);
+  });
+
+  test("a keyset that does not advance is recorded as partial", async () => {
+    const { snapshot } = await collect({
+      ...server(170012),
+      schemas: () =>
+        Array.from({ length: 1000 }, (_, i) => ({
+          page_key: String((i + 1) % 1000),
+          name: `s${String(i)}`,
+          owner: "o",
+          extension: null,
+        })),
+    });
+    expect(snapshot.coverage.find((c) => c.query === "schemas")).toMatchObject({
+      status: "partial",
+      detail: "XX000",
+    });
+  });
+
+  test.each([
+    ["42501", "no-privilege", null],
+    ["55P03", "lock-timeout", null],
+    ["57014", "partial", null],
+    ["22012", "partial", "22012"],
+  ])("SQLSTATE %s is recorded as %s", async (sqlstate, status, detail) => {
+    const { snapshot } = await collect({
+      ...server(170012),
+      roles: () => new StatementFailure(sqlstate),
+    });
+    expect(snapshot.coverage.find((c) => c.query === "roles")).toEqual({
+      query: "roles",
+      status,
+      rows: 0,
+      detail,
+    });
+    expect(sent.map((s) => s.sql)).toContain(statements.ROLLBACK_TO_SAVEPOINT);
+    expect(sent.find((s) => s.sql === "schemas")).toBeDefined();
+    expect(snapshot.coverage.filter((c) => c.status !== "complete")).toHaveLength(1);
+  });
+
+  test("rows of the pages read before a failure are kept", async () => {
+    let calls = 0;
+    const { snapshot } = await collect({
+      ...server(170012),
+      schemas: () => {
+        calls++;
+        if (calls === 2) return new StatementFailure("57014");
+        return Array.from({ length: 1000 }, (_, i) => ({
+          page_key: String(i + 1),
+          name: `s${String(i)}`,
+          owner: "o",
+          extension: null,
+        }));
+      },
+    });
+    expect(snapshot.schemas).toHaveLength(1000);
+    expect(snapshot.coverage.find((c) => c.query === "schemas")).toMatchObject({
+      status: "partial",
+      rows: 1000,
+    });
+  });
+
+  test("a connection error ends the scan, rolls back and closes", async () => {
+    const fake = fakeSession(
+      {
+        ...server(170012),
+        roles: () => new ConnectionError("The connection to the database failed."),
+      },
+      sent,
+    );
+    opened.open.mockResolvedValue(fake.session);
+    await expect(collectSnapshot(options)).rejects.toBeInstanceOf(ConnectionError);
+    expect(sent.at(-1)?.sql).toBe(statements.ROLLBACK);
+    expect(fake.close).toHaveBeenCalledTimes(1);
+  });
+
+  test("a server that reports no version is refused", async () => {
+    const fake = fakeSession({ server: () => [{ server_version_num: "x" }] }, sent);
+    opened.open.mockResolvedValue(fake.session);
+    await expect(collectSnapshot(options)).rejects.toBeInstanceOf(RuntimeError);
+    expect(fake.close).toHaveBeenCalledTimes(1);
+  });
+
+  test("the signal, the deadline and the label are passed on", async () => {
+    const signal = new AbortController().signal;
+    const { snapshot } = await collect(server(170012), { signal, deadlineMs: 5000, label: "demo" });
+    expect(opened.open).toHaveBeenCalledWith(options.connectionString, {
+      signal,
+      deadlineMs: 5000,
+    });
+    expect(snapshot.header.label).toBe("demo");
+    await collect(server(170012));
+    expect(opened.open).toHaveBeenLastCalledWith(options.connectionString, { deadlineMs: 120_000 });
+  });
+});

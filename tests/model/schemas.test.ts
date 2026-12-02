@@ -71,6 +71,8 @@ const snapshot = {
   publications: [],
   extensions: [],
   dependencies: [],
+  privileges: [],
+  database_settings: [],
   comments: [],
 };
 const report = {

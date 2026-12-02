@@ -1,0 +1,144 @@
+import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
+import { RuntimeError } from "../model/errors.ts";
+import { openSession, StatementFailure, type Row, type Session } from "./connection.ts";
+import { loadQueries, type ShippedQuery } from "./queries.ts";
+import { Redactor, type KeptStrings } from "./redact.ts";
+import { buildSnapshot, type RowsByQuery } from "./snapshot.ts";
+import {
+  DEADLINE_DEFAULT_MS,
+  DEPARSE_PAGE_SIZE,
+  PAGE_SIZE,
+  PREAMBLE,
+  RELEASE_SAVEPOINT,
+  ROLLBACK,
+  ROLLBACK_TO_SAVEPOINT,
+  SAVEPOINT,
+  SET_TRANSACTION_TIMEOUT,
+  TRANSACTION_TIMEOUT_MIN_VERSION,
+} from "./statements.ts";
+
+export interface CollectOptions {
+  connectionString: string;
+  deadlineMs?: number;
+  signal?: AbortSignal;
+  label?: string | null;
+  keptStrings: KeptStrings;
+  roleNames: readonly string[];
+  toolVersion: string;
+}
+
+const SERVER_QUERY = "server";
+/** A guard against a keyset that does not advance. */
+const MAX_PAGES = 100_000;
+const STATUS_BY_SQLSTATE: Readonly<Record<string, CoverageEntry["status"]>> = {
+  "42501": "no-privilege",
+  "55P03": "lock-timeout",
+};
+
+function failedCoverage(query: string, rows: number, sqlstate: string): CoverageEntry {
+  const status = STATUS_BY_SQLSTATE[sqlstate];
+  if (status !== undefined) return { query, status, rows, detail: null };
+  // A statement timeout is the one failure that needs no code to explain it.
+  return { query, status: "partial", rows, detail: sqlstate === "57014" ? null : sqlstate };
+}
+
+/** Runs one page inside a savepoint, so a failed page does not end the transaction. */
+async function page(
+  session: Session,
+  query: ShippedQuery,
+  params: readonly unknown[] | undefined,
+): Promise<Row[]> {
+  await session.run(SAVEPOINT);
+  const rows = await session.run(query, params);
+  await session.run(RELEASE_SAVEPOINT);
+  return rows;
+}
+
+async function readQuery(
+  session: Session,
+  query: ShippedQuery,
+  roleNames: readonly string[],
+): Promise<{ rows: Row[]; coverage: CoverageEntry }> {
+  const rows: Row[] = [];
+  try {
+    if (query.page === "single") {
+      rows.push(...(await page(session, query, undefined)));
+    } else {
+      const size = query.deparse ? DEPARSE_PAGE_SIZE : PAGE_SIZE;
+      let after = "0";
+      for (let pages = 0; pages < MAX_PAGES; pages++) {
+        const params = query.params === null ? [after, size] : [after, size, roleNames];
+        const rowsOfPage = await page(session, query, params);
+        rows.push(...rowsOfPage);
+        const keys = new Set(rowsOfPage.map((row) => String(row["page_key"])));
+        const last = String(rowsOfPage.at(-1)?.["page_key"]);
+        if (keys.size < size) break;
+        if (last === after) {
+          return { rows, coverage: failedCoverage(query.name, rows.length, "XX000") };
+        }
+        after = last;
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof StatementFailure)) throw error;
+    await session.run(ROLLBACK_TO_SAVEPOINT);
+    return { rows, coverage: failedCoverage(query.name, rows.length, error.sqlstate) };
+  }
+  return {
+    rows,
+    coverage: { query: query.name, status: "complete", rows: rows.length, detail: null },
+  };
+}
+
+/**
+ * Reads the catalogs of one database in a single read-only transaction and returns the redacted
+ * snapshot. Errors carry fixed wording only; nothing the server says reaches an error or the snapshot.
+ */
+export async function collectSnapshot(options: CollectOptions): Promise<CatalogSnapshot> {
+  const queries = loadQueries();
+  const server = queries.find((query) => query.name === SERVER_QUERY);
+  if (server === undefined)
+    throw new RuntimeError("The shipped server query is missing; reinstall nightwell.");
+  const session = await openSession(options.connectionString, {
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    deadlineMs: options.deadlineMs ?? DEADLINE_DEFAULT_MS,
+  });
+  try {
+    for (const statement of PREAMBLE) await session.run(statement);
+    const serverRows = await session.run(server);
+    const serverVersionNum = Number(serverRows[0]?.["server_version_num"]);
+    if (!Number.isInteger(serverVersionNum)) {
+      throw new RuntimeError("The server did not report its version; check the connection string.");
+    }
+    if (serverVersionNum >= TRANSACTION_TIMEOUT_MIN_VERSION) {
+      await session.run(SET_TRANSACTION_TIMEOUT);
+    }
+
+    const coverage: CoverageEntry[] = [
+      { query: SERVER_QUERY, status: "complete", rows: serverRows.length, detail: null },
+    ];
+    const rows: Record<string, Row[]> = {};
+    const others = queries.filter((query) => query.name !== SERVER_QUERY);
+    // Deparse functions take locks, so they run last.
+    for (const query of [...others.filter((q) => !q.deparse), ...others.filter((q) => q.deparse)]) {
+      if (query.minServerVersion > serverVersionNum) {
+        coverage.push({ query: query.name, status: "relation-absent", rows: 0, detail: null });
+        continue;
+      }
+      const result = await readQuery(session, query, options.roleNames);
+      rows[query.name] = result.rows;
+      coverage.push(result.coverage);
+    }
+    return buildSnapshot(rows satisfies RowsByQuery, {
+      toolVersion: options.toolVersion,
+      label: options.label ?? null,
+      serverVersionNum,
+      createdAt: new Date().toISOString(),
+      coverage,
+      redactor: new Redactor(options.keptStrings),
+    });
+  } finally {
+    await session.run(ROLLBACK).catch(() => undefined);
+    await session.close();
+  }
+}

@@ -19,6 +19,7 @@ import {
   DEFAULT_PRIVILEGE_OBJECT_TYPES,
   GRANT_TARGETS,
   POLICY_COMMANDS,
+  PRIVILEGE_TARGETS,
   RELATION_KINDS,
   REPLICA_IDENTITIES,
   ROUTINE_KINDS,
@@ -312,6 +313,17 @@ const snapshotBody = object({
     }),
   ),
   extensions: list(object({ name: str, version: str, schema: str })),
+  privileges: list(
+    object({
+      role: str,
+      on: oneOf(PRIVILEGE_TARGETS),
+      schema: str,
+      name: str,
+      signature: nullable(str),
+      granted: list(str),
+    }),
+  ),
+  database_settings: list(object({ name: str, database: nullable(str), value: ref("Expression") })),
   dependencies: list(object({ from: ref("Subject"), to: ref("Subject") })),
   comments: list(object({ on: ref("Subject"), length_bucket: str })),
 });

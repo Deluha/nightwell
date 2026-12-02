@@ -194,7 +194,8 @@
                   "comment",
                   "operator",
                   "role",
-                  "event-trigger"
+                  "event-trigger",
+                  "type"
                 ]
               },
               "minItems": 1

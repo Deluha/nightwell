@@ -115,7 +115,8 @@
             "comment",
             "operator",
             "role",
-            "event-trigger"
+            "event-trigger",
+            "type"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

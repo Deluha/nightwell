@@ -19,21 +19,23 @@ const relative = path.relative(root, path.resolve(root, file));
 const inside = !relative.startsWith("..") && !path.isAbsolute(relative);
 if (!inside || !existsSync(path.join(root, relative))) process.exit(0);
 
-const run = (script, args) =>
-  spawnSync(process.execPath, [path.join(root, "node_modules", script), ...args], {
-    cwd: root,
-    encoding: "utf8",
-  });
+// A tool that is not installed is skipped (null), so the hook fails open.
+const run = (script, args) => {
+  const tool = path.join(root, "node_modules", script);
+  if (!existsSync(tool)) return null;
+  return spawnSync(process.execPath, [tool, ...args], { cwd: root, encoding: "utf8" });
+};
 
 const failures = [];
 if (/\.(ts|js)$/.test(relative)) {
   const lint = run("eslint/bin/eslint.js", [relative]);
-  // Only status 1 is a finding; a crash of the tool itself must not block the session.
-  if (lint.status === 1) failures.push(lint.stdout + lint.stderr);
+  // eslint prints findings on stdout; a crash exits 1 too but prints only a stack on stderr.
+  if (lint?.status === 1 && lint.stdout.trim() !== "") failures.push(lint.stdout);
 }
 if (/\.(ts|js|json|md|ya?ml)$/.test(relative)) {
   const format = run("prettier/bin/prettier.cjs", ["--check", relative]);
-  if (format.status === 1) failures.push(`${relative}: not formatted; run 'npm run format'`);
+  // --check exits 1 for unformatted files and 2 for a crash.
+  if (format?.status === 1) failures.push(`${relative}: not formatted; run 'npm run format'`);
 }
 
 if (failures.length > 0) {

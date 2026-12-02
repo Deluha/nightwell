@@ -36,8 +36,9 @@ One direction of dependency: `cli` → everything; `model` ← everything; nothi
 | `scribe`      | Small, medium effort       | Notes and drafts outside the repository tree   |
 
 Model tiers are named in this table and in each agent's frontmatter under `.claude/agents/`, and
-nowhere else; a call never sets a model. Each agent's file also caps the length of its reply, so a
-report costs the session little context.
+nowhere else; a call never sets a model. The three agents that report back (`implementer`, `reader`,
+`reviewer`) cap the length of their reply in their own file, so a report costs the session little
+context.
 
 ## Codenames
 

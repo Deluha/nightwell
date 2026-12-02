@@ -9,7 +9,6 @@
       "Bash(npm run test:coverage)",
       "Bash(npm test -- *)",
       "Bash(npx vitest run *)",
-      "Bash(npm run format)",
       "Bash(node scripts/check-conventions.ts)",
       "Bash(node scripts/check-guidance-integrity.ts)",
       "Bash(node scripts/check-queries.ts)",

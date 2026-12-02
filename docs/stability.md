@@ -6,10 +6,40 @@
 - The file formats: report, catalog snapshot, rule pack, gate baseline and configuration file. Each
   carries its own schema version.
 - Finding ids and rule ids.
-- The exported API.
+- The exported API. It is pinned by `docs/api-report.d.ts`, and a change to that report is reviewed as an
+  API change.
 
 Everything else — module layout, internal functions, message wording, the order of unordered output —
 may change in any release.
+
+## Commands and flags
+
+| Command                 | Does                                                    | Flags                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audit`                 | Scans a database or reads a snapshot; writes the report | `--db`, `--snapshot`, `--exposed-schemas`, `--label`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
+| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot  | `--db`, `--timeout`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                    |
+| `render <report.json>`  | Writes a saved report in another form, without scanning | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                    |
+
+- `--format` is `terminal` or `json`. The default is `terminal` when standard output is a terminal and
+  `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
+- `--out <file>` writes a new file with mode 600 and never overwrites one. `--force` replaces an existing
+  regular file atomically; a symbolic link is never replaced or followed.
+- Results go to standard output; everything else goes to standard error. `--quiet` leaves only errors on
+  standard error; `--verbose` adds progress lines and lists every subject in the terminal summary.
+- Colour is on when standard output is a terminal and neither `NO_COLOR` (non-empty) nor `TERM=dumb` is
+  set; `FORCE_COLOR` (non-empty, not `0`) turns it on. `--color` and `--no-color` override all of that, the
+  last one given wins, and colour never goes into a file.
+
+## Exit codes
+
+| Code | Meaning                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------- |
+| 0    | The command finished, whatever the scan found                                               |
+| 2    | A usage or configuration error, including an input file that fails its schema               |
+| 3    | A connection or runtime error, including a scan that passes its deadline                    |
+| 4    | Coverage is incomplete; `--allow-gaps` on `audit`, `snapshot` or `render` turns this into 0 |
+
+When more than one applies, the order is 2, 3, then 4.
 
 ## Versions
 

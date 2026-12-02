@@ -1,0 +1,536 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/snapshot.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "header": {
+      "type": "object",
+      "properties": {
+        "tool_version": { "type": "string" },
+        "server_version_num": { "type": "integer", "minimum": 0 },
+        "created_at": { "type": "string" },
+        "label": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "confidential": { "const": true }
+      },
+      "required": ["tool_version", "server_version_num", "created_at", "label", "confidential"],
+      "additionalProperties": false
+    },
+    "coverage": { "type": "array", "items": { "$ref": "#/$defs/CoverageEntry" } },
+    "redaction": {
+      "type": "object",
+      "properties": {
+        "strings": { "type": "integer", "minimum": 0 },
+        "numbers": { "type": "integer", "minimum": 0 },
+        "comments": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["strings", "numbers", "comments"],
+      "additionalProperties": false
+    },
+    "schemas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "owner": { "type": "string" },
+          "extension": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["name", "owner", "extension"],
+        "additionalProperties": false
+      }
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "superuser": { "type": "boolean" },
+          "bypass_rls": { "type": "boolean" },
+          "can_login": { "type": "boolean" },
+          "member_of": { "type": "array", "items": { "type": "string" } },
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "database": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                "value": { "$ref": "#/$defs/Expression" }
+              },
+              "required": ["name", "database", "value"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["name", "superuser", "bypass_rls", "can_login", "member_of", "settings"],
+        "additionalProperties": false
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schema": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": {
+            "enum": [
+              "table",
+              "partitioned-table",
+              "view",
+              "materialized-view",
+              "foreign-table",
+              "sequence"
+            ]
+          },
+          "owner": { "type": "string" },
+          "rls_enabled": { "type": "boolean" },
+          "rls_forced": { "type": "boolean" },
+          "replica_identity": { "enum": ["default", "nothing", "full", "index"] },
+          "extension": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "partitions": { "type": "integer", "minimum": 0 },
+          "definition": { "anyOf": [{ "$ref": "#/$defs/Expression" }, { "type": "null" }] },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "type": { "type": "string" },
+                "default": { "anyOf": [{ "$ref": "#/$defs/Expression" }, { "type": "null" }] },
+                "generated": { "anyOf": [{ "$ref": "#/$defs/Expression" }, { "type": "null" }] }
+              },
+              "required": ["name", "type", "default", "generated"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "schema",
+          "name",
+          "kind",
+          "owner",
+          "rls_enabled",
+          "rls_forced",
+          "replica_identity",
+          "extension",
+          "partitions",
+          "definition",
+          "columns"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schema": { "type": "string" },
+          "table": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": {
+            "enum": [
+              "check",
+              "foreign-key",
+              "primary-key",
+              "unique",
+              "exclusion",
+              "not-null",
+              "trigger"
+            ]
+          },
+          "definition": { "$ref": "#/$defs/Expression" },
+          "references": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": { "schema": { "type": "string" }, "table": { "type": "string" } },
+                "required": ["schema", "table"],
+                "additionalProperties": false
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["schema", "table", "name", "kind", "definition", "references"],
+        "additionalProperties": false
+      }
+    },
+    "policies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schema": { "type": "string" },
+          "table": { "type": "string" },
+          "name": { "type": "string" },
+          "command": { "enum": ["all", "select", "insert", "update", "delete"] },
+          "permissive": { "type": "boolean" },
+          "roles": { "type": "array", "items": { "type": "string" } },
+          "using": { "anyOf": [{ "$ref": "#/$defs/Expression" }, { "type": "null" }] },
+          "with_check": { "anyOf": [{ "$ref": "#/$defs/Expression" }, { "type": "null" }] }
+        },
+        "required": [
+          "schema",
+          "table",
+          "name",
+          "command",
+          "permissive",
+          "roles",
+          "using",
+          "with_check"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "routines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schema": { "type": "string" },
+          "name": { "type": "string" },
+          "signature": { "type": "string" },
+          "kind": { "enum": ["function", "procedure", "aggregate", "window"] },
+          "language": { "type": "string" },
+          "security_definer": { "type": "boolean" },
+          "owner": { "type": "string" },
+          "search_path": {
+            "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }]
+          },
+          "result_type": { "type": "string" },
+          "body": { "anyOf": [{ "$ref": "#/$defs/Expression" }, { "type": "null" }] },
+          "extension": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": [
+          "schema",
+          "name",
+          "signature",
+          "kind",
+          "language",
+          "security_definer",
+          "owner",
+          "search_path",
+          "result_type",
+          "body",
+          "extension"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "schema": { "type": "string" },
+          "table": { "type": "string" },
+          "name": { "type": "string" },
+          "routine": {
+            "type": "object",
+            "properties": {
+              "schema": { "type": "string" },
+              "name": { "type": "string" },
+              "signature": { "type": "string" }
+            },
+            "required": ["schema", "name", "signature"],
+            "additionalProperties": false
+          },
+          "definition": { "$ref": "#/$defs/Expression" },
+          "enabled": { "type": "boolean" }
+        },
+        "required": ["schema", "table", "name", "routine", "definition", "enabled"],
+        "additionalProperties": false
+      }
+    },
+    "event_triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "event": { "type": "string" },
+          "routine": {
+            "type": "object",
+            "properties": {
+              "schema": { "type": "string" },
+              "name": { "type": "string" },
+              "signature": { "type": "string" }
+            },
+            "required": ["schema", "name", "signature"],
+            "additionalProperties": false
+          },
+          "enabled": { "type": "boolean" }
+        },
+        "required": ["name", "event", "routine", "enabled"],
+        "additionalProperties": false
+      }
+    },
+    "grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "enum": ["table", "column", "function", "schema", "sequence", "database", "type"]
+          },
+          "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "name": { "type": "string" },
+          "signature": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "grantor": { "type": "string" },
+          "grantee": { "type": "string" },
+          "privilege": { "type": "string" },
+          "grantable": { "type": "boolean" }
+        },
+        "required": [
+          "on",
+          "schema",
+          "name",
+          "signature",
+          "grantor",
+          "grantee",
+          "privilege",
+          "grantable"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "default_privileges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": { "type": "string" },
+          "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "object_type": { "enum": ["table", "sequence", "function", "type", "schema"] },
+          "grantee": { "type": "string" },
+          "privilege": { "type": "string" },
+          "grantable": { "type": "boolean" }
+        },
+        "required": ["role", "schema", "object_type", "grantee", "privilege", "grantable"],
+        "additionalProperties": false
+      }
+    },
+    "publications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "owner": { "type": "string" },
+          "all_tables": { "type": "boolean" },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "schema": { "type": "string" }, "table": { "type": "string" } },
+              "required": ["schema", "table"],
+              "additionalProperties": false
+            }
+          },
+          "schemas": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["name", "owner", "all_tables", "tables", "schemas"],
+        "additionalProperties": false
+      }
+    },
+    "extensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "schema": { "type": "string" }
+        },
+        "required": ["name", "version", "schema"],
+        "additionalProperties": false
+      }
+    },
+    "privileges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": { "type": "string" },
+          "on": { "enum": ["relation", "function", "schema"] },
+          "schema": { "type": "string" },
+          "name": { "type": "string" },
+          "signature": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "granted": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["role", "on", "schema", "name", "signature", "granted"],
+        "additionalProperties": false
+      }
+    },
+    "database_settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "database": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "value": { "$ref": "#/$defs/Expression" }
+        },
+        "required": ["name", "database", "value"],
+        "additionalProperties": false
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": { "$ref": "#/$defs/Subject" },
+          "to": { "$ref": "#/$defs/Subject" }
+        },
+        "required": ["from", "to"],
+        "additionalProperties": false
+      }
+    },
+    "comments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "on": { "$ref": "#/$defs/Subject" },
+          "length_bucket": { "enum": ["0", "1-7", "8-31", "32-127", "128+"] }
+        },
+        "required": ["on", "length_bucket"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "header",
+    "coverage",
+    "redaction",
+    "schemas",
+    "roles",
+    "relations",
+    "constraints",
+    "policies",
+    "routines",
+    "triggers",
+    "event_triggers",
+    "grants",
+    "default_privileges",
+    "publications",
+    "extensions",
+    "privileges",
+    "database_settings",
+    "dependencies",
+    "comments"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Subject": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "schema",
+            "table",
+            "column",
+            "column-default",
+            "constraint",
+            "index",
+            "policy",
+            "rls",
+            "function",
+            "trigger",
+            "view",
+            "materialized-view",
+            "grant",
+            "default-privilege",
+            "extension",
+            "publication",
+            "publication-table",
+            "replica-identity",
+            "role-setting",
+            "cron-job",
+            "vault-secret",
+            "queue",
+            "foreign-server",
+            "user-mapping",
+            "foreign-table",
+            "bucket",
+            "comment",
+            "operator",
+            "role",
+            "event-trigger",
+            "type"
+          ]
+        },
+        "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "name": { "type": "string" },
+        "signature": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "parent": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["kind", "schema", "name", "signature", "parent"],
+      "additionalProperties": false
+    },
+    "Expression": {
+      "type": "object",
+      "properties": { "tokens": { "type": "array", "items": { "$ref": "#/$defs/Token" } } },
+      "required": ["tokens"],
+      "additionalProperties": false
+    },
+    "Token": {
+      "type": "object",
+      "properties": {
+        "t": {
+          "enum": [
+            "keyword",
+            "identifier",
+            "operator",
+            "punctuation",
+            "redacted-string",
+            "redacted-number",
+            "number",
+            "parameter",
+            "kept-string"
+          ]
+        },
+        "v": { "type": "string" },
+        "dynamic": { "const": true }
+      },
+      "required": ["t", "v"],
+      "additionalProperties": false,
+      "if": {
+        "type": "object",
+        "properties": { "t": { "enum": ["redacted-string", "redacted-number"] } },
+        "required": ["t"]
+      },
+      "then": {
+        "type": "object",
+        "properties": { "v": { "enum": ["0", "1-7", "8-31", "32-127", "128+"] } }
+      }
+    },
+    "CoverageEntry": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string" },
+        "status": {
+          "enum": [
+            "complete",
+            "relation-absent",
+            "no-privilege",
+            "row-filtered",
+            "partial",
+            "limit-exceeded",
+            "lock-timeout"
+          ]
+        },
+        "rows": { "type": "integer", "minimum": 0 },
+        "detail": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["query", "status", "rows", "detail"],
+      "additionalProperties": false
+    }
+  }
+}

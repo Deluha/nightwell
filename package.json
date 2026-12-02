@@ -6,7 +6,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Deluha/project-nightwell.git"
+    "url": "git+https://github.com/Deluha/nightwell.git"
   },
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || ^26.0.0"
@@ -20,11 +20,15 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./schema/*": "./schema/*"
   },
   "files": [
     "bin/",
     "dist/",
+    "packs/",
+    "queries/",
+    "schema/",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md"
   ],
@@ -35,6 +39,9 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "schemas": "node scripts/dev/generate-schemas.ts",
+    "api-report": "node scripts/dev/api-report.ts",
+    "snapshot:fixture": "node scripts/dev/snapshot-fixture.ts",
     "verify": "node scripts/verify.ts",
     "fixture:start": "bash scripts/fixture/start.sh",
     "fixture:reset": "bash scripts/fixture/reset.sh",
@@ -47,7 +54,9 @@
     "@babel/types": "8.1.3",
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
     "@vitest/coverage-v8": "5.1.2",
+    "ajv": "8.20.0",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "libpg-query": "18.2.6",
@@ -56,7 +65,14 @@
     "supabase": "3.4.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "5.1.2",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
     "yaml": "2.9.1"
-  }
+  },
+  "bundleDependencies": [
+    "pg",
+    "yaml"
+  ]
 }

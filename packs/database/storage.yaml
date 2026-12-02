@@ -1,0 +1,29 @@
+schema_version: 1
+family: storage
+rules:
+  - id: db.storage.policy
+    title: Policy in the storage schema
+    area: storage
+    category: policy-on-platform-table
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Storage, licence: Apache-2.0 }
+    rationale: "Supabase Storage keeps object metadata in tables of the storage schema and decides access through policies on them. The helper functions storage.filename, storage.foldername and storage.extension are defined there."
+    resolution: "The destination needs a storage service with its own access rules; the policy applies only if that service keeps its metadata in the same tables."
+    message: "{subject} is a policy in the storage schema."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/storage/security/access-control.mdx",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/storage/schema/helper-functions.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [policy] }
+        - { in-schema: { exact: storage } }

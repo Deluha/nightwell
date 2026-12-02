@@ -1,32 +1,143 @@
 # Findings
 
-The definitions below are fixed by `ROADMAP.md`. The finding's exact shape, its id derivation and the
-category list are signed off in Phase 2 and are then defined once in the model (R6); until then nothing
-here is to be implemented.
+The definitions are confirmed by the owner (`ROADMAP.md`, Phase 2) and defined once in `src/model/`
+(R6): the enumerations in `src/model/enumerations.ts`, the finding and its id in `src/model/finding.ts`,
+the catalog snapshot in `src/model/snapshot.ts`, the report in `src/model/report.ts`, the typed errors
+in `src/model/errors.ts`. The JSON Schemas in
+`schema/` are generated from the model by `npm run schemas`; never edit them by hand. Report, snapshot,
+rule file and pack manifest each carry `schema_version: 1`.
 
 ## Severity
 
 | Severity            | Meaning                                                  |
 | ------------------- | -------------------------------------------------------- |
 | `portable`          | Moves to plain PostgreSQL unchanged                      |
-| needs a replacement | Works once a like-for-like substitute or shim exists     |
-| needs a redesign    | Depends on a platform service with no drop-in equivalent |
+| `needs-replacement` | Works once a like-for-like substitute or shim exists     |
+| `needs-redesign`    | Depends on a platform service with no drop-in equivalent |
 
 Stock PostgreSQL of the fixture's major version is the yardstick for `portable`, not a recommended
 destination. Every rule's severity is the owner's call.
 
 ## Confidence and target
 
-- Confidence has three steps: certain, probable, possible. Static analysis and text matching cannot
+- Confidence has three steps: `certain`, `probable`, `possible`. Static analysis and text matching cannot
   always prove a tie; the report says so.
-- `target` is separate: static, dynamic or unknown.
+- `target` is separate: `static`, `dynamic` or `unknown`.
 
 ## Tie kind
 
-PostgreSQL extension; open source service; hosted platform only. Tie kind appears beside every count,
-and ties to open source components are never summed with ties to the hosted platform (R11).
+`postgres-extension`, `open-source-service`, `hosted-platform`. A `portable` finding has no tie kind
+(`null`); every other finding has one. Tie kind appears beside every count, and ties to open source
+components are never summed with ties to the hosted platform (R11).
+
+## Categories
+
+`function-call`, `role-reference`, `object-reference`, `policy-on-platform-table`, `publication`,
+`extension`, `outbound-request`, `api-exposure`, `role-setting`.
 
 ## Feature areas
 
 Database, auth, storage, realtime, edge functions, REST layer. These names are the one exemption from
 R2.
+
+## The finding
+
+Fields: `id`, `rule_id`, `area`, `category`, `severity`, `confidence`, `tie_kind`, `target`, `subject`,
+`location`, `evidence`, `message`, `sources`. The location of a database finding is `{ "input":
+"database" }`; code locations arrive with the code scan. Evidence holds the `fact_source`
+(`catalog-dependency`, `token-stream`, `transitive`), the matched text and, for transitive evidence
+only, the path of display names (`subjectDisplay`).
+
+The id is the first 16 lowercase hexadecimal characters of the SHA-256 of `nightwell-finding-v1`, the
+rule id, the subject kind, the qualified name, the signature and the parent, joined by NUL (an absent
+signature or parent is the empty string). The qualified name is `schema.name`, or the name when the
+schema is null. Object ids, line numbers, the message, the severity and the pack version are never
+part of it, so an id survives a re-scan and a new pack. Rule ids are dotted lower case
+(`db.<family>.<name>`) and never reused. An id is unique in a report: one subject exists per identity
+(kind, qualified name, signature, parent), however many sources state it.
+
+## Subject conventions
+
+A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of `SUBJECT_KINDS`;
+`function` is the routine kind. Per kind:
+
+| Kind                                                                       | Convention                                                                                                                                                                                |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| policy, trigger, constraint, column, column-default, rls, replica-identity | `parent` is the table's qualified name                                                                                                                                                    |
+| publication-table                                                          | `schema` and `name` are the table; `parent` is the publication                                                                                                                            |
+| grant                                                                      | `schema` and `name` are the object (for a column grant `name` is `table.column`); `signature` is the routine's identity arguments on a function; `parent` is `<on>:<grantee>:<privilege>` |
+| default-privilege                                                          | `schema` is the schema or null; `name` is the object type; `parent` is `<grantor>:<grantee>:<privilege>`                                                                                  |
+| type                                                                       | `schema` and `name` are the type; no parent or signature                                                                                                                                  |
+| role-setting                                                               | `schema` is null; `name` is the role; `parent` is the setting name                                                                                                                        |
+
+For a grant, `on` is one of table, column, function, schema, sequence, database, type.
+
+The display name, `subjectDisplay` in `src/model/finding.ts`, is the one text of a subject for a person: the
+`{subject}` of a message and the subjects of the terminal summary. A policy, trigger, constraint, column,
+column default, row-security flag or replica identity prints as `<parent>.<name>` (`public.shelves.id`); a
+grant as `<on> <object> to <grantee> (<privilege>)`, the object with its identity arguments on a function; a
+function as `schema.name(arguments)`; default privileges as `default privileges of <grantor> in <schema or
+all schemas> on <object type> to <grantee> (<privilege>)`; an extension as its name and a role setting as
+`<role> (<setting>)`; everything else, a publication table included, as `schema.name`. It is not encoded: each
+renderer encodes it. The grantor of default privileges may hold a colon; the grantee of default privileges
+is taken to hold none, because the parent `<grantor>:<grantee>:<privilege>` is read from the right.
+
+## The report
+
+`AuditReport` records the tool and pack versions, the label, the status of each input (`database`,
+`code`, `project-config`: `scanned`, `not-provided` or `incomplete`), the exposed schemas with their
+source (`flag`, `setting`, `assumed`), the coverage entries (each query's status and row count), the
+rules that fired (sorted by id, each with `since`, the pack version it arrived in), the findings
+(sorted by area, rule id, id) and what was not assessed.
+The exposed schemas come from `--exposed-schemas` (`flag`), else from a role or database setting of the
+pack's `exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
+database setting), else from the pack's `exposed_schemas_default` (`assumed`). The database input is
+`incomplete` when any coverage entry is not `complete`; a closure cut at its cap adds the entry `closure`
+with the status `limit-exceeded`. `not_assessed` is the fixed list `NOT_ASSESSED` in `src/model/report.ts`.
+`created_at` is volatile and never compared. A coverage status other than `complete` is a gap in the
+result, never an empty result.
+
+### The terminal summary
+
+`render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
+label), the inputs, ties counted by area, findings grouped by area and rule, coverage gaps, what was not
+assessed, the pack version, the two fixed statements of R11 and the next-step commands.
+
+- Ties are counted in two blocks that are never added together: by severity (`needs-redesign`,
+  `needs-replacement`) and by tie kind. Each total row sums down one column only. Portable findings have
+  no tie kind and are counted in their own column.
+- Rules whose status is `experimental` are listed in a separate section and are not in the counts.
+- A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose`
+  lists every subject with its confidence and evidence path. Severity is always a word; colour (SGR only)
+  is decoration and is on only when `color` is set.
+- Every value from the report is encoded by `encodeForTerminal` in `src/report/encode.ts` (R10): every
+  control, format (bidirectional, zero-width, tag), line and paragraph separator character and every lone
+  surrogate becomes `\xNN`, `\uNNNN` or, beyond the basic plane, `\u{NNNNN}`, and a backslash becomes
+  `\\`. The CLI uses the same function for every value it echoes, and echoes no connection string (R9): a
+  path or argument that parses as a URL with a user name or password, starts with `postgres:` or
+  `postgresql:` (with or without `//`), or holds a keyword/value `password=`, is shown as
+  `<a connection string>`. This is default-deny: a real file whose name merely looks like one (say
+  `password=1.json`) is still read and written, but is named by the placeholder in every message,
+  including the note that it was written. The character set is defined once, in `src/model/canonical.ts`, and
+  shared with the JSON form.
+- The width is 100 characters unless the `width` option gives another, and never below 80. The counts
+  table has fixed columns with `|` between its three blocks; every other line is wrapped, or cut with a
+  closing `…`, to the width, and the header joins its parts with `·`. The same report and options give the
+  same text.
+
+## The catalog snapshot
+
+`CatalogSnapshot` holds redacted text only: literals and long numbers are placeholders, definitions are
+token lists, and nothing in it identifies a host, a project or a user (R9). Every array is sorted
+canonically by the collector.
+
+Beside the objects, the snapshot holds three kinds of fact that are not objects:
+
+- `privileges`: what each role the rule pack names may do — `on` is `relation` (granted `SELECT`,
+  `INSERT`, `UPDATE`, `DELETE`), `function` (`EXECUTE`, with `signature` the identity arguments, as in
+  `routines`) or `schema` (`USAGE`); `granted` is sorted and a row with nothing granted is omitted.
+  A partition's row is its root's.
+- `database_settings`: settings that apply to a database for every role, with the value redacted as a
+  role setting is.
+- `dependencies` and `comments` refer to objects by subject; a dependency on a sequence, or on an
+  object of a kind not listed in `SUBJECT_KINDS`, is dropped.

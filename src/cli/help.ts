@@ -1,0 +1,179 @@
+import { DEADLINE_DEFAULT_MS } from "../collect/statements.ts";
+import { COMMAND_FLAGS, COMMANDS, type Command } from "./args.ts";
+import { DEFAULT_DB_SOURCE } from "./db-source.ts";
+import { EXIT_GAPS, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE } from "./exit.ts";
+
+interface FlagHelp {
+  usage: string;
+  text: readonly string[];
+}
+
+/** One description per flag, whichever command shows it. */
+const FLAGS: Readonly<Record<string, FlagHelp>> = {
+  db: {
+    usage: "--db <source>",
+    text: [
+      `Where the connection string comes from (default ${DEFAULT_DB_SOURCE}):`,
+      "env:NAME, file:PATH (owner-only), or - for standard input",
+    ],
+  },
+  snapshot: { usage: "--snapshot <file>", text: ["Read a snapshot instead of connecting"] },
+  "exposed-schemas": { usage: "--exposed-schemas <a,b>", text: ["The schemas the API exposes"] },
+  label: { usage: "--label <text>", text: ["A label for the report"] },
+  timeout: {
+    usage: "--timeout <seconds>",
+    text: [`Whole-scan deadline (default ${DEADLINE_DEFAULT_MS / 1000})`],
+  },
+  "allow-gaps": {
+    usage: "--allow-gaps",
+    text: [`Exit ${EXIT_OK} although coverage is incomplete`],
+  },
+  format: {
+    usage: "--format <form>",
+    text: [
+      "terminal or json; the default is terminal on a terminal when --out is not given,",
+      "else json",
+    ],
+  },
+  out: {
+    usage: "--out <file>",
+    text: [
+      "Write to a file, mode 600, instead of standard output; an existing file is",
+      "never overwritten without --force",
+    ],
+  },
+  force: {
+    usage: "--force",
+    text: ["Replace an existing --out file; a symbolic link is never replaced"],
+  },
+  quiet: { usage: "--quiet", text: ["Print nothing on standard error except errors"] },
+  verbose: {
+    usage: "--verbose",
+    text: ["Print progress on standard error and list every subject in the summary"],
+  },
+  color: {
+    usage: "--color",
+    text: [
+      "Colour the terminal summary; the default is a terminal without NO_COLOR or",
+      "TERM=dumb, or FORCE_COLOR",
+    ],
+  },
+  "no-color": {
+    usage: "--no-color",
+    text: ["Never colour; the last of --color and --no-color wins"],
+  },
+};
+
+const GLOBAL_FLAG_ORDER = Object.keys(FLAGS);
+const USAGE_WIDTH = 25;
+
+const SUMMARY: Readonly<Record<Command, string>> = {
+  audit: "Scan a database, or read a snapshot, and write the report",
+  snapshot: "Scan a database and write the redacted catalog snapshot",
+  render: "Write a saved JSON report in another form, without scanning",
+};
+
+const USAGE: Readonly<Record<Command, string>> = {
+  audit: "nightwell audit [options]",
+  snapshot: "nightwell snapshot --out <file> [options]",
+  render: "nightwell render <report.json> [options]",
+};
+
+const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>> = {
+  audit: [
+    ["nightwell audit", "Scan the database in NIGHTWELL_DATABASE_URL and print the report"],
+    [
+      'nightwell audit --db file:db.url --label "before the move" --out report.json',
+      "Read the connection string from an owner-only file and write the report",
+    ],
+    [
+      "nightwell audit --snapshot catalog.json --exposed-schemas public",
+      "Analyse a snapshot without connecting",
+    ],
+  ],
+  snapshot: [
+    [
+      "nightwell snapshot --db - --out catalog.json",
+      "Read the connection string from standard input and write the snapshot",
+    ],
+    ["nightwell snapshot --out catalog.json --force", "Replace an existing snapshot file"],
+  ],
+  render: [
+    ["nightwell render report.json", "Print the summary of a saved report"],
+    [
+      "nightwell render report.json --format json --out copy.json",
+      "Write the saved report as JSON to a new file",
+    ],
+  ],
+};
+
+function flagLines(flags: readonly string[], scoped: boolean): string[] {
+  return flags.flatMap((flag) => {
+    const help = FLAGS[flag];
+    if (help === undefined) return [];
+    const takers = COMMANDS.filter((command) => COMMAND_FLAGS[command].includes(flag));
+    const scope = scoped && takers.length < COMMANDS.length ? ` (${takers.join(", ")} only)` : "";
+    const text = help.text.map((line, index) =>
+      index === help.text.length - 1 ? `${line}${scope}` : line,
+    );
+    return text.map((line, index) =>
+      `  ${(index === 0 ? help.usage : "").padEnd(USAGE_WIDTH)}${line}`.trimEnd(),
+    );
+  });
+}
+
+const HELP_FLAG = `  ${"-h, --help".padEnd(USAGE_WIDTH)}Show this help`;
+const VERSION_FLAG = `  ${"-V, --version".padEnd(USAGE_WIDTH)}Show the version`;
+
+const EXIT_CODES = `Exit codes:
+  ${EXIT_OK}  Done, whatever the findings
+  ${EXIT_USAGE}  Usage or configuration error
+  ${EXIT_RUNTIME}  Connection or runtime error
+  ${EXIT_GAPS}  Coverage is incomplete, unless --allow-gaps`;
+
+function examples(commands: readonly Command[]): string {
+  const lines = commands.flatMap((command) =>
+    EXAMPLES[command].flatMap(([line, note]) => [`  ${line}`, `      ${note}`]),
+  );
+  return ["Examples:", ...lines].join("\n");
+}
+
+/** The help for one command, or the global help when no command is given. */
+export function helpFor(command: Command | null): string {
+  if (command === null) {
+    return [
+      "Usage: nightwell <command> [options]",
+      "",
+      "Audits a Supabase project and reports its ties to the Supabase platform.",
+      "",
+      "Commands:",
+      ...COMMANDS.map((name) => `  ${name.padEnd(10)} ${SUMMARY[name]}`),
+      "",
+      "Options:",
+      ...flagLines(GLOBAL_FLAG_ORDER, true),
+      HELP_FLAG,
+      VERSION_FLAG,
+      "",
+      "A command's own options: nightwell <command> --help",
+      "",
+      EXIT_CODES,
+      "",
+      examples(COMMANDS),
+      "",
+    ].join("\n");
+  }
+  return [
+    `Usage: ${USAGE[command]}`,
+    "",
+    `${SUMMARY[command]}.`,
+    "",
+    "Options:",
+    ...flagLines(COMMAND_FLAGS[command], false),
+    HELP_FLAG,
+    "",
+    EXIT_CODES,
+    "",
+    examples([command]),
+    "",
+  ].join("\n");
+}

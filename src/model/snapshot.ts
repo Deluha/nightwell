@@ -1,0 +1,214 @@
+import type { CoverageStatus } from "./enumerations.ts";
+import type { Subject } from "./finding.ts";
+
+// A catalog snapshot holds redacted text only: literals and long numbers are placeholders, and
+// nothing in it identifies a host, a project or a user (R9). The collector sorts every array.
+
+export const TOKEN_TYPES = [
+  "keyword",
+  "identifier",
+  "operator",
+  "punctuation",
+  "redacted-string",
+  "redacted-number",
+  "number",
+  "parameter",
+  "kept-string",
+] as const;
+export type TokenType = (typeof TOKEN_TYPES)[number];
+
+/** The buckets a redacted string, a long number or a comment length falls into, shortest first. */
+export const LENGTH_BUCKETS = ["0", "1-7", "8-31", "32-127", "128+"] as const;
+export type LengthBucket = (typeof LENGTH_BUCKETS)[number];
+
+export const RELATION_KINDS = [
+  "table",
+  "partitioned-table",
+  "view",
+  "materialized-view",
+  "foreign-table",
+  "sequence",
+] as const;
+export const REPLICA_IDENTITIES = ["default", "nothing", "full", "index"] as const;
+export const CONSTRAINT_KINDS = [
+  "check",
+  "foreign-key",
+  "primary-key",
+  "unique",
+  "exclusion",
+  "not-null",
+  "trigger",
+] as const;
+export const POLICY_COMMANDS = ["all", "select", "insert", "update", "delete"] as const;
+export const ROUTINE_KINDS = ["function", "procedure", "aggregate", "window"] as const;
+export const GRANT_TARGETS = [
+  "table",
+  "column",
+  "function",
+  "schema",
+  "sequence",
+  "database",
+  "type",
+] as const;
+/** What a role's effective privileges are asked about: a relation, a routine or a schema's USAGE. */
+export const PRIVILEGE_TARGETS = ["relation", "function", "schema"] as const;
+export const DEFAULT_PRIVILEGE_OBJECT_TYPES = [
+  "table",
+  "sequence",
+  "function",
+  "type",
+  "schema",
+] as const;
+
+export interface Token {
+  t: TokenType;
+  v: string;
+  dynamic?: true;
+}
+
+export interface Expression {
+  tokens: Token[];
+}
+
+export type ObjectRef = Subject;
+
+export interface SnapshotHeader {
+  tool_version: string;
+  server_version_num: number;
+  /** Volatile: never compared. */
+  created_at: string;
+  label: string | null;
+  confidential: true;
+}
+
+export interface CoverageEntry {
+  query: string;
+  status: CoverageStatus;
+  rows: number;
+  detail: string | null;
+}
+
+export interface RedactionCounts {
+  strings: number;
+  numbers: number;
+  comments: number;
+}
+
+export interface RoutineRef {
+  schema: string;
+  name: string;
+  signature: string;
+}
+
+export interface CatalogSnapshot {
+  schema_version: 1;
+  header: SnapshotHeader;
+  coverage: CoverageEntry[];
+  redaction: RedactionCounts;
+  schemas: { name: string; owner: string; extension: string | null }[];
+  roles: {
+    name: string;
+    superuser: boolean;
+    bypass_rls: boolean;
+    can_login: boolean;
+    member_of: string[];
+    settings: { name: string; database: string | null; value: Expression }[];
+  }[];
+  relations: {
+    schema: string;
+    name: string;
+    kind: (typeof RELATION_KINDS)[number];
+    owner: string;
+    rls_enabled: boolean;
+    rls_forced: boolean;
+    replica_identity: (typeof REPLICA_IDENTITIES)[number];
+    extension: string | null;
+    partitions: number;
+    definition: Expression | null;
+    columns: {
+      name: string;
+      type: string;
+      default: Expression | null;
+      generated: Expression | null;
+    }[];
+  }[];
+  constraints: {
+    schema: string;
+    table: string;
+    name: string;
+    kind: (typeof CONSTRAINT_KINDS)[number];
+    definition: Expression;
+    references: { schema: string; table: string } | null;
+  }[];
+  policies: {
+    schema: string;
+    table: string;
+    name: string;
+    command: (typeof POLICY_COMMANDS)[number];
+    permissive: boolean;
+    roles: string[];
+    using: Expression | null;
+    with_check: Expression | null;
+  }[];
+  routines: {
+    schema: string;
+    name: string;
+    signature: string;
+    kind: (typeof ROUTINE_KINDS)[number];
+    language: string;
+    security_definer: boolean;
+    owner: string;
+    search_path: string[] | null;
+    result_type: string;
+    body: Expression | null;
+    extension: string | null;
+  }[];
+  triggers: {
+    schema: string;
+    table: string;
+    name: string;
+    routine: RoutineRef;
+    definition: Expression;
+    enabled: boolean;
+  }[];
+  event_triggers: { name: string; event: string; routine: RoutineRef; enabled: boolean }[];
+  grants: {
+    on: (typeof GRANT_TARGETS)[number];
+    schema: string | null;
+    name: string;
+    signature: string | null;
+    grantor: string;
+    grantee: string;
+    privilege: string;
+    grantable: boolean;
+  }[];
+  default_privileges: {
+    role: string;
+    schema: string | null;
+    object_type: (typeof DEFAULT_PRIVILEGE_OBJECT_TYPES)[number];
+    grantee: string;
+    privilege: string;
+    grantable: boolean;
+  }[];
+  publications: {
+    name: string;
+    owner: string;
+    all_tables: boolean;
+    tables: { schema: string; table: string }[];
+    schemas: string[];
+  }[];
+  extensions: { name: string; version: string; schema: string }[];
+  /** Effective privileges of the roles the rule pack names; a row with nothing granted is omitted. */
+  privileges: {
+    role: string;
+    on: (typeof PRIVILEGE_TARGETS)[number];
+    schema: string;
+    name: string;
+    signature: string | null;
+    granted: string[];
+  }[];
+  /** Settings that apply to a database for every role. */
+  database_settings: { name: string; database: string | null; value: Expression }[];
+  dependencies: { from: ObjectRef; to: ObjectRef }[];
+  comments: { on: ObjectRef; length_bucket: LengthBucket }[];
+}

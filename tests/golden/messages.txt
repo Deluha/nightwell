@@ -1,0 +1,24 @@
+Direct
+db.auth.helper-call  public.my_bottles calls auth.uid, which is defined by Supabase Auth.
+db.auth.jwt-claim-setting  public.members.members_select_own_setting reads the session setting request.jwt.claims.
+db.auth.users-foreign-key  public.cellars.cellars_created_by_fkey references auth.users.
+db.auth.users-trigger  auth.users.on_auth_user_created is a trigger on auth.users.
+db.ext.schema-qualified-call  public.bottle_embeddings.flavour_embedding refers to extensions.vector in the extensions schema.
+db.ext.ships-with-postgres  The extension pg_stat_statements is installed in the schema extensions.
+db.ext.supabase-maintained  The extension wrappers is installed in the schema extensions.
+db.ext.third-party  The extension pg_cron is installed in the schema pg_catalog.
+db.realtime.broadcast-call  public.broadcast_tasting_room() calls realtime.broadcast_changes, which is defined by Supabase Realtime.
+db.realtime.policy  realtime.messages.cellar_members_track_presence is a policy in the realtime schema.
+db.realtime.publication-member  public.bottles is a member of the publication supabase_realtime.
+db.rest.exposed-relation  public.profiles is reachable by the role authenticated in an exposed schema.
+db.rest.exposed-routine  public.count_rows(target text) is executable by the role service_role in an exposed schema.
+db.rest.pgrst-role-setting  The role setting authenticated (pgrst.cellar_partner_key) uses the pgrst. prefix of the Data API's settings.
+db.roles.grant-to-api-role  default privileges of postgres in public on table to service_role (TRUNCATE) grants a privilege to the role service_role.
+db.roles.grant-to-platform-role  database postgres to dashboard_user (TEMPORARY) grants a privilege to the role dashboard_user.
+db.roles.policy-to-api-role  public.tasting_notes.tasting_notes_insert_author applies to the role authenticated.
+db.storage.policy  storage.objects.labels_select_own_folder is a policy in the storage schema.
+db.webhook.http-request-trigger  public.grape_varieties.grape_webhook is a trigger that calls supabase_functions.http_request.
+
+Through a call
+db.auth.helper-call  public.bottles.bottles_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).
+db.realtime.broadcast-call  public.bottles.broadcast_tasting_room reaches realtime.broadcast_changes through public.broadcast_tasting_room().

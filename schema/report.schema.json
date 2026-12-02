@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/report.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "properties": { "name": { "const": "nightwell" }, "version": { "type": "string" } },
+      "required": ["name", "version"],
+      "additionalProperties": false
+    },
+    "pack": {
+      "type": "object",
+      "properties": {
+        "version": { "type": "string" },
+        "format_version": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["version", "format_version"],
+      "additionalProperties": false
+    },
+    "label": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+    "created_at": { "type": "string" },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "database": { "enum": ["scanned", "not-provided", "incomplete"] },
+        "code": { "enum": ["scanned", "not-provided", "incomplete"] },
+        "project-config": { "enum": ["scanned", "not-provided", "incomplete"] }
+      },
+      "required": ["database", "code", "project-config"],
+      "additionalProperties": false
+    },
+    "exposed_schemas": {
+      "type": "object",
+      "properties": {
+        "values": { "type": "array", "items": { "type": "string" } },
+        "source": { "enum": ["flag", "setting", "assumed"] }
+      },
+      "required": ["values", "source"],
+      "additionalProperties": false
+    },
+    "coverage": { "type": "array", "items": { "$ref": "#/$defs/CoverageEntry" } },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+          "title": { "type": "string" },
+          "status": { "enum": ["experimental", "stable", "deprecated"] },
+          "since": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+          "rationale": { "type": "string" },
+          "resolution": { "type": "string" },
+          "component": {
+            "type": "object",
+            "properties": { "name": { "type": "string" }, "licence": { "type": "string" } },
+            "required": ["name", "licence"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "title", "status", "since", "rationale", "resolution", "component"],
+        "additionalProperties": false
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+    "not_assessed": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": [
+    "schema_version",
+    "tool",
+    "pack",
+    "label",
+    "created_at",
+    "inputs",
+    "exposed_schemas",
+    "coverage",
+    "rules",
+    "findings",
+    "not_assessed"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Subject": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "schema",
+            "table",
+            "column",
+            "column-default",
+            "constraint",
+            "index",
+            "policy",
+            "rls",
+            "function",
+            "trigger",
+            "view",
+            "materialized-view",
+            "grant",
+            "default-privilege",
+            "extension",
+            "publication",
+            "publication-table",
+            "replica-identity",
+            "role-setting",
+            "cron-job",
+            "vault-secret",
+            "queue",
+            "foreign-server",
+            "user-mapping",
+            "foreign-table",
+            "bucket",
+            "comment",
+            "operator",
+            "role",
+            "event-trigger",
+            "type"
+          ]
+        },
+        "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "name": { "type": "string" },
+        "signature": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "parent": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["kind", "schema", "name", "signature", "parent"],
+      "additionalProperties": false
+    },
+    "CoverageEntry": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string" },
+        "status": {
+          "enum": [
+            "complete",
+            "relation-absent",
+            "no-privilege",
+            "row-filtered",
+            "partial",
+            "limit-exceeded",
+            "lock-timeout"
+          ]
+        },
+        "rows": { "type": "integer", "minimum": 0 },
+        "detail": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["query", "status", "rows", "detail"],
+      "additionalProperties": false
+    },
+    "SourceRef": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "read": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      },
+      "required": ["url", "read"],
+      "additionalProperties": false
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "rule_id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+        "area": { "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"] },
+        "category": {
+          "enum": [
+            "function-call",
+            "role-reference",
+            "object-reference",
+            "policy-on-platform-table",
+            "publication",
+            "extension",
+            "outbound-request",
+            "api-exposure",
+            "role-setting"
+          ]
+        },
+        "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
+        "confidence": { "enum": ["certain", "probable", "possible"] },
+        "tie_kind": {
+          "enum": ["postgres-extension", "open-source-service", "hosted-platform", null]
+        },
+        "target": { "enum": ["static", "dynamic", "unknown"] },
+        "subject": { "$ref": "#/$defs/Subject" },
+        "location": {
+          "type": "object",
+          "properties": { "input": { "const": "database" } },
+          "required": ["input"],
+          "additionalProperties": false
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "fact_source": { "enum": ["catalog-dependency", "token-stream", "transitive"] },
+            "matched": { "type": "string" },
+            "path": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["fact_source", "matched", "path"],
+          "additionalProperties": false
+        },
+        "message": { "type": "string" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/SourceRef" } }
+      },
+      "required": [
+        "id",
+        "rule_id",
+        "area",
+        "category",
+        "severity",
+        "confidence",
+        "tie_kind",
+        "target",
+        "subject",
+        "location",
+        "evidence",
+        "message",
+        "sources"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

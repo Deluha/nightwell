@@ -67,7 +67,7 @@ this repository.
 |---|---|
 | Finding | One rule match on one subject |
 | Tie | A finding whose severity is not `portable`. A tie is a dependency, not a defect |
-| Control | A fixture entry that must yield no tie; it may yield a `portable` finding |
+| Control | A fixture entry that must yield no tie; it may yield a `portable` finding, and, in an exposed schema, the REST-exposure ties every such object carries (owner, 2026-12-02) |
 | Item | A database object or a code call site |
 | Pack | The built-in rule set: one manifest, one version, split into files by family |
 | Coverage status | Per collector query or scanned input: `complete`, `relation-absent`, `no-privilege`, `row-filtered`, `partial`, `limit-exceeded`, `lock-timeout`; for code: files parsed, skipped (with reason), failed, `unsupported-language` |
@@ -235,8 +235,8 @@ not guard against temp-table creation.
 | Phase | Status | Pull request |
 |---|---|---|
 | 0 — Foundations | Merged | [#2](https://github.com/Deluha/nightwell/pull/2) |
-| 1 — Skorpyron: the demo fixture | In review | [#5](https://github.com/Deluha/nightwell/pull/5) |
-| 2 — Trilliax: database scan, terminal and JSON | Not started | |
+| 1 — Skorpyron: the demo fixture | Merged | [#5](https://github.com/Deluha/nightwell/pull/5) |
+| 2 — Trilliax: database scan, terminal and JSON | In review | [#6](https://github.com/Deluha/nightwell/pull/6) |
 | 3 — Trilliax: database scan hardening | Not started | |
 | 4 — Tel'arn: application code scan | Not started | |
 | 5 — Krosus: dependency score | Not started | |
@@ -581,6 +581,87 @@ Severity meaning (*proposed*): **portable** — moves to plain PostgreSQL unchan
 works once a like-for-like substitute or shim exists; **needs a redesign** — depends on a platform service
 with no drop-in equivalent. The oracle of Phase 1 is evidence for portable or not on the entries it can
 test, and Phase 6's proof for what a shim covers; severity remains the owner's call.
+
+Confirmed by the owner on 2026-12-02 (the Phase 2 sign-off; nothing remains open):
+
+- Severities `portable`, `needs-replacement`, `needs-redesign`, with the meanings proposed above;
+  confidence `certain`, `probable`, `possible`; target `static`, `dynamic`, `unknown`; tie kinds
+  `postgres-extension`, `open-source-service`, `hosted-platform` (none on a `portable` finding);
+  categories `function-call`, `role-reference`, `object-reference`, `policy-on-platform-table`,
+  `publication`, `extension`, `outbound-request`, `api-exposure`, `role-setting`.
+- The finding: `id`, `rule_id`, `area`, `category`, `severity`, `confidence`, `tie_kind`, `target`,
+  `subject` (`kind`, `schema`, `name`, `signature`, `parent`), `location`, `evidence` (`fact_source`,
+  `matched`, `path`), `message`, `sources`. The id is the first 16 hexadecimal characters of the SHA-256
+  of `nightwell-finding-v1`, rule id, subject kind, qualified name, signature and parent, joined by NUL.
+  Rule ids are dotted lower case (`db.<family>.<name>`) and never reused. Report, snapshot and rule file
+  each carry `schema_version: 1`.
+- The matcher kinds: `subject-kind`, `in-schema`, `calls-routine`, `references-relation`,
+  `references-type`, `names-role`, `reads-setting`, `role-setting`, `extension`, `publication-member`,
+  `privilege`, `exposed-schema`; combined with all / any / not; values exact, prefix or glob.
+  `applies_when` uses the same kinds over database-wide facts.
+- The rule table of this phase (sources re-read and dated in commit 7):
+
+  | Rule | Area | Category | Severity | Tie kind |
+  |---|---|---|---|---|
+  | `db.auth.helper-call` | auth | function-call | needs-replacement | open-source-service |
+  | `db.auth.jwt-claim-setting` | auth | function-call | needs-replacement | open-source-service |
+  | `db.auth.users-foreign-key` | auth | object-reference | needs-replacement | open-source-service |
+  | `db.auth.users-trigger` | auth | policy-on-platform-table | needs-redesign | open-source-service |
+  | `db.roles.grant-to-api-role` | rest | role-reference | needs-replacement | open-source-service |
+  | `db.roles.policy-to-api-role` | rest | role-reference | needs-replacement | open-source-service |
+  | `db.roles.grant-to-platform-role` | database | role-reference | needs-replacement | open-source-service |
+  | `db.rest.pgrst-role-setting` | rest | role-setting | needs-replacement | open-source-service |
+  | `db.rest.exposed-routine` | rest | api-exposure | needs-replacement | open-source-service |
+  | `db.rest.exposed-relation` | rest | api-exposure | needs-replacement | open-source-service |
+  | `db.storage.policy` | storage | policy-on-platform-table | needs-redesign | open-source-service |
+  | `db.realtime.policy` | realtime | policy-on-platform-table | needs-redesign | open-source-service |
+  | `db.realtime.publication-member` | realtime | publication | needs-redesign | open-source-service |
+  | `db.realtime.broadcast-call` | realtime | function-call | needs-redesign | open-source-service |
+  | `db.webhook.http-request-trigger` | edge-functions | outbound-request | needs-redesign | open-source-service |
+  | `db.ext.supabase-maintained` | database | extension | needs-replacement | postgres-extension |
+  | `db.ext.third-party` | database | extension | needs-replacement | postgres-extension |
+  | `db.ext.ships-with-postgres` | database | extension | portable | — |
+  | `db.ext.schema-qualified-call` | database | object-reference | needs-replacement | open-source-service |
+
+  Storage buckets, Vault, cron, queue calls, foreign data and the auth-hook rule wait for Phase 3 and
+  are pending in the manifest; until then the auth hook is reported by `db.roles.grant-to-platform-role`.
+- The allow-lists: enumerated columns of `pg_namespace`, `pg_class`, `pg_attribute`, `pg_attrdef`,
+  `pg_constraint`, `pg_policy`, `pg_proc`, `pg_trigger`, `pg_event_trigger`, `pg_publication`,
+  `pg_publication_rel`, `pg_publication_namespace`, `pg_extension`, `pg_depend`, `pg_shdepend`,
+  `pg_roles`, `pg_auth_members`, `pg_db_role_setting`, `pg_default_acl`, `pg_type`, `pg_description`,
+  `pg_database`, `pg_inherits`, `pg_language`; the deparse, identity, `format_type`, `aclexplode` and
+  privilege-inquiry functions, and `current_setting` for a fixed list of settings. The deny-list:
+  `pg_authid`, `pg_shadow`, user mappings, `pg_statistic`, `pg_stats`, large objects, `pg_stat_*`,
+  file-access functions, `dblink*`, `set_config`, `pg_notify`, advisory locks, `pg_sleep`, and the
+  functions that signal or reload the server. Never `information_schema` or any table's rows.
+- Timeouts: lock 1 s, statement 15 s, idle in transaction 30 s, transaction 120 s (PostgreSQL 17 only;
+  below it the client deadline and the statement timeout bound the scan); a whole-scan deadline of
+  120 s (`--timeout`); deparse pages of 200 objects.
+- The API: `collectSnapshot({ connectionString, exposedSchemas?, deadlineMs?, signal? })`,
+  `analyze(snapshot, pack, { exposedSchemas? })`, `loadRulePack()`, `render(report, format, options)`,
+  `parseSnapshot(text)`, `parseReport(text)`, the model types, the enumeration constants and the typed
+  errors.
+- The CLI: `audit`, `audit --snapshot <file>`, `snapshot --out <file>`, `render <report.json>`. The
+  connection comes from `--db <source>` (`env:NAME`, `file:PATH` or `-` for standard input; default
+  `env:NIGHTWELL_DATABASE_URL`; a literal URL is accepted with a warning). Flags `--exposed-schemas`,
+  `--format`, `--out`, `--label`, `--quiet`, `--verbose`, `--force`, `--allow-gaps`, `--timeout`,
+  `--color` / `--no-color`. The exit codes as proposed above. The terminal layout from the sample shown
+  at sign-off.
+- The collector tokenises with its own PostgreSQL lexer in `src/collect/`, tested against the
+  development parser's scanner; no PostgreSQL parser joins the production tree. `pg` is passed a fully
+  explicit configuration and a test proves it reads no `PG*` variable and no password file. Documents
+  are validated against the JSON Schemas by a small interpreter in `src/model/`, held to `ajv` by a
+  differential test, so `ajv` stays a development dependency (owner, 2026-12-02, replacing `ajv`'s
+  standalone mode, whose generated code would have needed a lint exclusion).
+- The `./schema/*` export arrives in commit 1, with the repository URL in the package manifest corrected.
+- Decided during the phase (owner, 2026-12-02): `www.postgresql.org` is allowed in the session's network,
+  so rules can cite PostgreSQL's documentation; a control may carry the REST-exposure ties every object in
+  an exposed schema with API-role privileges carries (the glossary says so), and the manifest lists them;
+  `ci-fixture` runs every live test, not only the fixture's.
+- Confirmed at review (owner, 2026-12-02): the unused `Fact.via` field leaves the exported types; only
+  ties of the categories `function-call`, `outbound-request` and `object-reference` travel through the
+  transitive closure to callers; rule messages may use a `{schema}` placeholder; database-level grants
+  to platform roles stay reported as ties until the platform inventory of Phase 3.
 
 ### Phase 3 — Trilliax: database scan hardening
 

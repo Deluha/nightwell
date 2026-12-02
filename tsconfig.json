@@ -18,5 +18,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "scripts", "tests", "*.config.ts", "*.config.js"]
+  "include": ["src", "scripts", "tests", "docs/*.d.ts", "*.config.ts", "*.config.js"]
 }

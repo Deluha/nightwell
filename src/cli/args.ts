@@ -1,0 +1,200 @@
+import { parseArgs } from "node:util";
+import { OUTPUT_FORMATS, type OutputFormat } from "../model/enumerations.ts";
+import { UsageError } from "../model/errors.ts";
+import { encodeForTerminal as escapeForTerminal } from "../report/encode.ts";
+import { isConnectionString } from "./files.ts";
+
+export const COMMANDS = ["audit", "snapshot", "render"] as const;
+export type Command = (typeof COMMANDS)[number];
+
+/** The flags each command takes; every flag has one name across commands. */
+export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
+  audit: [
+    "db",
+    "snapshot",
+    "exposed-schemas",
+    "label",
+    "timeout",
+    "allow-gaps",
+    "format",
+    "out",
+    "force",
+    "quiet",
+    "verbose",
+    "color",
+    "no-color",
+  ],
+  snapshot: ["db", "timeout", "allow-gaps", "out", "force", "quiet", "verbose"],
+  render: ["allow-gaps", "format", "out", "force", "quiet", "verbose", "color", "no-color"],
+};
+
+const MAX_LABEL_LENGTH = 200;
+const MAX_TIMEOUT_SECONDS = 86_400;
+const SCHEMA_NAME = /^[A-Za-z_][A-Za-z0-9_$]{0,62}$/;
+const SECONDS = /^\d+(\.\d+)?$/;
+
+function hasControlCharacter(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
+  }
+  return false;
+}
+
+export interface Arguments {
+  command: Command | null;
+  help: boolean;
+  version: boolean;
+  db: string | undefined;
+  snapshot: string | undefined;
+  exposedSchemas: string[] | undefined;
+  label: string | null;
+  timeoutMs: number | undefined;
+  allowGaps: boolean;
+  format: OutputFormat | undefined;
+  out: string | undefined;
+  force: boolean;
+  quiet: boolean;
+  verbose: boolean;
+  /** The last of --color and --no-color; undefined when neither is given. */
+  color: boolean | undefined;
+  /** The report file `render` reads. */
+  input: string | undefined;
+}
+
+const usage = (message: string): UsageError => new UsageError(message);
+
+export function parseArguments(argv: readonly string[]): Arguments {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: [...argv],
+      options: {
+        help: { type: "boolean", short: "h" },
+        version: { type: "boolean", short: "V" },
+        db: { type: "string" },
+        snapshot: { type: "string" },
+        "exposed-schemas": { type: "string" },
+        label: { type: "string" },
+        timeout: { type: "string" },
+        "allow-gaps": { type: "boolean" },
+        format: { type: "string" },
+        out: { type: "string" },
+        force: { type: "boolean" },
+        quiet: { type: "boolean" },
+        verbose: { type: "boolean" },
+        color: { type: "boolean" },
+        "no-color": { type: "boolean" },
+      },
+      allowPositionals: true,
+      tokens: true,
+    });
+  } catch (error) {
+    // The parser quotes an unknown option, which may hold a connection string: that is not echoed.
+    // Its other messages name only the options declared above.
+    if ((error as { code?: unknown }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
+      throw usage("Unknown option.");
+    }
+    const reason =
+      error instanceof Error ? error.message.split(/\.(?:\s|$)|\n/)[0] : "invalid arguments";
+    throw usage(`${escapeForTerminal(reason ?? "invalid arguments")}.`);
+  }
+  const { values, positionals, tokens } = parsed;
+
+  const [name, ...extra] = positionals;
+  if (name !== undefined && !(COMMANDS as readonly string[]).includes(name)) {
+    throw usage("Unknown command.");
+  }
+  const command = (name as Command | undefined) ?? null;
+  if (command === "render" && !(values.help ?? false)) {
+    if (extra.length === 0) throw usage("The command 'render' needs a report file.");
+    if (extra.length > 1) throw usage("Unexpected argument after the report file.");
+  } else if (extra.length > 0) {
+    throw usage("Unexpected argument after the command.");
+  }
+
+  if (command !== null) {
+    for (const flag of Object.keys(values)) {
+      if (flag !== "help" && !COMMAND_FLAGS[command].includes(flag)) {
+        throw usage(`The flag --${flag} is not accepted by '${command}'.`);
+      }
+    }
+  }
+  if (values.db !== undefined && values.snapshot !== undefined) {
+    throw usage("The flags --db and --snapshot cannot be used together.");
+  }
+  if (command === "snapshot" && values.out === undefined && !values.help) {
+    throw usage("The command 'snapshot' needs --out <file>.");
+  }
+
+  if (values.force && values.out === undefined) {
+    throw usage("The flag --force needs --out <file>.");
+  }
+
+  return {
+    command,
+    help: values.help ?? false,
+    version: values.version ?? false,
+    db: values.db,
+    snapshot: values.snapshot,
+    exposedSchemas: schemaList(values["exposed-schemas"]),
+    label: label(values.label),
+    timeoutMs: timeout(values.timeout),
+    allowGaps: values["allow-gaps"] ?? false,
+    format: format(values.format),
+    out: values.out,
+    force: values.force ?? false,
+    quiet: values.quiet ?? false,
+    verbose: values.verbose ?? false,
+    color: lastColor(tokens),
+    input: command === "render" ? extra[0] : undefined,
+  };
+}
+
+function format(text: string | undefined): OutputFormat | undefined {
+  if (text === undefined) return undefined;
+  const known = OUTPUT_FORMATS.find((candidate) => candidate === text);
+  if (known === undefined) {
+    throw usage(`The flag --format takes ${OUTPUT_FORMATS.join(" or ")}.`);
+  }
+  return known;
+}
+
+function lastColor(tokens: readonly { kind: string; name?: string }[]): boolean | undefined {
+  const named = tokens.filter(
+    (token) => token.kind === "option" && (token.name === "color" || token.name === "no-color"),
+  );
+  const last = named[named.length - 1];
+  return last === undefined ? undefined : last.name === "color";
+}
+
+function schemaList(text: string | undefined): string[] | undefined {
+  if (text === undefined) return undefined;
+  const names = text.split(",").map((name) => name.trim());
+  if (!names.every((name) => SCHEMA_NAME.test(name))) {
+    throw usage("The flag --exposed-schemas takes comma-separated schema names, such as a,b.");
+  }
+  return names;
+}
+
+function label(text: string | undefined): string | null {
+  if (text === undefined) return null;
+  if (isConnectionString(text)) throw usage("The flag --label does not take a connection string.");
+  if (text.length > MAX_LABEL_LENGTH || hasControlCharacter(text)) {
+    throw usage(
+      `The flag --label takes text of at most ${MAX_LABEL_LENGTH} characters without control characters.`,
+    );
+  }
+  return text;
+}
+
+function timeout(text: string | undefined): number | undefined {
+  if (text === undefined) return undefined;
+  const seconds = SECONDS.test(text) ? Number(text) : 0;
+  if (!(seconds > 0 && seconds <= MAX_TIMEOUT_SECONDS)) {
+    throw usage(
+      `The flag --timeout takes a number of seconds above 0 and at most ${MAX_TIMEOUT_SECONDS}.`,
+    );
+  }
+  return Math.ceil(seconds * 1000);
+}

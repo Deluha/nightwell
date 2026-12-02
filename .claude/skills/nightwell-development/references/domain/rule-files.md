@@ -1,8 +1,14 @@
 # Rule files
 
-The constraints below are fixed (R2, R3, R4, R11). The file format and the matcher vocabulary are
-signed off in Phase 2; until then no rule is written.
+The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
+the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
+`schema/pack-manifest.schema.json` are generated from it by `npm run schemas`. The loader
+(`src/engine/pack.ts`), the YAML reader (`src/engine/yaml.ts`), the matching (`src/engine/match.ts`) and
+the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src/engine/`; the schema interpreter is `src/model/validate.ts`. The built-in pack is
+`packs/`.
 
+- The built-in pack's families are `auth`, `roles`, `rest`, `storage`, `realtime`, `webhooks` and
+  `extensions`, one file each at `packs/database/<family>.yaml`.
 - Rules are data in the pack, never code. The pack is one manifest with one version, split into files by
   family.
 - The engine offers a closed set of generic matcher kinds. A new kind is an ask-first item.
@@ -14,3 +20,151 @@ signed off in Phase 2; until then no rule is written.
   entry.
 - Rule text states what an object depends on and where that is defined, never a judgement.
 - Rule ids are never reused; a retired or split rule names what replaces it (see `docs/stability.md`).
+
+## Format
+
+- A rule file has `schema_version: 1`, a `family` and `rules`. A rule has `id`, `title`, `area`,
+  `category`, `severity`, `tie_kind`, `status` (`experimental`, `stable`, `deprecated`), `since` (the
+  pack version the rule arrived in, three numbers, a version of the changelog), `verified`, `component` (`name`, `licence`), `rationale`, `resolution`, `message`, `sources` (url and
+  date read), an optional `applies_when` and `match`.
+- A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). The family part is a short
+  family name and need not equal the file's family: the `extensions` family holds `db.ext.*` rules and the
+  `webhooks` family `db.webhook.*` rules. `tie_kind` is null exactly when
+  the severity is `portable`.
+- `match` and `applies_when` are matchers: `all`, `any` and `not` over the kinds `subject-kind`,
+  `in-schema`, `calls-routine`, `references-relation`, `references-type`, `names-role`, `reads-setting`,
+  `role-setting`, `extension`, `publication-member`, `privilege` and `exposed-schema`. `applies_when`
+  uses the same kinds over database-wide facts.
+- A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
+- The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version: 1`,
+  `verified_against` (`cli`, `images`, `sdk`), `platform` (`managed_schemas`, `exposed_schemas_default`, `exposed_schemas_setting`), `files` and a `changelog` of versions, each with the rule
+  ids added and the rules retired with what replaces them.
+
+The role spec of every `privilege` matcher is `exact`, because the collector asks about those roles by
+name. `collectorInputs` (`src/engine/pack.ts`) derives what the collector needs from a pack: the exact and
+prefix values of every `reads-setting` matcher (the strings it keeps), the roles of every `privilege`
+matcher, and the exposed-schema setting, whose value it keeps when it holds only identifier characters,
+commas and spaces.
+
+## Loading a pack
+
+`loadRulePack(dir?)` reads the manifest of the pack directory (the built-in one is `packs/manifest.yaml`), validates it against `pack-manifest`, then reads each listed
+file and validates it against `rule-file`; a document is checked by `validate` (`src/model/validate.ts`),
+which interprets only the keywords the generated schemas use and fails on any other. YAML is read by
+`parseYaml`: at most 256 KiB, the 1.2 core schema, no alias, no custom tag, unique keys, at most 32 levels
+of nesting. A file path is relative, has no `..`, ends in `.yaml`, and no part of it is a symbolic link;
+the file is a regular file under 256 KiB. Every failure is an `InputFormatError` that names the file (and
+the rule id) and never quotes the file's text.
+
+Checks beyond the schemas, each naming the file and the rule id:
+
+- rule ids are unique across the pack;
+- each rule id is in exactly one `added` list of the changelog, and no retired id is used;
+- `since` is a version of the changelog and not later than `pack_version` (compared as three numbers);
+- `applies_when` uses no `subject-kind` and no `exposed-schema`;
+- a matcher nests at most 8 deep, a leaf counting 1;
+- `message` uses only the placeholders `{subject}`, `{matched}` and `{schema}` (`MESSAGE_PLACEHOLDERS`
+  in `src/engine/pack.ts`).
+
+The accepted-host check (R3) belongs to `check-rules`, not the loader. Rules are returned sorted by id.
+
+## Matching
+
+`evaluate(matcher, { subject, facts, exposed })` gives a match (`confidence`, `target`, `evidence`) or
+null.
+
+- A value is `exact` (equality), `prefix` (`startsWith`) or `glob` (`*` is any run of characters, `?` is
+  one character, nothing else is special; no regular expression is built). A list matches when any entry
+  does.
+- A fact-kind matcher matches the facts of that kind whose value matches, and takes the strongest:
+  confidence (`certain`, `probable`, `possible`), then `static` before `dynamic`, then source
+  (`catalog-dependency`, `token-stream`, `transitive`); a full tie keeps the first. Its evidence is that
+  fact.
+- `privilege` matches a privilege fact `role:PRIVILEGE` when the role matches the value and the
+  privilege is in the list.
+- `subject-kind` matches when the subject's kind is listed, and `exposed-schema: b` when the exposed
+  flag equals `b`. Both are certain and static and carry no evidence.
+- `all` matches when every child does. Its confidence is the weakest of its children, its target is
+  `dynamic` if any child's is (else `unknown` if any is), and its evidence is that of the child that set
+  the weakest confidence, the first one with evidence when several tie. `any` is its strongest matching
+  child. `not` matches when the child does not, certain and static, with no evidence.
+
+## Running
+
+`runRules(pack, facts)` runs each rule whose `applies_when` (if any) matches the database-wide facts over
+every subject, giving one finding per rule and subject, then adds the closure. `evidence.matched` is the
+matched fact's value, or the subject's qualified name when the match has no evidence; a match without
+evidence reports the fact source `catalog-dependency`. A derived finding has fact source `transitive`,
+the path, the origin's matched value and a fixed message that is not the rule's:
+`{subject} reaches {matched} through {path}.`, the path being the display names from the first callee down, joined with `→`. In a message, `{subject}` is the subject's display name
+(`subjectDisplay`, see `findings.md`), `{matched}` the matched value (a privilege fact `role:PRIVILEGE`
+shows as its role; the evidence keeps the whole value) and `{schema}` the subject's schema, empty when it
+has none; the text is not encoded there, the renderers encode it. Findings are sorted by area, rule id, then id. Deprecated rules still run.
+
+## Facts
+
+`extractFacts` (`src/engine/facts.ts`) turns a catalog snapshot into a `FactBase`: per subject a list of
+facts (`kind`, `value`, `source`, `confidence`, `target`), an `exposed` flag, the database-wide
+facts and the call edges. A fact kind is a matcher kind that tests a value. Values are `schema.name`;
+an unquoted identifier is lower case, a quoted one keeps its case and loses its quotes.
+
+| Subject                                       | Facts                                                                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| policy                                        | `in-schema`, `references-relation` (its table), `names-role` (each role but `public`), expressions of `using` and `with_check` |
+| column-default, column                        | expressions of the default or the generation; a column also `references-type` for a schema-qualified type                      |
+| constraint                                    | `in-schema`, `references-relation` for a foreign key, expressions of the definition                                            |
+| trigger                                       | `in-schema`, `references-relation` (its table), `calls-routine` (its function), expressions of the definition                  |
+| table, view, materialized-view, foreign-table | `in-schema`, `privilege` as `role:PRIVILEGE`, `exposed` by schema; a view also expressions of its definition                   |
+| function                                      | `in-schema`, `privilege` (`role:EXECUTE`), `exposed` by schema, expressions of the body                                        |
+| grant, default-privilege                      | `names-role` (the grantee), `in-schema` (the object's schema, when there is one)                                               |
+| role-setting, extension, publication-table    | `role-setting` and `names-role`; `extension` and `in-schema`; `publication-member` and `references-relation`                   |
+
+A relation or function `privilege` fact is given only when the role also holds `USAGE` on the object's
+schema (the snapshot's `privileges` rows with `on` `schema`): without it the object cannot be reached.
+Subjects of one identity (kind, schema, name, signature, parent) are one subject whatever the number of
+sources, such as a grant from two grantors: their facts are united.
+
+Facts come from three places. A fact the catalog states outright (a field, a privilege row, a recorded
+dependency) has source `catalog-dependency`. A name found in a token stream has source `token-stream`.
+`transitive` is only given by the closure. A fact is unique per kind, value and source; the same fact
+from two sources is kept twice so the strongest can be named.
+
+Expressions are read from tokens: `a.b(` is `calls-routine`, `a.b` otherwise `references-relation`
+(a name after `into`, `references` or `table` is a relation even before a column list), and
+`current_setting(` with a kept string is `reads-setting`. Keywords count as names in a name position.
+Redacted strings, numbers and comments give nothing. A bare name followed by `(` in a routine body
+is a `calls-routine` candidate in each schema of the routine's `search_path`, and gives nothing when
+the routine sets none.
+
+## Confidence ladder
+
+| Confidence | Where it comes from                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `certain`  | The catalog, and deparsed expressions (policies, defaults, constraints, views, triggers) |
+| `probable` | A stored routine body, which is text the engine reads but the catalog did not resolve    |
+| `possible` | Dynamic SQL (target `dynamic`), and a bare name resolved through a `search_path`         |
+
+## Skip rules
+
+A subject is a user object. Skipped: anything in `pg_catalog` or `information_schema`; an object whose
+`extension` is set (the `extension` subject itself stays); an object in a schema of the pack's
+`platform.managed_schemas` (the analyzer has no other way to tell platform from user objects until the
+platform inventory exists). Kept although the schema is managed: policies and triggers on a table there
+(users add them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included. Grants on objects in a managed schema are platform grants and
+are skipped, and so is a grant whose grantee is the object's owner (owner privileges are implicit).
+Database-level grants are not skipped.
+
+## Closure
+
+`propagate` (`src/engine/closure.ts`) takes direct findings and the call edges. Only a tie that is
+carried by a call spreads: the origins are the direct findings, on a function, of a rule whose category
+is in `PROPAGATING_CATEGORIES` (`src/model/enumerations.ts`: `function-call`, `outbound-request`,
+`object-reference`). A finding of any other category (`api-exposure`, `role-reference`, `role-setting`,
+`extension`, `publication`, `policy-on-platform-table`) states a fact about its own subject and never
+propagates. Every caller that reaches an origin, through any chain, gets a derived finding with source
+`transitive`. A call edge names a function by schema and name, so overloads are not told apart. The path
+runs from the caller down to the tied function, each step as its display name. The confidence is the weakest along the chain and the
+target is `dynamic` when the origin or any edge is. One derived finding is kept per rule and caller:
+the strongest, then the shortest path, then the smaller path. A caller that has its own direct finding
+for the rule gets none. Cycles end. The closure stops at a cap of derived findings (100 000) and reports
+`capped`.

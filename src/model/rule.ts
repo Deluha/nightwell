@@ -1,0 +1,82 @@
+import type { FeatureArea } from "./areas.ts";
+import type { Category, RuleStatus, Severity, SubjectKind, TieKind } from "./enumerations.ts";
+import type { SourceRef } from "./finding.ts";
+
+// Database rules only; code rules extend the pattern when they exist.
+export const RULE_ID_PATTERN = "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$";
+
+// A release version, three numbers; the pack version, a rule's `since` and the changelog use it.
+export const VERSION_PATTERN = "^\\d+\\.\\d+\\.\\d+$";
+
+export type ValueSpec =
+  { exact: string | string[] } | { prefix: string | string[] } | { glob: string | string[] };
+
+export type Matcher =
+  | { all: Matcher[] }
+  | { any: Matcher[] }
+  | { not: Matcher }
+  | { "subject-kind": SubjectKind[] }
+  | { "in-schema": ValueSpec }
+  | { "calls-routine": ValueSpec }
+  | { "references-relation": ValueSpec }
+  | { "references-type": ValueSpec }
+  | { "names-role": ValueSpec }
+  | { "reads-setting": ValueSpec }
+  | { "role-setting": ValueSpec }
+  | { extension: ValueSpec }
+  | { "publication-member": ValueSpec }
+  | { privilege: { role: ValueSpec; privilege: string[] } }
+  | { "exposed-schema": boolean };
+
+export interface Rule {
+  id: string;
+  title: string;
+  area: FeatureArea;
+  category: Category;
+  severity: Severity;
+  /** Null exactly when the severity is portable. */
+  tie_kind: TieKind | null;
+  status: RuleStatus;
+  /** The pack version the rule arrived in. */
+  since: string;
+  verified: string;
+  component: { name: string; licence: string };
+  rationale: string;
+  resolution: string;
+  message: string;
+  sources: SourceRef[];
+  applies_when?: Matcher;
+  match: Matcher;
+}
+
+export interface RuleFile {
+  schema_version: 1;
+  family: string;
+  rules: Rule[];
+}
+
+export interface PackManifest {
+  schema_version: 1;
+  pack_version: string;
+  pack_format_version: 1;
+  verified_against: { cli: string; images: string[]; sdk: string[] };
+  /** What the analyzer needs to tell platform objects from user objects and to find the exposed schemas. */
+  platform: {
+    managed_schemas: string[];
+    /** The schemas the API exposes until a flag or a collected setting says otherwise. */
+    exposed_schemas_default: string[];
+    /** The name of the role or database setting that holds the exposed-schema list. */
+    exposed_schemas_setting: string;
+  };
+  files: string[];
+  changelog: {
+    version: string;
+    added: string[];
+    retired: { id: string; replaced_by: string[] }[];
+  }[];
+}
+
+export interface RulePack {
+  manifest: PackManifest;
+  rules: Rule[];
+}

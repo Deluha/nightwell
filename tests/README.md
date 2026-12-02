@@ -2,13 +2,18 @@
 
 `tests/` is the only place tests live; a checker fails on a test file anywhere else.
 
-| Path                   | Holds                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| `tests/setup/`         | The offline harness, loaded before every test file                                         |
-| `tests/cli/`           | The command-line interface                                                                 |
-| `tests/checkers/`      | The repository checkers in `scripts/checkers/`                                             |
-| `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                   |
-| `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture |
+| Path                   | Holds                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `tests/setup/`         | The offline harness, loaded before every test file                                          |
+| `tests/api/`           | The public API and its committed report                                                     |
+| `tests/cli/`           | The command-line interface                                                                  |
+| `tests/report/`        | The renderers: the terminal summary, its encoding and its hostile-content tests             |
+| `tests/golden/`        | Golden files: the terminal summary and the JSON report of the primary snapshot              |
+| `tests/proofs/`        | Live proofs of what a scan does to the scanned database and what it may print (R1, R9, R10) |
+| `tests/checkers/`      | The repository checkers in `scripts/checkers/`                                              |
+| `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                    |
+| `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture  |
+| `tests/snapshots/`     | The committed primary snapshot of the fixture, its provenance and the tests that hold it    |
 
 ## Running
 
@@ -24,12 +29,23 @@ a database fails instead of passing by accident.
 ## Live tests
 
 Live tests need Docker and run on Linux only; they arrive with the fixture. A live test that cannot run
-is reported as skipped, never as passed.
+is reported as skipped, never as passed. They end in `.live.test.ts` and run with `NIGHTWELL_LIVE=1`; CI
+runs every one on PostgreSQL 17. With `NIGHTWELL_LIVE=1` the files run one after another
+(`vitest.config.ts`), because a proof's login role is visible to a snapshot of the fixture taken meanwhile.
+
+`tests/proofs/` acts on the throwaway local fixture only: as its superuser through `docker exec` into the
+fixture's container, and as a login role of its own that a proof creates with a random name and password and
+always drops. The scan's statement log is read from the container's log for that role. A connection string
+with a user and a password is never written as text there: `tests/proofs/live.ts` builds it from the
+fixture's URL in `tests/collect/fixture-url.ts`, so the secret-scan allow-list needs no entry.
 
 ## Golden files
 
 Golden files pin output. They are regenerated only for an intended change, through an explicit switch;
-the diff is the reviewable proof, and a missing golden file fails the test.
+the diff is the reviewable proof, and a missing golden file fails the test. The JSON goldens and every
+committed snapshot are validated against `schema/*.schema.json` (`tests/report/golden-json.test.ts`).
+`tests/golden/messages.txt` pins one message per rule, chosen by smallest finding id (`tests/report/messages.test.ts`). The switch is `NIGHTWELL_UPDATE_GOLDEN=1`, for example
+`NIGHTWELL_UPDATE_GOLDEN=1 npx vitest run tests/report`.
 
 ## Conventions
 

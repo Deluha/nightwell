@@ -27,3 +27,52 @@ Nothing is released yet. Entries are added phase by phase and become the release
   control loads; cascades are listed apart and never counted as proof.
 - CI boots the fixture on PostgreSQL 17 and 15 and runs the live tests and the oracle; a manually
   started workflow uploads schema dumps and platform-object query results as artefacts.
+
+### Database scan (Phase 2)
+
+- `nightwell audit` scans a Supabase database and reports its ties to the platform: dependencies on
+  platform functions, roles, schemas, extensions, the realtime publication, outbound requests and REST
+  exposure, each with a severity, a tie kind, a confidence, the rule's public source and a statement of
+  fact. The built-in rule pack is data, versioned with a changelog; a tie is a dependency, not a defect.
+- The scan sends a fixed, read-only statement set (one repeatable-read transaction, a savepoint around each
+  page, rolled back at the end) and the catalog queries shipped with the package, under one deadline. It
+  stores a redacted, canonical snapshot: no literal, long number or comment, partitions rolled up to their
+  parent, and a coverage entry for every query that did not complete. Tests prove against a live server
+  that a scan leaves the database unchanged, that the server's own statement log holds nothing else, that
+  it calls no shadowing or canary function, and that no canary credential and no part of the connection
+  string reaches any output, error or stack trace.
+- The connection comes from `--db env:NAME`, `file:PATH` (owner-only) or `-`; a string on the command line
+  is accepted with a warning. A connection string typed into any other argument (a path, a label, an
+  unknown flag) is never echoed: a path shows as `<a connection string>`, and `--label` refuses one. Only `sslmode` and `application_name` are read from it, no
+  `PG*` variable and no password file, and a host that is not this machine needs verified TLS.
+- Commands: `nightwell audit`, `audit --snapshot <file>` (the same findings as a live audit of the same
+  database), `snapshot --out <file>` and `render <report.json>`, which prints a saved report in any form
+  without scanning. Flags: `--format terminal|json`, `--out`, `--force`, `--label`, `--timeout`,
+  `--quiet`, `--verbose`, `--color`, `--no-color`, `--allow-gaps` and `--exposed-schemas`. Output files are
+  created with mode 600 and never overwritten without `--force`, which replaces a regular file and never
+  through a link. Results go to standard output, everything else to standard error. Exit codes: 0, 2 usage
+  or configuration, 3 connection or runtime, 4 incomplete coverage (`--allow-gaps` accepts it).
+- The terminal summary shows the inputs, ties by area in two separate blocks (by severity and by tie kind,
+  never added together), findings grouped by area and rule with their first subjects, coverage gaps, what
+  was not assessed and the pack version. A subject of a column, constraint, policy, trigger or similar
+  prints with its table (`public.shelves.id`), a function with its arguments, and a grant as
+  `table public.shelves to anon (SELECT)`; an extension prints as its name and default privileges as
+  `default privileges of <grantor> in <schema> on <type> to <grantee> (<privilege>)`. Colour follows the terminal, `NO_COLOR`, `TERM=dumb`,
+  `FORCE_COLOR` and the flags, and never goes into a file.
+- The scan uses the `pg` driver, bundled with its dependencies. The pack manifest names the default exposed
+  schemas and the setting that holds the list; the collector keeps that setting's value when it is a plain
+  schema list.
+- Every value printed to a terminal is encoded by one function: every control and format character
+  (escape, bidirectional, zero-width, tag), line and paragraph separator and lone surrogate becomes a
+  visible escape (`\x1b`, `\u202e`, `\u{e0041}`) and a backslash is doubled; the JSON report holds none
+  of them raw.
+- A tie that is carried by a call (a call to a platform function, an outbound request, a reference to a
+  platform object) also reaches every caller of the function, and the message says so: `<caller> reaches
+<value> through <path>`. REST exposure, role, setting, extension, publication and platform-table
+  findings state a fact about their own object and are never passed on to callers. A relation or function
+  counts as exposed only when the role also holds `USAGE` on its schema, and a grant to an object's own
+  owner is not reported.
+- The public API: `collectSnapshot`, `analyze`, `loadRulePack`, `render`, `parseSnapshot` and
+  `parseReport`, with the model types, the enumerations and the typed errors. A committed report,
+  `docs/api-report.d.ts`, pins it. The JSON schemas for the report, the snapshot and the rule files ship
+  in `schema/`; a committed report and snapshot are validated against them.

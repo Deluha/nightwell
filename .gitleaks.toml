@@ -55,3 +55,19 @@ regexes = [
   '''^canary\.nightwell@example\.com$''',
   '''^postgresql://cellarbook:nwc_g11JH4_kk_4wrEW2ePlDnsD_EDipifiL@$''',
 ]
+
+# Synthetic connection strings in the collector's tests (owner, 2026-12-02): the URL parser is tested
+# with passwords in URLs. The block applies only under tests/collect/, and every entry is an exact
+# value those tests use; tests/collect/secret-scan-allow-list.test.ts keeps it honest.
+[[allowlists]]
+description = "Synthetic connection strings in the collector's tests"
+condition = "AND"
+paths = ['''^tests/collect/''']
+regexes = [
+  '''^postgres://my%20user:p%40ss%2Fw%3Ard@$''',
+  '''^postgresql://SECRETUSER:SECRETPW@$''',
+  '''^postgresql://app:pw@$''',
+  '''^postgresql://postgres:postgres@$''',
+  '''^postgresql://u:pw@$''',
+  '''^postgresql://zquser:\$\{encoded\}@$''',
+]

@@ -5,7 +5,8 @@
       "scripts/data/**",
       "scripts/check-*.ts",
       "scripts/path-guard.ts",
-      "scripts/verify.ts"
+      "scripts/verify.ts",
+      "queries/**"
     ],
     "doc": ".claude/skills/nightwell-development/references/checkers.md"
   },
@@ -32,5 +33,21 @@
   {
     "area": ["tests/setup/**"],
     "doc": "tests/README.md"
+  },
+  {
+    "area": ["src/collect/**"],
+    "doc": "docs/threat-model.md"
+  },
+  {
+    "area": ["src/engine/**", "packs/**"],
+    "doc": ".claude/skills/nightwell-development/references/domain/rule-files.md"
+  },
+  {
+    "area": ["src/model/**", "schema/**", "src/report/**"],
+    "doc": ".claude/skills/nightwell-development/references/domain/findings.md"
+  },
+  {
+    "area": ["src/index.ts", "docs/api-report.d.ts", "src/cli/**"],
+    "doc": "docs/stability.md"
   }
 ]

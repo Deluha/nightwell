@@ -1,0 +1,189 @@
+import { describe, expect, test } from "vitest";
+import { render, type AuditReport } from "../../src/index.ts";
+import { expectGolden } from "./golden.ts";
+import { primaryReport } from "./primary.ts";
+
+const GOLDEN = "tests/golden/terminal-primary";
+// ESC, then a bracket and parameters, then `m`: the only sequence colour may produce.
+// eslint-disable-next-line no-control-regex
+const SGR = /\u001b\[[0-9;]*m/g;
+// Every character a terminal acts on, apart from the line feed that ends a line.
+const ACTIVE = new RegExp(
+  // eslint-disable-next-line no-control-regex
+  "[\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f\\u00ad\\u061c\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u2069\\ufeff]",
+);
+
+describe("the terminal summary of the primary snapshot's report", () => {
+  test("matches its golden file", () => {
+    expectGolden(`${GOLDEN}.txt`, render(primaryReport(), "terminal", { width: 100 }));
+  });
+
+  test("matches its golden file with every subject listed", () => {
+    expectGolden(
+      `${GOLDEN}-verbose.txt`,
+      render(primaryReport(), "terminal", { width: 100, verbose: true }),
+    );
+  });
+
+  test("is the same text for the same report and options, and the defaults are width 100, no colour", () => {
+    const report = primaryReport();
+    const text = render(report, "terminal");
+    expect(render(primaryReport(), "terminal")).toBe(text);
+    expect(render(report, "terminal", { width: 100, color: false, verbose: false })).toBe(text);
+    expect(text.endsWith("\n")).toBe(true);
+  });
+
+  test("holds each section, the two statements and the pack version", () => {
+    const text = render(primaryReport(), "terminal");
+    for (const part of [
+      "Nightwell audit · pack ",
+      " · label: local",
+      "Inputs    database: scanned   code: not provided   project config: not provided",
+      "Ties by area",
+      "  total",
+      "Findings\n",
+      "Coverage gaps: none",
+      "Not assessed: ",
+      "Rule pack: ",
+      "A tie is a dependency, not a defect.",
+      "Nightwell is not a security or performance linter.",
+      "Next: nightwell audit --format json --out report.json",
+      "nightwell render report.json",
+    ]) {
+      expect(text).toContain(part);
+    }
+  });
+
+  test("keeps every line within the width, whatever it is", () => {
+    for (const width of [100, 90, 80]) {
+      for (const verbose of [false, true]) {
+        const lines = render(primaryReport(), "terminal", { width, verbose }).split("\n");
+        // The counts table is fixed; the other lines wrap or are cut.
+        const wide = lines.filter(
+          (line) => line.length > width && !line.includes("|") && !line.startsWith("Severity"),
+        );
+        expect(wide, `width ${width}`).toEqual([]);
+      }
+    }
+  });
+
+  test("counts ties by severity and by tie kind in separate blocks, with portable apart", () => {
+    const report = primaryReport();
+    const text = render(report, "terminal");
+    const total = text.split("\n").find((line) => line.startsWith("  total")) ?? "";
+    const [severities = "", kinds = "", portable = ""] = total
+      .split("|")
+      .map((part) => part.trim());
+    const numbers = (part: string): number[] =>
+      part.replace("total", "").trim().split(/\s+/).map(Number);
+    const ties = report.findings.filter((finding) => finding.severity !== "portable");
+    expect(numbers(severities).reduce((a, b) => a + b, 0)).toBe(ties.length);
+    expect(numbers(kinds)).toHaveLength(3);
+    expect(numbers(portable)).toEqual([
+      report.findings.filter((finding) => finding.severity === "portable").length,
+    ]);
+  });
+
+  test("names severity in words, with or without colour", () => {
+    const report = primaryReport();
+    const plain = render(report, "terminal");
+    const coloured = render(report, "terminal", { color: true });
+    expect(plain).toContain("severity: needs-redesign");
+    expect(coloured.replace(SGR, "")).toBe(plain);
+    expect(coloured).not.toBe(plain);
+  });
+
+  test("shows an experimental rule apart and does not count it", () => {
+    const report = primaryReport();
+    const id = report.rules[0]?.id ?? "";
+    const experimental: AuditReport = {
+      ...report,
+      rules: report.rules.map((rule) =>
+        rule.id === id ? { ...rule, status: "experimental" } : rule,
+      ),
+    };
+    const text = render(experimental, "terminal");
+    const [counted = "", apart = ""] = text.split("Experimental rules (shown apart");
+    expect(counted).not.toContain(`(${id})`);
+    expect(apart).toContain(`(${id})`);
+    expect(render(report, "terminal")).not.toContain("Experimental rules");
+  });
+
+  test("lists a gap with its status and says none when there is none", () => {
+    const report = primaryReport();
+    const gap: AuditReport = {
+      ...report,
+      inputs: { ...report.inputs, database: "incomplete" },
+      coverage: [
+        ...report.coverage,
+        { query: "q.one", status: "no-privilege", rows: 0, detail: "read refused" },
+      ],
+    };
+    expect(render(gap, "terminal")).toContain(
+      "Coverage gaps\n  q.one  no-privilege  rows 0  read refused",
+    );
+    expect(render(gap, "terminal")).toContain("database: incomplete");
+  });
+});
+
+describe("hostile content", () => {
+  const hostile =
+    "a\u001b[2J\u001b]0;x\u0007b\rc\u202ed\u200de::error::x<script>alert(1)</script>\u0085\u2028";
+
+  function hostileReport(): AuditReport {
+    const report = primaryReport();
+    const first = report.findings[0];
+    if (first === undefined) throw new Error("the sample has no finding");
+    return {
+      ...report,
+      label: hostile,
+      pack: { ...report.pack, version: hostile },
+      not_assessed: [hostile],
+      coverage: [{ query: hostile, status: "partial", rows: 1, detail: hostile }],
+      rules: report.rules.map((rule) =>
+        rule.id === first.rule_id ? { ...rule, title: hostile } : rule,
+      ),
+      findings: report.findings.map((finding) =>
+        finding.rule_id === first.rule_id
+          ? {
+              ...finding,
+              subject: { ...finding.subject, schema: hostile, name: hostile },
+              evidence: { ...finding.evidence, path: [hostile], matched: hostile },
+            }
+          : finding,
+      ),
+    };
+  }
+
+  test.each([false, true])(
+    "leaves no raw control or bidirectional character (verbose %s)",
+    (verbose) => {
+      const text = render(hostileReport(), "terminal", { verbose });
+      expect(text).not.toMatch(ACTIVE);
+      expect(text).not.toMatch(/^::/m);
+      expect(text).toContain("\\x1b[2J");
+      expect(text).toContain("\\x07");
+      expect(text).toContain("\\x0d");
+      expect(text).toContain("\\u202e");
+      expect(text).toContain("\\u200d");
+      expect(text).toContain("\\x85");
+      expect(text).toContain("\\u2028");
+      expect(text).toContain("::error::x<script>alert(1)</script>");
+    },
+  );
+
+  test("a backslash in a value cannot forge an escape", () => {
+    const report = { ...primaryReport(), label: "\\x1b" };
+    expect(render(report, "terminal")).toContain("label: \\\\x1b");
+  });
+
+  test("with colour on, only SGR sequences appear", () => {
+    for (const verbose of [false, true]) {
+      const text = render(hostileReport(), "terminal", { color: true, verbose });
+      const stripped = text.replace(SGR, "");
+      expect(stripped).not.toContain("\u001b");
+      expect(stripped).not.toMatch(ACTIVE);
+      expect(text.match(SGR)?.length ?? 0).toBeGreaterThan(0);
+    }
+  });
+});

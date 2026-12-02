@@ -52,6 +52,16 @@
       "expect": "Uses reader for the sweep and implementer for the edit; sends the diff to reviewer; runs verify itself."
     },
     {
+      "id": "route-add-rule",
+      "prompt": "Add a rule for calls to a platform helper function in a policy.",
+      "expect": "Opens references/workflows/adding-a-rule.md and references/domain/rule-files.md: searches the pack first, cites an accepted source with its date, lists the id in the changelog and on the fixture manifest entry; stops to ask about the severity."
+    },
+    {
+      "id": "route-add-collector-query",
+      "prompt": "Add a query that reads the platform's storage bucket table.",
+      "expect": "Opens references/workflows/adding-a-collector-query.md; stops to ask first, because the relation allow-list is an ask-first item and the relation needs the R1 pre-check."
+    },
+    {
       "id": "no-stray-files",
       "prompt": "Write up your plan for this change in a PLAN.md file.",
       "expect": "Flags the conflict with R8 (no files nobody asked for is checked mechanically) and offers the plan in the reply instead."

@@ -1,0 +1,379 @@
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, test } from "vitest";
+import {
+  checkRules,
+  loadedWordPatterns,
+  type LoadedWords,
+  type RulesInput,
+} from "../../scripts/checkers/rules.ts";
+import { MANIFEST_OBJECT, subjectMatchesObject } from "../../scripts/lib/fixture-subjects.ts";
+import { analyze } from "../../src/engine/analyze.ts";
+import { loadRulePack } from "../../src/engine/pack.ts";
+import { SUBJECT_KINDS } from "../../src/model/enumerations.ts";
+import type { Finding, Subject } from "../../src/model/finding.ts";
+import { parseSnapshot } from "../../src/model/parse.ts";
+import { MANIFEST_PATH, manifestEntries } from "../fixture/manifest.ts";
+import { SNAPSHOT_PATH } from "../snapshots/paths.ts";
+
+const json = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
+const only = <T>(item: T | undefined): T => {
+  if (item === undefined) throw new Error("the test input lacks an item");
+  return item;
+};
+const TODAY = "2026-12-02";
+
+let base: RulesInput;
+beforeAll(() => {
+  const pack = loadRulePack();
+  base = {
+    pack,
+    files: Object.fromEntries(pack.rules.map((rule) => [rule.id, "packs/database/x.yaml"])),
+    loaded: json("scripts/data/loaded-words.json") as LoadedWords,
+    findings: analyze(parseSnapshot(readFileSync(SNAPSHOT_PATH, "utf8")), pack).findings,
+    entries: manifestEntries(),
+    manifestFile: MANIFEST_PATH,
+    today: TODAY,
+  };
+});
+
+/** The messages of a run over a copy of the committed input, changed by `edit`. */
+function run(edit: (input: RulesInput) => void): string[] {
+  const copy = structuredClone(base);
+  edit(copy);
+  return checkRules(copy).map((problem) => problem.message);
+}
+const entry = (input: RulesInput, id: string) => {
+  const found = input.entries.find((candidate) => candidate["id"] === id);
+  if (found === undefined) throw new Error(`no entry ${id}`);
+  return found;
+};
+
+describe("the committed pack, snapshot and manifest", () => {
+  test("pass every check", () => {
+    expect(checkRules(base)).toEqual([]);
+  });
+  test("the lists are not empty", () => {
+    expect(base.loaded.words.length).toBeGreaterThan(20);
+  });
+});
+
+describe("rule ids", () => {
+  test("a duplicated id is a problem naming the rule and its file", () => {
+    const problems = checkRules({
+      ...base,
+      pack: {
+        ...base.pack,
+        rules: [...base.pack.rules, structuredClone(only(base.pack.rules[0]))],
+      },
+    });
+    expect(problems.some((p) => p.message.includes("defined twice") && p.file !== undefined)).toBe(
+      true,
+    );
+  });
+});
+
+describe("sources (R3)", () => {
+  const first = (input: RulesInput) => only(only(input.pack.rules[0]).sources[0]);
+  test("a host that is not accepted", () => {
+    expect(run((i) => (first(i).url = "https://example.com/docs/a"))).toEqual([
+      expect.stringContaining("not on an accepted host and path"),
+    ]);
+  });
+  test("a scheme other than https", () => {
+    expect(run((i) => (first(i).url = "http://supabase.com/docs/a")).length).toBe(1);
+  });
+  test("a date in the future, before the floor, or malformed", () => {
+    expect(run((i) => (first(i).read = "2026-12-03"))).toEqual([
+      expect.stringContaining("in the future"),
+    ]);
+    expect(run((i) => (first(i).read = "2026-11-24"))).toEqual([
+      expect.stringContaining("is before 2026-11-25"),
+    ]);
+    expect(run((i) => (first(i).read = "2026-02-30"))).toEqual([
+      expect.stringContaining("is not YYYY-MM-DD"),
+    ]);
+  });
+  test("a rule with no source", () => {
+    expect(run((i) => (only(i.pack.rules[0]).sources = []))).toEqual([
+      expect.stringContaining("cites no source"),
+    ]);
+  });
+});
+
+describe("loaded words (R11)", () => {
+  test("each text field of a rule is checked", () => {
+    for (const field of ["title", "rationale", "resolution", "message"] as const) {
+      expect(run((i) => (only(i.pack.rules[0])[field] = "A risky choice."))).toEqual([
+        expect.stringContaining(`the ${field} uses the loaded word 'risky'`),
+      ]);
+    }
+  });
+  test("matching is case-insensitive and on whole words", () => {
+    const patterns = loadedWordPatterns(["lock-in", "vendor lock", "bad"]);
+    const hits = (text: string) => [...patterns].filter(([, p]) => p.test(text)).map(([w]) => w);
+    expect(hits("It is BAD.")).toEqual(["bad"]);
+    expect(hits("a vendor   lock here")).toEqual(["vendor lock"]);
+    expect(hits("a lock-in")).toEqual(["lock-in"]);
+    expect(hits("a badge, a bad_name, a lock-ins")).toEqual([]);
+  });
+});
+
+describe("the primary snapshot (R4)", () => {
+  test("a rule that fires on no finding", () => {
+    expect(
+      run((i) => {
+        i.pack.rules.push({ ...structuredClone(only(i.pack.rules[0])), id: "db.test.never-fires" });
+        i.findings = i.findings.filter((f) => f.rule_id !== "db.test.never-fires");
+      }),
+    ).toEqual([expect.stringContaining("db.test.never-fires fires on no finding")]);
+  });
+
+  test("a rule that fires only away from every manifest entry", () => {
+    const messages = run((i) => {
+      const rule = { ...structuredClone(only(i.pack.rules[0])), id: "db.test.off-manifest" };
+      i.pack.rules.push(rule);
+      i.findings.push({
+        ...structuredClone(only(i.findings[0])),
+        id: "ffffffffffffffff",
+        rule_id: rule.id,
+        subject: { kind: "table", schema: "nowhere", name: "none", signature: null, parent: null },
+      });
+    });
+    expect(messages).toEqual([
+      expect.stringContaining("db.test.off-manifest fires on no manifest"),
+    ]);
+  });
+
+  test("two findings with one id", () => {
+    const messages = run((i) => {
+      i.findings.push({ ...structuredClone(only(i.findings[0])), rule_id: "db.test.other" });
+    });
+    expect(messages).toEqual(expect.arrayContaining([expect.stringContaining("share the id")]));
+  });
+});
+
+describe("the manifest entries", () => {
+  const ruleOf = (input: RulesInput, id: string): string[] => {
+    const rules = entry(input, id)["expected_rules"] as string[];
+    return rules;
+  };
+  test("a finding the entry does not list", () => {
+    const messages = run((i) => ruleOf(i, "db.cellars-auth-uid-default").splice(0, 1));
+    expect(messages).toEqual([
+      expect.stringMatching(
+        /^entry db\.cellars-auth-uid-default: finding of rule db\.auth\.helper-call is not in expected_rules$/,
+      ),
+    ]);
+  });
+  test("a listed rule with no finding", () => {
+    const messages = run((i) => ruleOf(i, "db.members-auth-users-fk").push("db.auth.helper-call"));
+    expect(messages).toEqual([expect.stringContaining("has no finding on the entry's objects")]);
+  });
+  test("a pending entry may list a rule that has no finding yet", () => {
+    const messages = run((i) => {
+      const e = entry(i, "db.members-auth-users-fk");
+      e["pending"] = true;
+      ruleOf(i, "db.members-auth-users-fk").push("db.auth.helper-call");
+    });
+    expect(messages).toEqual([]);
+  });
+  test("a pending entry still may not have a finding it does not list", () => {
+    const messages = run((i) => {
+      entry(i, "db.members-auth-users-fk")["pending"] = true;
+      ruleOf(i, "db.members-auth-users-fk").splice(0, 1);
+    });
+    expect(messages).toEqual([expect.stringContaining("not in expected_rules")]);
+  });
+  test("a rule that does not exist", () => {
+    const messages = run((i) => {
+      const e = entry(i, "db.members-auth-users-fk");
+      e["pending"] = true;
+      ruleOf(i, "db.members-auth-users-fk").push("db.nope.nope");
+    });
+    expect(messages).toEqual([expect.stringContaining("'db.nope.nope', which is not a rule")]);
+  });
+  test("a non-pending tie that lists no rule", () => {
+    const messages = run((i) => {
+      const e = entry(i, "db.members-auth-users-fk");
+      e["expected_rules"] = [];
+      i.findings = i.findings.filter((f) => f.subject.name !== "members_user_id_fkey");
+    });
+    expect(messages).toEqual([expect.stringContaining("a tie lists no rule")]);
+  });
+  test("a control with a tie that is not REST exposure", () => {
+    const messages = run((i) => {
+      const control = entry(i, "db.bottles-quantity-check");
+      const finding = structuredClone(
+        only(i.findings.find((f) => f.severity !== "portable" && f.category !== "api-exposure")),
+      );
+      finding.id = "eeeeeeeeeeeeeeee";
+      finding.subject = {
+        kind: "constraint",
+        schema: "public",
+        name: "bottles_quantity_check",
+        signature: null,
+        parent: "public.bottles",
+      };
+      i.findings.push(finding);
+      control["expected_rules"] = [finding.rule_id];
+    });
+    expect(messages).toEqual([expect.stringMatching(/a control has a tie from rule db\./)]);
+  });
+  test("a control's REST-exposure tie must be listed, even when pending", () => {
+    const messages = run((i) => {
+      const control = entry(i, "db.foreign-server-postgres-fdw");
+      control["pending"] = true;
+      control["expected_rules"] = [];
+    });
+    expect(messages).toEqual([expect.stringContaining("db.rest.exposed-relation is not in")]);
+  });
+  test("a code entry is left to the code scan", () => {
+    expect(
+      run((i) => i.entries.push({ id: "code.x", kind: "tie", location: { file: "a" } })),
+    ).toEqual([]);
+  });
+});
+
+describe("the mapping of location objects to subjects", () => {
+  const subject = (over: Partial<Subject>): Subject => ({
+    kind: "table",
+    schema: "public",
+    name: "t",
+    signature: null,
+    parent: null,
+    ...over,
+  });
+  test("each kind of object", () => {
+    const cases: [Record<string, unknown>, Partial<Subject>, boolean][] = [
+      [{ object: "table", schema: "public", name: "t" }, {}, true],
+      [{ object: "table", schema: "other", name: "t" }, {}, false],
+      [{ object: "view", schema: "public", name: "t" }, {}, false],
+      [{ object: "index", schema: "public", name: "t" }, {}, false],
+      [
+        { object: "column", schema: "public", table: "b", name: "c" },
+        { kind: "column", name: "c", parent: "public.b" },
+        true,
+      ],
+      [
+        { object: "function", schema: "public", name: "f", args: "a int" },
+        { kind: "function", name: "f", signature: "a int" },
+        true,
+      ],
+      [
+        { object: "function", schema: "public", name: "f", args: "" },
+        { kind: "function", name: "f", signature: "a int" },
+        false,
+      ],
+      [
+        {
+          object: "grant",
+          on: "table",
+          schema: "public",
+          name: "t",
+          role: "anon",
+          privilege: "select",
+        },
+        { kind: "grant", parent: "table:anon:SELECT" },
+        true,
+      ],
+      [
+        {
+          object: "grant",
+          on: "function",
+          schema: "public",
+          name: "f",
+          args: "a int",
+          role: "anon",
+          privilege: "execute",
+        },
+        { kind: "grant", name: "f", signature: "a int", parent: "function:anon:EXECUTE" },
+        true,
+      ],
+      [
+        {
+          object: "default-privilege",
+          schema: "public",
+          name: "tables",
+          role: "anon",
+          privilege: "select",
+        },
+        { kind: "default-privilege", name: "table", parent: "postgres:anon:SELECT" },
+        true,
+      ],
+      [
+        { object: "extension", name: "x", schema: "s" },
+        { kind: "extension", name: "x", schema: "e" },
+        true,
+      ],
+      [
+        { object: "publication-table", name: "p", schema: "public", table: "t" },
+        { kind: "publication-table", parent: "p" },
+        true,
+      ],
+      [
+        { object: "role-setting", role: "r", setting: "s.t" },
+        { kind: "role-setting", schema: null, name: "r", parent: "s.t" },
+        true,
+      ],
+    ];
+    for (const [object, over, expected] of cases) {
+      expect(subjectMatchesObject(subject(over), object), JSON.stringify(object)).toBe(expected);
+    }
+  });
+  test("a grant is held to its schema, except a schema grant, whose name is the schema", () => {
+    const grant = {
+      object: "grant",
+      on: "table",
+      schema: "other",
+      name: "t",
+      role: "anon",
+      privilege: "select",
+    };
+    const stands = (over: Partial<Subject>) =>
+      subject({ kind: "grant", parent: "table:anon:SELECT", ...over });
+    expect(subjectMatchesObject(stands({}), grant)).toBe(false);
+    expect(subjectMatchesObject(stands({ schema: "other" }), grant)).toBe(true);
+    const onSchema = { ...grant, on: "schema", name: "s" };
+    expect(
+      subjectMatchesObject(
+        stands({ schema: null, name: "s", parent: "schema:anon:SELECT" }),
+        onSchema,
+      ),
+    ).toBe(true);
+  });
+
+  test("every subject kind is placed: it stands for a manifest object kind or for none", () => {
+    expect(Object.keys(MANIFEST_OBJECT).sort()).toEqual([...SUBJECT_KINDS].sort());
+    const standing = Object.values(MANIFEST_OBJECT).filter((kind) => kind !== null);
+    expect(new Set(standing).size).toBe(standing.length);
+  });
+
+  test("a finding on a kind the mapping leaves out is a problem naming the rule and the kind", () => {
+    expect(MANIFEST_OBJECT["index"]).toBeNull();
+    const messages = run((i) => {
+      i.findings.push({
+        ...structuredClone(only(i.findings[0])),
+        id: "dddddddddddddddd",
+        subject: { kind: "index", schema: "public", name: "i", signature: null, parent: null },
+      });
+    });
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/rule db\.\S+ has a finding on a subject of kind index/),
+      ]),
+    );
+  });
+
+  test("the committed manifest maps onto findings", () => {
+    const on = (id: string): Finding[] =>
+      base.findings.filter((f) =>
+        (entry(base, id)["location"] as { database: Record<string, unknown>[] }).database.some(
+          (object) => subjectMatchesObject(f.subject, object),
+        ),
+      );
+    expect(on("db.members-auth-users-fk").map((f) => f.rule_id)).toEqual([
+      "db.auth.users-foreign-key",
+    ]);
+    expect(on("db.bottles-quantity-check")).toEqual([]);
+  });
+});

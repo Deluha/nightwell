@@ -1,0 +1,97 @@
+schema_version: 1
+family: auth
+rules:
+  - id: db.auth.helper-call
+    title: Call to an auth helper function
+    area: auth
+    category: function-call
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Auth, licence: MIT }
+    rationale: "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value."
+    resolution: "A function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects."
+    message: "{subject} calls {matched}, which is defined by Supabase Auth."
+    sources:
+      - {
+          url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220531120530_add_auth_jwt_function.up.sql",
+          read: 2026-12-02,
+        }
+    match:
+      calls-routine: { exact: [auth.uid, auth.role, auth.email, auth.jwt] }
+  - id: db.auth.jwt-claim-setting
+    title: Read of a JWT claim session setting
+    area: auth
+    category: function-call
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Auth, licence: MIT }
+    rationale: "The settings request.jwt.claims and request.jwt.claim.<name> hold the claims of the current request. The Supabase Auth migrations read them in the auth helper functions."
+    resolution: "Whatever connects to the destination has to set these session settings for each request, or the code reading them has to take the claims from another source."
+    message: "{subject} reads the session setting {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220531120530_add_auth_jwt_function.up.sql",
+          read: 2026-12-02,
+        }
+    match:
+      any:
+        - { reads-setting: { exact: request.jwt.claims } }
+        - { reads-setting: { prefix: "request.jwt.claim." } }
+  - id: db.auth.users-foreign-key
+    title: Foreign key to auth.users
+    area: auth
+    category: object-reference
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Auth, licence: MIT }
+    rationale: "The table auth.users is created and populated by Supabase Auth. The user-data guide shows a foreign key from a public table to it."
+    resolution: "A table with the referenced key has to exist in the auth schema of the destination, or the constraint has to reference a table the destination provides for users."
+    message: "{subject} references {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/auth/managing-user-data.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [constraint] }
+        - { references-relation: { exact: auth.users } }
+  - id: db.auth.users-trigger
+    title: Trigger on auth.users
+    area: auth
+    category: policy-on-platform-table
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-02"
+    component: { name: Supabase Auth, licence: MIT }
+    rationale: "Supabase Auth inserts rows into auth.users when a user signs up. The user-data guide shows a trigger on that table that copies a new row into a public table."
+    resolution: "Rows have to be created in the destination by a service that fills a users table, and the trigger fires only if that service writes to the table the trigger is on."
+    message: "{subject} is a trigger on {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/auth/managing-user-data.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [trigger] }
+        - { references-relation: { exact: auth.users } }

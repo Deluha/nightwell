@@ -1,0 +1,68 @@
+schema_version: 1
+pack_version: "0.1.0"
+pack_format_version: 1
+verified_against:
+  cli: "3.4.0"
+  images:
+    - supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
+  sdk: []
+platform:
+  # Source: the "Managed schemas" row of the evidence base in ROADMAP.md, read from the CLI's internal
+  # schema list, plus pgbouncer, which assumption U8 observed.
+  managed_schemas:
+    - auth
+    - storage
+    - realtime
+    # Source: https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/self-hosting/docker.mdx,
+    # read 2026-12-02: Realtime keeps sensitive fields in the _realtime schema.
+    - _realtime
+    - vault
+    - extensions
+    - graphql
+    - graphql_public
+    - supabase_functions
+    - supabase_migrations
+    - cron
+    - net
+    - pgmq
+    - pgsodium
+    - pgbouncer
+  # Source: https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts,
+  # read 2026-12-02.
+  exposed_schemas_default:
+    - public
+    - graphql_public
+  # Source: https://github.com/supabase/splinter (the "Prior art" row of the evidence base in ROADMAP.md),
+  # whose API lints read the exposed-schema list from this setting; read 2026-12-02.
+  exposed_schemas_setting: pgrst.db_schemas
+files:
+  - database/auth.yaml
+  - database/roles.yaml
+  - database/rest.yaml
+  - database/storage.yaml
+  - database/realtime.yaml
+  - database/webhooks.yaml
+  - database/extensions.yaml
+changelog:
+  - version: "0.1.0"
+    added:
+      - db.auth.helper-call
+      - db.auth.jwt-claim-setting
+      - db.auth.users-foreign-key
+      - db.auth.users-trigger
+      - db.ext.schema-qualified-call
+      - db.ext.ships-with-postgres
+      - db.ext.supabase-maintained
+      - db.ext.third-party
+      - db.realtime.broadcast-call
+      - db.realtime.policy
+      - db.realtime.publication-member
+      - db.rest.exposed-relation
+      - db.rest.exposed-routine
+      - db.rest.pgrst-role-setting
+      - db.roles.grant-to-api-role
+      - db.roles.grant-to-platform-role
+      - db.roles.policy-to-api-role
+      - db.storage.policy
+      - db.webhook.http-request-trigger
+    retired: []

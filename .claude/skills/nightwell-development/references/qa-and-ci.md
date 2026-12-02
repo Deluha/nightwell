@@ -40,7 +40,7 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 | `ci-docs-sync`                             | Docs sync against the pull-request base                                                                                                                                                            |
 | `ci-tests`                                 | Type-check and the offline suite with coverage, on three operating systems and every supported Node line                                                                                           |
 | `ci-package`                               | Packs the tarball, installs it into an empty directory with scripts off, runs the binary, lints the export map and types                                                                           |
-| `ci-fixture`                               | Boots the fixture on PostgreSQL 17 and 15 and runs the live tests and the oracle; part of `CI gate`                                                                                                |
+| `ci-fixture`                               | Boots the fixture on PostgreSQL 17 and runs every live test (`vitest run .live.test.ts`), then on PostgreSQL 15 runs the manifest and collector live tests; part of `CI gate`                      |
 | `fixture-artifacts`                        | Started by hand: uploads schema-only dumps of the fixture and the results of the platform-object queries                                                                                           |
 | `path-guard`                               | The second required check, `Path guard`: fails an outside pull request that touches protected paths until a maintainer labels it. It runs from the base branch, so a pull request cannot change it |
 | `pr-text-scan`                             | The secret scan of a pull request's title and description when they are edited                                                                                                                     |
@@ -72,8 +72,13 @@ The demo project lives in `fixture/`; the CLI project directory is `fixture/supa
   but not from the secret scan. Dependency review has no path filter, so it still reviews the fixture's
   manifests; only its Flutter package is exempt from the licence check (owner, 2026-11-27).
 - Canary credentials live in `fixture/canaries.json` and are allow-listed by exact value in
-  `.gitleaks.toml`.
+  `.gitleaks.toml`. A second allow-list there holds the exact synthetic connection strings the
+  collector's tests use, scoped to `tests/collect/` (owner, 2026-12-02).
 - Live tests run with `NIGHTWELL_LIVE=1` against a started fixture.
+- The primary snapshot `tests/snapshots/fixture-pg17.json` (with its provenance file) is the committed
+  collection of the PostgreSQL 17 fixture; `check-rules` analyses it offline, and
+  `tests/snapshots/fixture-pg17.live.test.ts` requires a fresh collection to equal it. Regenerate it
+  only for an intended fixture change, with `npm run snapshot:fixture` against a started fixture.
 - `fixture/manifest.yaml` lists every planted feature; the oracle loads the dumped non-managed schemas
   into stock PostgreSQL 17 and checks each entry's declared mode. A mismatch means the manifest is wrong.
 - `fixture/README.md` describes the fixture; `workflows/changing-the-fixture.md` is how to

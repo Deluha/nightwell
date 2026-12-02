@@ -2,6 +2,7 @@
 // database object kinds, each with the fields it must carry, and of oracle modes. One home for all (R6).
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
+import type { SubjectKind } from "../../src/model/index.ts";
 
 export const MANIFEST_PATH = "fixture/manifest.yaml";
 
@@ -34,7 +35,7 @@ export const OBJECT_FIELDS = {
   bucket: ["name"],
   comment: ["schema", "table"],
   operator: ["schema", "name", "args"],
-} as const satisfies Record<string, readonly string[]>;
+} as const satisfies Partial<Record<SubjectKind, readonly string[]>>;
 
 export type ObjectKind = keyof typeof OBJECT_FIELDS;
 

@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/rule-file.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "family": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+          "title": { "type": "string" },
+          "area": { "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"] },
+          "category": {
+            "enum": [
+              "function-call",
+              "role-reference",
+              "object-reference",
+              "policy-on-platform-table",
+              "publication",
+              "extension",
+              "outbound-request",
+              "api-exposure",
+              "role-setting"
+            ]
+          },
+          "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
+          "tie_kind": {
+            "enum": ["postgres-extension", "open-source-service", "hosted-platform", null]
+          },
+          "status": { "enum": ["experimental", "stable", "deprecated"] },
+          "since": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+          "verified": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "component": {
+            "type": "object",
+            "properties": { "name": { "type": "string" }, "licence": { "type": "string" } },
+            "required": ["name", "licence"],
+            "additionalProperties": false
+          },
+          "rationale": { "type": "string" },
+          "resolution": { "type": "string" },
+          "message": { "type": "string" },
+          "sources": { "type": "array", "items": { "$ref": "#/$defs/SourceRef" }, "minItems": 1 },
+          "applies_when": { "$ref": "#/$defs/Matcher" },
+          "match": { "$ref": "#/$defs/Matcher" }
+        },
+        "required": [
+          "id",
+          "title",
+          "area",
+          "category",
+          "severity",
+          "tie_kind",
+          "status",
+          "since",
+          "verified",
+          "component",
+          "rationale",
+          "resolution",
+          "message",
+          "sources",
+          "match"
+        ],
+        "additionalProperties": false,
+        "if": {
+          "type": "object",
+          "properties": { "severity": { "const": "portable" } },
+          "required": ["severity"]
+        },
+        "then": { "type": "object", "properties": { "tie_kind": { "type": "null" } } },
+        "else": {
+          "type": "object",
+          "properties": {
+            "tie_kind": { "enum": ["postgres-extension", "open-source-service", "hosted-platform"] }
+          }
+        }
+      }
+    }
+  },
+  "required": ["schema_version", "family", "rules"],
+  "additionalProperties": false,
+  "$defs": {
+    "SourceRef": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "read": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      },
+      "required": ["url", "read"],
+      "additionalProperties": false
+    },
+    "ValueSpec": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "exact": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              ]
+            }
+          },
+          "required": ["exact"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "prefix": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              ]
+            }
+          },
+          "required": ["prefix"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "glob": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              ]
+            }
+          },
+          "required": ["glob"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Matcher": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "all": { "type": "array", "items": { "$ref": "#/$defs/Matcher" }, "minItems": 1 }
+          },
+          "required": ["all"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": { "type": "array", "items": { "$ref": "#/$defs/Matcher" }, "minItems": 1 }
+          },
+          "required": ["any"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "not": { "$ref": "#/$defs/Matcher" } },
+          "required": ["not"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "subject-kind": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "schema",
+                  "table",
+                  "column",
+                  "column-default",
+                  "constraint",
+                  "index",
+                  "policy",
+                  "rls",
+                  "function",
+                  "trigger",
+                  "view",
+                  "materialized-view",
+                  "grant",
+                  "default-privilege",
+                  "extension",
+                  "publication",
+                  "publication-table",
+                  "replica-identity",
+                  "role-setting",
+                  "cron-job",
+                  "vault-secret",
+                  "queue",
+                  "foreign-server",
+                  "user-mapping",
+                  "foreign-table",
+                  "bucket",
+                  "comment",
+                  "operator",
+                  "role",
+                  "event-trigger",
+                  "type"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": ["subject-kind"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "in-schema": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["in-schema"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "calls-routine": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["calls-routine"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "references-relation": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["references-relation"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "references-type": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["references-type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "names-role": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["names-role"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "reads-setting": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["reads-setting"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "role-setting": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["role-setting"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "extension": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["extension"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "publication-member": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["publication-member"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "privilege": {
+              "type": "object",
+              "properties": {
+                "role": { "$ref": "#/$defs/ValueSpec" },
+                "privilege": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              },
+              "required": ["role", "privilege"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["privilege"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "exposed-schema": { "type": "boolean" } },
+          "required": ["exposed-schema"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

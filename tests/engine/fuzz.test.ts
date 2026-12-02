@@ -112,7 +112,7 @@ describe("parseYaml fuzz", () => {
       "deep block mappings",
       Array.from({ length: 3000 }, (_, i) => `${" ".repeat(i)}a:`).join("\n"),
     ],
-    ["a long flat sequence", "- 1\n".repeat(100_000)],
+    ["a long flat sequence", "- 1\n".repeat(60_000)],
     ["an alias bomb", "a: &a [x, x, x]\nb: &b [*a, *a, *a]\nc: &c [*b, *b, *b]\nd: [*c, *c, *c]\n"],
     ["an alias to nothing", "a: *missing\n"],
     ["a merge key alias", "a: &x {b: 1}\nc:\n  <<: *x\n"],

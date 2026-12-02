@@ -149,10 +149,9 @@ describe("--out and --force", () => {
   });
 
   test("a path with a quote, a backslash or a control character is encoded once in messages", async () => {
-    const dir = tempDir();
-    const odd = join(dir, 'a"b\\c\u001b');
-    writeFileSync(odd, "keep");
-    const { err } = await capture(["audit", "--out", odd], SCAN());
+    // A file that does not exist, so the test needs no name the file system refuses (Windows does).
+    const odd = join(tempDir(), 'a"b\\c\u001b');
+    const { err } = await capture(["render", odd]);
     expect(err).toContain('a\\"b\\\\c\\x1b');
     expect(err).not.toContain("\u001b");
   });

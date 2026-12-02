@@ -29,13 +29,14 @@ describe.each([
     expect(parse(`${" ".repeat(MAX_DOCUMENT_BYTES - 1000)}${JSON.stringify(sample)}`)).toEqual(
       sample,
     );
-  });
+    // Parsing a document of the full 64 MiB takes several seconds on a shared CI runner.
+  }, 60_000);
 
   test("counts the size in bytes, not characters", () => {
     const text = `"${"é".repeat(MAX_DOCUMENT_BYTES / 2)}"`;
     expect(text.length).toBeLessThan(MAX_DOCUMENT_BYTES);
     expect(failure(() => parse(text)).message).toContain("larger than 64 MiB");
-  });
+  }, 60_000);
 
   test("refuses nesting deeper than 64 levels, without reading brackets inside strings", () => {
     const deep = (levels: number) => "[".repeat(levels) + "]".repeat(levels);

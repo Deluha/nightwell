@@ -91,11 +91,47 @@ function matcherDepth(matcher: Matcher): number {
   return "not" in matcher ? 1 + matcherDepth(matcher.not) : 1;
 }
 
-function kindsIn(matcher: Matcher): string[] {
-  if ("all" in matcher) return matcher.all.flatMap(kindsIn);
-  if ("any" in matcher) return matcher.any.flatMap(kindsIn);
-  if ("not" in matcher) return kindsIn(matcher.not);
-  return Object.keys(matcher);
+/** The matchers that test one fact, under every `all`, `any` and `not`. */
+function leaves(matcher: Matcher): Matcher[] {
+  if ("all" in matcher) return matcher.all.flatMap(leaves);
+  if ("any" in matcher) return matcher.any.flatMap(leaves);
+  if ("not" in matcher) return leaves(matcher.not);
+  return [matcher];
+}
+
+const kindsIn = (matcher: Matcher): string[] =>
+  leaves(matcher).flatMap((leaf) => Object.keys(leaf));
+
+const listOf = (value: string | string[]): string[] => (Array.isArray(value) ? value : [value]);
+
+/** What the collector needs from a pack: the values to keep, the roles to ask about, the settings to read. */
+export function collectorInputs(pack: RulePack): {
+  keptStrings: { exact: string[]; prefix: string[] };
+  roleNames: string[];
+  keptSettingValues: string[];
+} {
+  const matchers = pack.rules.flatMap((rule) =>
+    [rule.match, rule.applies_when].flatMap((m) => (m === undefined ? [] : leaves(m))),
+  );
+  const exact: string[] = [];
+  const prefix: string[] = [];
+  const roleNames: string[] = [];
+  for (const matcher of matchers) {
+    if ("reads-setting" in matcher) {
+      const spec = matcher["reads-setting"];
+      if ("exact" in spec) exact.push(...listOf(spec.exact));
+      if ("prefix" in spec) prefix.push(...listOf(spec.prefix));
+    }
+    if ("privilege" in matcher && "exact" in matcher.privilege.role) {
+      roleNames.push(...listOf(matcher.privilege.role.exact));
+    }
+  }
+  const unique = (values: string[]): string[] => [...new Set(values)].sort();
+  return {
+    keptStrings: { exact: unique(exact), prefix: unique(prefix) },
+    roleNames: unique(roleNames),
+    keptSettingValues: [pack.manifest.platform.exposed_schemas_setting],
+  };
 }
 
 function checkRule(rule: Rule, file: string, manifest: PackManifest): void {
@@ -113,7 +149,11 @@ function checkRule(rule: Rule, file: string, manifest: PackManifest): void {
   const wrong = uses.find((kind) => DATABASE_ONLY_KINDS.includes(kind));
   if (wrong !== undefined) here(`applies_when cannot use ${wrong}`);
   for (const matcher of [rule.match, rule.applies_when]) {
-    if (matcher !== undefined && matcherDepth(matcher) > MAX_MATCHER_DEPTH) {
+    if (matcher === undefined) continue;
+    if (leaves(matcher).some((leaf) => "privilege" in leaf && !("exact" in leaf.privilege.role))) {
+      here("a privilege matcher names its roles with exact values");
+    }
+    if (matcherDepth(matcher) > MAX_MATCHER_DEPTH) {
       here(`a matcher nests deeper than ${MAX_MATCHER_DEPTH} levels`);
     }
   }

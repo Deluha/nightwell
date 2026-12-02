@@ -22,6 +22,7 @@ offline suite.
 | `queries/allow-list.json`                   | The relations with their columns, the functions with their signatures, the settings and the types a collector query may use (R1) |
 | `queries/deny-list.json`                    | The relations and functions no query may name, even if the allow-list does; simple globs (R1)                                    |
 | `scripts/data/future-paths.json`            | Paths the guidance names for phases not yet built; an entry fails once its path exists                                           |
+| `docs/api-report.d.ts`                      | The committed API report; `tests/api/report.test.ts` diffs it against a fresh one, and `npm run api-report` rewrites it          |
 | `scripts/data/forbidden-identifiers.json`   | The R2 test list used until the rule pack exists (Phase 2)                                                                       |
 
 `hosted-queries` and `check-queries` share the tree reading and the forbidden constructs in

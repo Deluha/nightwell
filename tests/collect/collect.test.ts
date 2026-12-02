@@ -36,6 +36,7 @@ const options = {
   connectionString: "postgresql://u:pw@localhost/d",
   keptStrings: { exact: [], prefix: [] },
   roleNames: ["anon", "authenticated"],
+  keptSettingValues: [],
   toolVersion: "1.2.3",
 };
 

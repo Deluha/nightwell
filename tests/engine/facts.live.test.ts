@@ -59,6 +59,7 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("facts of the fixture", (
       connectionString: URL_TEXT,
       keptStrings: { exact: ["request.jwt.claims"], prefix: ["request.jwt.claim."] },
       roleNames: ["anon", "authenticated", "service_role"],
+      keptSettingValues: [],
       toolVersion: "dev",
     });
     base = extractFacts(snapshot, { exposedSchemas: ["public"], managedSchemas: MANAGED });

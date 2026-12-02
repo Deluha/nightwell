@@ -40,6 +40,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "schemas": "node scripts/dev/generate-schemas.ts",
+    "api-report": "node scripts/dev/api-report.ts",
     "verify": "node scripts/verify.ts",
     "fixture:start": "bash scripts/fixture/start.sh",
     "fixture:reset": "bash scripts/fixture/reset.sh",

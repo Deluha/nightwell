@@ -5,6 +5,7 @@
 | Path                   | Holds                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------ |
 | `tests/setup/`         | The offline harness, loaded before every test file                                         |
+| `tests/api/`           | The public API and its committed report                                                    |
 | `tests/cli/`           | The command-line interface                                                                 |
 | `tests/checkers/`      | The repository checkers in `scripts/checkers/`                                             |
 | `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                   |

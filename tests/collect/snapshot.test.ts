@@ -1,11 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Redactor } from "../../src/collect/redact.ts";
-import {
-  buildSnapshot,
-  canonicalJson,
-  compareSnapshots,
-  type RowsByQuery,
-} from "../../src/collect/snapshot.ts";
+import { buildSnapshot, compareSnapshots, type RowsByQuery } from "../../src/collect/snapshot.ts";
+import { canonicalJson } from "../../src/model/canonical.ts";
 import type { CoverageEntry } from "../../src/model/snapshot.ts";
 
 const complete = (query: string, rows = 0): CoverageEntry => ({

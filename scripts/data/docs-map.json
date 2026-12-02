@@ -45,5 +45,9 @@
   {
     "area": ["src/model/**", "schema/**"],
     "doc": ".claude/skills/nightwell-development/references/domain/findings.md"
+  },
+  {
+    "area": ["src/index.ts", "docs/api-report.d.ts"],
+    "doc": "docs/stability.md"
   }
 ]

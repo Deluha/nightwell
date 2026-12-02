@@ -1,3 +1,112 @@
-// The public API. Empty until Phase 2 exports the model, the collector, the
-// analyzer, the rule-pack loader and the renderers.
-export {};
+// The public API. Everything the package exports is listed here and pinned by docs/api-report.d.ts.
+import { collectSnapshot as collect } from "./collect/collect.ts";
+import { collectorInputs, loadRulePack as loadPack } from "./engine/pack.ts";
+import type { CatalogSnapshot } from "./model/snapshot.ts";
+import type { RulePack } from "./model/rule.ts";
+import { toolVersion } from "./tool-version.ts";
+
+export { analyze } from "./engine/analyze.ts";
+export { parseReport, parseSnapshot } from "./model/parse.ts";
+export { render } from "./report/render.ts";
+
+export { FEATURE_AREAS, type FeatureArea } from "./model/areas.ts";
+export {
+  CATEGORIES,
+  CONFIDENCES,
+  COVERAGE_STATUSES,
+  ERROR_KINDS,
+  EXPOSED_SCHEMA_SOURCES,
+  FACT_SOURCES,
+  INPUT_STATUSES,
+  INPUTS,
+  MATCHER_KINDS,
+  OUTPUT_FORMATS,
+  RULE_STATUSES,
+  SEVERITIES,
+  SUBJECT_KINDS,
+  TARGETS,
+  TIE_KINDS,
+  type Category,
+  type Confidence,
+  type CoverageStatus,
+  type ErrorKind,
+  type ExposedSchemaSource,
+  type FactSource,
+  type Input,
+  type InputStatus,
+  type MatcherKind,
+  type OutputFormat,
+  type RuleStatus,
+  type Severity,
+  type SubjectKind,
+  type Target,
+  type TieKind,
+} from "./model/enumerations.ts";
+export {
+  ConfigurationError,
+  ConnectionError,
+  DeadlineError,
+  InputFormatError,
+  NightwellError,
+  RuntimeError,
+  UsageError,
+} from "./model/errors.ts";
+export type { Fact, FactBase, FactKind, SubjectFacts } from "./model/facts.ts";
+export type {
+  DatabaseLocation,
+  Evidence,
+  Finding,
+  Location,
+  SourceRef,
+  Subject,
+} from "./model/finding.ts";
+export type { AuditReport, RuleSummary } from "./model/report.ts";
+export type { Matcher, PackManifest, Rule, RuleFile, RulePack, ValueSpec } from "./model/rule.ts";
+export {
+  CONSTRAINT_KINDS,
+  DEFAULT_PRIVILEGE_OBJECT_TYPES,
+  GRANT_TARGETS,
+  LENGTH_BUCKETS,
+  POLICY_COMMANDS,
+  PRIVILEGE_TARGETS,
+  RELATION_KINDS,
+  REPLICA_IDENTITIES,
+  ROUTINE_KINDS,
+  TOKEN_TYPES,
+  type CatalogSnapshot,
+  type CoverageEntry,
+  type Expression,
+  type LengthBucket,
+  type ObjectRef,
+  type RedactionCounts,
+  type RoutineRef,
+  type SnapshotHeader,
+  type Token,
+  type TokenType,
+} from "./model/snapshot.ts";
+
+/** The built-in rule pack. */
+export function loadRulePack(): RulePack {
+  return loadPack();
+}
+
+/**
+ * Reads the catalogs of one database and returns the redacted snapshot. The pack decides which
+ * strings, settings and roles the scan keeps or asks about.
+ *
+ * @param options.exposedSchemas Accepted for symmetry with `analyze`; collection does not use it.
+ */
+export function collectSnapshot(options: {
+  connectionString: string;
+  exposedSchemas?: readonly string[];
+  deadlineMs?: number;
+  signal?: AbortSignal;
+}): Promise<CatalogSnapshot> {
+  return collect({
+    connectionString: options.connectionString,
+    ...(options.deadlineMs === undefined ? {} : { deadlineMs: options.deadlineMs }),
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...collectorInputs(loadPack()),
+    toolVersion: toolVersion(),
+  });
+}

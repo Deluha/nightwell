@@ -33,8 +33,14 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   uses the same kinds over database-wide facts.
 - A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
 - The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version: 1`,
-  `verified_against` (`cli`, `images`, `sdk`), `platform` (`managed_schemas`), `files` and a `changelog` of versions, each with the rule
+  `verified_against` (`cli`, `images`, `sdk`), `platform` (`managed_schemas`, `exposed_schemas_default`, `exposed_schemas_setting`), `files` and a `changelog` of versions, each with the rule
   ids added and the rules retired with what replaces them.
+
+The role spec of every `privilege` matcher is `exact`, because the collector asks about those roles by
+name. `collectorInputs` (`src/engine/pack.ts`) derives what the collector needs from a pack: the exact and
+prefix values of every `reads-setting` matcher (the strings it keeps), the roles of every `privilege`
+matcher, and the exposed-schema setting, whose value it keeps when it holds only identifier characters,
+commas and spaces.
 
 ## Loading a pack
 

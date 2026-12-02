@@ -233,6 +233,21 @@ describe("redaction", () => {
     expect(r.counts.strings).toBe(2);
   });
 
+  test("a listed setting keeps a schema list and no other setting's value", () => {
+    const r = new Redactor(NONE, ["s.schemas"]);
+    expect(r.setting("s.schemas=public, graphql_public,x$1").value.tokens).toEqual([
+      { t: "kept-string", v: "public, graphql_public,x$1" },
+    ]);
+    expect(r.setting("other.schemas=public,graphql_public").value.tokens).toEqual([
+      { t: "redacted-string", v: "8-31" },
+    ]);
+    for (const value of ["", "a=b", "pw://u:p@h", "a;b", "a\nb", "x".repeat(1025), `"quoted"`]) {
+      expect(r.setting(`s.schemas=${value}`).value.tokens.map((t) => t.t)).toEqual([
+        "redacted-string",
+      ]);
+    }
+  });
+
   test("a routine keeps only its search_path, as schema names", () => {
     const r = redactor();
     expect(

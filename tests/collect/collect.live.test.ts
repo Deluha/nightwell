@@ -7,8 +7,9 @@ import { FIXTURE_DATABASE_URL } from "./fixture-url.ts";
 import { collectSnapshot } from "../../src/collect/collect.ts";
 import { openSession } from "../../src/collect/connection.ts";
 import { loadQueries } from "../../src/collect/queries.ts";
-import { canonicalJson, compareSnapshots } from "../../src/collect/snapshot.ts";
+import { compareSnapshots } from "../../src/collect/snapshot.ts";
 import * as statements from "../../src/collect/statements.ts";
+import { canonicalJson } from "../../src/model/canonical.ts";
 import { ConnectionError, DeadlineError, RuntimeError } from "../../src/model/errors.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 
@@ -21,6 +22,7 @@ const options = {
   connectionString: URL_TEXT,
   keptStrings: { exact: [], prefix: [] },
   roleNames: ["anon", "authenticated"],
+  keptSettingValues: [],
   toolVersion: "0.0.0-test",
 };
 

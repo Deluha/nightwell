@@ -82,7 +82,11 @@ export const manifest = {
   pack_version: "1",
   pack_format_version: 1,
   verified_against: { cli: "1", images: [], sdk: [] },
-  platform: { managed_schemas: ["auth"] },
+  platform: {
+    managed_schemas: ["auth"],
+    exposed_schemas_default: ["public"],
+    exposed_schemas_setting: "s.schemas",
+  },
   files: ["auth.json"],
   changelog: [{ version: "1", added: ["db.auth.helper-call"], retired: [] }],
 };

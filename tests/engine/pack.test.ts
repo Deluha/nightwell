@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
-import { loadRulePack } from "../../src/engine/pack.ts";
+import { collectorInputs, loadRulePack } from "../../src/engine/pack.ts";
 import { InputFormatError } from "../../src/model/errors.ts";
 
 type Doc = Record<string, unknown>;
@@ -32,7 +32,11 @@ const manifest = (extra: Doc = {}): Doc => ({
   pack_version: "0.1.0",
   pack_format_version: 1,
   verified_against: { cli: "3.4.0", images: [], sdk: [] },
-  platform: { managed_schemas: ["auth"] },
+  platform: {
+    managed_schemas: ["auth"],
+    exposed_schemas_default: ["public"],
+    exposed_schemas_setting: "s.schemas",
+  },
   files: ["auth.yaml"],
   changelog: [{ version: "0.1.0", added: ["db.auth.one", "db.auth.two"], retired: [] }],
   ...extra,
@@ -303,6 +307,17 @@ describe("loadRulePack", () => {
       expect(load(two({ match: wide })).problems[0]).toContain("8 levels");
     });
 
+    test("a privilege matcher names its roles with exact values", () => {
+      const privilege = (role: Doc): Doc => ({ privilege: { role, privilege: ["select"] } });
+      const ok = ruleFile(rule("db.auth.one"), two({ match: privilege({ exact: ["a", "b"] }) }));
+      expect(loadRulePack(pack({ "auth.yaml": ok })).rules).toHaveLength(2);
+      for (const role of [{ prefix: "a" }, { glob: "a*" }]) {
+        const match = { any: [{ not: privilege(role) }] };
+        expect(load(two({ match })).problems[0]).toContain("exact");
+        expect(load(two({ applies_when: match })).problems[0]).toContain("exact");
+      }
+    });
+
     test("the message uses only {subject} and {matched}", () => {
       expect(load(two({ message: "{subject} reaches {other}" })).problems[0]).toContain(
         "placeholder",
@@ -310,6 +325,31 @@ describe("loadRulePack", () => {
       expect(load(two({ message: "{}" })).problems[0]).toContain("placeholder");
       const ok = ruleFile(rule("db.auth.one"), two({ message: "{matched} and {subject} and {" }));
       expect(loadRulePack(pack({ "auth.yaml": ok })).rules).toHaveLength(2);
+    });
+  });
+});
+
+describe("collectorInputs", () => {
+  test("derives the kept strings, the role names and the kept setting from the pack", () => {
+    const rules = ruleFile(
+      rule("db.auth.one", {
+        match: {
+          all: [
+            { "reads-setting": { exact: ["b.one", "a.one"] } },
+            { "reads-setting": { prefix: "p." } },
+            { not: { privilege: { role: { exact: "anon" }, privilege: ["select"] } } },
+          ],
+        },
+        applies_when: { "reads-setting": { exact: "a.one" } },
+      }),
+      rule("db.auth.two", {
+        match: { privilege: { role: { exact: ["anon", "authenticated"] }, privilege: ["usage"] } },
+      }),
+    );
+    expect(collectorInputs(loadRulePack(pack({ "auth.yaml": rules })))).toEqual({
+      keptStrings: { exact: ["a.one", "b.one"], prefix: ["p."] },
+      roleNames: ["anon", "authenticated"],
+      keptSettingValues: ["s.schemas"],
     });
   });
 });

@@ -78,6 +78,11 @@ For a grant, `on` is one of table, column, function, schema, sequence, database,
 source (`flag`, `setting`, `assumed`), the coverage entries (each query's status and row count), the
 rules that fired (sorted by id, each with `since`, the pack version it arrived in), the findings
 (sorted by area, rule id, id) and what was not assessed.
+The exposed schemas come from `--exposed-schemas` (`flag`), else from a role or database setting of the
+pack's `exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
+database setting), else from the pack's `exposed_schemas_default` (`assumed`). The database input is
+`incomplete` when any coverage entry is not `complete`; a closure cut at its cap adds the entry `closure`
+with the status `limit-exceeded`. `not_assessed` is the fixed list `NOT_ASSESSED` in `src/model/report.ts`.
 `created_at` is volatile and never compared. A coverage status other than `complete` is a gap in the
 result, never an empty result.
 

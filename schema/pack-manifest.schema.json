@@ -18,8 +18,12 @@
     },
     "platform": {
       "type": "object",
-      "properties": { "managed_schemas": { "type": "array", "items": { "type": "string" } } },
-      "required": ["managed_schemas"],
+      "properties": {
+        "managed_schemas": { "type": "array", "items": { "type": "string" } },
+        "exposed_schemas_default": { "type": "array", "items": { "type": "string" } },
+        "exposed_schemas_setting": { "type": "string" }
+      },
+      "required": ["managed_schemas", "exposed_schemas_default", "exposed_schemas_setting"],
       "additionalProperties": false
     },
     "files": { "type": "array", "items": { "type": "string" } },

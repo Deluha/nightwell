@@ -362,7 +362,11 @@ const packManifestBody = object({
   pack_version: str,
   pack_format_version: { const: 1 },
   verified_against: object({ cli: str, images: list(str), sdk: list(str) }),
-  platform: object({ managed_schemas: list(str) }),
+  platform: object({
+    managed_schemas: list(str),
+    exposed_schemas_default: list(str),
+    exposed_schemas_setting: str,
+  }),
   files: list(str),
   changelog: list(
     object({

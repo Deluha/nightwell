@@ -60,8 +60,14 @@ export interface PackManifest {
   pack_version: string;
   pack_format_version: 1;
   verified_against: { cli: string; images: string[]; sdk: string[] };
-  /** What the analyzer needs to tell platform objects from user objects. */
-  platform: { managed_schemas: string[] };
+  /** What the analyzer needs to tell platform objects from user objects and to find the exposed schemas. */
+  platform: {
+    managed_schemas: string[];
+    /** The schemas the API exposes until a flag or a collected setting says otherwise. */
+    exposed_schemas_default: string[];
+    /** The name of the role or database setting that holds the exposed-schema list. */
+    exposed_schemas_setting: string;
+  };
   files: string[];
   changelog: {
     version: string;

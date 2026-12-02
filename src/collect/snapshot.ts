@@ -6,6 +6,7 @@ import type {
   ObjectRef,
   RoutineRef,
 } from "../model/snapshot.ts";
+import { canonicalJson } from "../model/canonical.ts";
 import { foldIdentifier, lex } from "./lexer.ts";
 import { lengthBucket, type Redactor } from "./redact.ts";
 import type { Row } from "./connection.ts";
@@ -812,24 +813,6 @@ function rollUpByTable<T>(
     }
     return kept;
   });
-}
-
-function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys);
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([, v]) => v !== undefined)
-        .sort(([a], [b]) => compareStrings(a, b))
-        .map(([key, v]) => [key, sortKeys(v)]),
-    );
-  }
-  return value;
-}
-
-/** Deterministic JSON: sorted keys, two-space indent, a trailing newline. */
-export function canonicalJson(snapshot: CatalogSnapshot): string {
-  return `${JSON.stringify(sortKeys(snapshot), null, 2)}\n`;
 }
 
 /** True when two snapshots are equal apart from the time they were created. */

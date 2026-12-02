@@ -61,7 +61,8 @@ What the database scan does with a scanned project, in `src/collect/`.
   identifiers are kept and marked dynamic, its own strings redacted, to two levels. Every other string,
   including an argument of `format` outside `execute`, is an ordinary literal and a placeholder. The
   length buckets are defined once in the model and the snapshot schema allows no other placeholder value. A routine in a language other than SQL and PL/pgSQL has no stored body. A role-setting value is
-  one placeholder; of a routine's settings only `search_path` is kept. A definition over 1 MiB or 100 000
+  one placeholder, except the value of a setting the pack names (the exposed-schema list), which is kept
+  only when it holds identifier characters, commas and spaces; of a routine's settings only `search_path` is kept. A definition over 1 MiB or 100 000
   tokens is not stored and the query's coverage entry says so.
 - **What redaction cannot hide.** Names — schemas, tables, columns, roles, routines, settings — are kept,
   and so is anything in dynamic SQL that lexes as an identifier: a secret that is the whole of a dynamic

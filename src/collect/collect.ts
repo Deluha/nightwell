@@ -24,6 +24,8 @@ export interface CollectOptions {
   label?: string | null;
   keptStrings: KeptStrings;
   roleNames: readonly string[];
+  /** Settings whose value is kept, when it holds only identifier characters, commas and spaces. */
+  keptSettingValues: readonly string[];
   toolVersion: string;
 }
 
@@ -138,7 +140,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       serverVersionNum,
       createdAt: new Date().toISOString(),
       coverage,
-      redactor: new Redactor(options.keptStrings),
+      redactor: new Redactor(options.keptStrings, options.keptSettingValues),
     });
   } catch (error) {
     // A statement failure that no coverage entry records, such as a savepoint that cannot be rolled

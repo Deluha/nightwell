@@ -16,6 +16,8 @@ const MAX_KEPT_NUMBER_LENGTH = 6;
 const MAX_DYNAMIC_DEPTH = 2;
 const MAX_SEARCH_PATH_NAMES = 64;
 const MAX_NAME_LENGTH = 256;
+/** A kept setting value holds identifier characters, commas and spaces only, so it cannot carry a secret's shape. */
+const KEPT_SETTING_VALUE = /^[A-Za-z0-9_$, ]{1,1024}$/;
 /** The languages whose bodies are SQL text the lexer can read; any other body is code it cannot lex. */
 const LEXED_LANGUAGES = new Set(["sql", "plpgsql"]);
 
@@ -47,9 +49,12 @@ export class Redactor {
   exceeded = 0;
   private readonly exact: ReadonlySet<string>;
   private readonly prefixes: readonly string[];
+  private readonly keptSettingValues: ReadonlySet<string>;
 
-  constructor(kept: KeptStrings) {
+  /** `keptSettingValues` names the settings whose value is kept when it has the safe shape. */
+  constructor(kept: KeptStrings, keptSettingValues: readonly string[] = []) {
     this.exact = new Set(kept.exact);
+    this.keptSettingValues = new Set(keptSettingValues);
     // Longest first, so the longest matching prefix is the one kept; an empty prefix would match everything.
     this.prefixes = kept.prefix
       .filter((prefix) => prefix !== "")
@@ -91,7 +96,10 @@ export class Redactor {
     const at = entry.indexOf("=");
     const name = (at < 0 ? entry : entry.slice(0, at)).slice(0, MAX_NAME_LENGTH);
     const value = at < 0 ? "" : entry.slice(at + 1);
-    const kept = this.keptForm(value);
+    const kept =
+      this.keptSettingValues.has(name) && KEPT_SETTING_VALUE.test(value)
+        ? value
+        : this.keptForm(value);
     if (kept !== null) return { name, value: { tokens: [token("kept-string", kept, false)] } };
     this.counts.strings++;
     return {

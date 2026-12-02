@@ -44,3 +44,15 @@ Nothing is released yet. Entries are added phase by phase and become the release
   together; the roll-up of partitions does not depend on row order; a statement failure that no coverage
   entry records ends the scan with a fixed message; the placeholder length buckets are defined once and
   the snapshot schema allows no other value.
+
+### Public API and command line (Phase 2)
+
+- The public API: `collectSnapshot`, `analyze`, `loadRulePack`, `render` (JSON), `parseSnapshot` and
+  `parseReport`, with the model types, the enumerations and the typed errors. A committed report,
+  `docs/api-report.d.ts`, pins it, and the offline suite fails when it drifts.
+- The commands `nightwell audit`, `nightwell audit --snapshot <file>` and `nightwell snapshot --out <file>`.
+  The connection comes from `--db env:NAME`, `file:PATH` (owner-only) or `-`; output files are created with
+  mode 600 and never overwritten. Exit codes: 0, 2 usage or configuration, 3 connection or runtime, 4
+  incomplete coverage (`--allow-gaps` accepts it on `audit`).
+- The pack manifest names the default exposed schemas and the setting that holds the list; the collector
+  keeps that setting's value when it is a plain schema list.

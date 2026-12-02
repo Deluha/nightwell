@@ -12,6 +12,17 @@ export interface RuleSummary {
   component: { name: string; licence: string };
 }
 
+/** What no scan of the database can see; every report lists it (R11). */
+export const NOT_ASSESSED: readonly string[] = [
+  "Authentication providers and their settings",
+  "Storage and bucket settings",
+  "Edge-function secrets",
+  "Gateway and network configuration",
+  "The project's dashboard settings",
+  "Application code, until the code scan exists",
+  "The hosted platform's own operations",
+];
+
 export interface AuditReport {
   schema_version: 1;
   tool: { name: "nightwell"; version: string };

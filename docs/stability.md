@@ -6,10 +6,22 @@
 - The file formats: report, catalog snapshot, rule pack, gate baseline and configuration file. Each
   carries its own schema version.
 - Finding ids and rule ids.
-- The exported API.
+- The exported API. It is pinned by `docs/api-report.d.ts`, and a change to that report is reviewed as an
+  API change.
 
 Everything else — module layout, internal functions, message wording, the order of unordered output —
 may change in any release.
+
+## Exit codes
+
+| Code | Meaning                                                                           |
+| ---- | --------------------------------------------------------------------------------- |
+| 0    | The command finished, whatever the scan found                                     |
+| 2    | A usage or configuration error, including an input file that fails its schema     |
+| 3    | A connection or runtime error, including a scan that passes its deadline          |
+| 4    | Coverage is incomplete; `--allow-gaps` on `audit` or `snapshot` turns this into 0 |
+
+When more than one applies, the order is 2, 3, then 4.
 
 ## Versions
 

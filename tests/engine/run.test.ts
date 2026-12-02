@@ -29,7 +29,11 @@ const pack = (...rules: Rule[]): RulePack => ({
     pack_version: "0.1.0",
     pack_format_version: 1,
     verified_against: { cli: "1", images: [], sdk: [] },
-    platform: { managed_schemas: [] },
+    platform: {
+      managed_schemas: [],
+      exposed_schemas_default: ["public"],
+      exposed_schemas_setting: "s.schemas",
+    },
     files: [],
     changelog: [],
   },

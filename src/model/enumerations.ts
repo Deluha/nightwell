@@ -107,5 +107,8 @@ export const MATCHER_KINDS = [
 ] as const;
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 
+export const OUTPUT_FORMATS = ["json"] as const;
+export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
+
 export const ERROR_KINDS = ["usage", "configuration", "connection", "runtime"] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];

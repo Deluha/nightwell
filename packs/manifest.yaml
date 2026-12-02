@@ -24,6 +24,14 @@ platform:
     - pgmq
     - pgsodium
     - pgbouncer
+  # Source: https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts,
+  # read 2026-12-02.
+  exposed_schemas_default:
+    - public
+    - graphql_public
+  # Source: https://github.com/supabase/splinter (the "Prior art" row of the evidence base in ROADMAP.md),
+  # whose API lints read the exposed-schema list from this setting; read 2026-12-02.
+  exposed_schemas_setting: pgrst.db_schemas
 files: []
 changelog:
   - version: "0.1.0"

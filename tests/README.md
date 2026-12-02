@@ -7,6 +7,8 @@
 | `tests/setup/`         | The offline harness, loaded before every test file                                         |
 | `tests/api/`           | The public API and its committed report                                                    |
 | `tests/cli/`           | The command-line interface                                                                 |
+| `tests/report/`        | The renderers: the terminal summary, its encoding and its hostile-content tests            |
+| `tests/golden/`        | Golden files: the terminal summary of the primary snapshot's report                        |
 | `tests/checkers/`      | The repository checkers in `scripts/checkers/`                                             |
 | `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                   |
 | `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture |
@@ -31,7 +33,8 @@ is reported as skipped, never as passed.
 ## Golden files
 
 Golden files pin output. They are regenerated only for an intended change, through an explicit switch;
-the diff is the reviewable proof, and a missing golden file fails the test.
+the diff is the reviewable proof, and a missing golden file fails the test. The switch is `NIGHTWELL_UPDATE_GOLDEN=1`, for example
+`NIGHTWELL_UPDATE_GOLDEN=1 npx vitest run tests/report`.
 
 ## Conventions
 

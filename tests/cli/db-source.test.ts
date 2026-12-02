@@ -117,7 +117,7 @@ describe("--db sources", () => {
 
   test("a path with control characters is encoded in the message", async () => {
     const { result } = await connectionFrom(["--db", "file:/no/\u001b[2Jsuch"]);
-    expect(result.err).toContain("\\u001b[2J");
+    expect(result.err).toContain("\\x1b[2J");
     expect(result.err).not.toContain("\u001b");
   });
 

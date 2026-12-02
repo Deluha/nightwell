@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   closeSync,
   constants,
@@ -5,14 +6,18 @@ import {
   lstatSync,
   openSync,
   readFileSync,
+  renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
+import { dirname, join } from "node:path";
 import process from "node:process";
-import { escapeForTerminal } from "../model/canonical.ts";
 import { ConfigurationError } from "../model/errors.ts";
+import { encodeForTerminal } from "../report/encode.ts";
 
 /** A value from outside the process, quoted and encoded for the terminal (R10). */
-export const quote = (text: string): string => escapeForTerminal(JSON.stringify(text));
+export const quote = (text: string): string =>
+  `"${encodeForTerminal(text).replaceAll('"', '\\"')}"`;
 
 // Absent on Windows, where the link check above stands alone.
 const NO_FOLLOW = (constants as Partial<typeof constants>).O_NOFOLLOW;
@@ -71,31 +76,69 @@ export function readRegularFile(path: string, limits: ReadLimits): string {
 
 function exists(path: string): ConfigurationError {
   return new ConfigurationError(
-    `The output file ${quote(path)} already exists and is not overwritten. Choose another path or remove the file.`,
+    `The output file ${quote(path)} already exists and is not overwritten. Choose another path, remove the file or use --force.`,
   );
 }
 
-/** Fails early, before a scan, when the output path is taken or is a link. */
-export function checkOutput(path: string): void {
+function notCreated(path: string): ConfigurationError {
+  return new ConfigurationError(
+    `The output file ${quote(path)} cannot be created. Check the path and its permissions.`,
+  );
+}
+
+/**
+ * Fails early, before a scan, when the output path is taken or is a link. With `force` only a regular
+ * file may be taken; a link is never replaced or followed.
+ */
+export function checkOutput(path: string, force: boolean): void {
   let stat;
   try {
     stat = lstatSync(path);
   } catch {
     return;
   }
-  throw stat.isSymbolicLink() ? link(path) : exists(path);
+  if (stat.isSymbolicLink()) throw link(path);
+  if (force && stat.isFile()) return;
+  throw force
+    ? new ConfigurationError(
+        `The path ${quote(path)} is not a regular file. Give the path of a file.`,
+      )
+    : exists(path);
 }
 
-/** Creates the file with mode 0600, never replacing a file or writing through a link. */
-export function writeOutput(path: string, text: string): void {
+/** A new file in the target's directory, mode 0600, renamed over the target. */
+function replace(path: string, text: string): void {
+  const temporary = join(dirname(path), `.nightwell-${randomBytes(8).toString("hex")}.tmp`);
+  try {
+    const fd = openSync(temporary, "wx", OWNER_ONLY_MODE);
+    try {
+      writeFileSync(fd, text);
+    } finally {
+      closeSync(fd);
+    }
+    checkOutput(path, true);
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error instanceof ConfigurationError ? error : notCreated(path);
+  }
+}
+
+/**
+ * Writes the file with mode 0600, never through a link. An existing file is replaced, atomically, only
+ * with `force`.
+ */
+export function writeOutput(path: string, text: string, force: boolean): void {
+  if (force) {
+    replace(path, text);
+    return;
+  }
   let fd: number;
   try {
     fd = openSync(path, "wx", OWNER_ONLY_MODE);
   } catch {
-    checkOutput(path);
-    throw new ConfigurationError(
-      `The output file ${quote(path)} cannot be created. Check the path and its permissions.`,
-    );
+    checkOutput(path, false);
+    throw notCreated(path);
   }
   try {
     writeFileSync(fd, text);

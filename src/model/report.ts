@@ -39,3 +39,13 @@ export interface AuditReport {
   findings: Finding[];
   not_assessed: string[];
 }
+
+/** What a renderer may be told besides the report; every field has a default. */
+export interface RenderOptions {
+  /** Terminal form only: decorate with ANSI colour. Default false. */
+  color?: boolean;
+  /** Terminal form only: the line width in characters. Default 100; less than 80 is read as 80. */
+  width?: number;
+  /** Terminal form only: list every subject with its confidence and path. Default false. */
+  verbose?: boolean;
+}

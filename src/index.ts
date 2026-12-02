@@ -60,7 +60,7 @@ export type {
   SourceRef,
   Subject,
 } from "./model/finding.ts";
-export type { AuditReport, RuleSummary } from "./model/report.ts";
+export type { AuditReport, RenderOptions, RuleSummary } from "./model/report.ts";
 export type { Matcher, PackManifest, Rule, RuleFile, RulePack, ValueSpec } from "./model/rule.ts";
 export {
   CONSTRAINT_KINDS,

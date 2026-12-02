@@ -86,6 +86,26 @@ with the status `limit-exceeded`. `not_assessed` is the fixed list `NOT_ASSESSED
 `created_at` is volatile and never compared. A coverage status other than `complete` is a gap in the
 result, never an empty result.
 
+### The terminal summary
+
+`render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
+label), the inputs, ties counted by area, findings grouped by area and rule, coverage gaps, what was not
+assessed, the pack version, the two fixed statements of R11 and the next-step commands.
+
+- Ties are counted in two blocks that are never added together: by severity (`needs-redesign`,
+  `needs-replacement`) and by tie kind. Each total row sums down one column only. Portable findings have
+  no tie kind and are counted in their own column.
+- Rules whose status is `experimental` are listed in a separate section and are not in the counts.
+- A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose`
+  lists every subject with its confidence and evidence path. Severity is always a word; colour (SGR only)
+  is decoration and is on only when `color` is set.
+- Every value from the report is encoded by `encodeForTerminal` in `src/report/encode.ts` (R10): controls,
+  bidirectional and zero-width characters and line separators become `\xNN` or `\uNNNN`, and a backslash
+  becomes `\\`. The CLI uses the same function for every value it echoes. The character set is defined
+  once, in `src/model/canonical.ts`, and shared with the JSON form.
+- The layout uses `|` and `-` only, and is fixed in width below 80 characters; the same report and options
+  give the same text.
+
 ## The catalog snapshot
 
 `CatalogSnapshot` holds redacted text only: literals and long numbers are placeholders, definitions are

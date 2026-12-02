@@ -18,8 +18,35 @@ test("prints help with no arguments, with --help and with a command and --help",
   expect(bare).toMatchObject({ code: EXIT_OK, err: "" });
   expect(bare.out).toMatch(/^Usage: nightwell <command>/);
   expect((await capture(["-h"])).out).toBe(bare.out);
-  expect(await capture(["audit", "--help"])).toEqual(bare);
-  expect(await capture(["snapshot", "-h"])).toEqual(bare);
+});
+
+test("prints the help of one command with --help", async () => {
+  const audit = await capture(["audit", "--help"]);
+  expect(audit).toMatchObject({ code: EXIT_OK, err: "" });
+  expect(audit.out).toMatch(/^Usage: nightwell audit \[options\]/);
+  for (const text of [
+    "--snapshot <file>",
+    "--format <form>",
+    "--color",
+    "--no-color",
+    "Examples:",
+  ]) {
+    expect(audit.out).toContain(text);
+  }
+  expect(audit.out).not.toContain("nightwell snapshot");
+
+  const snapshot = await capture(["snapshot", "-h"]);
+  expect(snapshot.out).toMatch(/^Usage: nightwell snapshot --out <file>/);
+  expect(snapshot.out).toContain("--force");
+  expect(snapshot.out).not.toContain("--format");
+  expect(snapshot.out).not.toContain("--label");
+
+  const render = await capture(["render", "--help"]);
+  expect(render.out).toMatch(/^Usage: nightwell render <report.json>/);
+  expect(render.out).toContain("--allow-gaps");
+  expect(render.out).not.toContain("--db");
+  expect(render.out).toContain("Exit codes:");
+  expect((await capture(["render", "--help", "--bogus"])).code).toBe(EXIT_USAGE);
 });
 
 test("the help lists each command with an example, the exit codes and the default deadline", async () => {
@@ -29,6 +56,7 @@ test("the help lists each command with an example, the exit codes and the defaul
     "nightwell snapshot --db - --out",
     "nightwell audit --snapshot",
     "--allow-gaps",
+    "nightwell render report.json",
     "env:NIGHTWELL_DATABASE_URL",
     `(default ${DEADLINE_DEFAULT_MS / 1000})`,
     "Exit codes:",
@@ -64,7 +92,7 @@ test("rejects an unknown command, flag or extra argument with the usage exit cod
 
 test("a hostile argument is encoded before it is printed", async () => {
   const { err } = await capture(["\u001b[31mred"]);
-  expect(err).toContain("\\u001b[31mred");
+  expect(err).toContain("\\x1b[31mred");
   expect(err).not.toContain("\u001b");
 });
 

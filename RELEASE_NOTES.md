@@ -56,3 +56,18 @@ Nothing is released yet. Entries are added phase by phase and become the release
   incomplete coverage (`--allow-gaps` accepts it on `audit`).
 - The pack manifest names the default exposed schemas and the setting that holds the list; the collector
   keeps that setting's value when it is a plain schema list.
+
+### Renderers and the command-line contract (Phase 2)
+
+- `render(report, "terminal", options)` prints a terminal summary: inputs, ties counted by area in two
+  separate blocks (by severity and by tie kind, never added together), findings grouped by area and
+  rule, coverage gaps, what was not assessed, the pack version, and the statement that a tie is a
+  dependency, not a defect. `RenderOptions` (`color`, `width`, `verbose`) is exported.
+- New flags `--format terminal|json`, `--force`, `--quiet`, `--verbose`, `--color` and `--no-color`, and
+  the command `nightwell render <report.json>`, which renders a saved report without scanning and exits
+  4 on incomplete coverage unless `--allow-gaps`. `--out` still never overwrites a file; `--force`
+  replaces a regular file atomically and never through a link. Colour follows the terminal, `NO_COLOR`,
+  `TERM=dumb`, `FORCE_COLOR` and the flags, and never goes into a file. Each command has its own help.
+- Every value printed to a terminal is encoded by one function: controls, bidirectional and zero-width
+  characters become visible escapes (`\x1b`, `\u202e`) and a backslash is doubled. Messages that quote a
+  path now show these escapes as `\xNN` for characters below U+0100.

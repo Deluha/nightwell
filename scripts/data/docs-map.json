@@ -43,7 +43,7 @@
     "doc": ".claude/skills/nightwell-development/references/domain/rule-files.md"
   },
   {
-    "area": ["src/model/**", "schema/**"],
+    "area": ["src/model/**", "schema/**", "src/report/**"],
     "doc": ".claude/skills/nightwell-development/references/domain/findings.md"
   },
   {

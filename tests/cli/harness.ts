@@ -17,6 +17,8 @@ export interface Setup {
   env?: Record<string, string>;
   stdin?: string;
   signal?: AbortSignal;
+  /** Standard output is a terminal. */
+  outIsTty?: boolean;
   api?: Partial<Api>;
 }
 
@@ -29,6 +31,7 @@ export async function capture(argv: string[], setup: Setup = {}): Promise<Captur
       out: (t) => (out += t),
       err: (t) => (err += t),
       env: setup.env ?? {},
+      ...(setup.outIsTty === undefined ? {} : { outIsTty: setup.outIsTty }),
       stdin: () => Promise.resolve(setup.stdin ?? ""),
       ...(setup.signal === undefined ? {} : { signal: setup.signal }),
     },

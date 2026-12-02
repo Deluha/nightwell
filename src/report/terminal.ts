@@ -1,0 +1,261 @@
+import { FEATURE_AREAS, type FeatureArea } from "../model/areas.ts";
+import {
+  INPUTS,
+  SEVERITIES,
+  TIE_KINDS,
+  type Severity,
+  type TieKind,
+} from "../model/enumerations.ts";
+import { qualifiedName, type Finding } from "../model/finding.ts";
+import type { AuditReport, RenderOptions } from "../model/report.ts";
+import { paint, visibleLength, type Style } from "./ansi.ts";
+import { encodeForTerminal as encode, encodeWithin } from "./encode.ts";
+
+const DEFAULT_WIDTH = 100;
+const MIN_WIDTH = 80;
+const FIRST_SUBJECTS = 3;
+const SEPARATOR = "|";
+const NOTE_ON_BLOCKS =
+  "Severity and tie kind are two counts of the same ties; the blocks are not added together.";
+const NOT_ASSESSED_LABEL = "Not assessed: ";
+
+// R11: stated in every terminal summary.
+const STATEMENTS = [
+  "A tie is a dependency, not a defect.",
+  "Nightwell is not a security or performance linter.",
+];
+const NEXT_STEPS = [
+  "nightwell audit --format json --out report.json",
+  "nightwell render report.json",
+];
+
+const SEVERITY_COLUMN: Record<Severity, string> = {
+  portable: "portable",
+  "needs-replacement": "replacement",
+  "needs-redesign": "redesign",
+};
+const SEVERITY_STYLE: Record<Severity, Style> = {
+  portable: "green",
+  "needs-replacement": "yellow",
+  "needs-redesign": "red",
+};
+const TIE_COLUMN: Record<TieKind, string> = {
+  "postgres-extension": "extension",
+  "open-source-service": "open-source",
+  "hosted-platform": "hosted-only",
+};
+
+/** The severities that are ties, the most serious first. */
+const TIE_SEVERITIES = SEVERITIES.filter((severity) => severity !== "portable").reverse();
+
+interface Context {
+  report: AuditReport;
+  color: boolean;
+  verbose: boolean;
+  width: number;
+}
+
+const words = (value: string): string => encode(value).replaceAll("-", " ");
+
+/** Greedy wrap of already encoded items; every line starts with the indent. */
+function wrap(
+  items: readonly string[],
+  separator: string,
+  indent: string,
+  width: number,
+  glue = " ",
+): string[] {
+  const lines: string[] = [];
+  let line = "";
+  items.forEach((item, index) => {
+    const piece = index < items.length - 1 ? `${item}${separator}` : item;
+    const candidate = line === "" ? piece : `${line}${glue}${piece}`;
+    if (line !== "" && indent.length + visibleLength(candidate) > width) {
+      lines.push(`${indent}${line}`);
+      line = piece;
+    } else {
+      line = candidate;
+    }
+  });
+  if (line !== "") lines.push(`${indent}${line}`);
+  return lines;
+}
+
+function header({ report, width }: Context): string {
+  const base = `Nightwell audit · pack ${encode(report.pack.version)}`;
+  if (report.label === null) return base;
+  const room = Math.max(10, width - base.length - " · label: ".length);
+  return `${base} · label: ${encodeWithin(report.label, room)}`;
+}
+
+function inputs({ report }: Context): string {
+  const parts = INPUTS.map((input) => `${words(input)}: ${words(report.inputs[input])}`);
+  return `Inputs    ${parts.join("   ")}`;
+}
+
+function countRows(findings: readonly Finding[]): string[][] {
+  const rows = FEATURE_AREAS.map((area): [string, readonly Finding[]] => [
+    area,
+    findings.filter((finding) => finding.area === area),
+  ]);
+  const cells = (label: string, group: readonly Finding[]): string[] => [
+    label,
+    ...TIE_SEVERITIES.map((s) => String(group.filter((f) => f.severity === s).length)),
+    ...TIE_KINDS.map((k) => String(group.filter((f) => f.tie_kind === k).length)),
+    String(group.filter((f) => f.severity === "portable").length),
+  ];
+  return [...rows.map(([area, group]) => cells(`  ${area}`, group)), cells("  total", findings)];
+}
+
+/** Counts by area. The severity block and the tie-kind block are never added together (R11). */
+function counts(findings: readonly Finding[], width: number): string[] {
+  const head = [
+    "Ties by area",
+    ...TIE_SEVERITIES.map((s) => SEVERITY_COLUMN[s]),
+    ...TIE_KINDS.map((k) => TIE_COLUMN[k]),
+    SEVERITY_COLUMN.portable,
+  ];
+  const body = countRows(findings);
+  const widths = head.map((cell, column) =>
+    Math.max(cell.length, ...body.map((row) => row[column]?.length ?? 0)),
+  );
+  const severityEnd = 1 + TIE_SEVERITIES.length;
+  const kindEnd = severityEnd + TIE_KINDS.length;
+  const line = (row: readonly string[]): string => {
+    const cells = row.map((cell, column) =>
+      column === 0 ? cell.padEnd(widths[0] ?? 0) : cell.padStart(widths[column] ?? 0),
+    );
+    return [
+      cells.slice(0, severityEnd).join("  "),
+      cells.slice(severityEnd, kindEnd).join("  "),
+      cells.slice(kindEnd).join("  "),
+    ].join(`  ${SEPARATOR}  `);
+  };
+  return [line(head), ...body.map(line), ...wrap(NOTE_ON_BLOCKS.split(" "), "", "", width)];
+}
+
+interface Group {
+  area: FeatureArea;
+  ruleId: string;
+  findings: Finding[];
+}
+
+function groups(findings: readonly Finding[]): Group[] {
+  const result: Group[] = [];
+  for (const area of FEATURE_AREAS) {
+    const inArea = findings.filter((finding) => finding.area === area);
+    for (const ruleId of [...new Set(inArea.map((finding) => finding.rule_id))].sort()) {
+      result.push({ area, ruleId, findings: inArea.filter((f) => f.rule_id === ruleId) });
+    }
+  }
+  return result;
+}
+
+function subjects(group: Group, { verbose, width }: Context): string[] {
+  const indent = "      ";
+  const room = width - indent.length;
+  if (verbose) {
+    return group.findings.map((finding) => {
+      const path =
+        finding.evidence.path.length === 0
+          ? ""
+          : `  via ${finding.evidence.path.map((step) => encode(step)).join(" > ")}`;
+      const line = `${encode(qualifiedName(finding.subject))}  ${encode(finding.confidence)}${path}`;
+      return `${indent}${line.length > room ? `${line.slice(0, room - 1)}…` : line}`;
+    });
+  }
+  const rest = group.findings.length - FIRST_SUBJECTS;
+  const shown = group.findings.slice(0, FIRST_SUBJECTS).map((finding, index, all) => {
+    const name = encodeWithin(qualifiedName(finding.subject), room);
+    return rest > 0 && index === all.length - 1 ? `${name} (+${rest} more)` : name;
+  });
+  return wrap(shown, ",", indent, width);
+}
+
+function groupLines(group: Group, context: Context): string[] {
+  const first = group.findings[0];
+  if (first === undefined) return [];
+  const title = context.report.rules.find((rule) => rule.id === group.ruleId)?.title;
+  const severity = paint(encode(first.severity), SEVERITY_STYLE[first.severity], context.color);
+  const kind = first.tie_kind === null ? "none" : encode(first.tie_kind);
+  const id = ` (${encode(group.ruleId)})`;
+  const room = Math.max(10, context.width - 2 - id.length);
+  return [
+    `  ${encodeWithin(title ?? group.ruleId, room)}${id}`,
+    ...wrap(
+      [`severity: ${severity}`, `tie kind: ${kind}`, `count: ${group.findings.length}`],
+      "",
+      "    ",
+      context.width,
+      "   ",
+    ),
+    ...subjects(group, context),
+  ];
+}
+
+function findingsSection(title: string, findings: readonly Finding[], context: Context): string[] {
+  const lines = [title];
+  if (findings.length === 0) return [...lines, "  none"];
+  let area: FeatureArea | null = null;
+  for (const group of groups(findings)) {
+    if (group.area !== area) {
+      area = group.area;
+      lines.push(paint(group.area, "bold", context.color));
+    }
+    lines.push(...groupLines(group, context));
+  }
+  return lines;
+}
+
+function coverage({ report, width }: Context): string[] {
+  const gaps = report.coverage.filter((entry) => entry.status !== "complete");
+  if (gaps.length === 0) return ["Coverage gaps: none"];
+  return [
+    "Coverage gaps",
+    ...gaps.map((entry) => {
+      const detail = entry.detail === null ? "" : `  ${entry.detail}`;
+      const text = `${entry.query}  ${entry.status}  rows ${entry.rows}${detail}`;
+      return `  ${encodeWithin(text, width - 2)}`;
+    }),
+  ];
+}
+
+/** The terminal summary: the same text for the same report and options. */
+export function renderTerminal(report: AuditReport, options: RenderOptions): string {
+  const context: Context = {
+    report,
+    color: options.color ?? false,
+    verbose: options.verbose ?? false,
+    width: Math.max(MIN_WIDTH, options.width ?? DEFAULT_WIDTH),
+  };
+  const experimental = new Set(
+    report.rules.filter((rule) => rule.status === "experimental").map((rule) => rule.id),
+  );
+  const counted = report.findings.filter((finding) => !experimental.has(finding.rule_id));
+  const separate = report.findings.filter((finding) => experimental.has(finding.rule_id));
+  const sections = [
+    [paint(header(context), "bold", context.color), inputs(context)],
+    counts(counted, context.width),
+    findingsSection("Findings", counted, context),
+    ...(separate.length === 0
+      ? []
+      : [
+          findingsSection(
+            "Experimental rules (shown apart and not counted above)",
+            separate,
+            context,
+          ),
+        ]),
+    coverage(context),
+    wrap(report.not_assessed.map(encode), ";", "", context.width - NOT_ASSESSED_LABEL.length).map(
+      (line, index) =>
+        index === 0
+          ? `${NOT_ASSESSED_LABEL}${line}`
+          : `${" ".repeat(NOT_ASSESSED_LABEL.length)}${line}`,
+    ),
+    [`Rule pack: ${encode(report.pack.version)}`],
+    wrap(STATEMENTS, "", "", context.width),
+    NEXT_STEPS.map((command, index) => `${index === 0 ? "Next: " : "      "}${command}`),
+  ];
+  return `${sections.map((section) => section.join("\n")).join("\n\n")}\n`;
+}

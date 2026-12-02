@@ -1,14 +1,30 @@
 import { parseArgs } from "node:util";
-import { escapeForTerminal } from "../model/canonical.ts";
+import { OUTPUT_FORMATS, type OutputFormat } from "../model/enumerations.ts";
 import { UsageError } from "../model/errors.ts";
+import { encodeForTerminal as escapeForTerminal } from "../report/encode.ts";
 
-export const COMMANDS = ["audit", "snapshot"] as const;
+export const COMMANDS = ["audit", "snapshot", "render"] as const;
 export type Command = (typeof COMMANDS)[number];
 
 /** The flags each command takes; every flag has one name across commands. */
-const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
-  audit: ["db", "snapshot", "exposed-schemas", "label", "timeout", "allow-gaps", "out"],
-  snapshot: ["db", "timeout", "allow-gaps", "out"],
+export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
+  audit: [
+    "db",
+    "snapshot",
+    "exposed-schemas",
+    "label",
+    "timeout",
+    "allow-gaps",
+    "format",
+    "out",
+    "force",
+    "quiet",
+    "verbose",
+    "color",
+    "no-color",
+  ],
+  snapshot: ["db", "timeout", "allow-gaps", "out", "force", "quiet", "verbose"],
+  render: ["allow-gaps", "format", "out", "force", "quiet", "verbose", "color", "no-color"],
 };
 
 const MAX_LABEL_LENGTH = 200;
@@ -34,7 +50,15 @@ export interface Arguments {
   label: string | null;
   timeoutMs: number | undefined;
   allowGaps: boolean;
+  format: OutputFormat | undefined;
   out: string | undefined;
+  force: boolean;
+  quiet: boolean;
+  verbose: boolean;
+  /** The last of --color and --no-color; undefined when neither is given. */
+  color: boolean | undefined;
+  /** The report file `render` reads. */
+  input: string | undefined;
 }
 
 const usage = (message: string): UsageError => new UsageError(message);
@@ -53,23 +77,35 @@ export function parseArguments(argv: readonly string[]): Arguments {
         label: { type: "string" },
         timeout: { type: "string" },
         "allow-gaps": { type: "boolean" },
+        format: { type: "string" },
         out: { type: "string" },
+        force: { type: "boolean" },
+        quiet: { type: "boolean" },
+        verbose: { type: "boolean" },
+        color: { type: "boolean" },
+        "no-color": { type: "boolean" },
       },
       allowPositionals: true,
+      tokens: true,
     });
   } catch (error) {
     const reason =
       error instanceof Error ? error.message.split(/\.(?:\s|$)|\n/)[0] : "invalid arguments";
     throw usage(`${escapeForTerminal(reason ?? "invalid arguments")}.`);
   }
-  const { values, positionals } = parsed;
+  const { values, positionals, tokens } = parsed;
 
   const [name, ...extra] = positionals;
   if (name !== undefined && !(COMMANDS as readonly string[]).includes(name)) {
     throw usage(`Unknown command '${escapeForTerminal(name)}'.`);
   }
   const command = (name as Command | undefined) ?? null;
-  if (extra.length > 0) throw usage("Unexpected argument after the command.");
+  if (command === "render" && !(values.help ?? false)) {
+    if (extra.length === 0) throw usage("The command 'render' needs a report file.");
+    if (extra.length > 1) throw usage("Unexpected argument after the report file.");
+  } else if (extra.length > 0) {
+    throw usage("Unexpected argument after the command.");
+  }
 
   if (command !== null) {
     for (const flag of Object.keys(values)) {
@@ -85,6 +121,10 @@ export function parseArguments(argv: readonly string[]): Arguments {
     throw usage("The command 'snapshot' needs --out <file>.");
   }
 
+  if (values.force && values.out === undefined) {
+    throw usage("The flag --force needs --out <file>.");
+  }
+
   return {
     command,
     help: values.help ?? false,
@@ -95,8 +135,31 @@ export function parseArguments(argv: readonly string[]): Arguments {
     label: label(values.label),
     timeoutMs: timeout(values.timeout),
     allowGaps: values["allow-gaps"] ?? false,
+    format: format(values.format),
     out: values.out,
+    force: values.force ?? false,
+    quiet: values.quiet ?? false,
+    verbose: values.verbose ?? false,
+    color: lastColor(tokens),
+    input: command === "render" ? extra[0] : undefined,
   };
+}
+
+function format(text: string | undefined): OutputFormat | undefined {
+  if (text === undefined) return undefined;
+  const known = OUTPUT_FORMATS.find((candidate) => candidate === text);
+  if (known === undefined) {
+    throw usage(`The flag --format takes ${OUTPUT_FORMATS.join(" or ")}.`);
+  }
+  return known;
+}
+
+function lastColor(tokens: readonly { kind: string; name?: string }[]): boolean | undefined {
+  const named = tokens.filter(
+    (token) => token.kind === "option" && (token.name === "color" || token.name === "no-color"),
+  );
+  const last = named[named.length - 1];
+  return last === undefined ? undefined : last.name === "color";
 }
 
 function schemaList(text: string | undefined): string[] | undefined {

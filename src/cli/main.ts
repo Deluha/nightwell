@@ -13,6 +13,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 process.exitCode = await run(process.argv.slice(2), {
   out: (text) => process.stdout.write(text),
   err: (text) => process.stderr.write(text),
+  outIsTty: process.stdout.isTTY,
   env: process.env,
   stdin: readStdin,
   signal: controller.signal,

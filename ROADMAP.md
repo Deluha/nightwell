@@ -236,7 +236,7 @@ not guard against temp-table creation.
 |---|---|---|
 | 0 — Foundations | Merged | [#2](https://github.com/Deluha/nightwell/pull/2) |
 | 1 — Skorpyron: the demo fixture | Merged | [#5](https://github.com/Deluha/nightwell/pull/5) |
-| 2 — Trilliax: database scan, terminal and JSON | In progress | |
+| 2 — Trilliax: database scan, terminal and JSON | In review | [#6](https://github.com/Deluha/nightwell/pull/6) |
 | 3 — Trilliax: database scan hardening | Not started | |
 | 4 — Tel'arn: application code scan | Not started | |
 | 5 — Krosus: dependency score | Not started | |

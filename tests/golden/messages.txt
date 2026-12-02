@@ -12,7 +12,7 @@ db.realtime.policy  realtime.messages.cellar_members_track_presence is a policy 
 db.realtime.publication-member  public.bottles is a member of the publication supabase_realtime.
 db.rest.exposed-relation  public.profiles is reachable by the role authenticated in an exposed schema.
 db.rest.exposed-routine  public.count_rows(target text) is executable by the role service_role in an exposed schema.
-db.rest.pgrst-role-setting  The role setting authenticated (pgrst.cellar_partner_key) is a setting read by the Data API.
+db.rest.pgrst-role-setting  The role setting authenticated (pgrst.cellar_partner_key) uses the pgrst. prefix of the Data API's settings.
 db.roles.grant-to-api-role  default privileges of postgres in public on table to service_role (TRUNCATE) grants a privilege to the role service_role.
 db.roles.grant-to-platform-role  database postgres to dashboard_user (TEMPORARY) grants a privilege to the role dashboard_user.
 db.roles.policy-to-api-role  public.tasting_notes.tasting_notes_insert_author applies to the role authenticated.

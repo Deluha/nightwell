@@ -114,8 +114,11 @@ assessed, the pack version, the two fixed statements of R11 and the next-step co
   control, format (bidirectional, zero-width, tag), line and paragraph separator character and every lone
   surrogate becomes `\xNN`, `\uNNNN` or, beyond the basic plane, `\u{NNNNN}`, and a backslash becomes
   `\\`. The CLI uses the same function for every value it echoes, and echoes no connection string (R9): a
-  path that parses as a URL with a user name or password, or starts with `postgres://` or `postgresql://`,
-  is shown as `<a connection string>`. The character set is defined once, in `src/model/canonical.ts`, and
+  path or argument that parses as a URL with a user name or password, starts with `postgres:` or
+  `postgresql:` (with or without `//`), or holds a keyword/value `password=`, is shown as
+  `<a connection string>`. This is default-deny: a real file whose name merely looks like one (say
+  `password=1.json`) is still read and written, but is named by the placeholder in every message,
+  including the note that it was written. The character set is defined once, in `src/model/canonical.ts`, and
   shared with the JSON form.
 - The width is 100 characters unless the `width` option gives another, and never below 80. The counts
   table has fixed columns with `|` between its three blocks; every other line is wrapped, or cut with a

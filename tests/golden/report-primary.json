@@ -4287,7 +4287,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The role setting authenticated (pgrst.cellar_partner_key) is a setting read by the Data API.",
+      "message": "The role setting authenticated (pgrst.cellar_partner_key) uses the pgrst. prefix of the Data API's settings.",
       "rule_id": "db.rest.pgrst-role-setting",
       "severity": "needs-replacement",
       "sources": [
@@ -4319,7 +4319,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The role setting authenticator (pgrst.db_pre_request) is a setting read by the Data API.",
+      "message": "The role setting authenticator (pgrst.db_pre_request) uses the pgrst. prefix of the Data API's settings.",
       "rule_id": "db.rest.pgrst-role-setting",
       "severity": "needs-replacement",
       "sources": [

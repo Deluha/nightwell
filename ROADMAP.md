@@ -658,6 +658,10 @@ Confirmed by the owner on 2026-12-02 (the Phase 2 sign-off; nothing remains open
   so rules can cite PostgreSQL's documentation; a control may carry the REST-exposure ties every object in
   an exposed schema with API-role privileges carries (the glossary says so), and the manifest lists them;
   `ci-fixture` runs every live test, not only the fixture's.
+- Confirmed at review (owner, 2026-12-02): the unused `Fact.via` field leaves the exported types; only
+  ties of the categories `function-call`, `outbound-request` and `object-reference` travel through the
+  transitive closure to callers; rule messages may use a `{schema}` placeholder; database-level grants
+  to platform roles stay reported as ties until the platform inventory of Phase 3.
 
 ### Phase 3 — Trilliax: database scan hardening
 

@@ -56,6 +56,8 @@ export interface PackManifest {
   pack_version: string;
   pack_format_version: 1;
   verified_against: { cli: string; images: string[]; sdk: string[] };
+  /** What the analyzer needs to tell platform objects from user objects. */
+  platform: { managed_schemas: string[] };
   files: string[];
   changelog: {
     version: string;

@@ -53,17 +53,32 @@ export interface Finding {
   sources: SourceRef[];
 }
 
+/** `schema.name`, or the name when the schema is null. */
+export function qualifiedName(subject: Pick<Subject, "schema" | "name">): string {
+  return subject.schema === null ? subject.name : `${subject.schema}.${subject.name}`;
+}
+
+/** One string per subject identity, for maps and sets. */
+export function subjectKey(subject: Subject): string {
+  return JSON.stringify([
+    subject.kind,
+    subject.schema,
+    subject.name,
+    subject.signature,
+    subject.parent,
+  ]);
+}
+
 const ID_DOMAIN = "nightwell-finding-v1";
 
 // Only what identifies the finding goes in, so the id survives a re-scan, a new pack version and
 // reworded messages.
 export function findingId(ruleId: string, subject: Subject): string {
-  const qualified = subject.schema === null ? subject.name : `${subject.schema}.${subject.name}`;
   const material = [
     ID_DOMAIN,
     ruleId,
     subject.kind,
-    qualified,
+    qualifiedName(subject),
     subject.signature ?? "",
     subject.parent ?? "",
   ].join("\0");

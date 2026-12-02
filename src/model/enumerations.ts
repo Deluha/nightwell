@@ -5,6 +5,10 @@ export type Severity = (typeof SEVERITIES)[number];
 
 export const CONFIDENCES = ["certain", "probable", "possible"] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
+/** 0 is the strongest; a lower rank is a stronger confidence. */
+export function confidenceRank(confidence: Confidence): number {
+  return CONFIDENCES.indexOf(confidence);
+}
 
 export const TARGETS = ["static", "dynamic", "unknown"] as const;
 export type Target = (typeof TARGETS)[number];

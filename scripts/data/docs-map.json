@@ -39,6 +39,10 @@
     "doc": "docs/threat-model.md"
   },
   {
+    "area": ["src/engine/**"],
+    "doc": ".claude/skills/nightwell-development/references/domain/rule-files.md"
+  },
+  {
     "area": ["src/model/**", "schema/**"],
     "doc": ".claude/skills/nightwell-development/references/domain/findings.md"
   }

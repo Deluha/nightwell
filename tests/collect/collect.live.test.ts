@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, test } from "vitest";
+import { FIXTURE_DATABASE_URL } from "./fixture-url.ts";
 import { collectSnapshot } from "../../src/collect/collect.ts";
 import { openSession } from "../../src/collect/connection.ts";
 import { loadQueries } from "../../src/collect/queries.ts";
@@ -11,9 +12,7 @@ import * as statements from "../../src/collect/statements.ts";
 import { ConnectionError, DeadlineError, RuntimeError } from "../../src/model/errors.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 
-const URL_TEXT =
-  process.env["NIGHTWELL_FIXTURE_DATABASE_URL"] ??
-  "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const URL_TEXT = FIXTURE_DATABASE_URL;
 const canaries = (
   JSON.parse(readFileSync("fixture/canaries.json", "utf8")) as { canaries: { value: string }[] }
 ).canaries.map((canary) => canary.value);

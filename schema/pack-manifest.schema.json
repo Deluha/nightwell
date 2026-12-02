@@ -16,6 +16,12 @@
       "required": ["cli", "images", "sdk"],
       "additionalProperties": false
     },
+    "platform": {
+      "type": "object",
+      "properties": { "managed_schemas": { "type": "array", "items": { "type": "string" } } },
+      "required": ["managed_schemas"],
+      "additionalProperties": false
+    },
     "files": { "type": "array", "items": { "type": "string" } },
     "changelog": {
       "type": "array",
@@ -53,6 +59,7 @@
     "pack_version",
     "pack_format_version",
     "verified_against",
+    "platform",
     "files",
     "changelog"
   ],

@@ -5,7 +5,8 @@
       "scripts/data/**",
       "scripts/check-*.ts",
       "scripts/path-guard.ts",
-      "scripts/verify.ts"
+      "scripts/verify.ts",
+      "queries/**"
     ],
     "doc": ".claude/skills/nightwell-development/references/checkers.md"
   },

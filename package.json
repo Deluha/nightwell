@@ -26,6 +26,7 @@
   "files": [
     "bin/",
     "dist/",
+    "queries/",
     "schema/",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md"

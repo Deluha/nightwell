@@ -1,0 +1,37 @@
+{
+  "relations": [
+    "pg_catalog.pg_authid",
+    "pg_catalog.pg_shadow",
+    "pg_catalog.pg_user_mapping",
+    "pg_catalog.pg_user_mappings",
+    "pg_catalog.pg_statistic",
+    "pg_catalog.pg_statistic_ext_data",
+    "pg_catalog.pg_stats*",
+    "pg_catalog.pg_largeobject*",
+    "pg_catalog.pg_stat_*"
+  ],
+  "functions": [
+    "pg_catalog.pg_read_file",
+    "pg_catalog.pg_read_binary_file",
+    "pg_catalog.pg_ls_*",
+    "pg_catalog.pg_stat_file",
+    "pg_catalog.pg_stat_*",
+    "pg_catalog.lo_*",
+    "*.dblink*",
+    "pg_catalog.set_config",
+    "pg_catalog.pg_notify",
+    "pg_catalog.pg_advisory*",
+    "pg_catalog.pg_try_advisory*",
+    "pg_catalog.pg_sleep*",
+    "pg_catalog.pg_cancel_backend",
+    "pg_catalog.pg_terminate_backend",
+    "pg_catalog.pg_reload_conf",
+    "pg_catalog.pg_rotate_logfile",
+    "pg_catalog.pg_logical_*",
+    "pg_catalog.pg_replication_*",
+    "pg_catalog.pg_file_*",
+    "pg_catalog.currval",
+    "pg_catalog.nextval",
+    "pg_catalog.setval"
+  ]
+}

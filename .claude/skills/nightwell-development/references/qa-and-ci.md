@@ -27,7 +27,8 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 `.claude/settings.json` holds the session's permissions and hooks; changing it is ask-first.
 
 - **Allow:** the verify command and its parts, a single test file through the test runner, and
-  read-only git commands. The formatter is not allowed: it rewrites files that edits must ask for.
+  read-only git commands. The formatter is not on the allow list, so it prompts, because it
+  rewrites files whose edits must ask.
 - **Ask:** edits to guidance, CI, hooks, scripts and the package manifest; `psql`, `pg_dump` and package
   installs.
 - **Deny** (this also blocks reading the hooks path with `git config`): reading environment files, key files and connection or registry credential files; any command naming the platform's management interface; CLI
@@ -38,8 +39,8 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 - `.claude/hooks/stop-check.js` runs when the session is about to stop with uncommitted work:
   `check-conventions`, `check-guidance-integrity` and `check-docs-sync`, about a second together. It
   blocks the stop once with the failures; it never runs lint, the type-check or the tests.
-- Both hooks fail open (a crashed or missing tool is not a finding) and cap what they feed back at 60 lines;
-  the cap's home is `.claude/hooks/output.js`, and `tests/hooks/` holds both properties.
+- Both hooks fail open (a crashed or missing tool is not a finding) and cap what they feed back at
+  60 lines; the cap's home is `.claude/hooks/output.js`, and `tests/hooks/` holds both properties.
 - `autoCompactWindow` is 200000 tokens, so a long session compacts early; what a compaction keeps is
   in `CLAUDE.md` under "Compact instructions".
 

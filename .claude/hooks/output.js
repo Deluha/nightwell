@@ -1,5 +1,9 @@
-// The single home of the session hooks' output cap: a long failure listing would
-// flood the session's context, so every hook passes its text through capLines.
+// The single home of the session hooks' shared definitions: the output cap (a long failure
+// listing would flood the session's context, so every hook passes its text through capLines),
+// the checker list that stop-check runs, and the git variables it strips from its environment.
+
+export const CHECKERS = ["check-conventions", "check-guidance-integrity", "check-docs-sync"];
+export const GIT_VARS = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 
 const MAX_LINES = 60;
 

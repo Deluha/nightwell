@@ -29,13 +29,16 @@ const run = (script, args) => {
 const failures = [];
 if (/\.(ts|js)$/.test(relative)) {
   const lint = run("eslint/bin/eslint.js", [relative]);
-  // eslint prints findings on stdout; a crash exits 1 too but prints only a stack on stderr.
+  // eslint prints findings on stdout and exits 1; its own crash exits 2, and only a node
+  // load failure exits 1, with empty stdout.
   if (lint?.status === 1 && lint.stdout.trim() !== "") failures.push(lint.stdout);
 }
 if (/\.(ts|js|json|md|ya?ml)$/.test(relative)) {
   const format = run("prettier/bin/prettier.cjs", ["--check", relative]);
-  // --check exits 1 for unformatted files and 2 for a crash.
-  if (format?.status === 1) failures.push(`${relative}: not formatted; run 'npm run format'`);
+  // prettier 3 exits 1 on crashes too (bad config, missing plugin); an unformatted file
+  // prints "[warn] <file>" while a crash prints "[error]", so require the warning line.
+  if (format?.status === 1 && /^\[warn\] /m.test(format.stderr))
+    failures.push(`${relative}: not formatted; run 'npm run format'`);
 }
 
 if (failures.length > 0) {

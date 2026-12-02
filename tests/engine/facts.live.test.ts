@@ -90,9 +90,11 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("facts of the fixture", (
     );
   });
 
-  test("a trigger on a managed table is a subject; nothing is in pg_catalog", () => {
+  test("a trigger on a managed table is a subject; in pg_catalog only extensions are", () => {
     expect(find(base, "trigger", "on_auth_user_created").subject.schema).toBe("auth");
-    expect(base.subjects.filter((s) => s.subject.schema === "pg_catalog")).toEqual([]);
+    const system = base.subjects.filter((s) => s.subject.schema === "pg_catalog");
+    expect(system.map((s) => s.subject.kind)).toEqual(system.map(() => "extension"));
+    expect(find(base, "extension", "pg_cron").subject.schema).toBe("pg_catalog");
   });
 
   test("a policy that reads the request setting", () => {

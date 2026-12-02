@@ -649,9 +649,10 @@ Confirmed by the owner on 2026-12-02 (the Phase 2 sign-off; nothing remains open
   at sign-off.
 - The collector tokenises with its own PostgreSQL lexer in `src/collect/`, tested against the
   development parser's scanner; no PostgreSQL parser joins the production tree. `pg` is passed a fully
-  explicit configuration and a test proves it reads no `PG*` variable and no password file. JSON Schema
-  validators are generated at build time with `ajv`'s standalone mode, so `ajv` stays a development
-  dependency.
+  explicit configuration and a test proves it reads no `PG*` variable and no password file. Documents
+  are validated against the JSON Schemas by a small interpreter in `src/model/`, held to `ajv` by a
+  differential test, so `ajv` stays a development dependency (owner, 2026-12-02, replacing `ajv`'s
+  standalone mode, whose generated code would have needed a lint exclusion).
 - The `./schema/*` export arrives in commit 1, with the repository URL in the package manifest corrected.
 
 ### Phase 3 — Trilliax: database scan hardening

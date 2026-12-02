@@ -1,0 +1,162 @@
+import { lstatSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { InputFormatError } from "../model/errors.ts";
+import type { Matcher, PackManifest, Rule, RuleFile, RulePack } from "../model/rule.ts";
+import { VERSION_PATTERN } from "../model/rule.ts";
+import { validateDocument } from "../model/validate.ts";
+import { MAX_YAML_BYTES, parseYaml } from "./yaml.ts";
+
+export const MAX_MATCHER_DEPTH = 8;
+export const MESSAGE_PLACEHOLDERS: readonly string[] = ["subject", "matched"];
+const MANIFEST_FILE = "manifest.yaml";
+const DATABASE_ONLY_KINDS: readonly string[] = ["subject-kind", "exposed-schema"];
+
+const versionPattern = new RegExp(VERSION_PATTERN);
+
+function fail(file: string, problem: string, rule?: string): never {
+  const where = rule === undefined ? "" : ` rule ${JSON.stringify(rule)}:`;
+  throw new InputFormatError(`${JSON.stringify(file)}:${where} ${problem}.`, file, [problem]);
+}
+
+function inside(file: string): string[] {
+  const parts = file.split("/");
+  const bad =
+    file === "" ||
+    file.includes("\0") ||
+    file.includes("\\") ||
+    file.startsWith("/") ||
+    /^[A-Za-z]:/.test(file) ||
+    parts.some((part) => part === "" || part === "." || part === "..");
+  if (bad) fail(file, "the path must be relative and stay inside the pack directory");
+  if (!file.endsWith(".yaml")) fail(file, "the file must end in .yaml");
+  return parts;
+}
+
+// Every part of the path, not only the last, must be a real directory or file.
+function readPackFile(root: string, file: string): string {
+  const parts = inside(file);
+  let path = root;
+  parts.forEach((part, index) => {
+    path = join(path, part);
+    let stat;
+    try {
+      stat = lstatSync(path);
+    } catch {
+      return fail(file, "the file cannot be read");
+    }
+    if (stat.isSymbolicLink()) fail(file, "a symbolic link is not followed");
+    if (index < parts.length - 1 ? !stat.isDirectory() : !stat.isFile()) {
+      fail(file, "the path must be a regular file");
+    }
+    if (index === parts.length - 1 && stat.size > MAX_YAML_BYTES) {
+      fail(file, "the file is over 1 MiB");
+    }
+  });
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(path));
+  } catch {
+    return fail(file, "the file cannot be read as UTF-8 text");
+  }
+}
+
+function load(root: string, file: string, schema: "pack-manifest" | "rule-file"): unknown {
+  const document = parseYaml(readPackFile(root, file), file);
+  const problems = validateDocument(schema, document);
+  if (problems.length > 0) {
+    throw new InputFormatError(
+      `${JSON.stringify(file)} does not match the ${schema} schema.`,
+      file,
+      problems,
+    );
+  }
+  return document;
+}
+
+function compareVersions(a: string, b: string): number {
+  const left = a.split(".").map(BigInt);
+  const right = b.split(".").map(BigInt);
+  for (let i = 0; i < 3; i++) {
+    const difference = (left[i] ?? 0n) - (right[i] ?? 0n);
+    if (difference !== 0n) return difference < 0n ? -1 : 1;
+  }
+  return 0;
+}
+
+function matcherDepth(matcher: Matcher): number {
+  if ("all" in matcher || "any" in matcher) {
+    const children = "all" in matcher ? matcher.all : matcher.any;
+    return 1 + Math.max(...children.map(matcherDepth));
+  }
+  return "not" in matcher ? 1 + matcherDepth(matcher.not) : 1;
+}
+
+function kindsIn(matcher: Matcher): string[] {
+  if ("all" in matcher) return matcher.all.flatMap(kindsIn);
+  if ("any" in matcher) return matcher.any.flatMap(kindsIn);
+  if ("not" in matcher) return kindsIn(matcher.not);
+  return Object.keys(matcher);
+}
+
+function checkRule(rule: Rule, file: string, manifest: PackManifest): void {
+  const here = (problem: string): never => fail(file, problem, rule.id);
+  if (!manifest.changelog.some((entry) => entry.version === rule.since)) {
+    here("since is not a version in the changelog");
+  }
+  if (compareVersions(rule.since, manifest.pack_version) > 0) {
+    here("since is later than the pack version");
+  }
+  if (manifest.changelog.some((entry) => entry.retired.some((r) => r.id === rule.id))) {
+    here("the id is retired and is never reused");
+  }
+  const uses = rule.applies_when === undefined ? [] : kindsIn(rule.applies_when);
+  const wrong = uses.find((kind) => DATABASE_ONLY_KINDS.includes(kind));
+  if (wrong !== undefined) here(`applies_when cannot use ${wrong}`);
+  for (const matcher of [rule.match, rule.applies_when]) {
+    if (matcher !== undefined && matcherDepth(matcher) > MAX_MATCHER_DEPTH) {
+      here(`a matcher nests deeper than ${MAX_MATCHER_DEPTH} levels`);
+    }
+  }
+  for (const [, name] of rule.message.matchAll(/\{([^{}]*)\}/g)) {
+    if (!MESSAGE_PLACEHOLDERS.includes(name ?? "")) here("the message uses an unknown placeholder");
+  }
+}
+
+function checkManifest(manifest: PackManifest): void {
+  for (const version of [manifest.pack_version, ...manifest.changelog.map((e) => e.version)]) {
+    if (!versionPattern.test(version)) fail(MANIFEST_FILE, "a version must be three numbers");
+  }
+}
+
+function compareIds(a: Rule, b: Rule): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** The rules of a pack directory, sorted by id; the built-in pack when no directory is given. */
+export function loadRulePack(dir: URL = new URL("../../packs/", import.meta.url)): RulePack {
+  const root = fileURLToPath(dir);
+  const manifest = load(root, MANIFEST_FILE, "pack-manifest") as PackManifest;
+  checkManifest(manifest);
+
+  const added = new Map<string, number>();
+  for (const entry of manifest.changelog) {
+    for (const id of entry.added) added.set(id, (added.get(id) ?? 0) + 1);
+  }
+
+  const owner = new Map<string, string>();
+  const rules: Rule[] = [];
+  for (const file of manifest.files) {
+    for (const rule of (load(root, file, "rule-file") as RuleFile).rules) {
+      if (owner.has(rule.id))
+        fail(file, `the id is also defined in ${owner.get(rule.id) ?? ""}`, rule.id);
+      owner.set(rule.id, file);
+      const times = added.get(rule.id) ?? 0;
+      if (times !== 1) {
+        fail(file, `the id is in ${times} changelog added lists, not exactly one`, rule.id);
+      }
+      checkRule(rule, file, manifest);
+      rules.push(rule);
+    }
+  }
+  return { manifest, rules: rules.sort(compareIds) };
+}

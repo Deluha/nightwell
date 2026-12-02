@@ -12,5 +12,6 @@
   "postgres-date",
   "postgres-interval",
   "split2",
-  "xtend"
+  "xtend",
+  "yaml"
 ]

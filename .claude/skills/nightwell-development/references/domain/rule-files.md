@@ -2,8 +2,10 @@
 
 The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
 the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
-`schema/pack-manifest.schema.json` are generated from it by `npm run schemas`. The loader and the matching
-arrive with the engine; fact extraction and the closure are in `src/engine/`.
+`schema/pack-manifest.schema.json` are generated from it by `npm run schemas`. The loader
+(`src/engine/pack.ts`), the YAML reader (`src/engine/yaml.ts`), the matching (`src/engine/match.ts`) and
+the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src/engine/`; the schema interpreter is `src/model/validate.ts`. The built-in pack is
+`packs/`.
 
 - Rules are data in the pack, never code. The pack is one manifest with one version, split into files by
   family.
@@ -20,8 +22,8 @@ arrive with the engine; fact extraction and the closure are in `src/engine/`.
 ## Format
 
 - A rule file has `schema_version: 1`, a `family` and `rules`. A rule has `id`, `title`, `area`,
-  `category`, `severity`, `tie_kind`, `status` (`experimental`, `stable`, `deprecated`), `since`,
-  `verified`, `component` (`name`, `licence`), `rationale`, `resolution`, `message`, `sources` (url and
+  `category`, `severity`, `tie_kind`, `status` (`experimental`, `stable`, `deprecated`), `since` (the
+  pack version the rule arrived in, three numbers, a version of the changelog), `verified`, `component` (`name`, `licence`), `rationale`, `resolution`, `message`, `sources` (url and
   date read), an optional `applies_when` and `match`.
 - A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). `tie_kind` is null exactly when
   the severity is `portable`.
@@ -33,6 +35,58 @@ arrive with the engine; fact extraction and the closure are in `src/engine/`.
 - The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version: 1`,
   `verified_against` (`cli`, `images`, `sdk`), `platform` (`managed_schemas`), `files` and a `changelog` of versions, each with the rule
   ids added and the rules retired with what replaces them.
+
+## Loading a pack
+
+`loadRulePack(dir?)` reads the manifest of the pack directory (the built-in one is `packs/manifest.yaml`), validates it against `pack-manifest`, then reads each listed
+file and validates it against `rule-file`; a document is checked by `validate` (`src/model/validate.ts`),
+which interprets only the keywords the generated schemas use and fails on any other. YAML is read by
+`parseYaml`: at most 1 MiB, the 1.2 core schema, no alias, no custom tag, unique keys, at most 32 levels
+of nesting. A file path is relative, has no `..`, ends in `.yaml`, and no part of it is a symbolic link;
+the file is a regular file under 1 MiB. Every failure is an `InputFormatError` that names the file (and
+the rule id) and never quotes the file's text.
+
+Checks beyond the schemas, each naming the file and the rule id:
+
+- rule ids are unique across the pack;
+- each rule id is in exactly one `added` list of the changelog, and no retired id is used;
+- `since` is a version of the changelog and not later than `pack_version` (compared as three numbers);
+- `applies_when` uses no `subject-kind` and no `exposed-schema`;
+- a matcher nests at most 8 deep, a leaf counting 1;
+- `message` uses only the placeholders `{subject}` and `{matched}`.
+
+The accepted-host check (R3) belongs to `check-rules`, not the loader. Rules are returned sorted by id.
+
+## Matching
+
+`evaluate(matcher, { subject, facts, exposed })` gives a match (`confidence`, `target`, `evidence`) or
+null.
+
+- A value is `exact` (equality), `prefix` (`startsWith`) or `glob` (`*` is any run of characters, `?` is
+  one character, nothing else is special; no regular expression is built). A list matches when any entry
+  does.
+- A fact-kind matcher matches the facts of that kind whose value matches, and takes the strongest:
+  confidence (`certain`, `probable`, `possible`), then `static` before `dynamic`, then source
+  (`catalog-dependency`, `token-stream`, `transitive`); a full tie keeps the first. Its evidence is that
+  fact.
+- `privilege` matches a privilege fact `role:PRIVILEGE` when the role matches the value and the
+  privilege is in the list.
+- `subject-kind` matches when the subject's kind is listed, and `exposed-schema: b` when the exposed
+  flag equals `b`. Both are certain and static and carry no evidence.
+- `all` matches when every child does. Its confidence is the weakest of its children, its target is
+  `dynamic` if any child's is (else `unknown` if any is), and its evidence is that of the child that set
+  the weakest confidence, the first one with evidence when several tie. `any` is its strongest matching
+  child. `not` matches when the child does not, certain and static, with no evidence.
+
+## Running
+
+`runRules(pack, facts)` runs each rule whose `applies_when` (if any) matches the database-wide facts over
+every subject, giving one finding per rule and subject, then adds the closure. `evidence.matched` is the
+matched fact's value, or the subject's qualified name when the match has no evidence; a match without
+evidence reports the fact source `catalog-dependency`. A derived finding has fact source `transitive`,
+the path, and the origin's matched value. In a message, `{subject}` is the qualified name (and
+`(signature)` for a function) and `{matched}` the matched value; the text is not encoded there, the
+renderers encode it. Findings are sorted by area, rule id, then id. Deprecated rules still run.
 
 ## Facts
 

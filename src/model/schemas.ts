@@ -13,7 +13,7 @@ import {
   TARGETS,
   TIE_KINDS,
 } from "./enumerations.ts";
-import { RULE_ID_PATTERN } from "./rule.ts";
+import { RULE_ID_PATTERN, VERSION_PATTERN } from "./rule.ts";
 import {
   CONSTRAINT_KINDS,
   DEFAULT_PRIVILEGE_OBJECT_TYPES,
@@ -36,6 +36,7 @@ const FINDING_ID_PATTERN = "^[0-9a-f]{16}$";
 
 const str: Schema = { type: "string" };
 const bool: Schema = { type: "boolean" };
+const version: Schema = { type: "string", pattern: VERSION_PATTERN };
 const int: Schema = { type: "integer", minimum: 0 };
 const nullable = (schema: Schema): Schema => ({ anyOf: [schema, { type: "null" }] });
 const list = (items: Schema): Schema => ({ type: "array", items });
@@ -148,7 +149,7 @@ const ruleSummary = object({
   id: { type: "string", pattern: RULE_ID_PATTERN },
   title: str,
   status: oneOf(RULE_STATUSES),
-  since: date,
+  since: version,
   rationale: str,
   resolution: str,
   component,
@@ -164,7 +165,7 @@ const rule: Schema = {
       severity: oneOf(SEVERITIES),
       tie_kind: { enum: [...TIE_KINDS, null] },
       status: oneOf(RULE_STATUSES),
-      since: date,
+      since: version,
       verified: date,
       component,
       rationale: str,

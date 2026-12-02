@@ -7,3 +7,4 @@ export * from "./report.ts";
 export * from "./rule.ts";
 export * from "./schemas.ts";
 export * from "./snapshot.ts";
+export * from "./validate.ts";

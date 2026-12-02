@@ -1,6 +1,5 @@
 {
   "src/report/": "Phase 2",
-  "packs/": "Phase 2",
   "tests/snapshots/": "Phase 2",
   "data/": "Phase 3",
   "src/codescan/": "Phase 4",

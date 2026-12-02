@@ -19,9 +19,11 @@ listed here with its version, its licence and its copyright notice.
 | postgres-interval    | 1.2.0   | MIT     | Copyright (c) Ben Drucker                                                |
 | split2               | 4.2.0   | ISC     | Copyright (c) 2014-2018, Matteo Collina                                  |
 | xtend                | 4.0.2   | MIT     | Copyright (c) 2012-2014 Raynos                                           |
+| yaml                 | 2.9.1   | ISC     | Copyright Eemeli Aro                                                     |
 
-`pg` is the PostgreSQL client; the other rows are its dependencies. `pg-cloudflare` is optional and
-used only on a runtime that is not Node.js.
+`pg` is the PostgreSQL client; the rows from `pg-cloudflare` to `xtend` are its dependencies.
+`pg-cloudflare` is optional and used only on a runtime that is not Node.js. `yaml` reads the rule pack
+and has no dependencies.
 
 SQL adapted from a Supabase repository, where the demo project or a shim uses any, carries a header
 naming its source and licence in the file itself.

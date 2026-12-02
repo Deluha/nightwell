@@ -76,7 +76,8 @@ For a grant, `on` is one of table, column, function, schema, sequence, database,
 `AuditReport` records the tool and pack versions, the label, the status of each input (`database`,
 `code`, `project-config`: `scanned`, `not-provided` or `incomplete`), the exposed schemas with their
 source (`flag`, `setting`, `assumed`), the coverage entries (each query's status and row count), the
-rules that fired (sorted by id), the findings (sorted by area, rule id, id) and what was not assessed.
+rules that fired (sorted by id, each with `since`, the pack version it arrived in), the findings
+(sorted by area, rule id, id) and what was not assessed.
 `created_at` is volatile and never compared. A coverage status other than `complete` is a gap in the
 result, never an empty result.
 

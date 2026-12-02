@@ -5,6 +5,9 @@ import type { SourceRef } from "./finding.ts";
 // Database rules only; code rules extend the pattern when they exist.
 export const RULE_ID_PATTERN = "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$";
 
+// A release version, three numbers; the pack version, a rule's `since` and the changelog use it.
+export const VERSION_PATTERN = "^\\d+\\.\\d+\\.\\d+$";
+
 export type ValueSpec =
   { exact: string | string[] } | { prefix: string | string[] } | { glob: string | string[] };
 
@@ -34,6 +37,7 @@ export interface Rule {
   /** Null exactly when the severity is portable. */
   tie_kind: TieKind | null;
   status: RuleStatus;
+  /** The pack version the rule arrived in. */
   since: string;
   verified: string;
   component: { name: string; licence: string };

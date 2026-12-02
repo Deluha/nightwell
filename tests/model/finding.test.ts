@@ -69,9 +69,14 @@ describe("subjectDisplay", () => {
       "pg_net",
     ],
     [
-      "a role setting, by its role",
+      "a role setting, by its role and its name",
       of("role-setting", { name: "authenticator", parent: "pgrst.x" }),
-      "authenticator",
+      "authenticator (pgrst.x)",
+    ],
+    [
+      "default privileges of a grantor whose name holds a colon",
+      of("default-privilege", { schema: "public", name: "table", parent: "a:b:anon:SELECT" }),
+      "default privileges of a:b in public on table to anon (SELECT)",
     ],
     [
       "default privileges in a schema",

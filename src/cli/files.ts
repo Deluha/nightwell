@@ -16,12 +16,19 @@ import { ConfigurationError } from "../model/errors.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 
 export const CONNECTION_STRING_START = /^postgres(ql)?:\/\//i;
+const SCHEME_PREFIX = /^postgres(ql)?:/i;
+// The keyword/value form of a connection string: `host=h user=u password=p`.
+const KEYWORD_PASSWORD = /\bpassword\s*=/i;
 const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
 
-/** True for text that starts like a PostgreSQL URL or is any URL carrying a user name or password. */
+/**
+ * True for text that starts like a PostgreSQL URL, carries a password in the keyword/value form, or is
+ * any URL with a user name or password.
+ */
 export function isConnectionString(text: string): boolean {
   const trimmed = text.trim();
-  if (CONNECTION_STRING_START.test(trimmed)) return true;
+  if (CONNECTION_STRING_START.test(trimmed) || SCHEME_PREFIX.test(trimmed)) return true;
+  if (KEYWORD_PASSWORD.test(trimmed)) return true;
   try {
     const url = new URL(trimmed);
     return url.username !== "" || url.password !== "";

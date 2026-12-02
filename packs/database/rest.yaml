@@ -13,7 +13,7 @@ rules:
     component: { name: Supabase Data API, licence: not assessed }
     rationale: "Settings that begin with pgrst. on a role configure the Data API. The securing guide describes pgrst.db_pre_request on the authenticator role."
     resolution: "The destination needs a service that reads the same settings, or the behaviour they configure has to be set in that service's own configuration."
-    message: "The role {subject} has the setting {matched}."
+    message: "The role setting {subject} is a setting read by the Data API."
     sources:
       - {
           url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx",

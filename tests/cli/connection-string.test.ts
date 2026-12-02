@@ -24,6 +24,12 @@ test("a path that is a connection string is shown as a placeholder, an ordinary 
   expect((await capture(["render", "https://u:p@example.test/x"])).err).toContain(
     "<a connection string>",
   );
+  expect((await capture(["render", "host=h user=u password=s3cret"])).err).toContain(
+    "<a connection string>",
+  );
+  expect((await capture(["render", "postgresql:user@h/db"])).err).toContain(
+    "<a connection string>",
+  );
   expect((await capture(["render", "nope.json"])).err).toContain('"nope.json"');
   expect((await capture(["nope"])).err).toContain("Unknown command.");
 });

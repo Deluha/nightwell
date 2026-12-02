@@ -6,7 +6,11 @@
 // the rules themselves.
 import type { Finding } from "../../src/model/finding.ts";
 import type { Rule, RulePack } from "../../src/model/rule.ts";
-import { subjectMatchesObject, type LocationObject } from "../lib/fixture-subjects.ts";
+import {
+  MANIFEST_OBJECT,
+  subjectMatchesObject,
+  type LocationObject,
+} from "../lib/fixture-subjects.ts";
 import { acceptedSource, READ_NOT_BEFORE } from "../lib/accepted-sources.ts";
 import type { Problem } from "../lib/problem.ts";
 
@@ -170,6 +174,19 @@ export function checkRules(input: RulesInput): Problem[] {
       add(`rule ${rule.id} fires on no finding of the primary snapshot (R4)`, input.files[rule.id]);
     }
   }
+  // A finding on a kind the manifest mapping leaves out could never be held to an entry.
+  const unplaced = new Set<string>();
+  for (const finding of input.findings) {
+    if (MANIFEST_OBJECT[finding.subject.kind] !== null) continue;
+    const key = `${finding.rule_id} ${finding.subject.kind}`;
+    if (unplaced.has(key)) continue;
+    unplaced.add(key);
+    add(
+      `rule ${finding.rule_id} has a finding on a subject of kind ${finding.subject.kind}, which scripts/lib/fixture-subjects.ts does not place`,
+      input.files[finding.rule_id],
+    );
+  }
+
   const ids = new Map<string, string>();
   for (const finding of input.findings) {
     const held = ids.get(finding.id);

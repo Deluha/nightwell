@@ -78,8 +78,9 @@ column default, row-security flag or replica identity prints as `<parent>.<name>
 grant as `<on> <object> to <grantee> (<privilege>)`, the object with its identity arguments on a function; a
 function as `schema.name(arguments)`; default privileges as `default privileges of <grantor> in <schema or
 all schemas> on <object type> to <grantee> (<privilege>)`; an extension as its name and a role setting as
-its role's name; everything else, a publication table included, as `schema.name`. It is not encoded: each
-renderer encodes it.
+`<role> (<setting>)`; everything else, a publication table included, as `schema.name`. It is not encoded: each
+renderer encodes it. The grantor of default privileges may hold a colon; the grantee of default privileges
+is taken to hold none, because the parent `<grantor>:<grantee>:<privilege>` is read from the right.
 
 ## The report
 

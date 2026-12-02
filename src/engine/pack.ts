@@ -9,7 +9,7 @@ import { validateDocument } from "../model/validate.ts";
 import { MAX_YAML_BYTES, parseYaml } from "./yaml.ts";
 
 export const MAX_MATCHER_DEPTH = 8;
-export const MESSAGE_PLACEHOLDERS: readonly string[] = ["subject", "matched", "schema"];
+export const MESSAGE_PLACEHOLDERS = ["subject", "matched", "schema"] as const;
 const MANIFEST_FILE = "manifest.yaml";
 const DATABASE_ONLY_KINDS: readonly string[] = ["subject-kind", "exposed-schema"];
 
@@ -159,7 +159,8 @@ function checkRule(rule: Rule, file: string, manifest: PackManifest): void {
     }
   }
   for (const [, name] of rule.message.matchAll(/\{([^{}]*)\}/g)) {
-    if (!MESSAGE_PLACEHOLDERS.includes(name ?? "")) here("the message uses an unknown placeholder");
+    if (!(MESSAGE_PLACEHOLDERS as readonly string[]).includes(name ?? ""))
+      here("the message uses an unknown placeholder");
   }
 }
 

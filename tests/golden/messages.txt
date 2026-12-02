@@ -12,7 +12,7 @@ db.realtime.policy  realtime.messages.cellar_members_track_presence is a policy 
 db.realtime.publication-member  public.bottles is a member of the publication supabase_realtime.
 db.rest.exposed-relation  public.profiles is reachable by the role authenticated in an exposed schema.
 db.rest.exposed-routine  public.count_rows(target text) is executable by the role service_role in an exposed schema.
-db.rest.pgrst-role-setting  The role authenticated has the setting pgrst.cellar_partner_key.
+db.rest.pgrst-role-setting  The role setting authenticated (pgrst.cellar_partner_key) is a setting read by the Data API.
 db.roles.grant-to-api-role  default privileges of postgres in public on table to service_role (TRUNCATE) grants a privilege to the role service_role.
 db.roles.grant-to-platform-role  database postgres to dashboard_user (TEMPORARY) grants a privilege to the role dashboard_user.
 db.roles.policy-to-api-role  public.tasting_notes.tasting_notes_insert_author applies to the role authenticated.
@@ -20,5 +20,5 @@ db.storage.policy  storage.objects.labels_select_own_folder is a policy in the s
 db.webhook.http-request-trigger  public.grape_varieties.grape_webhook is a trigger that calls supabase_functions.http_request.
 
 Through a call
-db.auth.helper-call  public.bottles.bottles_select_member reaches auth.uid through public.bottles.bottles_select_member → app_private.is_cellar_member(cellar uuid)
-db.realtime.broadcast-call  public.bottles.broadcast_tasting_room reaches realtime.broadcast_changes through public.bottles.broadcast_tasting_room → public.broadcast_tasting_room()
+db.auth.helper-call  public.bottles.bottles_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).
+db.realtime.broadcast-call  public.bottles.broadcast_tasting_room reaches realtime.broadcast_changes through public.broadcast_tasting_room().

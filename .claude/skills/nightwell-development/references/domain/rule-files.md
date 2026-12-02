@@ -96,7 +96,7 @@ every subject, giving one finding per rule and subject, then adds the closure. `
 matched fact's value, or the subject's qualified name when the match has no evidence; a match without
 evidence reports the fact source `catalog-dependency`. A derived finding has fact source `transitive`,
 the path, the origin's matched value and a fixed message that is not the rule's:
-`{subject} reaches {matched} through {path}`, the path being display names joined with `→`. In a message, `{subject}` is the subject's display name
+`{subject} reaches {matched} through {path}.`, the path being the display names from the first callee down, joined with `→`. In a message, `{subject}` is the subject's display name
 (`subjectDisplay`, see `findings.md`), `{matched}` the matched value (a privilege fact `role:PRIVILEGE`
 shows as its role; the evidence keeps the whole value) and `{schema}` the subject's schema, empty when it
 has none; the text is not encoded there, the renderers encode it. Findings are sorted by area, rule id, then id. Deprecated rules still run.

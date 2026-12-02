@@ -257,7 +257,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.bottles.bottles_select_member reaches auth.uid through public.bottles.bottles_select_member → app_private.is_cellar_member(cellar uuid)",
+      "message": "public.bottles.bottles_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -512,7 +512,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.tasting_notes.tasting_notes_select_member reaches auth.uid through public.tasting_notes.tasting_notes_select_member → app_private.is_cellar_member(cellar uuid)",
+      "message": "public.tasting_notes.tasting_notes_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -548,7 +548,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.announce_pour(cellar uuid) reaches auth.uid through public.announce_pour(cellar uuid) → app_private.is_cellar_member(cellar uuid)",
+      "message": "public.announce_pour(cellar uuid) reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -587,7 +587,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.shelves.shelves_select_member reaches auth.uid through public.shelves.shelves_select_member → app_private.is_cellar_member(cellar uuid)",
+      "message": "public.shelves.shelves_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -623,7 +623,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.cellar_summary(cellar uuid) reaches auth.uid through public.cellar_summary(cellar uuid) → app_private.is_cellar_member(cellar uuid)",
+      "message": "public.cellar_summary(cellar uuid) reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -770,7 +770,7 @@
       "location": {
         "input": "database"
       },
-      "message": "realtime.messages.cellar_members_receive_broadcast reaches auth.uid through realtime.messages.cellar_members_receive_broadcast → app_private.is_cellar_member(cellar uuid)",
+      "message": "realtime.messages.cellar_members_receive_broadcast reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -845,7 +845,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.cellars.cellars_select_member reaches auth.uid through public.cellars.cellars_select_member → app_private.is_cellar_member(cellar uuid)",
+      "message": "public.cellars.cellars_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -884,7 +884,7 @@
       "location": {
         "input": "database"
       },
-      "message": "realtime.messages.cellar_members_track_presence reaches auth.uid through realtime.messages.cellar_members_track_presence → app_private.is_cellar_member(cellar uuid)",
+      "message": "realtime.messages.cellar_members_track_presence reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -1067,7 +1067,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.bottles.bottles_update_member reaches auth.uid through public.bottles.bottles_update_member → app_private.is_cellar_member(cellar uuid)",
+      "message": "public.bottles.bottles_update_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
       "sources": [
@@ -2399,7 +2399,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.bottles.broadcast_tasting_room reaches realtime.broadcast_changes through public.bottles.broadcast_tasting_room → public.broadcast_tasting_room()",
+      "message": "public.bottles.broadcast_tasting_room reaches realtime.broadcast_changes through public.broadcast_tasting_room().",
       "rule_id": "db.realtime.broadcast-call",
       "severity": "needs-redesign",
       "sources": [
@@ -4287,7 +4287,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The role authenticated has the setting pgrst.cellar_partner_key.",
+      "message": "The role setting authenticated (pgrst.cellar_partner_key) is a setting read by the Data API.",
       "rule_id": "db.rest.pgrst-role-setting",
       "severity": "needs-replacement",
       "sources": [
@@ -4319,7 +4319,7 @@
       "location": {
         "input": "database"
       },
-      "message": "The role authenticator has the setting pgrst.db_pre_request.",
+      "message": "The role setting authenticator (pgrst.db_pre_request) is a setting read by the Data API.",
       "rule_id": "db.rest.pgrst-role-setting",
       "severity": "needs-replacement",
       "sources": [

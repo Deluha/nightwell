@@ -69,28 +69,40 @@ const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
   "trigger",
 ];
 
-/** Splits `<first>:<middle>:<last>`: the middle part is a role name and may hold a colon itself. */
-function splitParent(parent: string): [string, string, string] | null {
-  const first = parent.indexOf(":");
+/**
+ * A grant's parent is `<on>:<grantee>:<privilege>`: `on` and the privilege hold no colon, the grantee
+ * may. Default privileges' parent is `<grantor>:<grantee>:<privilege>`: the privilege holds none and
+ * the grantee is taken to hold none, so the grantor, which may, is the rest.
+ */
+function splitParent(
+  parent: string,
+  kind: "grant" | "default-privilege",
+): [string, string, string] | null {
   const last = parent.lastIndexOf(":");
-  return first > 0 && last > first
-    ? [parent.slice(0, first), parent.slice(first + 1, last), parent.slice(last + 1)]
+  const edge = kind === "grant" ? parent.indexOf(":") : parent.lastIndexOf(":", last - 1);
+  return edge > 0 && last > edge
+    ? [parent.slice(0, edge), parent.slice(edge + 1, last), parent.slice(last + 1)]
     : null;
 }
 
 /**
  * The name a person reads: a table-scoped subject as `<table>.<name>` (the table's qualified name
  * is its parent), a grant as `<on> <object> to <grantee> (<privilege>)`, default privileges as
- * their grantor, scope, object type, grantee and privilege, an extension or a role setting as its
- * extension or role, a routine with its identity arguments, and anything else as its qualified
+ * their grantor, scope, object type, grantee and privilege, an extension as its name, a role setting as
+ * `role (setting)`, a routine with its identity arguments, and anything else as its qualified
  * name. Unencoded: each renderer encodes.
  */
 export function subjectDisplay(subject: Subject): string {
   const { kind, parent, signature } = subject;
   if (TABLE_SCOPED_KINDS.includes(kind) && parent !== null) return `${parent}.${subject.name}`;
-  if (kind === "extension" || kind === "role-setting") return subject.name;
+  if (kind === "extension") return subject.name;
+  if (kind === "role-setting")
+    return parent === null ? subject.name : `${subject.name} (${parent})`;
   const name = qualifiedName(subject);
-  const parts = parent === null ? null : splitParent(parent);
+  const parts =
+    parent === null || (kind !== "grant" && kind !== "default-privilege")
+      ? null
+      : splitParent(parent, kind);
   if (kind === "default-privilege" && parts !== null) {
     const [grantor, grantee, privilege] = parts;
     return `default privileges of ${grantor} in ${subject.schema ?? "all schemas"} on ${subject.name} to ${grantee} (${privilege})`;

@@ -346,14 +346,22 @@ describe("the mapping of location objects to subjects", () => {
     expect(Object.keys(MANIFEST_OBJECT).sort()).toEqual([...SUBJECT_KINDS].sort());
     const standing = Object.values(MANIFEST_OBJECT).filter((kind) => kind !== null);
     expect(new Set(standing).size).toBe(standing.length);
-    // A kind with no finding subject matches no object, whatever the object says.
-    expect(
-      subjectMatchesObject(subject({ kind: "index", name: "i" }), {
-        object: "index",
-        schema: "public",
-        name: "i",
-      }),
-    ).toBe(false);
+  });
+
+  test("a finding on a kind the mapping leaves out is a problem naming the rule and the kind", () => {
+    expect(MANIFEST_OBJECT["index"]).toBeNull();
+    const messages = run((i) => {
+      i.findings.push({
+        ...structuredClone(only(i.findings[0])),
+        id: "dddddddddddddddd",
+        subject: { kind: "index", schema: "public", name: "i", signature: null, parent: null },
+      });
+    });
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/rule db\.\S+ has a finding on a subject of kind index/),
+      ]),
+    );
   });
 
   test("the committed manifest maps onto findings", () => {

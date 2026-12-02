@@ -78,7 +78,7 @@ rest
       public.bottle_age(vintage integer, in_year integer) (+21 more)
   Role setting with a pgrst prefix (db.rest.pgrst-role-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 2
-      authenticated, authenticator
+      authenticated (pgrst.cellar_partner_key), authenticator (pgrst.db_pre_request)
   Privilege granted to an API role (db.roles.grant-to-api-role)
     severity: needs-replacement   tie kind: open-source-service   count: 307
       default privileges of postgres in public on table to service_role (TRUNCATE),

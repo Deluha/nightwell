@@ -11,7 +11,19 @@ export function urlSlots(url: string): { slot: string; argv: string[] }[] {
   const dir = tempDir();
   const snapshotFile = join(dir, "snapshot.json");
   writeFileSync(snapshotFile, canonicalJson(completeSnapshot()), { mode: 0o600 });
+  // The keyword/value form, built from the URL's parts. No slot that writes a file takes it: its text
+  // would become a file name.
+  const { hostname, username, password } = new URL(url);
+  const keyword = `host=${hostname} user=${username} password=${password}`;
   return [
+    { slot: "the command (keyword/value form)", argv: [keyword] },
+    { slot: "render's file (keyword/value form)", argv: ["render", keyword] },
+    { slot: "--snapshot (keyword/value form)", argv: ["audit", "--snapshot", keyword] },
+    {
+      slot: "--label (keyword/value form)",
+      argv: ["audit", "--snapshot", snapshotFile, "--label", keyword],
+    },
+    { slot: "--db file: (keyword/value form)", argv: ["audit", "--db", `file:${keyword}`] },
     { slot: "the command", argv: [url] },
     { slot: "an extra positional", argv: ["audit", url] },
     { slot: "render's file", argv: ["render", url] },

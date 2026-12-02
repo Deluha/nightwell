@@ -1,5 +1,6 @@
 import { propagate } from "./closure.ts";
 import { evaluate, type Match } from "./match.ts";
+import { MESSAGE_PLACEHOLDERS } from "./pack.ts";
 import { compareText } from "../model/canonical.ts";
 import type { FactBase } from "../model/facts.ts";
 import {
@@ -14,12 +15,15 @@ import type { Rule, RulePack } from "../model/rule.ts";
 // One pass, so a replaced value that looks like a placeholder is never expanded again. The text is
 // not encoded here; each renderer encodes for its output. The names are `MESSAGE_PLACEHOLDERS`.
 function render(template: string, subject: Subject, matched: string): string {
-  const values: Record<string, string> = {
+  // Typed by the list, so a placeholder the loader accepts cannot lack a value.
+  const values: Record<(typeof MESSAGE_PLACEHOLDERS)[number], string> = {
     subject: subjectDisplay(subject),
     matched,
     schema: subject.schema ?? "",
   };
-  return template.replace(/\{([^{}]*)\}/g, (whole, name: string) => values[name] ?? whole);
+  return template.replace(/\{([^{}]*)\}/g, (whole, name: string) =>
+    Object.hasOwn(values, name) ? values[name as keyof typeof values] : whole,
+  );
 }
 
 /** What `{matched}` shows: a privilege fact, `role:PRIVILEGE`, as its role; any other fact as is. */
@@ -81,7 +85,7 @@ export function runRules(
       subject: caller,
       evidence: { fact_source: "transitive", matched: origin.evidence.matched, path },
       // A fixed text, not the rule's: the rule's template describes the origin's own tie.
-      message: `${subjectDisplay(caller)} reaches ${origin.evidence.matched} through ${path.join(" → ")}`,
+      message: `${subjectDisplay(caller)} reaches ${origin.evidence.matched} through ${path.slice(1).join(" → ")}.`,
     }),
   );
 

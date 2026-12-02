@@ -123,8 +123,7 @@ describe("runRules", () => {
         matched: "auth.uid",
         path: ["app.top(uuid)", "app.middle(uuid)", "app.owner(uuid)"],
       },
-      message:
-        "app.top(uuid) reaches auth.uid through app.top(uuid) → app.middle(uuid) → app.owner(uuid)",
+      message: "app.top(uuid) reaches auth.uid through app.middle(uuid) → app.owner(uuid).",
     });
     expect(findings.find((f) => f.subject.name === "middle")?.confidence).toBe("certain");
   });

@@ -1,5 +1,9 @@
 # Findings
 
+Contents (read the section the task needs): `#severity`, `#confidence-and-target`, `#tie-kind`,
+`#categories`, `#feature-areas`, `#the-finding`, `#subject-conventions`, `#the-report`,
+`#the-catalog-snapshot`.
+
 The definitions are confirmed by the owner (`ROADMAP.md`, Phase 2) and defined once in `src/model/`
 (R6): the enumerations in `src/model/enumerations.ts`, the finding and its id in `src/model/finding.ts`,
 the catalog snapshot in `src/model/snapshot.ts`, the report in `src/model/report.ts`, the typed errors

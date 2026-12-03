@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { capLines } from "./output.js";
 
 const root = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 let file;
@@ -18,23 +19,30 @@ const relative = path.relative(root, path.resolve(root, file));
 const inside = !relative.startsWith("..") && !path.isAbsolute(relative);
 if (!inside || !existsSync(path.join(root, relative))) process.exit(0);
 
-const run = (script, args) =>
-  spawnSync(process.execPath, [path.join(root, "node_modules", script), ...args], {
-    cwd: root,
-    encoding: "utf8",
-  });
+// A tool that is not installed is skipped (null), so the hook fails open.
+const run = (script, args) => {
+  const tool = path.join(root, "node_modules", script);
+  if (!existsSync(tool)) return null;
+  return spawnSync(process.execPath, [tool, ...args], { cwd: root, encoding: "utf8" });
+};
 
 const failures = [];
 if (/\.(ts|js)$/.test(relative)) {
   const lint = run("eslint/bin/eslint.js", [relative]);
-  if (lint.status !== 0) failures.push(lint.stdout + lint.stderr);
+  // eslint prints findings on stdout and exits 1; its own crash exits 2, and only a node
+  // load failure exits 1, with empty stdout.
+  if (lint?.status === 1 && lint.stdout.trim() !== "") failures.push(lint.stdout);
 }
 if (/\.(ts|js|json|md|ya?ml)$/.test(relative)) {
-  const format = run("prettier/bin/prettier.cjs", ["--check", relative]);
-  if (format.status === 1) failures.push(`${relative}: not formatted; run 'npm run format'`);
+  // --no-color keeps the tag plain when the environment forces colour.
+  const format = run("prettier/bin/prettier.cjs", ["--check", "--no-color", relative]);
+  // prettier 3 exits 1 on some crashes too (a missing plugin); an unformatted file prints
+  // "[warn] <file>" while a crash prints "[error]", so require the warning line.
+  if (format?.status === 1 && /^\[warn\] /m.test(format.stderr))
+    failures.push(`${relative}: not formatted; run 'npm run format'`);
 }
 
 if (failures.length > 0) {
-  process.stderr.write(`${failures.join("\n")}\n`);
+  process.stderr.write(`${capLines(failures.join("\n"))}\n`);
   process.exit(2);
 }

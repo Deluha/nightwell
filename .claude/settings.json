@@ -1,4 +1,5 @@
 {
+  "autoCompactWindow": 200000,
   "permissions": {
     "allow": [
       "Bash(npm run verify)",
@@ -6,8 +7,12 @@
       "Bash(npm run typecheck)",
       "Bash(npm test)",
       "Bash(npm run test:coverage)",
+      "Bash(npm test -- *)",
+      "Bash(npx vitest run *)",
       "Bash(node scripts/check-conventions.ts)",
       "Bash(node scripts/check-guidance-integrity.ts)",
+      "Bash(node scripts/check-queries.ts)",
+      "Bash(node scripts/check-rules.ts)",
       "Bash(node scripts/check-docs-sync.ts *)",
       "Bash(git status *)",
       "Bash(git diff *)",
@@ -31,6 +36,16 @@
       "Read(.env.*)",
       "Read(**/.env)",
       "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/id_rsa*)",
+      "Read(**/id_ed25519*)",
+      "Read(**/.pgpass)",
+      "Read(**/.pg_service.conf)",
+      "Read(**/.npmrc)",
+      "Read(**/.netrc)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
       "Bash(*api.supabase.com*)",
       "Bash(supabase login *)",
       "Bash(supabase link *)",
@@ -92,6 +107,17 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start.sh"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-check.js",
+            "timeout": 90
           }
         ]
       }

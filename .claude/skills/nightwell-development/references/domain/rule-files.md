@@ -1,5 +1,8 @@
 # Rule files
 
+Contents (read the section the task needs): `#format`, `#loading-a-pack`, `#matching`, `#running`,
+`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`.
+
 The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
 the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
 `schema/pack-manifest.schema.json` are generated from it by `npm run schemas`. The loader

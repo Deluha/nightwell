@@ -1,5 +1,9 @@
 # QA and CI
 
+Contents (read the section the task needs): `#the-verify-command`, `#hook-gates`,
+`#session-permissions-and-hooks`, `#workflows`, `#tests`, `#the-fixture`, `#the-hosted-database`,
+`#outside-contributions`, `#readme-and-dependency-policy`.
+
 ## The verify command
 
 `npm run verify` runs every checker, lint, the format check, the type-check and the offline suite. It
@@ -22,14 +26,23 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 
 `.claude/settings.json` holds the session's permissions and hooks; changing it is ask-first.
 
-- **Allow:** the verify command and its parts, and read-only git commands.
+- **Allow:** the verify command and its parts, a single test file through the test runner, and
+  read-only git commands. The formatter is not on the allow list, so it prompts, because it
+  rewrites files whose edits must ask.
 - **Ask:** edits to guidance, CI, hooks, scripts and the package manifest; `psql`, `pg_dump` and package
   installs.
-- **Deny** (this also blocks reading the hooks path with `git config`): reading environment files; any command naming the platform's management interface; CLI
+- **Deny** (this also blocks reading the hooks path with `git config`): reading environment files, key files and connection or registry credential files; any command naming the platform's management interface; CLI
   commands that log in, link to or act on a hosted project; skipping hooks; force-pushes.
 - `.claude/hooks/session-start.sh` installs the development tools at the start of a cloud session.
 - `.claude/hooks/post-edit-lint.js` lints and format-checks the file an edit touched and feeds
   failures back to the session.
+- `.claude/hooks/stop-check.js` runs when the session is about to stop with uncommitted work:
+  `check-conventions`, `check-guidance-integrity` and `check-docs-sync`, about a second together. It
+  blocks the stop once with the failures; it never runs lint, the type-check or the tests.
+- Both hooks fail open (a crashed or missing tool is not a finding) and cap what they feed back at
+  60 lines; the cap's home is `.claude/hooks/output.js`, and `tests/hooks/` holds both properties.
+- `autoCompactWindow` is 200000 tokens, so a long session compacts early; what a compaction keeps is
+  in `CLAUDE.md` under "Compact instructions".
 
 ## Workflows
 

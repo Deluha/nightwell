@@ -1,5 +1,7 @@
 # Checkers
 
+Contents (read the section the task needs): `#data-the-checkers-read`, `#changing-a-checker`.
+
 Each checker is a pure function in `scripts/checkers/` with tests in `tests/checkers/`; a thin wrapper
 gathers its input from the working tree. `scripts/verify.ts` runs the first five; `path-guard` runs in its workflow and `hosted-queries` in the
 offline suite.

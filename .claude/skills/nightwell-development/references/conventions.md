@@ -1,5 +1,8 @@
 # Conventions
 
+Contents (read the section the task needs): `#hard-rules`, `#permanent-docs`, `#simplicity-audit`,
+`#error-handling`.
+
 ## Hard rules
 
 The owner confirmed these rules; changing one is an ask-first item. `CLAUDE.md` carries the short form.

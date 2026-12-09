@@ -28,12 +28,12 @@ select r.rolsuper as superuser,
             and pg_catalog.has_column_privilege(r.rolname, c2.oid, ai.attnum, 'INSERT')
             and not exists (
               select 1
-              from pg_catalog.aclexplode(coalesce(c2.relacl, pg_catalog.acldefault('r', c2.relowner))) pi
+              from pg_catalog.aclexplode(coalesce(c2.relacl, pg_catalog.acldefault('r', c2.relowner))) as pi(grantor, grantee, privilege_type, is_grantable)
               where pi.grantee = 0 and pi.privilege_type = 'INSERT'
             )
             and not exists (
               select 1
-              from pg_catalog.aclexplode(ai.attacl) pic
+              from pg_catalog.aclexplode(ai.attacl) as pic(grantor, grantee, privilege_type, is_grantable)
               where pic.grantee = 0 and pic.privilege_type = 'INSERT'
             )
         )
@@ -44,25 +44,25 @@ select r.rolsuper as superuser,
             and pg_catalog.has_column_privilege(r.rolname, c2.oid, au.attnum, 'UPDATE')
             and not exists (
               select 1
-              from pg_catalog.aclexplode(coalesce(c2.relacl, pg_catalog.acldefault('r', c2.relowner))) pu
+              from pg_catalog.aclexplode(coalesce(c2.relacl, pg_catalog.acldefault('r', c2.relowner))) as pu(grantor, grantee, privilege_type, is_grantable)
               where pu.grantee = 0 and pu.privilege_type = 'UPDATE'
             )
             and not exists (
               select 1
-              from pg_catalog.aclexplode(au.attacl) puc
+              from pg_catalog.aclexplode(au.attacl) as puc(grantor, grantee, privilege_type, is_grantable)
               where puc.grantee = 0 and puc.privilege_type = 'UPDATE'
             )
         )
         or (pg_catalog.has_table_privilege(r.rolname, c2.oid, 'DELETE')
           and not exists (
             select 1
-            from pg_catalog.aclexplode(coalesce(c2.relacl, pg_catalog.acldefault('r', c2.relowner))) pd
+            from pg_catalog.aclexplode(coalesce(c2.relacl, pg_catalog.acldefault('r', c2.relowner))) as pd(grantor, grantee, privilege_type, is_grantable)
             where pd.grantee = 0 and pd.privilege_type = 'DELETE'
           ))
         or (pg_catalog.has_table_privilege(r.rolname, c2.oid, 'TRUNCATE')
           and not exists (
             select 1
-            from pg_catalog.aclexplode(coalesce(c2.relacl, pg_catalog.acldefault('r', c2.relowner))) pt
+            from pg_catalog.aclexplode(coalesce(c2.relacl, pg_catalog.acldefault('r', c2.relowner))) as pt(grantor, grantee, privilege_type, is_grantable)
             where pt.grantee = 0 and pt.privilege_type = 'TRUNCATE'
           ))
       )

@@ -157,6 +157,58 @@ const aliasOf = (value: Tree): string => {
   return isTree(alias) ? text(alias["aliasname"]) : "";
 };
 
+const namesIn = (value: unknown, key: string): string[] =>
+  list(value).flatMap((item) => {
+    const node = isTree(item) ? (item["String"] ?? item["ColumnDef"]) : undefined;
+    const name = isTree(node) ? node[key] : undefined;
+    return typeof name === "string" && name !== "" ? [name] : [];
+  });
+
+/**
+ * The output names of a select: those of its leftmost select. With `inferColumnRefs`, an unnamed
+ * output that is a plain column reference takes the column's last field name.
+ */
+function outputNames(select: Tree, inferColumnRefs: boolean): Set<string> {
+  let leftmost = select;
+  while (isTree(leftmost["larg"])) leftmost = leftmost["larg"];
+  const found = new Set<string>();
+  for (const target of list(leftmost["targetList"])) {
+    const resTarget = isTree(target) && isTree(target["ResTarget"]) ? target["ResTarget"] : {};
+    const value = resTarget["val"];
+    const column =
+      inferColumnRefs && isTree(value) && isTree(value["ColumnRef"])
+        ? names(value["ColumnRef"]["fields"])
+        : [];
+    const name = resTarget["name"] ?? column[column.length - 1];
+    if (typeof name === "string" && name !== "") found.add(name);
+  }
+  return found;
+}
+
+/** The output names of a subquery in FROM: its column alias list, else its leftmost select's names. */
+function subselectOutputs(range: Tree): Set<string> {
+  const alias = range["alias"];
+  if (isTree(alias) && list(alias["colnames"]).length > 0) {
+    return new Set(namesIn(alias["colnames"], "sval"));
+  }
+  const query = range["subquery"];
+  return outputNames(isTree(query) && isTree(query["SelectStmt"]) ? query["SelectStmt"] : {}, true);
+}
+
+/**
+ * The output names of a function in FROM: its column alias list, else its column definition list,
+ * else none, so every read through it is rejected. There is no fallback to the function's own name:
+ * PostgreSQL names a scalar function's column after the table alias and a composite's after its
+ * attributes, and rewrites `alias.name` into a call `name(alias)`, which would bypass the allow-list.
+ */
+function functionOutputs(range: Tree): Set<string> {
+  const alias = range["alias"];
+  if (isTree(alias) && list(alias["colnames"]).length > 0) {
+    return new Set(namesIn(alias["colnames"], "sval"));
+  }
+  return new Set(namesIn(range["coldeflist"], "colname"));
+}
+
 /**
  * Checks one query file: its text (for the header) and the parser's output for that text. The
  * parse result of a file that does not parse is the caller's problem to report.
@@ -186,18 +238,13 @@ export function checkQuery(
   const aliases = new Map<string, string | null>(); // alias -> relation, or null for a subquery or function
   const columnRefs: { fields: string[]; node: Tree }[] = [];
   // The only one-part references accepted: a bare output name that is a top-level ORDER BY item.
-  let leftmost: Tree = select;
-  while (isTree(leftmost["larg"])) leftmost = leftmost["larg"];
-  const outputs = new Set<string>(); // the top-level output names
-  for (const target of list(leftmost["targetList"])) {
-    const name = isTree(target) && isTree(target["ResTarget"]) ? target["ResTarget"]["name"] : "";
-    if (typeof name === "string" && name !== "") outputs.add(name);
-  }
+  const outputs = outputNames(select, false); // the top-level output names
   const sortNames = new Set<Tree>(); // the ColumnRef nodes that are a whole top-level ORDER BY item
   for (const item of list(select["sortClause"])) {
     const sortKey = isTree(item) && isTree(item["SortBy"]) ? item["SortBy"]["node"] : undefined;
     if (isTree(sortKey) && isTree(sortKey["ColumnRef"])) sortNames.add(sortKey["ColumnRef"]);
   }
+  const subOutputs = new Map<string, Set<string>>(); // subquery or function alias -> its output names
   const outside = new Set<string>(); // relations read outside pg_catalog
   const exception = (relation: string): string[] | undefined =>
     deny.exceptions?.find((entry) => entry.relation === relation)?.columns;
@@ -229,7 +276,14 @@ export function checkQuery(
     }
     if (key === "ParamRef" && isTree(value)) parameters.add(Number(value["number"]));
     if ((key === "RangeSubselect" || key === "RangeFunction") && isTree(value)) {
-      declare(aliasOf(value), null, key === "RangeSubselect" ? "a subquery" : "a function in FROM");
+      const alias = aliasOf(value);
+      declare(alias, null, key === "RangeSubselect" ? "a subquery" : "a function in FROM");
+      if (alias !== "" && !subOutputs.has(alias)) {
+        subOutputs.set(
+          alias,
+          key === "RangeSubselect" ? subselectOutputs(value) : functionOutputs(value),
+        );
+      }
     }
     if (
       key === "JoinExpr" &&
@@ -317,6 +371,8 @@ export function checkQuery(
       const relation = aliases.get(first);
       if (relation === undefined) {
         add(`column '${first}.${second}' uses an alias the statement does not declare`);
+      } else if (relation === null && !subOutputs.get(first)?.has(second)) {
+        add(`column '${first}.${second}' is not an output of '${first}'`);
       } else if (relation !== null && !(allow.relations[relation] ?? []).includes(second)) {
         add(`reads column '${second}' of '${relation}', which is not on its column list`);
       } else if (relation !== null && !(exception(relation) ?? [second]).includes(second)) {

@@ -117,3 +117,7 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `db.roles.grant-to-platform-role`. Grants carry a `privilege` fact.
 - A rule may carry an optional `confidence`, the most a finding of that rule may have: the finding keeps
   the lower of the match's confidence and the rule's. Additive within rule-file schema version 1.
+- The query checker (`check-queries`) is stricter: a one-part column reference is accepted only as an
+  output name in the top-level `ORDER BY`; whole-row references and join aliases are rejected; and a
+  column read through a subquery or function alias must be one of its outputs, a function's outputs
+  coming only from its column alias or column definition list.

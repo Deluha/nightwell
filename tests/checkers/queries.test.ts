@@ -201,6 +201,32 @@ describe("the checker", () => {
     ).toBe("");
   });
 
+  test("a column read through a subquery or function alias must be one of its outputs", () => {
+    const UM = "pg_catalog.pg_user_mappings";
+    const sub = (column: string) =>
+      `select q.s as a, ${column} as b from (select um.srvname as s from ${UM} um) q`;
+    const message = /is not an output of 'q'/;
+    for (const column of ["q.length", "q.row_to_json", "q.evil"]) {
+      expect(single(sub(column))).toMatch(message);
+    }
+    expect(single(sub("q.s"))).toBe("");
+    const listed = `select u.n as a from ${UM} um cross join pg_catalog.unnest(array[um.srvname]) as u(n)`;
+    expect(single(listed)).toBe("");
+    expect(single(listed.replace("u.n as a", "u.m as a"))).toMatch(/is not an output of 'u'/);
+    const own = "select u.unnest as a from pg_catalog.unnest(array[1]) u";
+    const rejected = [
+      own,
+      own.replace("u.unnest", "u.evil"),
+      "select s.current_setting as a from pg_catalog.current_setting('server_version_num') s",
+      own.replace("unnest(array[1]) u", "unnest(array[1]) with ordinality u"),
+      own.replace("pg_catalog.unnest(array[1]) u", "rows from (pg_catalog.unnest(array[1])) u"),
+      "select v.pg_get_viewdef as a from pg_catalog.pg_class c cross join lateral pg_catalog.pg_get_viewdef(c.oid) v",
+    ];
+    for (const query of rejected) {
+      expect(single(query)).toMatch(/is not an output of '[a-z]+'/);
+    }
+  });
+
   test("rejects a join alias and a join USING alias", () => {
     const J = (join: string) => `select 'a' as j, j as x from (pg_catalog.pg_class c ${join}) j`;
     expect(single(J("join pg_catalog.pg_namespace n on n.oid = c.relnamespace"))).toMatch(

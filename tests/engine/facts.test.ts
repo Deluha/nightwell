@@ -3,7 +3,7 @@ import { extractFacts } from "../../src/engine/facts.ts";
 import { subjectDisplay } from "../../src/model/finding.ts";
 import type { Fact, SubjectFacts } from "../../src/model/facts.ts";
 import { Redactor } from "../../src/collect/redact.ts";
-import type { CatalogSnapshot, Token } from "../../src/model/snapshot.ts";
+import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import { emptySnapshot, policy, relation, routine, toks } from "./build.ts";
 
 const options = { exposedSchemas: ["public"], managedSchemas: ["auth", "ext"] };
@@ -918,6 +918,13 @@ describe("identity and privileges", () => {
 });
 
 describe("configuration relations", () => {
+  // The call the collector makes for a cron job command.
+  const doBlock = new Redactor({ exact: [], prefix: [] }).expression(
+    "do $$begin perform net.http_post(); end$$",
+  );
+  test("the do-block command is redacted, not null", () => {
+    expect(doBlock).not.toBeNull();
+  });
   const base = run({
     extensions: [{ name: "pgsodium", version: "1", schema: "ext" }],
     cron_jobs: [
@@ -932,11 +939,7 @@ describe("configuration relations", () => {
         name: "do_block",
         schedule: "* * * * *",
         active: true,
-        command: {
-          tokens: new Redactor({ exact: [], prefix: [] }).tokens(
-            "do $$begin perform net.http_post(); end$$",
-          ) as Token[],
-        },
+        command: doBlock,
         over_cap: false,
       },
     ],

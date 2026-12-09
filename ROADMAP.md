@@ -724,7 +724,9 @@ Confirmed at sign-off (owner, 2026-12-09):
   `storage.buckets` grant drops `file_size_limit` and `allowed_mime_types`, and `pgmq.meta (queue_name,
   is_partitioned, is_unlogged)` is granted. Changed at the same review, for the owner to confirm in the
   pull request: a cron command is kept as its redacted token stream, and one over the field cap is not
-  sent at all rather than truncated with `left()`.
+  sent at all rather than truncated with `left()`. Amended (owner, 2026-12-09): the Vault secret id is
+  not collected (it is random per row, so it changes on every fixture boot, and nothing reads it); the
+  `vault.secrets` grant is `name` only.
 - Caps and budgets: 1 MiB per field (the lexer's cap, one constant), truncated in SQL with `left()` so
   the wire is bounded and the object reported `limit-exceeded`; 200,000 rows per query; the 64 MiB
   snapshot and 100,000-node closure caps kept; the generated catalog (5,000 tables, 10,000 policies)

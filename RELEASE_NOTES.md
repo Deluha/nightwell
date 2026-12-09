@@ -74,9 +74,10 @@ Nothing is released yet. Entries are added phase by phase and become the release
   retaken.
 - The scanner role: `sql/scanner-role.sql` creates `nightwell_scanner` (login, no inheritance, no
   superuser, no row-security bypass, two connections, an expiry the owner chooses, read-only by default,
-  statement 15 s, lock 1 s, idle in transaction 30 s) with column-level grants on cron (without username), Vault and buckets
-  (id, name, public only) where those schemas exist, usage on the queue schema and a column grant on
-  `pgmq.meta (queue_name, is_partitioned, is_unlogged)`, and prints a notice per grant.
+  statement 15 s, lock 1 s, idle in transaction 30 s) with column-level grants on cron (without
+  username), Vault (name only) and buckets (id, name, public only) where those schemas exist, usage on
+  the queue schema and a column grant on `pgmq.meta (queue_name, is_partitioned, is_unlogged)`, and
+  prints a notice per grant.
   The snapshot header and the report carry `connecting_role` (`superuser`, `bypass_rls`,
   `owns_user_tables`, `can_write`; no role name), the terminal summary and one standard-error line that
   `--quiet` keeps warn when any is true, and `RolePosture` is exported. Snapshots and reports taken before

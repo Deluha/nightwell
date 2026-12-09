@@ -52,7 +52,7 @@ function psql(sql: string, user = "postgres", ...variables: string[]): string {
 // The owner granted each privilege, so the owner revokes it; only then can the role be dropped.
 const COLUMNS = {
   "cron.job": "jobid, jobname, schedule, command, active",
-  "vault.secrets": "id, name, created_at, updated_at",
+  "vault.secrets": "name",
   "storage.buckets": "id, name, public",
   "pgmq.meta": "queue_name, is_partitioned, is_unlogged",
 };
@@ -60,10 +60,10 @@ const DROP = `
   do $$ begin
     if exists (select 1 from pg_roles where rolname = '${ROLE}') then
       ${Object.entries(COLUMNS)
-        .map(([table, columns]) => {
+        .map(([table]) => {
           const schema = table.split(".")[0] ?? "";
           return `if exists (select 1 from pg_namespace where nspname = '${schema}') then
-        revoke select (${columns}) on ${table} from ${ROLE};
+        revoke select on ${table} from ${ROLE};
         revoke usage on schema ${schema} from ${ROLE};
       end if;`;
         })

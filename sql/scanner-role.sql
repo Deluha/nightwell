@@ -138,7 +138,7 @@ $grant$;
 
 do $grant$
 declare
-  wanted text[] := array['id', 'name', 'created_at', 'updated_at'];
+  wanted text[] := array['name'];
   listed text := pg_catalog.array_to_string(wanted, ', ');
   present text;
   missing text;

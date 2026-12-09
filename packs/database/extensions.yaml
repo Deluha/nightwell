@@ -112,7 +112,7 @@ rules:
     status: stable
     since: "0.1.0"
     verified: "2026-12-09"
-    component: { name: "pgsodium", licence: BSD-3-Clause }
+    component: { name: "pgsodium", licence: "PostgreSQL (by text)" }
     rationale: "The pgsodium guide says the extension is pending deprecation. Its root key is shared with Vault and is held outside the database."
     resolution: "The destination has to offer pgsodium and the key the label refers to, or the labelled column has to be handled another way."
     message: "{subject} is a security label of the provider {matched}."

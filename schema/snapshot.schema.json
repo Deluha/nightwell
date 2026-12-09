@@ -421,10 +421,10 @@
           "name": { "type": "string" },
           "schedule": { "type": "string" },
           "active": { "type": "boolean" },
-          "calls": { "type": "array", "items": { "type": "string" } },
+          "command": { "anyOf": [{ "$ref": "#/$defs/Expression" }, { "type": "null" }] },
           "over_cap": { "type": "boolean" }
         },
-        "required": ["name", "schedule", "active", "calls", "over_cap"],
+        "required": ["name", "schedule", "active", "command", "over_cap"],
         "additionalProperties": false
       }
     },
@@ -457,13 +457,9 @@
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
-          "public": { "type": "boolean" },
-          "file_size_limit": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
-          "allowed_mime_types": {
-            "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }]
-          }
+          "public": { "type": "boolean" }
         },
-        "required": ["id", "name", "public", "file_size_limit", "allowed_mime_types"],
+        "required": ["id", "name", "public"],
         "additionalProperties": false
       }
     },

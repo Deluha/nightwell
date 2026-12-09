@@ -115,9 +115,7 @@ export function subjectMatchesObject(subject: Subject, object: LocationObject): 
     case "user-mapping":
       return subject.name === name && subject.parent === text(object, "role");
     case "security-label":
-      return (
-        subject.schema === schema && subject.name === `${schema}.${text(object, "table")}.${name}`
-      );
+      return subject.schema === schema && subject.name === `${text(object, "table")}.${name}`;
     default:
       return false;
   }

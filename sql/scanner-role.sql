@@ -73,7 +73,7 @@ $grant$;
 
 do $grant$
 declare
-  wanted text[] := array['jobid', 'jobname', 'schedule', 'command', 'username', 'active'];
+  wanted text[] := array['jobid', 'jobname', 'schedule', 'command', 'active'];
   listed text := pg_catalog.array_to_string(wanted, ', ');
   present text;
   missing text;
@@ -203,7 +203,7 @@ $grant$;
 
 do $grant$
 declare
-  wanted text[] := array['id', 'name', 'public', 'file_size_limit', 'allowed_mime_types'];
+  wanted text[] := array['id', 'name', 'public'];
   listed text := pg_catalog.array_to_string(wanted, ', ');
   present text;
   missing text;
@@ -263,5 +263,48 @@ begin
   end if;
 exception when insufficient_privilege then
   raise notice 'not granted (insufficient privilege): usage on schema pgmq';
+end
+$grant$;
+
+do $grant$
+declare
+  wanted text[] := array['queue_name', 'is_partitioned', 'is_unlogged'];
+  listed text := pg_catalog.array_to_string(wanted, ', ');
+  present text;
+  missing text;
+begin
+  if pg_catalog.to_regclass('pgmq.meta') is not null then
+    select pg_catalog.string_agg(u.c, ', ' order by u.n) into present
+    from pg_catalog.unnest(wanted) with ordinality as u(c, n)
+    where exists (
+      select 1
+      from pg_catalog.pg_attribute a
+      where a.attrelid = 'pgmq.meta'::pg_catalog.regclass and a.attname = u.c
+        and a.attnum > 0 and not a.attisdropped
+    );
+    if present is not null then
+      execute pg_catalog.format('grant select (%s) on %I.%I to nightwell_scanner', present, 'pgmq', 'meta');
+    end if;
+    select pg_catalog.string_agg(u.c, ', ' order by u.n) into missing
+    from pg_catalog.unnest(wanted) with ordinality as u(c, n)
+    where not exists (
+      select 1
+      from pg_catalog.pg_attribute a
+      cross join pg_catalog.aclexplode(a.attacl) x
+      where a.attrelid = 'pgmq.meta'::pg_catalog.regclass and a.attname = u.c
+        and x.grantee = 'nightwell_scanner'::pg_catalog.regrole::pg_catalog.oid and x.privilege_type = 'SELECT'
+    );
+    if missing is null then
+      raise notice 'granted: select on pgmq.meta (%)', listed;
+    elsif missing = listed then
+      raise notice 'not granted: select on pgmq.meta (%)', listed;
+    else
+      raise notice 'not granted: select on pgmq.meta (columns not granted: %)', missing;
+    end if;
+  else
+    raise notice 'skipped: table pgmq.meta does not exist';
+  end if;
+exception when insufficient_privilege then
+  raise notice 'not granted (insufficient privilege): select on pgmq.meta (%)', listed;
 end
 $grant$;

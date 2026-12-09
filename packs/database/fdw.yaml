@@ -55,13 +55,21 @@ rules:
     since: "0.1.0"
     verified: "2026-12-09"
     component: { name: "Supabase Postgres image", licence: PostgreSQL }
-    rationale: "The user mapping step of the postgres_fdw guide creates a mapping for a named role. This mapping names anon or authenticated."
+    rationale: "The roles anon and authenticated are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request. This mapping names one of them."
     resolution: "Roles with these names have to exist in the destination before the user mapping can be created."
     message: "{subject} maps the role {matched}."
     sources:
       - {
           url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/postgres_fdw.mdx",
           read: 2026-12-09,
+        }
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx",
+          read: 2026-12-02,
         }
     match:
       all:

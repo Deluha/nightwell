@@ -435,10 +435,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
 
   // Configuration relations: what the snapshot lists by name, never a value.
   for (const job of snapshot.cron_jobs) {
-    add(
-      subject("cron-job", null, job.name),
-      job.calls.map((callee) => fact("calls-routine", callee, "token-stream", "probable")),
-    );
+    add(subject("cron-job", null, job.name), expression(job.command?.tokens, "probable"));
   }
   for (const secret of snapshot.vault_secrets) add(subject("vault-secret", null, secret.name), []);
   for (const queue of snapshot.queues) add(subject("queue", null, queue.name), []);
@@ -458,7 +455,13 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   }
   const installed = new Set(snapshot.extensions.map((extension) => extension.name));
   for (const label of snapshot.security_labels) {
-    add(subject("security-label", label.schema, label.name), [
+    // pg_seclabels.objname already leads with the schema; the subject carries it once, as a grant does.
+    // The schema leads plain, or double-quoted (inner quotes doubled) when it needs quoting.
+    const prefixes =
+      label.schema === null ? [] : [`${label.schema}.`, `"${label.schema.replaceAll('"', '""')}".`];
+    const prefix = prefixes.find((candidate) => label.name.startsWith(candidate)) ?? "";
+    const labelName = label.name.slice(prefix.length);
+    add(subject("security-label", label.schema, labelName), [
       ...(installed.has(label.provider) ? [stated("extension", label.provider)] : []),
       ...(label.schema === null ? [] : [stated("in-schema", label.schema)]),
     ]);

@@ -1,6 +1,6 @@
 {
   "relations": {
-    "cron.job": ["active", "command", "jobid", "jobname", "schedule", "username"],
+    "cron.job": ["active", "command", "jobid", "jobname", "schedule"],
     "pg_catalog.pg_attrdef": ["adbin", "adnum", "adrelid"],
     "pg_catalog.pg_attribute": [
       "attacl",
@@ -83,7 +83,7 @@
     "pg_catalog.pg_trigger": ["oid", "tgenabled", "tgfoid", "tgisinternal", "tgname", "tgrelid"],
     "pg_catalog.pg_user_mappings": ["srvname", "usename"],
     "pgmq.meta": ["is_partitioned", "is_unlogged", "queue_name"],
-    "storage.buckets": ["allowed_mime_types", "file_size_limit", "id", "name", "public"],
+    "storage.buckets": ["id", "name", "public"],
     "vault.secrets": ["id", "name"]
   },
   "functions": [

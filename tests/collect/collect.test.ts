@@ -409,6 +409,36 @@ describe("collectSnapshot", () => {
       },
     );
 
+    test("a failed check rolls back its savepoint, never sends the guarded query and names the gap", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "relation-check": () => new StatementFailure("58030"),
+      });
+      const names = sent.map((s) => s.sql);
+      expect(names).toContain(statements.ROLLBACK_TO_SAVEPOINT);
+      expect(names).not.toContain("cron-jobs");
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
+        query: "cron-jobs",
+        status: "partial",
+        rows: 0,
+        detail: "58030",
+      });
+    });
+
+    test("a malformed check row is a partial gap with XX000 and the query is never sent", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "relation-check": () => [{ present: "yes", readable: true, row_security_applies: false }],
+      });
+      expect(sent.map((s) => s.sql)).not.toContain("cron-jobs");
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
+        query: "cron-jobs",
+        status: "partial",
+        rows: 0,
+        detail: "XX000",
+      });
+    });
+
     test("read: the check is sent with schema, relation and columns, then the query reads", async () => {
       const { snapshot } = await collect({
         ...server(170012),
@@ -437,12 +467,21 @@ describe("collectSnapshot", () => {
       expect(check?.params).toEqual([
         "cron",
         "job",
-        ["jobid", "jobname", "schedule", "command", "username", "active"],
+        ["jobid", "jobname", "schedule", "command", "active"],
       ]);
       const read = sent.find((s) => s.sql === "cron-jobs");
       expect(read?.params).toEqual([1024 * 1024]);
       expect(snapshot.cron_jobs.map((j) => j.name)).toEqual(["big", "job 1"]);
-      expect(snapshot.cron_jobs.find((j) => j.name === "job 1")?.calls).toEqual(["cleanup.run"]);
+      expect(snapshot.cron_jobs.find((j) => j.name === "job 1")?.command?.tokens).toEqual([
+        { t: "keyword", v: "select" },
+        { t: "identifier", v: "cleanup" },
+        { t: "punctuation", v: "." },
+        { t: "identifier", v: "run" },
+        { t: "punctuation", v: "(" },
+        { t: "redacted-string", v: "8-31" },
+        { t: "punctuation", v: ")" },
+      ]);
+      expect(snapshot.cron_jobs.find((j) => j.name === "big")?.command).toBeNull();
       expect(JSON.stringify(snapshot)).not.toContain("canary-literal");
       expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
         query: "cron-jobs",

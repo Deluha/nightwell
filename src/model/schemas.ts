@@ -349,19 +349,17 @@ const snapshotBody = object({
   dependencies: list(object({ from: ref("Subject"), to: ref("Subject") })),
   comments: list(object({ on: ref("Subject"), length_bucket: oneOf(LENGTH_BUCKETS) })),
   cron_jobs: list(
-    object({ name: str, schedule: str, active: bool, calls: list(str), over_cap: bool }),
+    object({
+      name: str,
+      schedule: str,
+      active: bool,
+      command: nullable(ref("Expression")),
+      over_cap: bool,
+    }),
   ),
   vault_secrets: list(object({ id: str, name: str })),
   queues: list(object({ name: str, unlogged: bool, partitioned: bool })),
-  buckets: list(
-    object({
-      id: str,
-      name: str,
-      public: bool,
-      file_size_limit: nullable(int),
-      allowed_mime_types: nullable(list(str)),
-    }),
-  ),
+  buckets: list(object({ id: str, name: str, public: bool })),
   foreign_servers: list(object({ name: str, wrapper: str, handler_extension: nullable(str) })),
   user_mappings: list(object({ server: str, role: str })),
   security_labels: list(

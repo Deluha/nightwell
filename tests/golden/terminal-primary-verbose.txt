@@ -68,10 +68,10 @@ database
       schema public to supabase_auth_admin (USAGE)  certain
   pgsodium security label (db.seclabel.pgsodium)
     severity: needs-redesign   tie kind: postgres-extension   count: 1
-      private.private.sealed_notes.note  certain
+      private.sealed_notes.note  certain
   Read of vault.decrypted_secrets (db.vault.decrypted-read)
     severity: needs-replacement   tie kind: postgres-extension   count: 1
-      private.restock_token_present()  probable
+      nightly-restock  probable
   Secret stored in Vault (db.vault.secret)
     severity: needs-replacement   tie kind: hosted-platform   count: 1
       restock_token  certain

@@ -720,6 +720,11 @@ Confirmed at sign-off (owner, 2026-12-09):
   allowed_mime_types)`. By default row security on `cron.job` and `storage.buckets` yields a named
   `row-filtered` gap; granting `bypassrls` is an opt-in that every output warns about. Of a cron
   command only the routine names the lexer finds are kept; no literal is stored.
+  Amended (owner, 2026-12-09, commit 3 review): the `cron.job` grant drops `username`, the
+  `storage.buckets` grant drops `file_size_limit` and `allowed_mime_types`, and `pgmq.meta (queue_name,
+  is_partitioned, is_unlogged)` is granted. Changed at the same review, for the owner to confirm in the
+  pull request: a cron command is kept as its redacted token stream, and one over the field cap is not
+  sent at all rather than truncated with `left()`.
 - Caps and budgets: 1 MiB per field (the lexer's cap, one constant), truncated in SQL with `left()` so
   the wire is bounded and the object reported `limit-exceeded`; 200,000 rows per query; the 64 MiB
   snapshot and 100,000-node closure caps kept; the generated catalog (5,000 tables, 10,000 policies)

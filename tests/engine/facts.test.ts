@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { extractFacts } from "../../src/engine/facts.ts";
+import { subjectDisplay } from "../../src/model/finding.ts";
 import type { Fact, SubjectFacts } from "../../src/model/facts.ts";
-import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
+import { Redactor } from "../../src/collect/redact.ts";
+import type { CatalogSnapshot, Token } from "../../src/model/snapshot.ts";
 import { emptySnapshot, policy, relation, routine, toks } from "./build.ts";
 
 const options = { exposedSchemas: ["public"], managedSchemas: ["auth", "ext"] };
@@ -919,13 +921,30 @@ describe("configuration relations", () => {
   const base = run({
     extensions: [{ name: "pgsodium", version: "1", schema: "ext" }],
     cron_jobs: [
-      { name: "j", schedule: "* * * * *", active: true, calls: ["a.f", "b.g"], over_cap: false },
+      {
+        name: "j",
+        schedule: "* * * * *",
+        active: true,
+        command: toks("select a . f ( N:1 ) , b . g ( N:2 )"),
+        over_cap: false,
+      },
+      {
+        name: "do_block",
+        schedule: "* * * * *",
+        active: true,
+        command: {
+          tokens: new Redactor({ exact: [], prefix: [] }).tokens(
+            "do $$begin perform net.http_post(); end$$",
+          ) as Token[],
+        },
+        over_cap: false,
+      },
     ],
     vault_secrets: [{ id: "i", name: "s" }],
     queues: [{ name: "q", unlogged: false, partitioned: false }],
     buckets: [
-      { id: "b1", name: "named", public: true, file_size_limit: null, allowed_mime_types: null },
-      { id: "b2", name: "", public: false, file_size_limit: null, allowed_mime_types: null },
+      { id: "b1", name: "named", public: true },
+      { id: "b2", name: "", public: false },
     ],
     foreign_servers: [
       { name: "withHandler", wrapper: "w", handler_extension: "x" },
@@ -935,6 +954,7 @@ describe("configuration relations", () => {
     security_labels: [
       { provider: "pgsodium", object_type: "column", schema: "private", name: "private.t.c" },
       { provider: "absent", object_type: "table", schema: null, name: "t" },
+      { provider: "absent", object_type: "column", schema: "Odd S", name: '"Odd S".t.d' },
     ],
   });
   const of = (kind: string, name: string) => find(base.subjects, kind, name);
@@ -944,6 +964,12 @@ describe("configuration relations", () => {
       "calls-routine a.f token-stream probable static",
       "calls-routine b.g token-stream probable static",
     ]);
+  });
+
+  test("a dollar-quoted DO block hides its calls: an intended limit of the redactor", () => {
+    const job = of("cron-job", "do_block");
+    expect(job.subject.name).toBe("do_block");
+    expect(pairs(job.facts).filter((fact) => fact.startsWith("calls-routine"))).toEqual([]);
   });
 
   test("vault secrets, queues and buckets carry no facts; a bucket falls back to its id", () => {
@@ -967,10 +993,21 @@ describe("configuration relations", () => {
   });
 
   test("a security label names its provider only when that extension is installed", () => {
-    expect(pairs(of("security-label", "private.t.c").facts)).toEqual([
+    expect(pairs(of("security-label", "t.c").facts)).toEqual([
       "extension pgsodium catalog-dependency certain static",
       "in-schema private catalog-dependency certain static",
     ]);
     expect(of("security-label", "t").facts).toEqual([]);
+  });
+
+  test("a schema that needs quoting is stripped from the label name in its quoted form", () => {
+    expect(of("security-label", "t.d").subject.schema).toBe("Odd S");
+  });
+
+  test("no security label subject repeats its schema in its display", () => {
+    for (const { subject } of base.subjects.filter((s) => s.subject.kind === "security-label")) {
+      expect(subjectDisplay(subject)).not.toMatch(/^([^.]+)\.\1\./);
+    }
+    expect(subjectDisplay(of("security-label", "t.c").subject)).toBe("private.t.c");
   });
 });

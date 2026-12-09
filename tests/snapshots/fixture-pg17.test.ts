@@ -1,6 +1,6 @@
 // The committed primary snapshot, offline: it parses, is fixed in time, holds no canary in any form
 // (the live collector test checks fresh collections; this checks the file) and has its provenance.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { parseSnapshot } from "../../src/index.ts";
 import { CREATED_AT, PROVENANCE_PATH, SNAPSHOT_COMMAND, SNAPSHOT_PATH } from "./paths.ts";
@@ -29,6 +29,18 @@ describe("the committed primary snapshot", () => {
         value.toLowerCase(),
       ];
       for (const form of forms) expect(text, form).not.toContain(form);
+    }
+  });
+
+  test("keeps the cron job canary JWT out of the snapshot's commands and the goldens", () => {
+    const jwt = canaries.find((value) => value.startsWith("eyJ")) ?? "";
+    expect(jwt).not.toBe("");
+    const commands = parseSnapshot(text).cron_jobs.map((job) => JSON.stringify(job.command));
+    expect(commands.length).toBeGreaterThan(0);
+    for (const command of commands) expect(command).not.toContain(jwt);
+    for (const file of readdirSync("tests/golden")) {
+      const golden = readFileSync(`tests/golden/${file}`, "utf8");
+      for (const value of canaries) expect(golden, file).not.toContain(value);
     }
   });
 

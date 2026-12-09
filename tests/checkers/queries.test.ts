@@ -171,6 +171,48 @@ describe("the checker", () => {
     );
   });
 
+  test("a one-part reference names an output only as a bare ORDER BY item", () => {
+    const UO = (rest: string, tail = "") =>
+      `select um.srvname as umoptions, ${rest} from pg_catalog.pg_user_mappings um ${tail}`;
+    const message = /column 'umoptions' must be written alias.column/;
+    expect(single(UO("umoptions as x"))).toMatch(message);
+    expect(single(UO("um.usename as x", "where umoptions is not null"))).toMatch(message);
+    expect(single(UO("um.usename as x", "order by umoptions || ''"))).toMatch(message);
+    expect(single(UO("um.usename as x", "order by umoptions"))).toBe("");
+  });
+
+  test("a one-part reference is accepted only in the top-level ORDER BY, on a top-level output", () => {
+    const message = /column '(secret|umoptions)' must be written alias.column/;
+    const UM = "pg_catalog.pg_user_mappings";
+    const vault = `select s.id as secret, (select s2.name as n from vault.secrets s2 order by secret limit 1) as x from vault.secrets s order by s.id`;
+    const header = [...HEADER.slice(0, 3), "-- page: single", "-- deparse: false"];
+    expect(check(vault, [...header, "-- requires: vault.secrets (id, name)"])).toMatch(message);
+    const cases = [
+      `select um.srvname as umoptions, (select um2.srvname as s from ${UM} um2 order by umoptions limit 1) as x from ${UM} um`,
+      `select q.s as umoptions from (select um2.srvname as s from ${UM} um2 order by umoptions limit 1) q order by q.s`,
+      `select xmlelement(name e, xmlattributes(um.srvname as umoptions)) as x from ${UM} um order by umoptions`,
+      `select um.srvname as a from ${UM} um where exists (select um2.srvname as umoptions from ${UM} um2 order by umoptions)`,
+    ];
+    for (const statement of cases) expect(single(statement)).toMatch(message);
+    const top = `select um.srvname as umoptions from ${UM} um`;
+    expect(single(`${top} order by umoptions`)).toBe("");
+    expect(
+      single(`${top} union all select um2.srvname as b from ${UM} um2 order by umoptions`),
+    ).toBe("");
+  });
+
+  test("rejects a join alias and a join USING alias", () => {
+    const J = (join: string) => `select 'a' as j, j as x from (pg_catalog.pg_class c ${join}) j`;
+    expect(single(J("join pg_catalog.pg_namespace n on n.oid = c.relnamespace"))).toMatch(
+      /a join alias is not allowed/,
+    );
+    expect(
+      single(
+        "select 'a' as j, 'b' as x from pg_catalog.pg_class c join pg_catalog.pg_namespace n using (oid) as j",
+      ),
+    ).toMatch(/a join alias is not allowed/);
+  });
+
   test("rejects * in any form", () => {
     expect(check(GOOD.replace("select c0.oid, c0.relname", "select *"))).toMatch(/uses '\*'/);
     expect(check(GOOD.replace("select c0.oid, c0.relname", "select c0.*"))).toMatch(/uses '\*'/);
@@ -323,6 +365,15 @@ describe("the checker", () => {
       expect(check(CRON(", j.command as c"), ok)).toMatch(/does not list/);
       const two = `select j.jobid as a from cron.job j join vault.secrets v on v.id = j.jobid`;
       expect(check(two, ok)).toMatch(/requires/);
+    });
+
+    test("a one-part reference naming a table alias (a whole row) is rejected", () => {
+      expect(single(UM("um as x").replace("um.srvname as a", "um.srvname as um"))).toMatch(
+        /whole-row/,
+      );
+      const vault = `select s.id as s, s as x from vault.secrets s order by s.id`;
+      const header = [...ONE, "-- requires: vault.secrets (id)"];
+      expect(check(vault, header)).toMatch(/whole-row/);
     });
   });
 });

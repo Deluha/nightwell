@@ -228,25 +228,22 @@ export interface CatalogSnapshot {
   database_settings: { name: string; database: string | null; value: Expression }[];
   dependencies: { from: ObjectRef; to: ObjectRef }[];
   comments: { on: ObjectRef; length_bucket: LengthBucket }[];
-  /** Scheduled jobs; `calls` holds the qualified routine names of the command, never its text. */
+  /**
+   * Scheduled jobs; `command` is the command as redacted tokens, null when it passed the field cap
+   * or the redactor's token cap tripped (`over_cap` is false then).
+   */
   cron_jobs: {
     name: string;
     schedule: string;
     active: boolean;
-    calls: string[];
+    command: Expression | null;
     /** The command passed the field cap and was not read. */
     over_cap: boolean;
   }[];
   /** The id and name of each Vault secret; never the secret. */
   vault_secrets: { id: string; name: string }[];
   queues: { name: string; unlogged: boolean; partitioned: boolean }[];
-  buckets: {
-    id: string;
-    name: string;
-    public: boolean;
-    file_size_limit: number | null;
-    allowed_mime_types: string[] | null;
-  }[];
+  buckets: { id: string; name: string; public: boolean }[];
   /** `handler_extension` is the extension that owns the wrapper's handler function. */
   foreign_servers: { name: string; wrapper: string; handler_extension: string | null }[];
   /** The server and role of each user mapping; never its options. */

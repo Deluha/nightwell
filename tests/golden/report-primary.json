@@ -87,7 +87,7 @@
     {
       "detail": null,
       "query": "function-grants",
-      "rows": 1565,
+      "rows": 1563,
       "status": "complete"
     },
     {
@@ -153,13 +153,13 @@
     {
       "detail": null,
       "query": "routine-privileges",
-      "rows": 2176,
+      "rows": 2172,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "routines",
-      "rows": 544,
+      "rows": 543,
       "status": "complete"
     },
     {
@@ -2521,11 +2521,11 @@
         "matched": "pgsodium",
         "path": []
       },
-      "id": "e1d98b764ef47aae",
+      "id": "f8785012481c74a9",
       "location": {
         "input": "database"
       },
-      "message": "private.private.sealed_notes.note is a security label of the provider pgsodium.",
+      "message": "private.sealed_notes.note is a security label of the provider pgsodium.",
       "rule_id": "db.seclabel.pgsodium",
       "severity": "needs-redesign",
       "sources": [
@@ -2536,7 +2536,7 @@
       ],
       "subject": {
         "kind": "security-label",
-        "name": "private.sealed_notes.note",
+        "name": "sealed_notes.note",
         "parent": null,
         "schema": "private",
         "signature": null
@@ -2553,11 +2553,11 @@
         "matched": "vault.decrypted_secrets",
         "path": []
       },
-      "id": "537d354a3a50c6a5",
+      "id": "3011bd94b9e11f2a",
       "location": {
         "input": "database"
       },
-      "message": "private.restock_token_present() reads vault.decrypted_secrets.",
+      "message": "nightly-restock reads vault.decrypted_secrets.",
       "rule_id": "db.vault.decrypted-read",
       "severity": "needs-replacement",
       "sources": [
@@ -2571,11 +2571,11 @@
         }
       ],
       "subject": {
-        "kind": "function",
-        "name": "restock_token_present",
+        "kind": "cron-job",
+        "name": "nightly-restock",
         "parent": null,
-        "schema": "private",
-        "signature": ""
+        "schema": null,
+        "signature": null
       },
       "target": "static",
       "tie_kind": "postgres-extension"
@@ -3012,6 +3012,14 @@
         {
           "read": "2026-12-09",
           "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/postgres_fdw.mdx"
+        },
+        {
+          "read": "2026-12-02",
+          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql"
+        },
+        {
+          "read": "2026-12-02",
+          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx"
         }
       ],
       "subject": {
@@ -17163,7 +17171,7 @@
     },
     {
       "component": {
-        "licence": "PostgreSQL",
+        "licence": "PostgreSQL (by text)",
         "name": "Supabase Cron (pg_cron)"
       },
       "id": "db.cron.job",
@@ -17175,8 +17183,8 @@
     },
     {
       "component": {
-        "licence": "PostgreSQL",
-        "name": "Supabase Cron with pg_net"
+        "licence": "Apache-2.0",
+        "name": "pg_net"
       },
       "id": "db.cron.outbound-request",
       "rationale": "The Cron quickstart shows a job that calls net.http_post, which needs the pg_net extension. The scheduling guide invokes an Edge Function from a job with net.http_post, to the path /functions/v1/<name>.",
@@ -17251,7 +17259,7 @@
         "name": "Supabase Postgres image"
       },
       "id": "db.fdw.user-mapping-api-role",
-      "rationale": "The user mapping step of the postgres_fdw guide creates a mapping for a named role. This mapping names anon or authenticated.",
+      "rationale": "The roles anon and authenticated are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request. This mapping names one of them.",
       "resolution": "Roles with these names have to exist in the destination before the user mapping can be created.",
       "since": "0.1.0",
       "status": "stable",
@@ -17403,7 +17411,7 @@
     },
     {
       "component": {
-        "licence": "BSD-3-Clause",
+        "licence": "PostgreSQL (by text)",
         "name": "pgsodium"
       },
       "id": "db.seclabel.pgsodium",

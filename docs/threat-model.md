@@ -49,7 +49,7 @@ What the database scan does with a scanned project, in `src/collect/`.
   columns the query reads, that the role may read them and that row security would not run for the
   role; a failed check is a named gap and the relation is never read. User mappings are read from the
   catalog view that holds their options, through a listed column exception that admits only the server
-  and role names. Of a scheduled command only the qualified routine names are kept, never a literal.
+  and role names. A scheduled command is stored only as its redacted token stream (literals redacted) and is not sent at all over the field cap.
 - **Connection.** The connection string is parsed by Nightwell, which accepts only `sslmode` and
   `application_name`. The driver is given an explicit value for every field it reads, so it reads no `PG*`
   variable and never the password file. A host that is not this machine needs TLS with the certificate

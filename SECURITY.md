@@ -47,7 +47,9 @@ documented with the first release.
 
 - Give Nightwell a least-privilege, read-only role, never the owner's connection string. `sql/scanner-role.sql`
   creates one with column-level grants only; every output warns when the connecting role is a superuser,
-  bypasses row security, owns user tables or can write.
+  bypasses row security, owns user tables or can write. Row security filters cron jobs (`cron.job`) and storage buckets for this role, so a scan with it
+  skips them and reports each as a `row-filtered` coverage gap; a scan as `postgres` covers them.
+  Granting the role `bypassrls` is an opt-in the file does not make; every output warns about it.
 - Run it against a local copy or a replica where you can; never run a CI recipe against production.
 - Treat snapshots and reports as confidential.
 - Pin the version you run.

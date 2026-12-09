@@ -215,12 +215,15 @@ export interface CatalogSnapshot {
     on: ObjectRef;
     length_bucket: LengthBucket;
   }[];
-  /** Scheduled jobs; `calls` holds the qualified routine names of the command, never its text. */
+  /**
+   * Scheduled jobs; `command` is the command as redacted tokens, null when it passed the field cap
+   * or the redactor's token cap tripped (`over_cap` is false then).
+   */
   cron_jobs: {
     name: string;
     schedule: string;
     active: boolean;
-    calls: string[];
+    command: Expression | null;
     /** The command passed the field cap and was not read. */
     over_cap: boolean;
   }[];
@@ -238,8 +241,6 @@ export interface CatalogSnapshot {
     id: string;
     name: string;
     public: boolean;
-    file_size_limit: number | null;
-    allowed_mime_types: string[] | null;
   }[];
   /** `handler_extension` is the extension that owns the wrapper's handler function. */
   foreign_servers: {

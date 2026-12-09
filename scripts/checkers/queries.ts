@@ -184,8 +184,20 @@ export function checkQuery(
   const select = statement["SelectStmt"];
 
   const aliases = new Map<string, string | null>(); // alias -> relation, or null for a subquery or function
-  const outputs = new Set<string>();
-  const columnRefs: string[][] = [];
+  const columnRefs: { fields: string[]; node: Tree }[] = [];
+  // The only one-part references accepted: a bare output name that is a top-level ORDER BY item.
+  let leftmost: Tree = select;
+  while (isTree(leftmost["larg"])) leftmost = leftmost["larg"];
+  const outputs = new Set<string>(); // the top-level output names
+  for (const target of list(leftmost["targetList"])) {
+    const name = isTree(target) && isTree(target["ResTarget"]) ? target["ResTarget"]["name"] : "";
+    if (typeof name === "string" && name !== "") outputs.add(name);
+  }
+  const sortNames = new Set<Tree>(); // the ColumnRef nodes that are a whole top-level ORDER BY item
+  for (const item of list(select["sortClause"])) {
+    const sortKey = isTree(item) && isTree(item["SortBy"]) ? item["SortBy"]["node"] : undefined;
+    if (isTree(sortKey) && isTree(sortKey["ColumnRef"])) sortNames.add(sortKey["ColumnRef"]);
+  }
   const outside = new Set<string>(); // relations read outside pg_catalog
   const exception = (relation: string): string[] | undefined =>
     deny.exceptions?.find((entry) => entry.relation === relation)?.columns;
@@ -216,14 +228,18 @@ export function checkQuery(
       }
     }
     if (key === "ParamRef" && isTree(value)) parameters.add(Number(value["number"]));
-    if (key === "ResTarget" && isTree(value) && typeof value["name"] === "string") {
-      outputs.add(value["name"]);
-    }
     if ((key === "RangeSubselect" || key === "RangeFunction") && isTree(value)) {
       declare(aliasOf(value), null, key === "RangeSubselect" ? "a subquery" : "a function in FROM");
     }
+    if (
+      key === "JoinExpr" &&
+      isTree(value) &&
+      (isTree(value["alias"]) || isTree(value["join_using_alias"]))
+    ) {
+      add("a join alias is not allowed");
+    }
     if (key === "ColumnRef" && isTree(value)) {
-      columnRefs.push(names(value["fields"]));
+      columnRefs.push({ fields: names(value["fields"]), node: value });
     }
     if ((key === "TypeName" || key === "typeName") && isTree(value)) {
       const type = names(value["names"]);
@@ -290,10 +306,13 @@ export function checkQuery(
     }
   }
 
-  for (const fields of columnRefs) {
+  for (const { fields, node } of columnRefs) {
     const [first = "", second = "", ...rest] = fields;
     if (fields.length === 1) {
-      if (!outputs.has(first)) add(`column '${first}' must be written alias.column`);
+      if (aliases.has(first)) add(`'${first}' names a table alias, a whole-row reference`);
+      else if (!(sortNames.has(node) && outputs.has(first))) {
+        add(`column '${first}' must be written alias.column`);
+      }
     } else if (fields.length === 2 && rest.length === 0) {
       const relation = aliases.get(first);
       if (relation === undefined) {

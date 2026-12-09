@@ -88,7 +88,7 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | default-privilege                                                          | `schema` is the schema or null; `name` is the object type; `parent` is `<grantor>:<grantee>:<privilege>`                                                                                  |
 | cron-job, vault-secret, queue, foreign-server, bucket                      | `schema` is null; `name` is the job, secret, queue, server or bucket name (a bucket's id when it has no name)                                                                             |
 | user-mapping                                                               | `schema` is null; `name` is the server; `parent` is the role; displays as `<server> (<role>)`                                                                                             |
-| security-label                                                             | `schema` is the object's schema or null; `name` is the label's object name (`schema.table.column`)                                                                                        |
+| security-label                                                             | `schema` is the object's schema or null; `name` is the label's object name without the schema (`table.column`)                                                                            |
 | type                                                                       | `schema` and `name` are the type; no parent or signature                                                                                                                                  |
 | role-setting                                                               | `schema` is null; `name` is the role; `parent` is the setting name                                                                                                                        |
 
@@ -162,8 +162,8 @@ Beside the objects, the snapshot holds three kinds of fact that are not objects:
 - `database_settings`: settings that apply to a database for every role, with the value redacted as a
   role setting is.
 - Configuration sections, each read only after the relation pre-check passes (otherwise a named gap in
-  `coverage`): `cron_jobs` (name, schedule, `calls` as qualified routine names only, never the command
-  text; `over_cap` when the command passed the field cap), `vault_secrets` (id and name, never the
+  `coverage`): `cron_jobs` (name, schedule, `command` as the redacted token stream, literals
+  redacted, null over the field cap or the token cap; `over_cap` when the command passed the field cap), `vault_secrets` (id and name, never the
   secret), `queues`, `buckets`, `foreign_servers` (with the extension that owns the wrapper's handler),
   `user_mappings` (server and role, never options) and `security_labels` (provider, object type and
   where it sits, never the label). The label's subject kind is `security-label`.

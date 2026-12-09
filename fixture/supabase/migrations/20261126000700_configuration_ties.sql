@@ -33,19 +33,3 @@ create table private.sealed_notes (
 -- planted: db.seclabel-pgsodium-column (tie) — pgsodium security label on a column of a private table; the key id is the nil UUID, not a key
 security label for pgsodium on column private.sealed_notes.note
   is 'ENCRYPT WITH KEY ID 00000000-0000-0000-0000-000000000000';
-
--- ---------------------------------------------------------------------------------------------------
--- Vault read from a routine
--- ---------------------------------------------------------------------------------------------------
-
--- planted: db.vault-decrypted-read-function (tie) — routine reading vault.decrypted_secrets
--- Reports only whether the secret exists; the routine is in the private schema, which the API does not expose.
-create function private.restock_token_present()
-returns boolean
-language plpgsql
-stable
-as $$
-begin
-  return exists (select 1 from vault.decrypted_secrets where name = 'restock_token');
-end;
-$$;

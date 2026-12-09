@@ -1,15 +1,11 @@
 {
   "buckets": [
     {
-      "allowed_mime_types": null,
-      "file_size_limit": null,
       "id": "cellar-photos",
       "name": "cellar-photos",
       "public": true
     },
     {
-      "allowed_mime_types": null,
-      "file_size_limit": null,
       "id": "labels",
       "name": "labels",
       "public": false
@@ -12658,7 +12654,7 @@
     {
       "detail": null,
       "query": "function-grants",
-      "rows": 1565,
+      "rows": 1563,
       "status": "complete"
     },
     {
@@ -12724,13 +12720,13 @@
     {
       "detail": null,
       "query": "routine-privileges",
-      "rows": 2176,
+      "rows": 2172,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "routines",
-      "rows": 544,
+      "rows": 543,
       "status": "complete"
     },
     {
@@ -12791,14 +12787,312 @@
   "cron_jobs": [
     {
       "active": true,
-      "calls": ["net.http_post"],
+      "command": {
+        "tokens": [
+          {
+            "t": "keyword",
+            "v": "select"
+          },
+          {
+            "t": "identifier",
+            "v": "net"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "http_post"
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "identifier",
+            "v": "url"
+          },
+          {
+            "t": "punctuation",
+            "v": ":="
+          },
+          {
+            "t": "redacted-string",
+            "v": "32-127"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "identifier",
+            "v": "headers"
+          },
+          {
+            "t": "punctuation",
+            "v": ":="
+          },
+          {
+            "t": "identifier",
+            "v": "jsonb_build_object"
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "redacted-string",
+            "v": "8-31"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "redacted-string",
+            "v": "8-31"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "redacted-string",
+            "v": "1-7"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "keyword",
+            "v": "select"
+          },
+          {
+            "t": "identifier",
+            "v": "decrypted_secret"
+          },
+          {
+            "t": "keyword",
+            "v": "from"
+          },
+          {
+            "t": "identifier",
+            "v": "vault"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "decrypted_secrets"
+          },
+          {
+            "t": "keyword",
+            "v": "where"
+          },
+          {
+            "t": "keyword",
+            "v": "name"
+          },
+          {
+            "t": "operator",
+            "v": "="
+          },
+          {
+            "t": "redacted-string",
+            "v": "8-31"
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "identifier",
+            "v": "body"
+          },
+          {
+            "t": "punctuation",
+            "v": ":="
+          },
+          {
+            "t": "redacted-string",
+            "v": "1-7"
+          },
+          {
+            "t": "punctuation",
+            "v": "::"
+          },
+          {
+            "t": "identifier",
+            "v": "jsonb"
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          },
+          {
+            "t": "keyword",
+            "v": "as"
+          },
+          {
+            "t": "identifier",
+            "v": "request_id"
+          },
+          {
+            "t": "punctuation",
+            "v": ";"
+          }
+        ]
+      },
       "name": "nightly-restock",
       "over_cap": false,
       "schedule": "0 3 * * *"
     },
     {
       "active": true,
-      "calls": ["net.http_post"],
+      "command": {
+        "tokens": [
+          {
+            "t": "keyword",
+            "v": "select"
+          },
+          {
+            "t": "identifier",
+            "v": "net"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "http_post"
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "identifier",
+            "v": "url"
+          },
+          {
+            "t": "punctuation",
+            "v": ":="
+          },
+          {
+            "t": "redacted-string",
+            "v": "32-127"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "identifier",
+            "v": "headers"
+          },
+          {
+            "t": "punctuation",
+            "v": ":="
+          },
+          {
+            "t": "identifier",
+            "v": "jsonb_build_object"
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "redacted-string",
+            "v": "8-31"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "redacted-string",
+            "v": "8-31"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "redacted-string",
+            "v": "1-7"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "redacted-string",
+            "v": "128+"
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "identifier",
+            "v": "body"
+          },
+          {
+            "t": "punctuation",
+            "v": ":="
+          },
+          {
+            "t": "redacted-string",
+            "v": "1-7"
+          },
+          {
+            "t": "punctuation",
+            "v": "::"
+          },
+          {
+            "t": "identifier",
+            "v": "jsonb"
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          },
+          {
+            "t": "keyword",
+            "v": "as"
+          },
+          {
+            "t": "identifier",
+            "v": "request_id"
+          },
+          {
+            "t": "punctuation",
+            "v": ";"
+          }
+        ]
+      },
       "name": "weekly-grape-sync",
       "over_cap": false,
       "schedule": "0 4 * * 1"
@@ -34335,26 +34629,6 @@
       "on": "function",
       "privilege": "EXECUTE",
       "schema": "pgsodium",
-      "signature": ""
-    },
-    {
-      "grantable": false,
-      "grantee": "postgres",
-      "grantor": "postgres",
-      "name": "restock_token_present",
-      "on": "function",
-      "privilege": "EXECUTE",
-      "schema": "private",
-      "signature": ""
-    },
-    {
-      "grantable": false,
-      "grantee": "public",
-      "grantor": "postgres",
-      "name": "restock_token_present",
-      "on": "function",
-      "privilege": "EXECUTE",
-      "schema": "private",
       "signature": ""
     },
     {
@@ -62120,14 +62394,6 @@
     },
     {
       "granted": ["EXECUTE"],
-      "name": "restock_token_present",
-      "on": "function",
-      "role": "anon",
-      "schema": "private",
-      "signature": ""
-    },
-    {
-      "granted": ["EXECUTE"],
       "name": "sealed_notes_encrypt_secret_note",
       "on": "function",
       "role": "anon",
@@ -65876,14 +66142,6 @@
       "on": "function",
       "role": "authenticated",
       "schema": "pgsodium",
-      "signature": ""
-    },
-    {
-      "granted": ["EXECUTE"],
-      "name": "restock_token_present",
-      "on": "function",
-      "role": "authenticated",
-      "schema": "private",
       "signature": ""
     },
     {
@@ -69740,14 +69998,6 @@
       "on": "function",
       "role": "service_role",
       "schema": "pgsodium",
-      "signature": ""
-    },
-    {
-      "granted": ["EXECUTE"],
-      "name": "restock_token_present",
-      "on": "function",
-      "role": "service_role",
-      "schema": "private",
       "signature": ""
     },
     {
@@ -73736,14 +73986,6 @@
     },
     {
       "granted": ["EXECUTE"],
-      "name": "restock_token_present",
-      "on": "function",
-      "role": "supabase_auth_admin",
-      "schema": "private",
-      "signature": ""
-    },
-    {
-      "granted": ["EXECUTE"],
       "name": "sealed_notes_encrypt_secret_note",
       "on": "function",
       "role": "supabase_auth_admin",
@@ -74527,7 +74769,7 @@
   "redaction": {
     "comments": 376,
     "numbers": 0,
-    "strings": 1353
+    "strings": 1364
   },
   "relations": [
     {
@@ -132974,94 +133216,6 @@
       "owner": "supabase_admin",
       "result_type": "text",
       "schema": "pgsodium",
-      "search_path": null,
-      "security_definer": false,
-      "signature": ""
-    },
-    {
-      "body": {
-        "tokens": [
-          {
-            "t": "keyword",
-            "v": "begin"
-          },
-          {
-            "t": "keyword",
-            "v": "return"
-          },
-          {
-            "t": "keyword",
-            "v": "exists"
-          },
-          {
-            "t": "punctuation",
-            "v": "("
-          },
-          {
-            "t": "keyword",
-            "v": "select"
-          },
-          {
-            "t": "number",
-            "v": "1"
-          },
-          {
-            "t": "keyword",
-            "v": "from"
-          },
-          {
-            "t": "identifier",
-            "v": "vault"
-          },
-          {
-            "t": "punctuation",
-            "v": "."
-          },
-          {
-            "t": "identifier",
-            "v": "decrypted_secrets"
-          },
-          {
-            "t": "keyword",
-            "v": "where"
-          },
-          {
-            "t": "keyword",
-            "v": "name"
-          },
-          {
-            "t": "operator",
-            "v": "="
-          },
-          {
-            "t": "redacted-string",
-            "v": "8-31"
-          },
-          {
-            "t": "punctuation",
-            "v": ")"
-          },
-          {
-            "t": "punctuation",
-            "v": ";"
-          },
-          {
-            "t": "keyword",
-            "v": "end"
-          },
-          {
-            "t": "punctuation",
-            "v": ";"
-          }
-        ]
-      },
-      "extension": null,
-      "kind": "function",
-      "language": "plpgsql",
-      "name": "restock_token_present",
-      "owner": "postgres",
-      "result_type": "boolean",
-      "schema": "private",
       "search_path": null,
       "security_definer": false,
       "signature": ""
@@ -193212,7 +193366,7 @@
   ],
   "vault_secrets": [
     {
-      "id": "d3aab431-f6b6-4d63-b4d7-b943dbfcf60c",
+      "id": "bb9cb614-7933-46b6-945a-ffaf992dce72",
       "name": "restock_token"
     }
   ]

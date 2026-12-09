@@ -4,7 +4,7 @@
 -- page: single
 -- deparse: false
 -- params: field-cap
--- requires: cron.job (jobid, jobname, schedule, command, username, active)
+-- requires: cron.job (jobid, jobname, schedule, command, active)
 
 select j.jobid as job_id,
   j.jobname as job_name,

@@ -30,6 +30,8 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `category`, `severity`, `tie_kind`, `status` (`experimental`, `stable`, `deprecated`), `since` (the
   pack version the rule arrived in, three numbers, a version of the changelog), `verified`, `component` (`name`, `licence`), `rationale`, `resolution`, `message`, `sources` (url and
   date read), an optional `confidence`, an optional `applies_when` and `match`.
+- A component's `licence` is read from the project's LICENSE file: its SPDX id, or `PostgreSQL (by text)`
+  when the file holds the PostgreSQL licence text and names no id.
 - A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). The family part is a short
   family name and need not equal the file's family: the `extensions` family holds `db.ext.*` rules and the
   `webhooks` family `db.webhook.*` rules. `tie_kind` is null exactly when
@@ -113,20 +115,20 @@ facts (`kind`, `value`, `source`, `confidence`, `target`), an `exposed` flag, th
 facts and the call edges. A fact kind is a matcher kind that tests a value. Values are `schema.name`;
 an unquoted identifier is lower case, a quoted one keeps its case and loses its quotes.
 
-| Subject                                       | Facts                                                                                                                             |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| policy                                        | `in-schema`, `references-relation` (its table), `names-role` (each role but `public`), expressions of `using` and `with_check`    |
-| column-default, column                        | expressions of the default or the generation; a column also `references-type` for a schema-qualified type                         |
-| constraint                                    | `in-schema`, `references-relation` for a foreign key, expressions of the definition                                               |
-| trigger                                       | `in-schema`, `references-relation` (its table), `calls-routine` (its function), expressions of the definition                     |
-| table, view, materialized-view, foreign-table | `in-schema`, `privilege` as `role:PRIVILEGE`, `exposed` by schema; a view also expressions of its definition                      |
-| function                                      | `in-schema`, `privilege` (`role:EXECUTE`), `exposed` by schema, expressions of the body                                           |
-| grant, default-privilege                      | `names-role` (the grantee), `in-schema` (the object's schema, when there is one); a grant also `privilege` as `grantee:PRIVILEGE` |
-| cron-job                                      | `calls-routine` for each routine of the command (`probable`, `token-stream`)                                                      |
-| vault-secret, queue, bucket                   | none; the subject alone is matched (a bucket is named by its name, else its id)                                                   |
-| foreign-server, user-mapping                  | `extension` (the handler's extension, when there is one); `names-role` (the mapping's role; its parent)                           |
-| security-label                                | `extension` (the provider, only when installed), `in-schema`; named by the label's object name                                    |
-| role-setting, extension, publication-table    | `role-setting` and `names-role`; `extension` and `in-schema`; `publication-member` and `references-relation`                      |
+| Subject                                       | Facts                                                                                                                                                                                               |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| policy                                        | `in-schema`, `references-relation` (its table), `names-role` (each role but `public`), expressions of `using` and `with_check`                                                                      |
+| column-default, column                        | expressions of the default or the generation; a column also `references-type` for a schema-qualified type                                                                                           |
+| constraint                                    | `in-schema`, `references-relation` for a foreign key, expressions of the definition                                                                                                                 |
+| trigger                                       | `in-schema`, `references-relation` (its table), `calls-routine` (its function), expressions of the definition                                                                                       |
+| table, view, materialized-view, foreign-table | `in-schema`, `privilege` as `role:PRIVILEGE`, `exposed` by schema; a view also expressions of its definition                                                                                        |
+| function                                      | `in-schema`, `privilege` (`role:EXECUTE`), `exposed` by schema, expressions of the body                                                                                                             |
+| grant, default-privilege                      | `names-role` (the grantee), `in-schema` (the object's schema, when there is one); a grant also `privilege` as `grantee:PRIVILEGE`                                                                   |
+| cron-job                                      | every expression fact of the command's token stream (`calls-routine`, `references-relation`, ...; `probable`, `token-stream`); a DO block's dollar-quoted body is opaque, so its calls are not seen |
+| vault-secret, queue, bucket                   | none; the subject alone is matched (a bucket is named by its name, else its id)                                                                                                                     |
+| foreign-server, user-mapping                  | `extension` (the handler's extension, when there is one); `names-role` (the mapping's role; its parent)                                                                                             |
+| security-label                                | `extension` (the provider, only when installed), `in-schema`; named by the label's object name                                                                                                      |
+| role-setting, extension, publication-table    | `role-setting` and `names-role`; `extension` and `in-schema`; `publication-member` and `references-relation`                                                                                        |
 
 A relation or function `privilege` fact is given only when the role also holds `USAGE` on the object's
 schema (the snapshot's `privileges` rows with `on` `schema`): without it the object cannot be reached.

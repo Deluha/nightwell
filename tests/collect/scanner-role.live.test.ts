@@ -51,9 +51,10 @@ function psql(sql: string, user = "postgres", ...variables: string[]): string {
 
 // The owner granted each privilege, so the owner revokes it; only then can the role be dropped.
 const COLUMNS = {
-  "cron.job": "jobid, jobname, schedule, command, username, active",
+  "cron.job": "jobid, jobname, schedule, command, active",
   "vault.secrets": "id, name, created_at, updated_at",
-  "storage.buckets": "id, name, public, file_size_limit, allowed_mime_types",
+  "storage.buckets": "id, name, public",
+  "pgmq.meta": "queue_name, is_partitioned, is_unlogged",
 };
 const DROP = `
   do $$ begin
@@ -67,9 +68,6 @@ const DROP = `
       end if;`;
         })
         .join("\n      ")}
-      if exists (select 1 from pg_namespace where nspname = 'pgmq') then
-        revoke usage on schema pgmq from ${ROLE};
-      end if;
       execute format('revoke connect on database %I from ${ROLE}', current_database());
       drop role ${ROLE};
     end if;
@@ -150,7 +148,7 @@ describe.skipIf(!LIVE)("the scanner role against the owner role", () => {
   });
 
   test("the file reports each column grant as granted", () => {
-    for (const table of ["cron.job", "vault.secrets", "storage.buckets"])
+    for (const table of ["cron.job", "vault.secrets", "storage.buckets", "pgmq.meta"])
       expect(notices).toContain(`granted: select on ${table} (`);
     expect(notices).not.toContain("not granted");
   });
@@ -233,7 +231,7 @@ describe.skipIf(!LIVE)("the scanner role against the owner role", () => {
     }
   });
 
-  test("the pre-check as the scanner: row security applies, pgmq.meta is unreadable, Vault names are readable", () => {
+  test("the pre-check as the scanner: row security applies to cron.job and storage.buckets, pgmq.meta and Vault names are readable", () => {
     const check = readFileSync("queries/relation-check.sql", "utf8")
       .split("\n\n")
       .slice(1)
@@ -251,7 +249,7 @@ describe.skipIf(!LIVE)("the scanner role against the owner role", () => {
       ${probe("cron", "job", COLUMNS["cron.job"])}
       ${probe("storage", "buckets", COLUMNS["storage.buckets"])}
       ${probe("vault", "secrets", COLUMNS["vault.secrets"])}
-      ${probe("pgmq", "meta", "queue_name, is_partitioned, is_unlogged, created_at")}
+      ${probe("pgmq", "meta", COLUMNS["pgmq.meta"])}
       rollback;`);
     // Each line is present|readable|row_security_applies.
     const [cron, buckets, vault, pgmq] = out
@@ -261,8 +259,14 @@ describe.skipIf(!LIVE)("the scanner role against the owner role", () => {
     expect(cron).toBe("t|t|t");
     expect(buckets).toBe("t|t|t");
     expect(vault).toBe("t|t|f");
-    // Present or not, the scanner holds no grant on it, so the read ends in a gap, never a result.
-    expect(pgmq?.split("|")[1]).toBe("f");
+    expect(pgmq).toBe("t|t|f");
+  });
+
+  test("the queue list is complete for the scanner; cron jobs are row-filtered", () => {
+    const status = (result: typeof scanner, query: string) =>
+      result.coverage.find((entry) => entry.query === query)?.status;
+    expect(status(scanner, "queues")).toBe("complete");
+    expect(status(scanner, "cron-jobs")).toBe("row-filtered");
   });
 
   test("a statement the role may not run is no-privilege, never an empty result", async () => {
@@ -317,7 +321,7 @@ describe.skipIf(!LIVE)("sql/scanner-role.sql grant reports", () => {
     expect(run.status, run.stderr).toBe(0);
     expect(run.stderr).toContain("not granted: connect on this database");
     expect(run.stderr).toContain(
-      "not granted: select on cron.job (jobid, jobname, schedule, command, username, active)",
+      "not granted: select on cron.job (jobid, jobname, schedule, command, active)",
     );
     expect(run.stderr).not.toMatch(/NOTICE: {2}granted:/);
     expect(

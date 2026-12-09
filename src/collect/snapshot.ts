@@ -8,7 +8,7 @@ import type {
   RoutineRef,
 } from "../model/snapshot.ts";
 import { canonicalJson, compareText } from "../model/canonical.ts";
-import { foldIdentifier, lex, routineCalls } from "./lexer.ts";
+import { foldIdentifier, lex } from "./lexer.ts";
 import { lengthBucket, type Redactor } from "./redact.ts";
 import type { Row } from "./connection.ts";
 
@@ -633,7 +633,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       name: textOrNull(row, "job_name") ?? `job ${text(row, "job_id")}`,
       schedule: text(row, "schedule"),
       active: flag(row, "active"),
-      calls: overCap || command === null ? [] : routineCalls(command).sort(compareText),
+      command: overCap ? null : expression("cron-jobs", command),
       over_cap: overCap,
     };
   });
@@ -779,20 +779,11 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       (q) => [q.name],
     ),
     buckets: sorted(
-      of("buckets").map((row) => {
-        const limit = textOrNull(row, "file_size_limit");
-        const types = row["allowed_mime_types"];
-        return {
-          id: text(row, "id"),
-          name: text(row, "name"),
-          public: flag(row, "public"),
-          // A bigint arrives as text; one past 15 digits is no bucket limit and is left out.
-          file_size_limit: limit !== null && /^[0-9]{1,15}$/.test(limit) ? Number(limit) : null,
-          allowed_mime_types: Array.isArray(types)
-            ? list(row, "allowed_mime_types").sort(compareText)
-            : null,
-        };
-      }),
+      of("buckets").map((row) => ({
+        id: text(row, "id"),
+        name: text(row, "name"),
+        public: flag(row, "public"),
+      })),
       (b) => [b.id, b.name],
     ),
     foreign_servers: sorted(

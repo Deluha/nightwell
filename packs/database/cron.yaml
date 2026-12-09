@@ -10,7 +10,7 @@ rules:
     status: stable
     since: "0.1.0"
     verified: "2026-12-09"
-    component: { name: "Supabase Cron (pg_cron)", licence: PostgreSQL }
+    component: { name: "Supabase Cron (pg_cron)", licence: "PostgreSQL (by text)" }
     rationale: "Supabase Cron uses the pg_cron extension. The Cron guide describes its jobs as rows of the cron schema (cron.job)."
     resolution: "The destination has to offer pg_cron or another scheduler, and the job has to be created there with the same schedule and command."
     message: "{subject} is a pg_cron job."
@@ -35,7 +35,7 @@ rules:
     status: stable
     since: "0.1.0"
     verified: "2026-12-09"
-    component: { name: "Supabase Cron with pg_net", licence: PostgreSQL }
+    component: { name: "pg_net", licence: Apache-2.0 }
     rationale: "The Cron quickstart shows a job that calls net.http_post, which needs the pg_net extension. The scheduling guide invokes an Edge Function from a job with net.http_post, to the path /functions/v1/<name>."
     resolution: "The destination needs a way to send HTTP requests from the database or from a service that runs on a schedule, and a service that answers at the URL the job calls."
     message: "{subject} is a pg_cron job that calls {matched}."

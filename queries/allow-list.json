@@ -85,6 +85,7 @@
     { "name": "pg_catalog.current_database", "args": [] },
     { "name": "pg_catalog.current_setting", "args": ["text"] },
     { "name": "pg_catalog.format_type", "args": ["oid", "int4"] },
+    { "name": "pg_catalog.has_column_privilege", "args": ["name", "oid", "int2", "text"] },
     { "name": "pg_catalog.has_function_privilege", "args": ["name", "oid", "text"] },
     { "name": "pg_catalog.has_schema_privilege", "args": ["name", "oid", "text"] },
     { "name": "pg_catalog.has_table_privilege", "args": ["name", "oid", "text"] },
@@ -100,6 +101,7 @@
     { "name": "pg_catalog.pg_identify_object", "args": ["oid", "oid", "int4"] },
     { "name": "pg_catalog.unnest", "args": ["anyarray"] }
   ],
+  "value_functions": ["current_user"],
   "settings": ["server_version_num"],
   "types": ["pg_catalog.int4", "pg_catalog.int8", "pg_catalog.oid", "pg_catalog.text"]
 }

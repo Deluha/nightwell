@@ -12,7 +12,7 @@ describe("render", () => {
   test("is deterministic: sorted keys, two-space indent, a trailing newline", () => {
     const text = render(sample, "json");
     expect(text.endsWith("}\n")).toBe(true);
-    expect(text.startsWith('{\n  "coverage"')).toBe(true);
+    expect(text.startsWith('{\n  "connecting_role"')).toBe(true);
     const reordered = Object.fromEntries(
       Object.entries(sample).reverse(),
     ) as unknown as AuditReport;

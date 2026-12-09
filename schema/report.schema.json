@@ -22,6 +22,7 @@
     "label": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
     "created_at": { "type": "string" },
     "tls": { "enum": ["verified", "unverified", "none"] },
+    "connecting_role": { "$ref": "#/$defs/RolePosture" },
     "inputs": {
       "type": "object",
       "properties": {
@@ -74,6 +75,7 @@
     "label",
     "created_at",
     "tls",
+    "connecting_role",
     "inputs",
     "exposed_schemas",
     "coverage",
@@ -148,6 +150,17 @@
         "detail": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
       },
       "required": ["query", "status", "rows", "detail"],
+      "additionalProperties": false
+    },
+    "RolePosture": {
+      "type": "object",
+      "properties": {
+        "superuser": { "type": "boolean" },
+        "bypass_rls": { "type": "boolean" },
+        "owns_user_tables": { "type": "boolean" },
+        "can_write": { "type": "boolean" }
+      },
+      "required": ["superuser", "bypass_rls", "owns_user_tables", "can_write"],
       "additionalProperties": false
     },
     "SourceRef": {

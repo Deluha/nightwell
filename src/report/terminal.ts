@@ -7,6 +7,7 @@ import {
   type TieKind,
 } from "../model/enumerations.ts";
 import { subjectDisplay, type Finding } from "../model/finding.ts";
+import { postureWarning } from "../model/posture.ts";
 import type { AuditReport, RenderOptions } from "../model/report.ts";
 import { paint, visibleLength, type Style } from "./ansi.ts";
 import { encodeForTerminal as encode, encodeWithin } from "./encode.ts";
@@ -235,10 +236,16 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
   );
   const counted = report.findings.filter((finding) => !experimental.has(finding.rule_id));
   const separate = report.findings.filter((finding) => experimental.has(finding.rule_id));
+  const posture = postureWarning(report.connecting_role);
   const sections = [
     [
       paint(header(context), "bold", context.color),
       ...(report.tls === "unverified" ? [paint(UNVERIFIED_TLS, "yellow", context.color)] : []),
+      ...(posture === null
+        ? []
+        : wrap(posture.split(" ").map(encode), "", "", context.width).map((line) =>
+            paint(line, "yellow", context.color),
+          )),
       inputs(context),
     ],
     counts(counted, context.width),

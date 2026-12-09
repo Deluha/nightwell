@@ -78,6 +78,13 @@ const token: Schema = {
 
 const expression: Schema = object({ tokens: list(ref("Token")) });
 
+const rolePosture: Schema = object({
+  superuser: bool,
+  bypass_rls: bool,
+  owns_user_tables: bool,
+  can_write: bool,
+});
+
 const coverageEntry: Schema = object({
   query: str,
   status: oneOf(COVERAGE_STATUSES),
@@ -147,6 +154,7 @@ const definitions: Record<string, Schema> = {
   Expression: expression,
   Token: token,
   CoverageEntry: coverageEntry,
+  RolePosture: rolePosture,
   SourceRef: sourceRef,
   Finding: finding,
   ValueSpec: valueSpec,
@@ -201,6 +209,7 @@ const snapshotBody = object({
     created_at: str,
     label: nullable(str),
     tls: oneOf(TLS_STATES),
+    connecting_role: ref("RolePosture"),
     confidential: { const: true },
   }),
   coverage: list(ref("CoverageEntry")),
@@ -347,6 +356,7 @@ const reportBody = object({
   label: nullable(str),
   created_at: str,
   tls: oneOf(TLS_STATES),
+  connecting_role: ref("RolePosture"),
   inputs: object(Object.fromEntries(INPUTS.map((input) => [input, oneOf(INPUT_STATUSES)]))),
   exposed_schemas: object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) }),
   coverage: list(ref("CoverageEntry")),
@@ -403,8 +413,8 @@ const packManifestBody = object({
 
 // The definitions each schema reaches, directly or through another definition.
 const NEEDS: Record<SchemaName, readonly string[]> = {
-  report: ["Subject", "CoverageEntry", "SourceRef", "Finding"],
-  snapshot: ["Subject", "Expression", "Token", "CoverageEntry"],
+  report: ["Subject", "CoverageEntry", "RolePosture", "SourceRef", "Finding"],
+  snapshot: ["Subject", "Expression", "Token", "CoverageEntry", "RolePosture"],
   "rule-file": ["SourceRef", "ValueSpec", "Matcher"],
   "pack-manifest": [],
 };

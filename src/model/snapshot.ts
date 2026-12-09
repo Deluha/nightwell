@@ -72,6 +72,20 @@ export interface Expression {
 
 export type ObjectRef = Subject;
 
+/** What the connecting role may do, as four facts; the role's name is never kept. */
+export interface RolePosture {
+  superuser: boolean;
+  bypass_rls: boolean;
+  /** The role owns a relation outside the system schemas. */
+  owns_user_tables: boolean;
+  /**
+   * The role may insert into or update a column, or delete from or truncate a table, outside the
+   * system schemas, by a privilege PUBLIC does not also hold: for insert and update, PUBLIC must hold
+   * it neither on the table nor on that column; for delete and truncate, not on the table.
+   */
+  can_write: boolean;
+}
+
 export interface SnapshotHeader {
   tool_version: string;
   server_version_num: number;
@@ -80,6 +94,7 @@ export interface SnapshotHeader {
   label: string | null;
   /** What the connection negotiated: no host or certificate detail, only the state. */
   tls: TlsState;
+  connecting_role: RolePosture;
   confidential: true;
 }
 

@@ -18,7 +18,15 @@ interface Sent {
   params: readonly unknown[] | undefined;
 }
 
-function fakeSession(answers: Record<string, Answer>, sent: Sent[]) {
+const POSTURE_ROW = {
+  superuser: false,
+  bypass_rls: false,
+  owns_user_tables: false,
+  can_write: false,
+};
+
+function fakeSession(given: Record<string, Answer>, sent: Sent[]) {
+  const answers: Record<string, Answer> = { "connecting-role": () => [POSTURE_ROW], ...given };
   const close = vi.fn(() => Promise.resolve());
   const session: Session = {
     tls: "none",
@@ -307,6 +315,30 @@ describe("collectSnapshot", () => {
         expect((error as Error).message).toBe(refused);
       }
     });
+  });
+
+  test("the connecting role's posture is carried into the header, with no role name", async () => {
+    const row = { superuser: true, bypass_rls: false, owns_user_tables: true, can_write: false };
+    const { snapshot } = await collect({ ...server(170012), "connecting-role": () => [row] });
+    expect(snapshot.header.connecting_role).toEqual(row);
+    expect(snapshot.coverage.find((c) => c.query === "connecting-role")?.status).toBe("complete");
+  });
+
+  test("a posture that cannot be read stops the scan; no snapshot lacks the field", async () => {
+    const unreadable = "The database did not report what the connecting role may do";
+    const cases: [Row[] | Error, string][] = [
+      [[], unreadable],
+      [[{ superuser: true }], unreadable],
+      [new StatementFailure("57014"), "The database refused a statement the scan needs"],
+    ];
+    for (const [answer, message] of cases) {
+      const fake = fakeSession({ ...server(170012), "connecting-role": () => answer }, sent);
+      opened.open.mockResolvedValue(fake.session);
+      const refusal = expect(collectSnapshot(options)).rejects;
+      await refusal.toBeInstanceOf(RuntimeError);
+      await refusal.toThrow(message);
+      expect(fake.close).toHaveBeenCalledTimes(1);
+    }
   });
 
   test("a server that reports no version is refused", async () => {

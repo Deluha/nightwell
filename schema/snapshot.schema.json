@@ -12,6 +12,7 @@
         "created_at": { "type": "string" },
         "label": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
         "tls": { "enum": ["verified", "unverified", "none"] },
+        "connecting_role": { "$ref": "#/$defs/RolePosture" },
         "confidential": { "const": true }
       },
       "required": [
@@ -20,6 +21,7 @@
         "created_at",
         "label",
         "tls",
+        "connecting_role",
         "confidential"
       ],
       "additionalProperties": false
@@ -538,6 +540,17 @@
         "detail": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
       },
       "required": ["query", "status", "rows", "detail"],
+      "additionalProperties": false
+    },
+    "RolePosture": {
+      "type": "object",
+      "properties": {
+        "superuser": { "type": "boolean" },
+        "bypass_rls": { "type": "boolean" },
+        "owns_user_tables": { "type": "boolean" },
+        "can_write": { "type": "boolean" }
+      },
+      "required": ["superuser", "bypass_rls", "owns_user_tables", "can_write"],
       "additionalProperties": false
     }
   }

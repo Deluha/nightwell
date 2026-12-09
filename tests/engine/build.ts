@@ -36,6 +36,12 @@ export function emptySnapshot(): CatalogSnapshot {
       created_at: "",
       label: null,
       tls: "none",
+      connecting_role: {
+        superuser: false,
+        bypass_rls: false,
+        owns_user_tables: false,
+        can_write: false,
+      },
       confidential: true,
     },
     coverage: [],

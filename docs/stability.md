@@ -35,6 +35,10 @@ may change in any release.
   connecting), and is refused for a hosted platform host. Neither is accepted with `--snapshot` or by
   `render`, and either is refused (exit 2) for a connection that does not use TLS. The snapshot header
   and the report carry `tls` (`verified`, `unverified` or `none`).
+- The snapshot header and the report carry `connecting_role`, four booleans (`superuser`, `bypass_rls`,
+  `owns_user_tables`, `can_write`) and no role name. When any is true the terminal summary warns and one
+  line on standard error does too, which `--quiet` keeps. The exported API gains `RolePosture` and
+  `AuditReport.connecting_role`. `sql/scanner-role.sql` ships with the package.
 
 ## Exit codes
 

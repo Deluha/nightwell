@@ -113,6 +113,29 @@ describe("the checker", () => {
     );
   });
 
+  test("current_user passes only while the allow-list names it", () => {
+    const text = file(GOOD.replace("c.relname as name", "current_user as name"));
+    expect(problems(text)).toEqual([]);
+    expect(problems(text, { allow: { ...allow, value_functions: [] } }).join()).toMatch(
+      /SVFOP_CURRENT_USER/,
+    );
+  });
+
+  test("a value function the checker does not know is flagged", () => {
+    expect(
+      checkAllowList({ ...allow, value_functions: ["current_user", "session_user"] }).map(
+        (problem) => problem.message,
+      ),
+    ).toEqual(["value function 'session_user' is not one the checker knows"]);
+  });
+
+  test("the connecting-role query is committed and passes", () => {
+    const name = `${DIR}/connecting-role.sql`;
+    const text = readFileSync(name, "utf8");
+    expect(checkQuery(name, text, parseSync(text), allow, deny)).toEqual([]);
+    expect(text).not.toMatch(/rolname as|current_user as/);
+  });
+
   test("the deny-list wins over an allow-list entry", () => {
     const listed: AllowList = {
       ...allow,
@@ -215,8 +238,8 @@ describe("the checker", () => {
       /type 'pg_catalog.regclass'/,
     );
     expect(check(GOOD.replace("c0.oid >", "c0.oid::oid >"))).toMatch(/type 'oid'/);
-    expect(check(GOOD.replace("c.relname as name", "current_user as name"))).toMatch(
-      /SVFOP_CURRENT_USER/,
+    expect(check(GOOD.replace("c.relname as name", "session_user as name"))).toMatch(
+      /SVFOP_SESSION_USER/,
     );
   });
 

@@ -23,6 +23,8 @@ export interface AllowList {
   relations: Record<string, string[]>;
   /** Each function, schema-qualified, with its argument types; the count is what is checked. */
   functions: { name: string; args: string[] }[];
+  /** The SQL value functions a query may use, written by their SQL names; `VALUE_FUNCTIONS` maps the parser's names to them. */
+  value_functions: string[];
   /** The settings `current_setting` may read. */
   settings: string[];
   /** Schema-qualified type names a query may cast to. */
@@ -38,6 +40,10 @@ export interface DenyList {
 const RULE = "query";
 const HEADER_KEYS = ["query", "purpose", "min-server-version", "page", "deparse"] as const;
 const OPTIONAL_HEADER_KEYS = ["params"] as const;
+/** The parser's name of each value function a list may allow. */
+export const VALUE_FUNCTIONS: Readonly<Record<string, string>> = {
+  SVFOP_CURRENT_USER: "current_user",
+};
 const PARAMETERS = { keyset: [1, 2], "role-names": [1, 2, 3], single: [] as number[] };
 
 /** The checks that need no query: an entry that names a class or a wildcard is not allowed. */
@@ -59,7 +65,12 @@ export function checkAllowList(allow: AllowList): Problem[] {
       add(`function '${fn.name}' must be one name in pg_catalog`);
     }
   }
-  for (const entry of [...allow.settings, ...allow.types]) {
+  for (const entry of allow.value_functions) {
+    if (!Object.values(VALUE_FUNCTIONS).includes(entry)) {
+      add(`value function '${entry}' is not one the checker knows`);
+    }
+  }
+  for (const entry of [...allow.value_functions, ...allow.settings, ...allow.types]) {
     if (!plain(entry)) add(`entry '${entry}' must be a plain name`);
   }
   return problems;
@@ -176,7 +187,10 @@ export function checkQuery(
     }
     if (key === "A_Star") add("uses '*'");
     if (key === "SQLValueFunction" && isTree(value)) {
-      add(`uses ${text(value["op"])}, which is not allowed`);
+      const name = VALUE_FUNCTIONS[text(value["op"])];
+      if (name === undefined || !allow.value_functions.includes(name)) {
+        add(`uses ${text(value["op"])}, which is not allowed`);
+      }
     }
     if (key === "ParamRef" && isTree(value)) parameters.add(Number(value["number"]));
     if (key === "ResTarget" && isTree(value) && typeof value["name"] === "string") {

@@ -22,6 +22,12 @@ function build(
     serverVersionNum: 170012,
     createdAt: "2026-12-02T00:00:00.000Z",
     tls: "none",
+    connectingRole: {
+      superuser: false,
+      bypass_rls: false,
+      owns_user_tables: false,
+      can_write: false,
+    },
     coverage,
     redactor,
   });

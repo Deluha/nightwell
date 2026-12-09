@@ -3,7 +3,8 @@ import net from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { EXIT_OK, EXIT_USAGE } from "../../src/cli/exit.ts";
-import { render, type AuditReport } from "../../src/index.ts";
+import { render, type AuditReport, type RolePosture } from "../../src/index.ts";
+import { canonicalJson } from "../../src/model/canonical.ts";
 import { primaryReport } from "../report/primary.ts";
 import { capture, completeSnapshot, fakeCollector, tempDir } from "./harness.ts";
 
@@ -149,5 +150,104 @@ describe("the report", () => {
     const { api } = fakeCollector(snapshot);
     const result = await capture(["audit", "--format", "json", "--tls-no-verify"], { ...ENV, api });
     expect(JSON.parse(result.out)).toMatchObject({ tls: "unverified" });
+  });
+});
+
+describe("the connecting role's posture", () => {
+  const FLAGS = [
+    ["superuser", "is a superuser"],
+    ["bypass_rls", "bypasses row security"],
+    ["owns_user_tables", "owns user tables"],
+    ["can_write", "can write to user tables"],
+  ] as const;
+
+  test("each true flag prints one warning line that survives --quiet", async () => {
+    for (const [flag, words] of FLAGS) {
+      const snapshot = completeSnapshot();
+      snapshot.header.connecting_role[flag] = true;
+      const { api } = fakeCollector(snapshot);
+      const result = await capture(["audit", "--quiet"], { ...ENV, api });
+      expect(result.err).toBe(
+        `nightwell: warning: The connecting role ${words}; a least-privilege role is in sql/scanner-role.sql.\n`,
+      );
+    }
+  });
+
+  test("several true flags are one line", async () => {
+    const snapshot = completeSnapshot();
+    snapshot.header.connecting_role = {
+      superuser: true,
+      bypass_rls: true,
+      owns_user_tables: false,
+      can_write: true,
+    };
+    const { api } = fakeCollector(snapshot);
+    const result = await capture(["snapshot", "--out", join(tempDir(), "s.json")], { ...ENV, api });
+    expect(result.err).toContain(
+      "The connecting role is a superuser, bypasses row security and can write to user tables;",
+    );
+    expect(result.err.match(/warning/g)).toHaveLength(1);
+  });
+
+  test("no true flag prints no warning", async () => {
+    const { api } = fakeCollector();
+    const result = await capture(["audit"], { ...ENV, api });
+    expect(result.err).not.toContain("least-privilege");
+  });
+
+  describe("from a file", () => {
+    const SENTENCE =
+      "nightwell: warning: The connecting role is a superuser; a least-privilege role is in sql/scanner-role.sql.\n";
+    const SUPER = { superuser: true, bypass_rls: false, owns_user_tables: false, can_write: false };
+    const QUIET = {
+      superuser: false,
+      bypass_rls: false,
+      owns_user_tables: false,
+      can_write: false,
+    };
+
+    function snapshotPath(posture: RolePosture): string {
+      const snapshot = completeSnapshot();
+      snapshot.header.connecting_role = posture;
+      const path = join(tempDir(), "snapshot.json");
+      writeFileSync(path, canonicalJson(snapshot));
+      return path;
+    }
+
+    function reportPath(posture: RolePosture): string {
+      const report: AuditReport = { ...primaryReport(), connecting_role: posture };
+      const path = join(tempDir(), "report.json");
+      writeFileSync(path, render(report, "json"));
+      return path;
+    }
+
+    test("audit --snapshot warns, even with --quiet", async () => {
+      const path = snapshotPath(SUPER);
+      for (const extra of [[], ["--quiet"]]) {
+        const result = await capture(["audit", "--snapshot", path, "--format", "json", ...extra]);
+        expect(result.err).toBe(SENTENCE);
+      }
+    });
+
+    test("render warns, even with --quiet", async () => {
+      const path = reportPath(SUPER);
+      for (const extra of [[], ["--quiet"]]) {
+        const result = await capture(["render", path, "--format", "json", ...extra]);
+        expect(result.err).toBe(SENTENCE);
+      }
+    });
+
+    test("all flags false prints no warning", async () => {
+      const fromSnapshot = await capture([
+        "audit",
+        "--snapshot",
+        snapshotPath(QUIET),
+        "--format",
+        "json",
+      ]);
+      expect(fromSnapshot.err).not.toContain("warning");
+      const fromReport = await capture(["render", reportPath(QUIET), "--format", "json"]);
+      expect(fromReport.err).not.toContain("warning");
+    });
   });
 });

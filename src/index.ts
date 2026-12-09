@@ -93,6 +93,7 @@ export {
   type LengthBucket,
   type ObjectRef,
   type RedactionCounts,
+  type RolePosture,
   type RoutineRef,
   type SnapshotHeader,
   type Token,

@@ -273,6 +273,19 @@ describe("the connection fields", () => {
     expect(closed("snapshot", (d) => (header(d)["tls"] = "none"))).toEqual([]);
   });
 
+  test("a report and a snapshot header need the four posture booleans", () => {
+    const header = (d: Record<string, unknown>) => d["header"] as Record<string, unknown>;
+    const role = (value: unknown) => value as Record<string, unknown>;
+    expect(closed("report", (d) => delete d["connecting_role"])).not.toEqual([]);
+    expect(closed("snapshot", (d) => delete header(d)["connecting_role"])).not.toEqual([]);
+    expect(closed("report", (d) => delete role(d["connecting_role"])["can_write"])).not.toEqual([]);
+    expect(closed("report", (d) => (role(d["connecting_role"])["superuser"] = "yes"))).not.toEqual(
+      [],
+    );
+    expect(closed("report", (d) => (role(d["connecting_role"])["name"] = "x"))).not.toEqual([]);
+    expect(closed("report", (d) => (role(d["connecting_role"])["superuser"] = true))).toEqual([]);
+  });
+
   test("a manifest's connection section is closed and its hints name a known failure", () => {
     const connection = (d: Record<string, unknown>) =>
       (d["platform"] as Record<string, Record<string, unknown>>)["connection"] as Record<

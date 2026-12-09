@@ -7,7 +7,9 @@ import {
   NightwellError,
   UsageError,
 } from "../model/errors.ts";
+import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
+import type { RolePosture } from "../model/snapshot.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 import { toolVersion } from "../tool-version.ts";
 import { parseArguments, type Arguments } from "./args.ts";
@@ -34,6 +36,8 @@ const NOT_A_CERTIFICATE =
 const PEM_CERTIFICATE = "-----BEGIN CERTIFICATE-----";
 const HELP_HINT = "Run 'nightwell --help' for usage.";
 
+type Warn = (posture?: RolePosture) => void;
+
 /** The lines of an error's report: the first is the message, any others are its problems. */
 function lines(error: unknown): string[] {
   if (error instanceof InputFormatError) {
@@ -43,8 +47,11 @@ function lines(error: unknown): string[] {
   return [error instanceof NightwellError ? error.message : UNEXPECTED];
 }
 
-/** `warn` prints the weaker-scan warning; it is called once the scan is known to have been tried. */
-async function collect(args: Arguments, io: Io, api: Api, warn: () => void) {
+/**
+ * `warn` prints the weaker-scan warnings; it is called once the scan is known to have been tried, with
+ * the connecting role's posture when the scan produced a snapshot.
+ */
+async function collect(args: Arguments, io: Io, api: Api, warn: Warn) {
   const connectionString = await resolveDatabase(args.db ?? DEFAULT_DB_SOURCE, io);
   const ca =
     args.sslCa === undefined
@@ -73,7 +80,7 @@ async function collect(args: Arguments, io: Io, api: Api, warn: () => void) {
     if (!(error instanceof ConfigurationError)) warn();
     throw error;
   }
-  warn();
+  warn(snapshot.header.connecting_role);
   if (args.verbose) {
     io.err(`nightwell: ran ${snapshot.coverage.length} queries\n`);
     for (const entry of snapshot.coverage) {
@@ -105,7 +112,7 @@ function present(report: AuditReport, args: Arguments, io: Io, api: Api): number
   return exitCodeForCoverage(incomplete, args.allowGaps);
 }
 
-async function auditCommand(args: Arguments, io: Io, api: Api, warn: () => void): Promise<number> {
+async function auditCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   if (args.out !== undefined) checkOutput(args.out, args.force);
   let snapshot;
   if (args.snapshot === undefined) {
@@ -113,6 +120,7 @@ async function auditCommand(args: Arguments, io: Io, api: Api, warn: () => void)
   } else {
     const text = readRegularFile(args.snapshot, { maxBytes: MAX_DOCUMENT_BYTES, ownerOnly: false });
     snapshot = api.parseSnapshot(text);
+    warn(snapshot.header.connecting_role);
   }
   const analysis = api.analyze(
     snapshot,
@@ -125,12 +133,7 @@ async function auditCommand(args: Arguments, io: Io, api: Api, warn: () => void)
   return present({ ...analysis, label: args.label }, args, io, api);
 }
 
-async function snapshotCommand(
-  args: Arguments,
-  io: Io,
-  api: Api,
-  warn: () => void,
-): Promise<number> {
+async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   const out = args.out ?? "";
   checkOutput(out, args.force);
   const taken = await collect(args, io, api, warn);
@@ -144,13 +147,15 @@ async function snapshotCommand(
   return exitCodeForCoverage(incomplete, args.allowGaps);
 }
 
-function renderCommand(args: Arguments, io: Io, api: Api): number {
+function renderCommand(args: Arguments, io: Io, api: Api, warn: Warn): number {
   if (args.out !== undefined) checkOutput(args.out, args.force);
   const text = readRegularFile(args.input ?? "", {
     maxBytes: MAX_DOCUMENT_BYTES,
     ownerOnly: false,
   });
-  return present(api.parseReport(text), args, io, api);
+  const report = api.parseReport(text);
+  warn(report.connecting_role);
+  return present(report, args, io, api);
 }
 
 /** Runs the CLI on the given arguments and returns the exit code. */
@@ -166,8 +171,10 @@ export async function run(argv: readonly string[], io: Io, api: Api = publicApi)
       return EXIT_OK;
     }
     // A warning about a weaker scan is not a note: --quiet does not drop it.
-    const warn = (): void => {
+    const warn: Warn = (posture) => {
       if (args.tlsNoVerify) io.err(TLS_OFF_WARNING);
+      const sentence = posture === undefined ? null : postureWarning(posture);
+      if (sentence !== null) io.err(`nightwell: warning: ${sentence}\n`);
     };
     // Everything else on standard error except an error is a note; --quiet drops them all.
     const notes: Io = args.quiet ? { ...io, err: () => undefined } : io;
@@ -177,7 +184,7 @@ export async function run(argv: readonly string[], io: Io, api: Api = publicApi)
       case "snapshot":
         return await snapshotCommand(args, notes, api, warn);
       case "render":
-        return renderCommand(args, notes, api);
+        return renderCommand(args, notes, api, warn);
     }
   } catch (error) {
     // A message is encoded where it is made; the problems quote the input and are encoded here.

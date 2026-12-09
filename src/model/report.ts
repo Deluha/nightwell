@@ -6,7 +6,7 @@ import type {
   TlsState,
 } from "./enumerations.ts";
 import type { Finding } from "./finding.ts";
-import type { CoverageEntry } from "./snapshot.ts";
+import type { CoverageEntry, RolePosture } from "./snapshot.ts";
 
 export interface RuleSummary {
   id: string;
@@ -38,6 +38,8 @@ export interface AuditReport {
   created_at: string;
   /** How the scan's database connection was secured, copied from the snapshot. */
   tls: TlsState;
+  /** The posture of the role the scan connected as, copied from the snapshot. */
+  connecting_role: RolePosture;
   inputs: Record<Input, InputStatus>;
   exposed_schemas: { values: string[]; source: ExposedSchemaSource };
   coverage: CoverageEntry[];

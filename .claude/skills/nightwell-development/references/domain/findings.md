@@ -16,6 +16,16 @@ The snapshot header and the report carry `tls`: `verified`, `unverified` (`--tls
 `hint`, the pack's hint or null; its message is a fixed sentence plus the hint, never text from the
 server or the connection string.
 
+The snapshot header and the report also carry `connecting_role`, a `RolePosture` of four booleans
+(`superuser`, `bypass_rls`, `owns_user_tables`, `can_write`) read by `queries/connecting-role.sql`; the
+role's name is never kept. The query reads only world-readable catalogs, and a scan that cannot read it
+stops with a fixed message, so no snapshot lacks the field. When any flag is true, the terminal summary
+and one standard-error line (kept by `--quiet`) say so in the words of `src/model/posture.ts` and point
+to `sql/scanner-role.sql`. `can_write` is true when the role holds delete or truncate on a table outside the system schemas, or
+insert or update on a non-dropped column of one (by a column grant or a table grant), where `PUBLIC` holds
+that privilege neither on the table nor on that column: a grant every role has is not counted, and a
+`PUBLIC` grant on one column hides only that column.
+
 ## Severity
 
 | Severity            | Meaning                                                  |

@@ -12010,6 +12010,12 @@
     },
     {
       "detail": null,
+      "query": "connecting-role",
+      "rows": 1,
+      "status": "complete"
+    },
+    {
+      "detail": null,
       "query": "constraints",
       "rows": 210,
       "status": "complete"
@@ -50008,6 +50014,12 @@
   ],
   "header": {
     "confidential": true,
+    "connecting_role": {
+      "bypass_rls": true,
+      "can_write": true,
+      "owns_user_tables": true,
+      "superuser": false
+    },
     "created_at": "2026-01-01T00:00:00.000Z",
     "label": null,
     "server_version_num": 170012,

@@ -58,7 +58,9 @@ describe.skipIf(!LIVE)("a scan of the fixture", () => {
         env: { NIGHTWELL_PROOF_DATABASE_URL: urlFor(role.name, role.password) },
       },
     );
-    expect(audited).toMatchObject({ code: 0, err: "" });
+    expect(audited.code).toBe(0);
+    // The only thing on standard error is the posture warning, when the role holds more than a scan needs.
+    expect(audited.err).toMatch(/^(nightwell: warning: The connecting role [^\n]*\n)?$/);
     report = parseReport(audited.out);
 
     after = await catalogFingerprint();

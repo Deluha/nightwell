@@ -45,7 +45,9 @@ documented with the first release.
 
 ## Safe usage
 
-- Give Nightwell a least-privilege, read-only role, never the owner's connection string.
+- Give Nightwell a least-privilege, read-only role, never the owner's connection string. `sql/scanner-role.sql`
+  creates one with column-level grants only; every output warns when the connecting role is a superuser,
+  bypasses row security, owns user tables or can write.
 - Run it against a local copy or a replica where you can; never run a CI recipe against production.
 - Treat snapshots and reports as confidential.
 - Pin the version you run.

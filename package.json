@@ -29,6 +29,7 @@
     "packs/",
     "queries/",
     "schema/",
+    "sql/",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md"
   ],

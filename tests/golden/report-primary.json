@@ -1,4 +1,10 @@
 {
+  "connecting_role": {
+    "bypass_rls": true,
+    "can_write": true,
+    "owns_user_tables": true,
+    "superuser": false
+  },
   "coverage": [
     {
       "detail": null,
@@ -16,6 +22,12 @@
       "detail": null,
       "query": "comments",
       "rows": 71,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "connecting-role",
+      "rows": 1,
       "status": "complete"
     },
     {

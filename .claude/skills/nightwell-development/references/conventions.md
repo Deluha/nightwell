@@ -15,10 +15,11 @@ timeouts, all `SET LOCAL`), savepoints around each page, query files that ship i
 `ROLLBACK`. Each query file is one `SELECT` that a real PostgreSQL parser proves to have no locking
 clause, no `INTO`, no data-modifying part, and only schema-qualified relations and functions from the
 allow-lists. The allow-lists enumerate each relation with its columns and each function with its
-signature — no class or wildcard entry — and a deny-list (password, statistics, large-object, activity
-and file-access catalogs and functions) holds even if an entry is added. A relation outside the system
-catalogs is read only after the catalogs show it is the expected platform table and that row security
-would not run for the scanner; otherwise the gap is recorded without reading.
+signature, and the value functions (`current_user`) — no class or wildcard entry — and a deny-list
+(password, statistics, large-object, activity and file-access catalogs and functions) holds even if an
+entry is added. A relation outside the system catalogs is read only after the catalogs show it is the
+expected platform table and that row security would not run for the scanner; otherwise the gap is
+recorded without reading.
 
 ### R2
 

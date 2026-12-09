@@ -4,6 +4,7 @@ import type {
   CoverageEntry,
   Expression,
   ObjectRef,
+  RolePosture,
   RoutineRef,
 } from "../model/snapshot.ts";
 import { canonicalJson, compareText } from "../model/canonical.ts";
@@ -23,6 +24,7 @@ export interface SnapshotOptions {
   /** ISO time; the only volatile field. */
   createdAt: string;
   tls: TlsState;
+  connectingRole: RolePosture;
   coverage: readonly CoverageEntry[];
   redactor: Redactor;
 }
@@ -641,6 +643,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       created_at: options.createdAt,
       label: options.label,
       tls: options.tls,
+      connecting_role: { ...options.connectingRole },
       confidential: true,
     },
     coverage: sorted(coverage, (entry) => [entry.query]),

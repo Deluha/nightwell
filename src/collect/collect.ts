@@ -1,5 +1,5 @@
 import type { ConnectionRules } from "../model/rule.ts";
-import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
+import type { CatalogSnapshot, CoverageEntry, RolePosture } from "../model/snapshot.ts";
 import { RuntimeError, StatementFailure } from "../model/errors.ts";
 import { openSession, type Row, type Session, type TlsOptions } from "./connection.ts";
 import { loadQueries, type ShippedQuery } from "./queries.ts";
@@ -34,6 +34,9 @@ export interface CollectOptions {
 }
 
 const SERVER_QUERY = "server";
+const POSTURE_QUERY = "connecting-role";
+const POSTURE_UNREADABLE =
+  "The database did not report what the connecting role may do, so the scan stopped; check the connection.";
 const STATEMENT_REFUSED =
   "The database refused a statement the scan needs, so the scan stopped; check the user of the connection and the server.";
 /** A guard against a keyset that does not advance. */
@@ -48,6 +51,21 @@ function failedCoverage(query: string, rows: number, sqlstate: string): Coverage
   if (status !== undefined) return { query, status, rows, detail: null };
   // A statement timeout is the one failure that needs no code to explain it.
   return { query, status: "partial", rows, detail: sqlstate === "57014" ? null : sqlstate };
+}
+
+/** The posture row's four booleans; anything else stops the scan, so no snapshot lacks the field. */
+function posture(rows: readonly Row[]): RolePosture {
+  const row = rows[0];
+  const keys = ["superuser", "bypass_rls", "owns_user_tables", "can_write"] as const;
+  if (rows.length !== 1 || row === undefined || keys.some((key) => typeof row[key] !== "boolean")) {
+    throw new RuntimeError(POSTURE_UNREADABLE);
+  }
+  return {
+    superuser: row["superuser"] === true,
+    bypass_rls: row["bypass_rls"] === true,
+    owns_user_tables: row["owns_user_tables"] === true,
+    can_write: row["can_write"] === true,
+  };
 }
 
 /** Runs one page inside a savepoint, so a failed page does not end the transaction. */
@@ -106,8 +124,9 @@ async function readQuery(
 export async function collectSnapshot(options: CollectOptions): Promise<CatalogSnapshot> {
   const queries = loadQueries();
   const server = queries.find((query) => query.name === SERVER_QUERY);
-  if (server === undefined)
-    throw new RuntimeError("The shipped server query is missing; reinstall nightwell.");
+  const postureQuery = queries.find((query) => query.name === POSTURE_QUERY);
+  if (server === undefined || postureQuery === undefined)
+    throw new RuntimeError("A shipped query is missing; reinstall nightwell.");
   const session = await openSession(options.connectionString, {
     ...(options.signal === undefined ? {} : { signal: options.signal }),
     deadlineMs: options.deadlineMs ?? DEADLINE_DEFAULT_MS,
@@ -125,11 +144,18 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       await session.run(SET_TRANSACTION_TIMEOUT);
     }
 
+    // Read like the server query: a failure stops the scan, because a snapshot always carries the field.
+    const postureRows = await session.run(postureQuery);
+    const connectingRole = posture(postureRows);
+
     const coverage: CoverageEntry[] = [
       { query: SERVER_QUERY, status: "complete", rows: serverRows.length, detail: null },
+      { query: POSTURE_QUERY, status: "complete", rows: postureRows.length, detail: null },
     ];
     const rows: Record<string, Row[]> = {};
-    const others = queries.filter((query) => query.name !== SERVER_QUERY);
+    const others = queries.filter(
+      (query) => query.name !== SERVER_QUERY && query.name !== POSTURE_QUERY,
+    );
     // Deparse functions take locks, so they run last.
     for (const query of [...others.filter((q) => !q.deparse), ...others.filter((q) => q.deparse)]) {
       if (query.minServerVersion > serverVersionNum) {
@@ -146,6 +172,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       serverVersionNum,
       createdAt: new Date().toISOString(),
       tls: session.tls,
+      connectingRole,
       coverage,
       redactor: new Redactor(options.keptStrings, options.keptSettingValues),
     });

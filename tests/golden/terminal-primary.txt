@@ -1,4 +1,6 @@
 Nightwell audit · pack 0.1.0 · label: local
+The connecting role bypasses row security, owns user tables and can write to user tables; a
+least-privilege role is in sql/scanner-role.sql.
 Inputs    database: scanned   code: not provided   project config: not provided
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable

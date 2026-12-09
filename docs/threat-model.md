@@ -60,7 +60,10 @@ What the database scan does with a scanned project, in `src/collect/`.
   does not hide, and is recorded as `tls: unverified` in the snapshot and the report, whose terminal
   form repeats the warning. The refusal applies to host names that match the pack's platform host
   globs; an IP-address target is not recognised. A certificate authority or `--tls-no-verify` given
-  for a connection that does not use TLS is refused before any connection. A connection string that
+  for a connection that does not use TLS is refused before any connection. The posture of the
+  connecting role (superuser, row-security bypass, owns user tables, can write) is read from
+  world-readable catalogs, stored as four booleans without the role's name, and warned about in every
+  output; `sql/scanner-role.sql` creates a role with column-level grants only. A connection string that
   still holds the documentation's placeholder password is refused before any connection. The hints
   that follow a connection error (host and user-name shapes, dashboard names) are text of the rule
   pack, chosen by the failure class and the host (compared in lower case, without a final dot); the

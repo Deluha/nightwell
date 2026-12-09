@@ -88,6 +88,7 @@ export function analyze(
     label: null,
     created_at: snapshot.header.created_at,
     tls: snapshot.header.tls,
+    connecting_role: snapshot.header.connecting_role,
     inputs: {
       database: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
       code: "not-provided",

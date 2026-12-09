@@ -186,4 +186,35 @@ describe("hostile content", () => {
       expect(text.match(SGR)?.length ?? 0).toBeGreaterThan(0);
     }
   });
+
+  test("warns of each true posture flag in plain words, and of none when all are false", () => {
+    const flags = ["superuser", "bypass_rls", "owns_user_tables", "can_write"] as const;
+    const words = [
+      "is a superuser",
+      "bypasses row security",
+      "owns user tables",
+      "can write to user tables",
+    ];
+    const quiet: AuditReport = primaryReport();
+    quiet.connecting_role = {
+      superuser: false,
+      bypass_rls: false,
+      owns_user_tables: false,
+      can_write: false,
+    };
+    expect(render(quiet, "terminal")).not.toContain("least-privilege");
+    flags.forEach((flag, index) => {
+      const report: AuditReport = primaryReport();
+      report.connecting_role = {
+        superuser: false,
+        bypass_rls: false,
+        owns_user_tables: false,
+        can_write: false,
+        [flag]: true,
+      };
+      expect(render(report, "terminal")).toContain(
+        `The connecting role ${words[index]}; a least-privilege role is in sql/scanner-role.sql.`,
+      );
+    });
+  });
 });

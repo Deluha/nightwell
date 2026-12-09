@@ -756,6 +756,12 @@ Confirmed at sign-off (owner, 2026-12-09):
 - Exported API additions: `TlsOptions`, `ConnectionRules`, `CONNECTION_FAILURES`, `TLS_STATES`,
   `AuditReport.tls`, the `tls` option of `collectSnapshot`, and `ConnectionError.failure` and `.hint`,
   whose constructor now requires `failure` (owner, 2026-12-09).
+- Commit 2 (owner, 2026-12-09): the connecting role's posture is a required `connecting_role` object
+  of four booleans (`superuser`, `bypass_rls`, `owns_user_tables`, `can_write`) in the snapshot header
+  and the report within `schema_version` 1, with no role name stored; the exported API gains
+  `AuditReport.connecting_role` and `RolePosture`. The allow-list gains `current_user` and
+  `has_column_privilege` (approved; `has_table_privilege` was already listed). The role SQL ships as `sql/scanner-role.sql`, and the fixture's live test runs
+  that file. The row-filtered gap moves to commit 3 with the relations it concerns.
 
 ### Phase 4 — Tel'arn: application code scan
 

@@ -25,7 +25,7 @@ that governs it is R1 in `../conventions.md`.
    with no rows. A `deparse: true` query runs last, in pages of 200.
 3. Write schema-qualified names, enumerated columns, `alias.column`, a total order and no `*`. Add each
    relation with its columns, and each function with its signature, to `queries/allow-list.json`; never a
-   class or a wildcard entry. The deny-list holds regardless.
+   class or a wildcard entry. A value function such as `current_user` needs a `value_functions` entry. The deny-list holds regardless.
 4. Run `node scripts/check-queries.ts`, then `npm run verify`: `check-queries` proves with the PostgreSQL
    parser that the query has exactly one `SELECT`, no locking clause, `INTO` or data-modifying part, and
    only allow-listed names.

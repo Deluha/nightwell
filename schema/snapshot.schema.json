@@ -11,9 +11,17 @@
         "server_version_num": { "type": "integer", "minimum": 0 },
         "created_at": { "type": "string" },
         "label": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "tls": { "enum": ["verified", "unverified", "none"] },
         "confidential": { "const": true }
       },
-      "required": ["tool_version", "server_version_num", "created_at", "label", "confidential"],
+      "required": [
+        "tool_version",
+        "server_version_num",
+        "created_at",
+        "label",
+        "tls",
+        "confidential"
+      ],
       "additionalProperties": false
     },
     "coverage": { "type": "array", "items": { "$ref": "#/$defs/CoverageEntry" } },

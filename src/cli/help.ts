@@ -18,6 +18,16 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     ],
   },
   snapshot: { usage: "--snapshot <file>", text: ["Read a snapshot instead of connecting"] },
+  "ssl-ca": {
+    usage: "--ssl-ca <file>",
+    text: [
+      "A PEM file with the certificate authority to trust for the database, instead of the default roots",
+    ],
+  },
+  "tls-no-verify": {
+    usage: "--tls-no-verify",
+    text: ["Do not verify the database's TLS certificate; refused for hosted platform hosts"],
+  },
   "exposed-schemas": { usage: "--exposed-schemas <a,b>", text: ["The schemas the API exposes"] },
   label: { usage: "--label <text>", text: ["A label for the report"] },
   timeout: {

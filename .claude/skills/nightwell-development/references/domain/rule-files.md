@@ -1,7 +1,7 @@
 # Rule files
 
 Contents (read the section the task needs): `#format`, `#loading-a-pack`, `#matching`, `#running`,
-`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`.
+`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`.
 
 The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
 the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
@@ -171,3 +171,17 @@ target is `dynamic` when the origin or any edge is. One derived finding is kept 
 the strongest, then the shortest path, then the smaller path. A caller that has its own direct finding
 for the rule gets none. Cycles end. The closure stops at a cap of derived findings (100 000) and reports
 `capped`.
+
+## Platform connection
+
+The manifest's `platform.connection` holds what the library needs to explain a failed connection. The
+connection code (`src/collect/connection.ts`) names no platform; each field is data:
+
+- `password_placeholders`: passwords that are a template, not a password. A connection string holding one
+  is refused as a configuration error before any connection.
+- `platform_hosts`: host globs of the hosted platform. `verify: false` (`--tls-no-verify`) is refused
+  for a host that matches, before any connection.
+- `hints`: each has `failure` (a connection failure class), `hosts` (globs), an optional
+  `user_not_matching` (a glob; the hint applies only when the user does not match it) and `message`.
+  The first hint whose failure, host and user all fit is appended to the fixed sentence of the failure.
+  Hosts are compared in lower case, without a final dot.

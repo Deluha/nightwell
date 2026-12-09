@@ -35,6 +35,7 @@ export function emptySnapshot(): CatalogSnapshot {
       server_version_num: 170000,
       created_at: "",
       label: null,
+      tls: "none",
       confidential: true,
     },
     coverage: [],

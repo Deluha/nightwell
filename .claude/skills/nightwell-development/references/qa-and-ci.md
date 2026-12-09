@@ -85,8 +85,9 @@ The demo project lives in `fixture/`; the CLI project directory is `fixture/supa
   but not from the secret scan. Dependency review has no path filter, so it still reviews the fixture's
   manifests; only its Flutter package is exempt from the licence check (owner, 2026-11-27).
 - Canary credentials live in `fixture/canaries.json` and are allow-listed by exact value in
-  `.gitleaks.toml`. A second allow-list there holds the exact synthetic connection strings the
-  collector's tests use, scoped to `tests/collect/` (owner, 2026-12-02).
+  `.gitleaks.toml`. A second allow-list there holds the exact synthetic connection strings and pooler
+  host the collector's tests use, scoped to `tests/collect/`
+  (owner, 2026-12-02; the fixture pooler's string and the pooler host added 2026-12-09).
 - Live tests run with `NIGHTWELL_LIVE=1` against a started fixture.
 - The primary snapshot `tests/snapshots/fixture-pg17.json` (with its provenance file) is the committed
   collection of the PostgreSQL 17 fixture; `check-rules` analyses it offline, and

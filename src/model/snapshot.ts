@@ -1,4 +1,4 @@
-import type { CoverageStatus } from "./enumerations.ts";
+import type { CoverageStatus, TlsState } from "./enumerations.ts";
 import type { Subject } from "./finding.ts";
 
 // A catalog snapshot holds redacted text only: literals and long numbers are placeholders, and
@@ -78,6 +78,8 @@ export interface SnapshotHeader {
   /** Volatile: never compared. */
   created_at: string;
   label: string | null;
+  /** What the connection negotiated: no host or certificate detail, only the state. */
+  tls: TlsState;
   confidential: true;
 }
 

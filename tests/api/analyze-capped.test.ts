@@ -11,7 +11,12 @@ test("a closure cut at its cap is a coverage entry and makes the input incomplet
       pack_version: "0.1.0",
       pack_format_version: 1,
       verified_against: { cli: "1", images: [], sdk: [] },
-      platform: { managed_schemas: [], exposed_schemas_default: [], exposed_schemas_setting: "s" },
+      platform: {
+        connection: { password_placeholders: [], platform_hosts: [], hints: [] },
+        managed_schemas: [],
+        exposed_schemas_default: [],
+        exposed_schemas_setting: "s",
+      },
       files: [],
       changelog: [],
     },

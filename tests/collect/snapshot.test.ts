@@ -21,6 +21,7 @@ function build(
     label: null,
     serverVersionNum: 170012,
     createdAt: "2026-12-02T00:00:00.000Z",
+    tls: "none",
     coverage,
     redactor,
   });

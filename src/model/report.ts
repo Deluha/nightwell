@@ -1,4 +1,10 @@
-import type { ExposedSchemaSource, Input, InputStatus, RuleStatus } from "./enumerations.ts";
+import type {
+  ExposedSchemaSource,
+  Input,
+  InputStatus,
+  RuleStatus,
+  TlsState,
+} from "./enumerations.ts";
 import type { Finding } from "./finding.ts";
 import type { CoverageEntry } from "./snapshot.ts";
 
@@ -30,6 +36,8 @@ export interface AuditReport {
   label: string | null;
   /** Volatile: never compared. */
   created_at: string;
+  /** How the scan's database connection was secured, copied from the snapshot. */
+  tls: TlsState;
   inputs: Record<Input, InputStatus>;
   exposed_schemas: { values: string[]; source: ExposedSchemaSource };
   coverage: CoverageEntry[];

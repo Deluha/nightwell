@@ -21,6 +21,7 @@
     },
     "label": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
     "created_at": { "type": "string" },
+    "tls": { "enum": ["verified", "unverified", "none"] },
     "inputs": {
       "type": "object",
       "properties": {
@@ -72,6 +73,7 @@
     "pack",
     "label",
     "created_at",
+    "tls",
     "inputs",
     "exposed_schemas",
     "coverage",

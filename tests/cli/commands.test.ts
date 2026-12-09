@@ -37,7 +37,7 @@ describe("exit codes", () => {
     expect(exitCodeFor(new UsageError("x"))).toBe(EXIT_USAGE);
     expect(exitCodeFor(new ConfigurationError("x"))).toBe(EXIT_USAGE);
     expect(exitCodeFor(new InputFormatError("x", null, []))).toBe(EXIT_USAGE);
-    expect(exitCodeFor(new ConnectionError("x"))).toBe(EXIT_RUNTIME);
+    expect(exitCodeFor(new ConnectionError("x", "other"))).toBe(EXIT_RUNTIME);
     expect(exitCodeFor(new RuntimeError("x"))).toBe(EXIT_RUNTIME);
     expect(exitCodeFor(new DeadlineError("x"))).toBe(EXIT_RUNTIME);
     expect(exitCodeFor(new Error("x"))).toBe(EXIT_RUNTIME);
@@ -53,7 +53,7 @@ describe("exit codes", () => {
   test("a failure outranks incomplete coverage: no report exists to be incomplete", async () => {
     const failing = {
       collectSnapshot: () =>
-        Promise.reject(new ConnectionError("The database refused the connection.")),
+        Promise.reject(new ConnectionError("The database refused the connection.", "refused")),
     };
     const result = await capture(["audit"], { ...ENV, api: failing });
     expect(result).toMatchObject({ code: EXIT_RUNTIME, out: "" });

@@ -88,6 +88,8 @@ function header({ report, width }: Context): string {
   return `${base} · label: ${encodeWithin(report.label, room)}`;
 }
 
+const UNVERIFIED_TLS = "TLS certificate verification was turned off for this scan.";
+
 function inputs({ report }: Context): string {
   const parts = INPUTS.map((input) => `${words(input)}: ${words(report.inputs[input])}`);
   return `Inputs    ${parts.join("   ")}`;
@@ -234,7 +236,11 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
   const counted = report.findings.filter((finding) => !experimental.has(finding.rule_id));
   const separate = report.findings.filter((finding) => experimental.has(finding.rule_id));
   const sections = [
-    [paint(header(context), "bold", context.color), inputs(context)],
+    [
+      paint(header(context), "bold", context.color),
+      ...(report.tls === "unverified" ? [paint(UNVERIFIED_TLS, "yellow", context.color)] : []),
+      inputs(context),
+    ],
     counts(counted, context.width),
     findingsSection("Findings", counted, context),
     ...(separate.length === 0

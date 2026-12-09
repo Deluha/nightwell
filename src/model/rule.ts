@@ -1,5 +1,12 @@
 import type { FeatureArea } from "./areas.ts";
-import type { Category, RuleStatus, Severity, SubjectKind, TieKind } from "./enumerations.ts";
+import type {
+  Category,
+  ConnectionFailure,
+  RuleStatus,
+  Severity,
+  SubjectKind,
+  TieKind,
+} from "./enumerations.ts";
 import type { SourceRef } from "./finding.ts";
 
 // Database rules only; code rules extend the pattern when they exist.
@@ -55,6 +62,21 @@ export interface RuleFile {
   rules: Rule[];
 }
 
+/** Platform-specific connection data; the library holds none of it (R2). */
+export interface ConnectionRules {
+  /** Passwords that are documentation placeholders; a connection string holding one is refused. */
+  password_placeholders: string[];
+  /** Host globs on which TLS verification can never be turned off. */
+  platform_hosts: string[];
+  hints: {
+    failure: ConnectionFailure;
+    hosts: string[];
+    /** The hint applies only when the user name does not match this glob. */
+    user_not_matching?: string;
+    message: string;
+  }[];
+}
+
 export interface PackManifest {
   schema_version: 1;
   pack_version: string;
@@ -62,6 +84,7 @@ export interface PackManifest {
   verified_against: { cli: string; images: string[]; sdk: string[] };
   /** What the analyzer needs to tell platform objects from user objects and to find the exposed schemas. */
   platform: {
+    connection: ConnectionRules;
     managed_schemas: string[];
     /** The schemas the API exposes until a flag or a collected setting says otherwise. */
     exposed_schemas_default: string[];

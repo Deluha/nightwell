@@ -12,6 +12,8 @@ export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
   audit: [
     "db",
     "snapshot",
+    "ssl-ca",
+    "tls-no-verify",
     "exposed-schemas",
     "label",
     "timeout",
@@ -24,7 +26,17 @@ export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
     "color",
     "no-color",
   ],
-  snapshot: ["db", "timeout", "allow-gaps", "out", "force", "quiet", "verbose"],
+  snapshot: [
+    "db",
+    "ssl-ca",
+    "tls-no-verify",
+    "timeout",
+    "allow-gaps",
+    "out",
+    "force",
+    "quiet",
+    "verbose",
+  ],
   render: ["allow-gaps", "format", "out", "force", "quiet", "verbose", "color", "no-color"],
 };
 
@@ -47,6 +59,9 @@ export interface Arguments {
   version: boolean;
   db: string | undefined;
   snapshot: string | undefined;
+  /** The file of the CA certificate to trust, as given; the caller reads it. */
+  sslCa: string | undefined;
+  tlsNoVerify: boolean;
   exposedSchemas: string[] | undefined;
   label: string | null;
   timeoutMs: number | undefined;
@@ -74,6 +89,8 @@ export function parseArguments(argv: readonly string[]): Arguments {
         version: { type: "boolean", short: "V" },
         db: { type: "string" },
         snapshot: { type: "string" },
+        "ssl-ca": { type: "string" },
+        "tls-no-verify": { type: "boolean" },
         "exposed-schemas": { type: "string" },
         label: { type: "string" },
         timeout: { type: "string" },
@@ -123,6 +140,12 @@ export function parseArguments(argv: readonly string[]): Arguments {
   if (values.db !== undefined && values.snapshot !== undefined) {
     throw usage("The flags --db and --snapshot cannot be used together.");
   }
+  if (
+    values.snapshot !== undefined &&
+    (values["ssl-ca"] !== undefined || values["tls-no-verify"] !== undefined)
+  ) {
+    throw usage("The flags --ssl-ca and --tls-no-verify cannot be used with --snapshot.");
+  }
   if (command === "snapshot" && values.out === undefined && !values.help) {
     throw usage("The command 'snapshot' needs --out <file>.");
   }
@@ -137,6 +160,8 @@ export function parseArguments(argv: readonly string[]): Arguments {
     version: values.version ?? false,
     db: values.db,
     snapshot: values.snapshot,
+    sslCa: values["ssl-ca"],
+    tlsNoVerify: values["tls-no-verify"] ?? false,
     exposedSchemas: schemaList(values["exposed-schemas"]),
     label: label(values.label),
     timeoutMs: timeout(values.timeout),

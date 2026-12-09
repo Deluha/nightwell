@@ -34,6 +34,7 @@ const manifest = (extra: Doc = {}): Doc => ({
   pack_format_version: 1,
   verified_against: { cli: "3.4.0", images: [], sdk: [] },
   platform: {
+    connection: { password_placeholders: [], platform_hosts: [], hints: [] },
     managed_schemas: ["auth"],
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",
@@ -350,6 +351,7 @@ describe("collectorInputs", () => {
     expect(collectorInputs(loadRulePack(pack({ "auth.yaml": rules })))).toEqual({
       keptStrings: { exact: ["a.one", "b.one"], prefix: ["p."] },
       roleNames: ["anon", "authenticated"],
+      connection: { password_placeholders: [], platform_hosts: [], hints: [] },
       keptSettingValues: ["s.schemas"],
     });
   });

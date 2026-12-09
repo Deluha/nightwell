@@ -42,6 +42,7 @@ export const snapshot = {
     server_version_num: 170000,
     created_at: "2026-12-02T00:00:00Z",
     label: null,
+    tls: "verified",
     confidential: true,
   },
   coverage: [{ query: "q", status: "complete", rows: 0, detail: null }],
@@ -69,6 +70,7 @@ export const report = {
   pack: { version: "1", format_version: 1 },
   label: null,
   created_at: "2026-12-02T00:00:00Z",
+  tls: "verified",
   inputs: { database: "scanned", code: "not-provided", "project-config": "not-provided" },
   exposed_schemas: { values: ["public"], source: "assumed" },
   coverage: [],
@@ -83,6 +85,7 @@ export const manifest = {
   pack_format_version: 1,
   verified_against: { cli: "1", images: [], sdk: [] },
   platform: {
+    connection: { password_placeholders: [], platform_hosts: [], hints: [] },
     managed_schemas: ["auth"],
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",

@@ -21,6 +21,7 @@ interface Sent {
 function fakeSession(answers: Record<string, Answer>, sent: Sent[]) {
   const close = vi.fn(() => Promise.resolve());
   const session: Session = {
+    tls: "none",
     run: (statement: string | ShippedQuery, params?: readonly unknown[]) => {
       const sql = typeof statement === "string" ? statement : statement.name;
       sent.push({ sql, params });
@@ -265,7 +266,7 @@ describe("collectSnapshot", () => {
     const fake = fakeSession(
       {
         ...server(170012),
-        roles: () => new ConnectionError("The connection to the database failed."),
+        roles: () => new ConnectionError("The connection to the database failed.", "other"),
       },
       sent,
     );

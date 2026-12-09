@@ -14,11 +14,11 @@ may change in any release.
 
 ## Commands and flags
 
-| Command                 | Does                                                    | Flags                                                                                                                                                              |
-| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `audit`                 | Scans a database or reads a snapshot; writes the report | `--db`, `--snapshot`, `--exposed-schemas`, `--label`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
-| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot  | `--db`, `--timeout`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                    |
-| `render <report.json>`  | Writes a saved report in another form, without scanning | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                    |
+| Command                 | Does                                                    | Flags                                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit`                 | Scans a database or reads a snapshot; writes the report | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
+| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot  | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                    |
+| `render <report.json>`  | Writes a saved report in another form, without scanning | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                                                   |
 
 - `--format` is `terminal` or `json`. The default is `terminal` when standard output is a terminal and
   `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
@@ -29,6 +29,12 @@ may change in any release.
 - Colour is on when standard output is a terminal and neither `NO_COLOR` (non-empty) nor `TERM=dumb` is
   set; `FORCE_COLOR` (non-empty, not `0`) turns it on. `--color` and `--no-color` override all of that, the
   last one given wins, and colour never goes into a file.
+- `--ssl-ca <file>` names a PEM file with the certificate authority to trust; a file with no PEM
+  certificate is a configuration error (exit 2). `--tls-no-verify` turns certificate verification off,
+  prints a warning on standard error that `--quiet` keeps (not printed when the scan is refused before
+  connecting), and is refused for a hosted platform host. Neither is accepted with `--snapshot` or by
+  `render`, and either is refused (exit 2) for a connection that does not use TLS. The snapshot header
+  and the report carry `tls` (`verified`, `unverified` or `none`).
 
 ## Exit codes
 

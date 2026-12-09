@@ -14,6 +14,8 @@ export interface AuditReport {
   label: string | null;
   /** Volatile: never compared. */
   created_at: string;
+  /** How the scan's database connection was secured, copied from the snapshot. */
+  tls: TlsState;
   inputs: Record<Input, InputStatus>;
   exposed_schemas: {
     values: string[];
@@ -38,6 +40,17 @@ export declare const CATEGORIES: readonly [
   "role-setting",
 ];
 export declare const CONFIDENCES: readonly ["certain", "probable", "possible"];
+export declare const CONNECTION_FAILURES: readonly [
+  "refused",
+  "unresolved",
+  "unreachable",
+  "timed-out",
+  "unauthorised",
+  "database-missing",
+  "certificate-chain",
+  "no-tls",
+  "other",
+];
 export declare const CONSTRAINT_KINDS: readonly [
   "check",
   "foreign-key",
@@ -210,6 +223,25 @@ export declare class ConfigurationError extends NightwellError {
 export declare class ConnectionError extends NightwellError {
   readonly name = "ConnectionError";
   readonly kind = "connection";
+  readonly failure: ConnectionFailure;
+  /** Text from the rule pack that helps with this failure on this host; null when none applies. */
+  readonly hint: string | null;
+  constructor(message: string, failure: ConnectionFailure, hint?: string | null);
+}
+export type ConnectionFailure = (typeof CONNECTION_FAILURES)[number];
+/** Platform-specific connection data; the library holds none of it (R2). */
+export interface ConnectionRules {
+  /** Passwords that are documentation placeholders; a connection string holding one is refused. */
+  password_placeholders: string[];
+  /** Host globs on which TLS verification can never be turned off. */
+  platform_hosts: string[];
+  hints: {
+    failure: ConnectionFailure;
+    hosts: string[];
+    /** The hint applies only when the user name does not match this glob. */
+    user_not_matching?: string;
+    message: string;
+  }[];
 }
 export interface CoverageEntry {
   query: string;
@@ -397,6 +429,7 @@ export interface PackManifest {
   };
   /** What the analyzer needs to tell platform objects from user objects and to find the exposed schemas. */
   platform: {
+    connection: ConnectionRules;
     managed_schemas: string[];
     /** The schemas the API exposes until a flag or a collected setting says otherwise. */
     exposed_schemas_default: string[];
@@ -533,6 +566,8 @@ export interface SnapshotHeader {
   /** Volatile: never compared. */
   created_at: string;
   label: string | null;
+  /** What the connection negotiated: no host or certificate detail, only the state. */
+  tls: TlsState;
   confidential: true;
 }
 export interface SourceRef {
@@ -559,6 +594,8 @@ export declare const TIE_KINDS: readonly [
   "open-source-service",
   "hosted-platform",
 ];
+/** What a scan negotiated: `none` is a loopback or Unix-socket connection without TLS. */
+export declare const TLS_STATES: readonly ["verified", "unverified", "none"];
 export declare const TOKEN_TYPES: readonly [
   "keyword",
   "identifier",
@@ -572,6 +609,12 @@ export declare const TOKEN_TYPES: readonly [
 ];
 export type Target = (typeof TARGETS)[number];
 export type TieKind = (typeof TIE_KINDS)[number];
+/** `ca` is PEM text that replaces the default trusted roots for this connection; `verify` defaults to true. */
+export interface TlsOptions {
+  ca?: string;
+  verify?: boolean;
+}
+export type TlsState = (typeof TLS_STATES)[number];
 export interface Token {
   t: TokenType;
   v: string;
@@ -611,6 +654,8 @@ export declare function collectSnapshot(options: {
   exposedSchemas?: readonly string[];
   deadlineMs?: number;
   signal?: AbortSignal;
+  /** `ca` is PEM text that replaces the default trusted roots for this connection; `verify: false` turns certificate checks off. */
+  tls?: TlsOptions;
 }): Promise<CatalogSnapshot>;
 /** The built-in rule pack. */
 export declare function loadRulePack(): RulePack;

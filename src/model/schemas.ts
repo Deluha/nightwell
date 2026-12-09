@@ -2,6 +2,7 @@ import { FEATURE_AREAS } from "./areas.ts";
 import {
   CATEGORIES,
   CONFIDENCES,
+  CONNECTION_FAILURES,
   COVERAGE_STATUSES,
   EXPOSED_SCHEMA_SOURCES,
   FACT_SOURCES,
@@ -12,6 +13,7 @@ import {
   SUBJECT_KINDS,
   TARGETS,
   TIE_KINDS,
+  TLS_STATES,
 } from "./enumerations.ts";
 import { RULE_ID_PATTERN, VERSION_PATTERN } from "./rule.ts";
 import {
@@ -198,6 +200,7 @@ const snapshotBody = object({
     server_version_num: int,
     created_at: str,
     label: nullable(str),
+    tls: oneOf(TLS_STATES),
     confidential: { const: true },
   }),
   coverage: list(ref("CoverageEntry")),
@@ -343,6 +346,7 @@ const reportBody = object({
   pack: object({ version: str, format_version: int }),
   label: nullable(str),
   created_at: str,
+  tls: oneOf(TLS_STATES),
   inputs: object(Object.fromEntries(INPUTS.map((input) => [input, oneOf(INPUT_STATUSES)]))),
   exposed_schemas: object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) }),
   coverage: list(ref("CoverageEntry")),
@@ -363,6 +367,21 @@ const packManifestBody = object({
   pack_format_version: { const: 1 },
   verified_against: object({ cli: str, images: list(str), sdk: list(str) }),
   platform: object({
+    connection: object({
+      password_placeholders: list(str),
+      platform_hosts: list(str),
+      hints: list(
+        object(
+          {
+            failure: oneOf(CONNECTION_FAILURES),
+            hosts: list(str),
+            user_not_matching: str,
+            message: str,
+          },
+          ["user_not_matching"],
+        ),
+      ),
+    }),
     managed_schemas: list(str),
     exposed_schemas_default: list(str),
     exposed_schemas_setting: str,

@@ -1,7 +1,12 @@
 import * as publicApi from "../index.ts";
 import { canonicalJson } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
-import { InputFormatError, NightwellError, UsageError } from "../model/errors.ts";
+import {
+  ConfigurationError,
+  InputFormatError,
+  NightwellError,
+  UsageError,
+} from "../model/errors.ts";
 import type { AuditReport } from "../model/report.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 import { toolVersion } from "../tool-version.ts";
@@ -21,6 +26,12 @@ export type Api = Pick<
 const FORMAT_HINT = "Check the file, or make a new snapshot with 'nightwell snapshot'.";
 const UNEXPECTED =
   "An unexpected error stopped the run. Run it again; if it repeats, report it without attaching a snapshot or a report.";
+const MAX_CA_BYTES = 1024 * 1024;
+const TLS_OFF_WARNING =
+  "nightwell: warning: TLS certificate verification is off; the connection can be intercepted.\n";
+const NOT_A_CERTIFICATE =
+  "The file given to --ssl-ca holds no PEM certificate; give the certificate authority's certificate file.";
+const PEM_CERTIFICATE = "-----BEGIN CERTIFICATE-----";
 const HELP_HINT = "Run 'nightwell --help' for usage.";
 
 /** The lines of an error's report: the first is the message, any others are its problems. */
@@ -32,14 +43,37 @@ function lines(error: unknown): string[] {
   return [error instanceof NightwellError ? error.message : UNEXPECTED];
 }
 
-async function collect(args: Arguments, io: Io, api: Api) {
+/** `warn` prints the weaker-scan warning; it is called once the scan is known to have been tried. */
+async function collect(args: Arguments, io: Io, api: Api, warn: () => void) {
   const connectionString = await resolveDatabase(args.db ?? DEFAULT_DB_SOURCE, io);
+  const ca =
+    args.sslCa === undefined
+      ? undefined
+      : readRegularFile(args.sslCa, { maxBytes: MAX_CA_BYTES, ownerOnly: false });
+  if (ca !== undefined && !ca.includes(PEM_CERTIFICATE))
+    throw new ConfigurationError(NOT_A_CERTIFICATE);
   if (args.verbose) io.err("nightwell: opening the database connection\n");
-  const snapshot = await api.collectSnapshot({
-    connectionString,
-    ...(args.timeoutMs === undefined ? {} : { deadlineMs: args.timeoutMs }),
-    ...(io.signal === undefined ? {} : { signal: io.signal }),
-  });
+  let snapshot;
+  try {
+    snapshot = await api.collectSnapshot({
+      connectionString,
+      ...(args.timeoutMs === undefined ? {} : { deadlineMs: args.timeoutMs }),
+      ...(io.signal === undefined ? {} : { signal: io.signal }),
+      ...(ca === undefined && !args.tlsNoVerify
+        ? {}
+        : {
+            tls: {
+              ...(ca === undefined ? {} : { ca }),
+              ...(args.tlsNoVerify ? { verify: false } : {}),
+            },
+          }),
+    });
+  } catch (error) {
+    // A configuration error is a refusal made before any connection: there is nothing to warn about.
+    if (!(error instanceof ConfigurationError)) warn();
+    throw error;
+  }
+  warn();
   if (args.verbose) {
     io.err(`nightwell: ran ${snapshot.coverage.length} queries\n`);
     for (const entry of snapshot.coverage) {
@@ -71,11 +105,11 @@ function present(report: AuditReport, args: Arguments, io: Io, api: Api): number
   return exitCodeForCoverage(incomplete, args.allowGaps);
 }
 
-async function auditCommand(args: Arguments, io: Io, api: Api): Promise<number> {
+async function auditCommand(args: Arguments, io: Io, api: Api, warn: () => void): Promise<number> {
   if (args.out !== undefined) checkOutput(args.out, args.force);
   let snapshot;
   if (args.snapshot === undefined) {
-    snapshot = await collect(args, io, api);
+    snapshot = await collect(args, io, api, warn);
   } else {
     const text = readRegularFile(args.snapshot, { maxBytes: MAX_DOCUMENT_BYTES, ownerOnly: false });
     snapshot = api.parseSnapshot(text);
@@ -91,10 +125,15 @@ async function auditCommand(args: Arguments, io: Io, api: Api): Promise<number> 
   return present({ ...analysis, label: args.label }, args, io, api);
 }
 
-async function snapshotCommand(args: Arguments, io: Io, api: Api): Promise<number> {
+async function snapshotCommand(
+  args: Arguments,
+  io: Io,
+  api: Api,
+  warn: () => void,
+): Promise<number> {
   const out = args.out ?? "";
   checkOutput(out, args.force);
-  const taken = await collect(args, io, api);
+  const taken = await collect(args, io, api, warn);
   emit(canonicalJson(taken), args, io);
   const incomplete = taken.coverage.some((entry) => entry.status !== "complete");
   if (incomplete) {
@@ -126,13 +165,17 @@ export async function run(argv: readonly string[], io: Io, api: Api = publicApi)
       io.out(helpFor(args.command));
       return EXIT_OK;
     }
-    // Everything on standard error except an error is a note; --quiet drops them all.
+    // A warning about a weaker scan is not a note: --quiet does not drop it.
+    const warn = (): void => {
+      if (args.tlsNoVerify) io.err(TLS_OFF_WARNING);
+    };
+    // Everything else on standard error except an error is a note; --quiet drops them all.
     const notes: Io = args.quiet ? { ...io, err: () => undefined } : io;
     switch (args.command) {
       case "audit":
-        return await auditCommand(args, notes, api);
+        return await auditCommand(args, notes, api, warn);
       case "snapshot":
-        return await snapshotCommand(args, notes, api);
+        return await snapshotCommand(args, notes, api, warn);
       case "render":
         return renderCommand(args, notes, api);
     }

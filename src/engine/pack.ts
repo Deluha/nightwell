@@ -3,7 +3,14 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compareText } from "../model/canonical.ts";
 import { InputFormatError } from "../model/errors.ts";
-import type { Matcher, PackManifest, Rule, RuleFile, RulePack } from "../model/rule.ts";
+import type {
+  ConnectionRules,
+  Matcher,
+  PackManifest,
+  Rule,
+  RuleFile,
+  RulePack,
+} from "../model/rule.ts";
 import { VERSION_PATTERN } from "../model/rule.ts";
 import { validateDocument } from "../model/validate.ts";
 import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "./yaml.ts";
@@ -110,6 +117,7 @@ export function collectorInputs(pack: RulePack): {
   keptStrings: { exact: string[]; prefix: string[] };
   roleNames: string[];
   keptSettingValues: string[];
+  connection: ConnectionRules;
 } {
   const matchers = pack.rules.flatMap((rule) =>
     [rule.match, rule.applies_when].flatMap((m) => (m === undefined ? [] : leaves(m))),
@@ -132,6 +140,7 @@ export function collectorInputs(pack: RulePack): {
     keptStrings: { exact: unique(exact), prefix: unique(prefix) },
     roleNames: unique(roleNames),
     keptSettingValues: [pack.manifest.platform.exposed_schemas_setting],
+    connection: pack.manifest.platform.connection,
   };
 }
 

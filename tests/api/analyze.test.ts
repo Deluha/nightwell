@@ -35,6 +35,7 @@ const pack: RulePack = {
     pack_format_version: 1,
     verified_against: { cli: "1", images: [], sdk: [] },
     platform: {
+      connection: { password_placeholders: [], platform_hosts: [], hints: [] },
       managed_schemas: ["auth"],
       exposed_schemas_default: ["public", "web"],
       exposed_schemas_setting: SETTING,

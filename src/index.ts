@@ -1,5 +1,6 @@
 // The public API. Everything the package exports is listed here and pinned by docs/api-report.d.ts.
 import { collectSnapshot as collect } from "./collect/collect.ts";
+import type { TlsOptions } from "./collect/connection.ts";
 import { collectorInputs, loadRulePack as loadPack } from "./engine/pack.ts";
 import type { CatalogSnapshot } from "./model/snapshot.ts";
 import type { RulePack } from "./model/rule.ts";
@@ -9,10 +10,12 @@ export { analyze } from "./engine/analyze.ts";
 export { parseReport, parseSnapshot } from "./model/parse.ts";
 export { render } from "./report/render.ts";
 
+export type { TlsOptions } from "./collect/connection.ts";
 export { FEATURE_AREAS, type FeatureArea } from "./model/areas.ts";
 export {
   CATEGORIES,
   CONFIDENCES,
+  CONNECTION_FAILURES,
   COVERAGE_STATUSES,
   ERROR_KINDS,
   EXPOSED_SCHEMA_SOURCES,
@@ -26,8 +29,10 @@ export {
   SUBJECT_KINDS,
   TARGETS,
   TIE_KINDS,
+  TLS_STATES,
   type Category,
   type Confidence,
+  type ConnectionFailure,
   type CoverageStatus,
   type ErrorKind,
   type ExposedSchemaSource,
@@ -41,6 +46,7 @@ export {
   type SubjectKind,
   type Target,
   type TieKind,
+  type TlsState,
 } from "./model/enumerations.ts";
 export {
   ConfigurationError,
@@ -61,7 +67,15 @@ export type {
   Subject,
 } from "./model/finding.ts";
 export type { AuditReport, RenderOptions, RuleSummary } from "./model/report.ts";
-export type { Matcher, PackManifest, Rule, RuleFile, RulePack, ValueSpec } from "./model/rule.ts";
+export type {
+  ConnectionRules,
+  Matcher,
+  PackManifest,
+  Rule,
+  RuleFile,
+  RulePack,
+  ValueSpec,
+} from "./model/rule.ts";
 export {
   CONSTRAINT_KINDS,
   DEFAULT_PRIVILEGE_OBJECT_TYPES,
@@ -101,11 +115,14 @@ export function collectSnapshot(options: {
   exposedSchemas?: readonly string[];
   deadlineMs?: number;
   signal?: AbortSignal;
+  /** `ca` is PEM text that replaces the default trusted roots for this connection; `verify: false` turns certificate checks off. */
+  tls?: TlsOptions;
 }): Promise<CatalogSnapshot> {
   return collect({
     connectionString: options.connectionString,
     ...(options.deadlineMs === undefined ? {} : { deadlineMs: options.deadlineMs }),
     ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(options.tls === undefined ? {} : { tls: options.tls }),
     ...collectorInputs(loadPack()),
     toolVersion: toolVersion(),
   });

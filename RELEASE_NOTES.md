@@ -62,6 +62,16 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `table public.shelves to anon (SELECT)`; an extension prints as its name and default privileges as
   `default privileges of <grantor> in <schema> on <type> to <grantee> (<privilege>)`. Colour follows the terminal, `NO_COLOR`, `TERM=dumb`,
   `FORCE_COLOR` and the flags, and never goes into a file.
+- Connections that work on hosted projects and fail clearly: no named statements (so a transaction-mode
+  pooler serves the scan), `--ssl-ca <file>` and a warned, recorded `--tls-no-verify` (refused for platform
+  hosts), a refused placeholder password, distinct connection failure classes with platform hints held in
+  the rule pack (including the pooler user-name hint for an `other` failure and the IPv6 hint for an
+  unresolved direct host), host names compared in lower case without a final dot, `--ssl-ca` refusing a
+  file with no PEM certificate, and `tls` in the snapshot header and the report. The TLS-off warning is
+  not printed when the scan is refused before connecting. `TlsOptions` is exported. A certificate authority or
+  `--tls-no-verify` with a connection that does not use TLS is refused. `--ssl-ca` replaces the default
+  trusted roots for the connection. Snapshots and reports taken before this release lack `tls` and must be
+  retaken.
 - The scan uses the `pg` driver, bundled with its dependencies. The pack manifest names the default exposed
   schemas and the setting that holds the list; the collector keeps that setting's value when it is a plain
   schema list.

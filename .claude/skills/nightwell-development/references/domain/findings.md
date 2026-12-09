@@ -11,6 +11,11 @@ in `src/model/errors.ts`. The JSON Schemas in
 `schema/` are generated from the model by `npm run schemas`; never edit them by hand. Report, snapshot,
 rule file and pack manifest each carry `schema_version: 1`.
 
+The snapshot header and the report carry `tls`: `verified`, `unverified` (`--tls-no-verify`) or `none`
+(no TLS, a local connection). A `ConnectionError` carries `failure` (one of `CONNECTION_FAILURES`) and
+`hint`, the pack's hint or null; its message is a fixed sentence plus the hint, never text from the
+server or the connection string.
+
 ## Severity
 
 | Severity            | Meaning                                                  |

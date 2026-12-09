@@ -213,7 +213,8 @@ one. Local: `scripts/local-verify/assumptions.sql` on the official `postgres:17`
 | U5 | **Verified.** A superuser, the table owner and a `BYPASSRLS` role are not subject to policies; an ordinary role is; the owner is under `FORCE ROW LEVEL SECURITY` | Local |
 | U6 | **Observed: not readable.** No `pgrst.*` entry exists in `pg_db_role_setting` for any role or the database on the hosted project, so the exposed-schema list cannot be read from there | Hosted |
 | U8 | **Hosted half observed** (one project in use, so an absence may be the owner's choice). Schemas present: `auth`, `storage`, `realtime`, `vault`, `extensions`, `graphql`, `graphql_public`, `pgbouncer`; absent: `supabase_functions`, `supabase_migrations`, `cron`, `net`, `pgmq`, `pgsodium`. Extensions installed: `supabase_vault`, `pgcrypto`, `uuid-ossp`, `pg_stat_statements`; not installed: `pg_graphql`, `pg_net`, `pg_cron`, `pgsodium`, `pgjwt`, `pg_jsonschema`, `wrappers`, `index_advisor`, `pgmq`. The `supabase_realtime` publication exists; the webhook function does not. Platform roles beyond the evidence base: `supabase_etl_admin`, `supabase_privileged_role`, `supabase_read_only_user`, `supabase_replication_admin`, `supabase_realtime_admin`; `postgres` is not a superuser and bypasses row security. **Local half observed** (Phase 1 commit 1, CLI 3.4.0, `supabase/postgres` 17.12.0.002, empty project, webhooks enabled; the same queries run with `psql` on the throwaway local fixture). Schemas present: `auth`, `storage`, `realtime`, `vault`, `extensions`, `graphql`, `graphql_public`, `pgbouncer`, `net`, `supabase_functions`; absent: `supabase_migrations`, `cron`, `pgmq`, `pgsodium`. Extensions installed: `pg_net`, `supabase_vault`, `pgcrypto`, `uuid-ossp`, `pg_stat_statements`, and no others besides `plpgsql`; not installed: `pg_graphql`, `pg_cron`, `pgsodium`, `pgjwt`, `pg_jsonschema`, `wrappers`, `index_advisor`, `pgmq`. The `supabase_realtime` publication and `supabase_functions.http_request` exist. Platform roles on the list include all five the hosted project has beyond the evidence base, and `supabase_functions_admin`; `postgres` is not a superuser and bypasses row security; `supabase_admin` is the superuser. Against the hosted half: both have the `pgbouncer` schema, the same four installed extensions, the publication and the same platform roles. They differ only in what webhooks bring: local has the `supabase_functions` and `net` schemas, `pg_net` and the webhook function, which the hosted project does not (local has `pg_net` because the fixture enables webhooks) | Hosted, local |
-| U9 | **Unverified.** The session had no pooler connection; Phase 3 commit 1 resolves it on the throwaway project | — |
+| U7 | **Driver half verified locally; hosted half open** (Phase 3 commit 1, against a certificate authority generated for the test). With `sslmode=require` the driver refuses a certificate whose chain it cannot verify; the same server is accepted once its authority is passed with `--ssl-ca`, and a different authority is refused. Whether the platform's authority is in Node's default trust store waits for the throwaway project of commit 5 | Local |
+| U9 | **Local half verified; hosted half open** (Phase 3 commit 1). Through the fixture's transaction-mode pooler (Supavisor), the scan's single read-only transaction with `SET LOCAL` and savepoints completes, and its snapshot equals the direct connection's. The hosted pooler waits for the throwaway project of commit 5 | Local |
 | — | **Also observed:** the management interface's read-only endpoint runs as `supabase_read_only_user`, which bypasses row security and has `default_transaction_read_only = on` | Hosted |
 
 After the run, review narrowed the two role queries from name prefixes to a fixed list of platform roles;
@@ -236,7 +237,7 @@ not guard against temp-table creation.
 |---|---|---|
 | 0 — Foundations | Merged | [#2](https://github.com/Deluha/nightwell/pull/2) |
 | 1 — Skorpyron: the demo fixture | Merged | [#5](https://github.com/Deluha/nightwell/pull/5) |
-| 2 — Trilliax: database scan, terminal and JSON | In review | [#6](https://github.com/Deluha/nightwell/pull/6) |
+| 2 — Trilliax: database scan, terminal and JSON | Merged | [#6](https://github.com/Deluha/nightwell/pull/6) |
 | 3 — Trilliax: database scan hardening | Not started | |
 | 4 — Tel'arn: application code scan | Not started | |
 | 5 — Krosus: dependency score | Not started | |
@@ -627,9 +628,10 @@ Confirmed by the owner on 2026-12-02 (the Phase 2 sign-off; nothing remains open
   are pending in the manifest; until then the auth hook is reported by `db.roles.grant-to-platform-role`.
 - The allow-lists: enumerated columns of `pg_namespace`, `pg_class`, `pg_attribute`, `pg_attrdef`,
   `pg_constraint`, `pg_policy`, `pg_proc`, `pg_trigger`, `pg_event_trigger`, `pg_publication`,
-  `pg_publication_rel`, `pg_publication_namespace`, `pg_extension`, `pg_depend`, `pg_shdepend`,
-  `pg_roles`, `pg_auth_members`, `pg_db_role_setting`, `pg_default_acl`, `pg_type`, `pg_description`,
-  `pg_database`, `pg_inherits`, `pg_language`; the deparse, identity, `format_type`, `aclexplode` and
+  `pg_publication_rel`, `pg_publication_namespace`, `pg_extension`, `pg_depend`, `pg_roles`,
+  `pg_auth_members`, `pg_db_role_setting`, `pg_default_acl`, `pg_description`, `pg_database`,
+  `pg_inherits`, `pg_language` (corrected in Phase 3: `pg_shdepend` and `pg_type` were never in
+  `queries/allow-list.json`); the deparse, identity, `format_type`, `aclexplode` and
   privilege-inquiry functions, and `current_setting` for a fixed list of settings. The deny-list:
   `pg_authid`, `pg_shadow`, user mappings, `pg_statistic`, `pg_stats`, large objects, `pg_stat_*`,
   file-access functions, `dblink*`, `set_config`, `pg_notify`, advisory locks, `pg_sleep`, and the
@@ -683,6 +685,77 @@ Sign-off: the rule table for the new families; the scanner-role SQL; the caps an
 configuration-file schema and suppression syntax; whether an external pack extends or replaces the
 built-in one (*proposed*: extends; a duplicate id is an error); how "hosted platform only" ties are worded
 for a self-hosted project; whether a certificate-authority file ships as data with its source.
+
+Confirmed at sign-off (owner, 2026-12-09):
+
+- The rule table (id — area, category, severity, tie kind):
+
+  | Rule | Area | Category | Severity | Tie kind |
+  |---|---|---|---|---|
+  | `db.cron.job` | database | extension | needs-replacement | postgres-extension |
+  | `db.cron.outbound-request` (a job command calls `net.http_*` or `supabase_functions.http_request`) | edge-functions | outbound-request | needs-redesign | open-source-service |
+  | `db.vault.secret` (name and id only) | database | extension | needs-replacement | hosted-platform |
+  | `db.vault.decrypted-read` (reads `vault.decrypted_secrets`) | database | object-reference | needs-replacement | postgres-extension |
+  | `db.queue.queue` | database | extension | needs-replacement | postgres-extension |
+  | `db.queue.call` (`pgmq.*` or `pgmq_public.*`) | database | function-call | needs-replacement | postgres-extension |
+  | `db.fdw.wrappers-server` | database | extension | needs-replacement | postgres-extension |
+  | `db.fdw.server` (`postgres_fdw`; user mappings must be recreated) | database | extension | portable | — |
+  | `db.fdw.user-mapping-api-role` (`anon` or `authenticated`) | rest | role-reference | needs-replacement | open-source-service |
+  | `db.auth.hook-function` (EXECUTE granted to `supabase_auth_admin`) | auth | role-reference | needs-redesign | open-source-service |
+  | `db.storage.bucket` | storage | object-reference | needs-redesign | open-source-service |
+  | `db.seclabel.pgsodium` | database | extension | needs-redesign | postgres-extension |
+
+  `db.vault.secret` is a hosted-platform tie because the root key is held outside the database.
+  `db.auth.hook-function` is `probable` from the database alone and `certain` from configuration in
+  Phase 4; on that function it replaces `db.roles.grant-to-platform-role`, which after the platform
+  inventory fires only on objects the user added. Sources: the cron, scheduled-functions, Vault, pgmq,
+  queues API, Wrappers, `postgres_fdw`, auth-hooks, bucket and pgsodium guides at
+  `supabase/supabase@95dd618e9582b26c5abc7a5899826beb7260520b`, read 2026-12-09.
+- The scanner role: `nightwell_scanner`, `login noinherit nosuperuser nocreatedb nocreaterole nobypassrls
+  noreplication connection limit 2 valid until` an expiry the owner chooses; role settings
+  `default_transaction_read_only = on`, statement 15 s, lock 1 s, idle in transaction 30 s; `usage` on
+  `cron`, `vault`, `pgmq` and `storage` where each exists; column grants on `cron.job (jobid, jobname,
+  schedule, command, username, active)`, `vault.secrets (id, name, created_at, updated_at)` — never
+  `secret` or `decrypted_secrets` — and `storage.buckets (id, name, public, file_size_limit,
+  allowed_mime_types)`. By default row security on `cron.job` and `storage.buckets` yields a named
+  `row-filtered` gap; granting `bypassrls` is an opt-in that every output warns about. Of a cron
+  command only the routine names the lexer finds are kept; no literal is stored.
+- Caps and budgets: 1 MiB per field (the lexer's cap, one constant), truncated in SQL with `left()` so
+  the wire is bounded and the object reported `limit-exceeded`; 200,000 rows per query; the 64 MiB
+  snapshot and 100,000-node closure caps kept; the generated catalog (5,000 tables, 10,000 policies)
+  under 60 s and 1 GB; the hostile catalog within the 120 s deadline and 1 GB; a concurrent schema
+  change waits at most the scan's duration, capped at 120 s.
+- The configuration file `nightwell.config.json`, `schema_version` 1, found upward from the working
+  directory and never above the first directory holding `.git`; keys `label`, `exposed_schemas`,
+  `paths`, `ignore`, `format`, `rules_off` (rule and reason) and `suppressions` (a finding id, or a rule
+  and an `object` in the report's subject shape, each with a reason and an optional `expires` date). An
+  expired suppression lets its finding return with a warning and leaves the exit code unchanged; a key
+  that would set the rules directory, the connection or an output path is a schema error.
+- `--rules <dir>` extends the built-in pack; a duplicate id is an error; the report names the pack and
+  its digest.
+- Self-hosted wording: a rule may carry an optional `self_hosted` override of its tie kind and message,
+  applied when the detected deployment is self-hosted or the local stack; when the deployment is
+  unknown the hosted wording stays and the report says why.
+- No certificate-authority file ships. `--ssl-ca <file>` is added; the certificate-chain hint, held in
+  the pack, points to the dashboard's SSL configuration. `--tls-no-verify` is loud, recorded in the
+  snapshot and refused for the platform host shapes listed in the pack.
+- The deny-list gains one exception: `pg_user_mappings (srvname, usename)`, never `umoptions`. The
+  allow-list gains `cron.job`, `vault.secrets`, the pgmq metadata, `storage.buckets`,
+  `pg_foreign_server`, `pg_foreign_table`, `pg_foreign_data_wrapper`, `pg_seclabels`, `left()` and
+  `octet_length()`. A new subject kind `security-label`. The fixture gains a security label and a
+  `wrappers` server; `db.seclabel.pgsodium` is proven on the PostgreSQL 15 variant snapshot or deferred
+  and marked unproven in the manifest.
+- The transaction-mode pooler test runs against the local Supavisor (`fixture:start --with-pooler`); the
+  driver half of U7 is checked locally with a generated certificate authority; the hosted halves of U7
+  and U9 wait for the throwaway project of commit 5, run in a session of its own.
+- New CLI surface: `--ssl-ca`, `--tls-no-verify`, `--rules`, `--config`, `--pseudonymize`, `rules list`,
+  `rules explain <id>` and `reads`; no new exit codes. Stryker joins as a development dependency only.
+- Snapshot and report gain a required `tls` field (`verified`, `unverified`, `none`) within
+  `schema_version` 1; nothing is released, so pre-release snapshots and reports are retaken (owner,
+  2026-12-09).
+- Exported API additions: `TlsOptions`, `ConnectionRules`, `CONNECTION_FAILURES`, `TLS_STATES`,
+  `AuditReport.tls`, the `tls` option of `collectSnapshot`, and `ConnectionError.failure` and `.hint`,
+  whose constructor now requires `failure` (owner, 2026-12-09).
 
 ### Phase 4 — Tel'arn: application code scan
 

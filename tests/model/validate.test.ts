@@ -249,3 +249,42 @@ describe("validate", () => {
     expect(validateDocument("pack-manifest", {})).not.toEqual([]);
   });
 });
+
+describe("the connection fields", () => {
+  const closed = (
+    name: "report" | "snapshot",
+    mutate: (document: Record<string, unknown>) => void,
+  ) => {
+    const document = structuredClone(samples[name]) as Record<string, unknown>;
+    mutate(document);
+    return validateDocument(name, document);
+  };
+
+  test("a report needs a known tls state", () => {
+    expect(closed("report", (d) => delete d["tls"])).not.toEqual([]);
+    expect(closed("report", (d) => (d["tls"] = "maybe"))).not.toEqual([]);
+    expect(closed("report", (d) => (d["tls"] = "unverified"))).toEqual([]);
+  });
+
+  test("a snapshot header needs a known tls state", () => {
+    const header = (d: Record<string, unknown>) => d["header"] as Record<string, unknown>;
+    expect(closed("snapshot", (d) => delete header(d)["tls"])).not.toEqual([]);
+    expect(closed("snapshot", (d) => (header(d)["tls"] = "maybe"))).not.toEqual([]);
+    expect(closed("snapshot", (d) => (header(d)["tls"] = "none"))).toEqual([]);
+  });
+
+  test("a manifest's connection section is closed and its hints name a known failure", () => {
+    const connection = (d: Record<string, unknown>) =>
+      (d["platform"] as Record<string, Record<string, unknown>>)["connection"] as Record<
+        string,
+        unknown
+      >;
+    const bad = structuredClone(samples["pack-manifest"]) as Record<string, unknown>;
+    connection(bad)["hints"] = [{ failure: "nope", hosts: ["*"], message: "m" }];
+    expect(validateDocument("pack-manifest", bad)).not.toEqual([]);
+    connection(bad)["hints"] = [{ failure: "refused", hosts: ["*"], message: "m", extra: 1 }];
+    expect(validateDocument("pack-manifest", bad)).not.toEqual([]);
+    connection(bad)["hints"] = [{ failure: "refused", hosts: ["*"], message: "m" }];
+    expect(validateDocument("pack-manifest", bad)).toEqual([]);
+  });
+});

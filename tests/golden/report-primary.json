@@ -16793,6 +16793,7 @@
     }
   ],
   "schema_version": 1,
+  "tls": "none",
   "tool": {
     "name": "nightwell",
     "version": "0.1.0-dev.0"

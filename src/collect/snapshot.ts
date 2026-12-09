@@ -1,4 +1,4 @@
-import type { SubjectKind } from "../model/enumerations.ts";
+import type { SubjectKind, TlsState } from "../model/enumerations.ts";
 import type {
   CatalogSnapshot,
   CoverageEntry,
@@ -22,6 +22,7 @@ export interface SnapshotOptions {
   serverVersionNum: number;
   /** ISO time; the only volatile field. */
   createdAt: string;
+  tls: TlsState;
   coverage: readonly CoverageEntry[];
   redactor: Redactor;
 }
@@ -639,6 +640,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       server_version_num: options.serverVersionNum,
       created_at: options.createdAt,
       label: options.label,
+      tls: options.tls,
       confidential: true,
     },
     coverage: sorted(coverage, (entry) => [entry.query]),

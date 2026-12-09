@@ -119,3 +119,20 @@ export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
 export const ERROR_KINDS = ["usage", "configuration", "connection", "runtime"] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];
+
+/** What a scan negotiated: `none` is a loopback or Unix-socket connection without TLS. */
+export const TLS_STATES = ["verified", "unverified", "none"] as const;
+export type TlsState = (typeof TLS_STATES)[number];
+
+export const CONNECTION_FAILURES = [
+  "refused",
+  "unresolved",
+  "unreachable",
+  "timed-out",
+  "unauthorised",
+  "database-missing",
+  "certificate-chain",
+  "no-tls",
+  "other",
+] as const;
+export type ConnectionFailure = (typeof CONNECTION_FAILURES)[number];

@@ -1,6 +1,7 @@
+import type { ConnectionRules } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
 import { RuntimeError, StatementFailure } from "../model/errors.ts";
-import { openSession, type Row, type Session } from "./connection.ts";
+import { openSession, type Row, type Session, type TlsOptions } from "./connection.ts";
 import { loadQueries, type ShippedQuery } from "./queries.ts";
 import { Redactor, type KeptStrings } from "./redact.ts";
 import { buildSnapshot, type RowsByQuery } from "./snapshot.ts";
@@ -27,6 +28,9 @@ export interface CollectOptions {
   /** Settings whose value is kept, when it holds only identifier characters, commas and spaces. */
   keptSettingValues: readonly string[];
   toolVersion: string;
+  tls?: TlsOptions;
+  /** The pack's connection data: placeholders, platform hosts and hints. */
+  connection?: ConnectionRules;
 }
 
 const SERVER_QUERY = "server";
@@ -107,6 +111,8 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
   const session = await openSession(options.connectionString, {
     ...(options.signal === undefined ? {} : { signal: options.signal }),
     deadlineMs: options.deadlineMs ?? DEADLINE_DEFAULT_MS,
+    ...(options.tls === undefined ? {} : { tls: options.tls }),
+    ...(options.connection === undefined ? {} : { connection: options.connection }),
   });
   try {
     for (const statement of PREAMBLE) await session.run(statement);
@@ -139,6 +145,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       label: options.label ?? null,
       serverVersionNum,
       createdAt: new Date().toISOString(),
+      tls: session.tls,
       coverage,
       redactor: new Redactor(options.keptStrings, options.keptSettingValues),
     });

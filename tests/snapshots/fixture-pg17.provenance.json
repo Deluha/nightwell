@@ -1,7 +1,7 @@
 {
   "cli_version": "3.4.0",
   "command": "npm run snapshot:fixture",
-  "date": "2026-12-02",
+  "date": "2026-12-09",
   "images": {
     "AUTH": "supabase/gotrue:v2.198.0@sha256:ba8c0c82c574756c835c696df2a2c698020cc408a42034013d3712e34de7964d",
     "PG15_DB": "supabase/postgres:15.20.0.004@sha256:49653bf383f8e932839ae2b4723c5d7b367b00b5f507a24267eee39352030e58",

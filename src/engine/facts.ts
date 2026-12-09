@@ -394,6 +394,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
       ),
       [
         stated("names-role", grant.grantee),
+        stated("privilege", `${grant.grantee}:${grant.privilege}`),
         ...(schema === null ? [] : [stated("in-schema", schema)]),
       ],
     );
@@ -429,6 +430,37 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
     add(subject("extension", extension.schema, extension.name), [
       stated("extension", extension.name),
       stated("in-schema", extension.schema),
+    ]);
+  }
+
+  // Configuration relations: what the snapshot lists by name, never a value.
+  for (const job of snapshot.cron_jobs) {
+    add(
+      subject("cron-job", null, job.name),
+      job.calls.map((callee) => fact("calls-routine", callee, "token-stream", "probable")),
+    );
+  }
+  for (const secret of snapshot.vault_secrets) add(subject("vault-secret", null, secret.name), []);
+  for (const queue of snapshot.queues) add(subject("queue", null, queue.name), []);
+  for (const bucket of snapshot.buckets) {
+    add(subject("bucket", null, bucket.name === "" ? bucket.id : bucket.name), []);
+  }
+  for (const server of snapshot.foreign_servers) {
+    add(
+      subject("foreign-server", null, server.name),
+      server.handler_extension === null ? [] : [stated("extension", server.handler_extension)],
+    );
+  }
+  for (const mapping of snapshot.user_mappings) {
+    add(subject("user-mapping", null, mapping.server, mapping.role), [
+      stated("names-role", mapping.role),
+    ]);
+  }
+  const installed = new Set(snapshot.extensions.map((extension) => extension.name));
+  for (const label of snapshot.security_labels) {
+    add(subject("security-label", label.schema, label.name), [
+      ...(installed.has(label.provider) ? [stated("extension", label.provider)] : []),
+      ...(label.schema === null ? [] : [stated("in-schema", label.schema)]),
     ]);
   }
 

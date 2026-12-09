@@ -62,6 +62,13 @@ export function emptySnapshot(): CatalogSnapshot {
     database_settings: [],
     dependencies: [],
     comments: [],
+    cron_jobs: [],
+    vault_secrets: [],
+    queues: [],
+    buckets: [],
+    foreign_servers: [],
+    user_mappings: [],
+    security_labels: [],
   };
 }
 

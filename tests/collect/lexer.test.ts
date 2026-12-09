@@ -7,6 +7,7 @@ import {
   lex,
   MAX_INPUT_BYTES,
   MAX_TOKENS,
+  routineCalls,
   stringValue,
   type LexKind,
 } from "../../src/collect/lexer.ts";
@@ -338,5 +339,28 @@ describe("fuzzing", () => {
       expect(result.tokens.length).toBeLessThanOrEqual(MAX_TOKENS);
       expect(Date.now() - started).toBeLessThan(5000);
     }
+  });
+});
+
+describe("routineCalls", () => {
+  test("keeps routine names only, also inside a dollar-quoted body", () => {
+    const command =
+      "select a.f('canary-literal'); do $$ begin perform b.g(1, 'secret-value'); end $$";
+    const calls = routineCalls(command);
+    expect(calls).toEqual(["a.f", "b.g"]);
+    expect(JSON.stringify(calls)).not.toMatch(/canary|secret/);
+  });
+
+  test("skips three-part names, over-long names and plain words", () => {
+    expect(routineCalls("select x.y.z(1)")).toEqual([]);
+    expect(routineCalls(`select s.${"n".repeat(64)}(1)`)).toEqual([]);
+    expect(routineCalls("select now(), 1")).toEqual([]);
+  });
+
+  test("folds unquoted names and unquotes quoted ones", () => {
+    expect(routineCalls('select PUBLIC.Run(), "My S"."F""x"()')).toEqual([
+      "public.run",
+      'My S.F"x',
+    ]);
   });
 });

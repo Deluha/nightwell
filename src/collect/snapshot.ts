@@ -8,7 +8,7 @@ import type {
   RoutineRef,
 } from "../model/snapshot.ts";
 import { canonicalJson, compareText } from "../model/canonical.ts";
-import { foldIdentifier, lex } from "./lexer.ts";
+import { foldIdentifier, lex, routineCalls } from "./lexer.ts";
 import { lengthBucket, type Redactor } from "./redact.ts";
 import type { Row } from "./connection.ts";
 
@@ -625,6 +625,19 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       : [{ on, length_bucket: lengthBucket(typeof length === "number" ? length : 0) }];
   });
 
+  const cronJobs = of("cron-jobs").map((row) => {
+    const overCap = flag(row, "over_cap");
+    const command = textOrNull(row, "command");
+    if (overCap) limited.set("cron-jobs", (limited.get("cron-jobs") ?? 0) + 1);
+    return {
+      name: textOrNull(row, "job_name") ?? `job ${text(row, "job_id")}`,
+      schedule: text(row, "schedule"),
+      active: flag(row, "active"),
+      calls: overCap || command === null ? [] : routineCalls(command).sort(compareText),
+      over_cap: overCap,
+    };
+  });
+
   const coverage = options.coverage.map((entry): CoverageEntry => {
     const count = limited.get(entry.query);
     if (count === undefined || entry.status !== "complete") return { ...entry };
@@ -752,6 +765,57 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       c.on.signature,
       c.on.parent,
     ]),
+    cron_jobs: sorted(cronJobs, (j) => [j.name, j.schedule]),
+    vault_secrets: sorted(
+      of("vault-secrets").map((row) => ({ id: text(row, "id"), name: text(row, "name") })),
+      (v) => [v.name, v.id],
+    ),
+    queues: sorted(
+      of("queues").map((row) => ({
+        name: text(row, "name"),
+        unlogged: flag(row, "unlogged"),
+        partitioned: flag(row, "partitioned"),
+      })),
+      (q) => [q.name],
+    ),
+    buckets: sorted(
+      of("buckets").map((row) => {
+        const limit = textOrNull(row, "file_size_limit");
+        const types = row["allowed_mime_types"];
+        return {
+          id: text(row, "id"),
+          name: text(row, "name"),
+          public: flag(row, "public"),
+          // A bigint arrives as text; one past 15 digits is no bucket limit and is left out.
+          file_size_limit: limit !== null && /^[0-9]{1,15}$/.test(limit) ? Number(limit) : null,
+          allowed_mime_types: Array.isArray(types)
+            ? list(row, "allowed_mime_types").sort(compareText)
+            : null,
+        };
+      }),
+      (b) => [b.id, b.name],
+    ),
+    foreign_servers: sorted(
+      of("foreign-servers").map((row) => ({
+        name: text(row, "name"),
+        wrapper: text(row, "wrapper"),
+        handler_extension: textOrNull(row, "handler_extension"),
+      })),
+      (f) => [f.name, f.wrapper],
+    ),
+    user_mappings: sorted(
+      of("user-mappings").map((row) => ({ server: text(row, "server"), role: text(row, "role") })),
+      (m) => [m.server, m.role],
+    ),
+    security_labels: sorted(
+      of("security-labels").map((row) => ({
+        provider: text(row, "provider"),
+        object_type: text(row, "object_type"),
+        schema: textOrNull(row, "schema_name"),
+        name: text(row, "name"),
+      })),
+      (l) => [l.provider, l.object_type, l.schema, l.name],
+    ),
   };
 }
 

@@ -95,6 +95,7 @@ export const SUBJECT_KINDS = [
   "role",
   "event-trigger",
   "type",
+  "security-label",
 ] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 

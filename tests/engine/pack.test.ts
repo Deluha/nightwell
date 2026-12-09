@@ -77,11 +77,11 @@ function failure(dir: URL): InputFormatError {
 const goodRules = ruleFile(rule("db.auth.two"), rule("db.auth.one"));
 
 describe("loadRulePack", () => {
-  test("the built-in pack loads with its 19 rules", () => {
+  test("the built-in pack loads with its 31 rules", () => {
     const loaded = loadRulePack();
     expect(loaded.manifest.pack_version).toBe("0.1.0");
     expect(loaded.manifest.platform.managed_schemas).toContain("auth");
-    expect(loaded.rules).toHaveLength(19);
+    expect(loaded.rules).toHaveLength(31);
   });
 
   test("rules are read from each listed file and sorted by id", () => {
@@ -318,6 +318,14 @@ describe("loadRulePack", () => {
         expect(load(two({ match })).problems[0]).toContain("exact");
         expect(load(two({ applies_when: match })).problems[0]).toContain("exact");
       }
+    });
+
+    test("an optional confidence is one of the enumeration", () => {
+      const ok = ruleFile(rule("db.auth.one"), two({ confidence: "probable" }));
+      const [, loaded] = loadRulePack(pack({ "auth.yaml": ok })).rules;
+      expect(loaded?.confidence).toBe("probable");
+      expect(load(two({ confidence: "sure" })).problems.length).toBeGreaterThan(0);
+      expect(load(two({ confidence: null })).problems.length).toBeGreaterThan(0);
     });
 
     test("the message uses only {subject} and {matched}", () => {

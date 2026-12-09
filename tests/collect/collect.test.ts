@@ -25,8 +25,14 @@ const POSTURE_ROW = {
   can_write: false,
 };
 
+const CHECK_PASSES = { present: true, readable: true, row_security_applies: false };
+
 function fakeSession(given: Record<string, Answer>, sent: Sent[]) {
-  const answers: Record<string, Answer> = { "connecting-role": () => [POSTURE_ROW], ...given };
+  const answers: Record<string, Answer> = {
+    "connecting-role": () => [POSTURE_ROW],
+    "relation-check": () => [CHECK_PASSES],
+    ...given,
+  };
   const close = vi.fn(() => Promise.resolve());
   const session: Session = {
     tls: "none",
@@ -358,5 +364,92 @@ describe("collectSnapshot", () => {
     expect(snapshot.header.label).toBe("demo");
     await collect(server(170012));
     expect(opened.open).toHaveBeenLastCalledWith(options.connectionString, { deadlineMs: 120_000 });
+  });
+  describe("the relation pre-check", () => {
+    const outcomes = [
+      [
+        "absent",
+        { present: false, readable: false, row_security_applies: false },
+        "relation-absent",
+      ],
+      [
+        "no-privilege",
+        { present: true, readable: false, row_security_applies: false },
+        "no-privilege",
+      ],
+      [
+        "row-filtered",
+        { present: true, readable: true, row_security_applies: true },
+        "row-filtered",
+      ],
+    ] as const;
+
+    test.each(outcomes)(
+      "%s: a named gap, and the relation is never read",
+      async (_n, check, status) => {
+        const { snapshot } = await collect({
+          ...server(170012),
+          "relation-check": () => [check],
+          "cron-jobs": () => [
+            {
+              job_id: "1",
+              job_name: null,
+              schedule: "* * * * *",
+              active: true,
+              over_cap: false,
+              command: "select 1",
+            },
+          ],
+        });
+        expect(sent.map((s) => s.sql)).not.toContain("cron-jobs");
+        const entry = snapshot.coverage.find((c) => c.query === "cron-jobs");
+        expect(entry).toEqual({ query: "cron-jobs", status, rows: 0, detail: null });
+        expect(snapshot.cron_jobs).toEqual([]);
+        expect(snapshot.coverage.map((c) => c.query)).not.toContain("relation-check");
+      },
+    );
+
+    test("read: the check is sent with schema, relation and columns, then the query reads", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "cron-jobs": () => [
+          {
+            job_id: "1",
+            job_name: null,
+            schedule: "* * * * *",
+            active: true,
+            over_cap: false,
+            command: "select cleanup.run('canary-literal')",
+          },
+          {
+            job_id: "2",
+            job_name: "big",
+            schedule: "0 * * * *",
+            active: false,
+            over_cap: true,
+            command: null,
+          },
+        ],
+      });
+      const check = sent.find(
+        (s) => s.sql === "relation-check" && (s.params?.[1] as string) === "job",
+      );
+      expect(check?.params).toEqual([
+        "cron",
+        "job",
+        ["jobid", "jobname", "schedule", "command", "username", "active"],
+      ]);
+      const read = sent.find((s) => s.sql === "cron-jobs");
+      expect(read?.params).toEqual([1024 * 1024]);
+      expect(snapshot.cron_jobs.map((j) => j.name)).toEqual(["big", "job 1"]);
+      expect(snapshot.cron_jobs.find((j) => j.name === "job 1")?.calls).toEqual(["cleanup.run"]);
+      expect(JSON.stringify(snapshot)).not.toContain("canary-literal");
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
+        query: "cron-jobs",
+        status: "limit-exceeded",
+        rows: 2,
+        detail: "1 over the size limit",
+      });
+    });
   });
 });

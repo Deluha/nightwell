@@ -3,6 +3,7 @@
 // columns, functions and types from the allow-list, nothing on the deny-list, only built-in
 // operators, and only the parameters the query's page mode allows. The lists are data in
 // `queries/`; a change to a list is reviewed like the queries themselves.
+import { parseRequires, QUERY_PARAMS } from "../../src/collect/queries.ts";
 import { matchesAny } from "../lib/glob.ts";
 import type { Problem } from "../lib/problem.ts";
 import {
@@ -35,16 +36,25 @@ export interface DenyList {
   /** Qualified relation names and simple globs; they win over the allow-list. */
   relations: string[];
   functions: string[];
+  /** A denied relation a query may read, only through the columns listed here. */
+  exceptions?: { relation: string; columns: string[] }[];
 }
 
 const RULE = "query";
 const HEADER_KEYS = ["query", "purpose", "min-server-version", "page", "deparse"] as const;
-const OPTIONAL_HEADER_KEYS = ["params"] as const;
+const OPTIONAL_HEADER_KEYS = ["params", "requires"] as const;
 /** The parser's name of each value function a list may allow. */
 export const VALUE_FUNCTIONS: Readonly<Record<string, string>> = {
   SVFOP_CURRENT_USER: "current_user",
 };
-const PARAMETERS = { keyset: [1, 2], "role-names": [1, 2, 3], single: [] as number[] };
+/** The parameters each page mode and each params kind takes; a params kind other than role-names is single-page. */
+const PARAMETERS = {
+  keyset: [1, 2],
+  "role-names": [1, 2, 3],
+  "required-relation": [1, 2, 3],
+  "field-cap": [1],
+  single: [] as number[],
+};
 
 /** The checks that need no query: an entry that names a class or a wildcard is not allowed. */
 export function checkAllowList(allow: AllowList): Problem[] {
@@ -121,7 +131,17 @@ function readHeader(file: string, sql: string, add: (message: string) => void): 
     ],
     ["page", ["keyset", "single"].includes(values.get("page") ?? ""), "'keyset' or 'single'"],
     ["deparse", ["true", "false"].includes(values.get("deparse") ?? ""), "'true' or 'false'"],
-    ["params", !values.has("params") || values.get("params") === "role-names", "'role-names'"],
+    [
+      "params",
+      !values.has("params") ||
+        (QUERY_PARAMS as readonly string[]).includes(values.get("params") ?? ""),
+      QUERY_PARAMS.map((kind) => `'${kind}'`).join(", "),
+    ],
+    [
+      "requires",
+      !values.has("requires") || parseRequires(values.get("requires") ?? "") !== null,
+      "'<schema>.<relation> (<column>, ...)'",
+    ],
     ["purpose", (values.get("purpose") ?? "x").trim() !== "", "one line of text"],
   ];
   for (const [key, ok, expected] of checks) {
@@ -166,6 +186,9 @@ export function checkQuery(
   const aliases = new Map<string, string | null>(); // alias -> relation, or null for a subquery or function
   const outputs = new Set<string>();
   const columnRefs: string[][] = [];
+  const outside = new Set<string>(); // relations read outside pg_catalog
+  const exception = (relation: string): string[] | undefined =>
+    deny.exceptions?.find((entry) => entry.relation === relation)?.columns;
   const parameters = new Set<number>();
   const declare = (alias: string, relation: string | null, what: string) => {
     if (alias === "") {
@@ -213,11 +236,12 @@ export function checkQuery(
       const relation = `${schema}.${text(value["relname"])}`;
       if (schema === "") {
         add(`reads '${text(value["relname"])}', which is not schema-qualified`);
-      } else if (matchesAny(relation, deny.relations)) {
+      } else if (matchesAny(relation, deny.relations) && exception(relation) === undefined) {
         add(`reads '${relation}', which is on the deny-list`);
       } else if (!(relation in allow.relations)) {
         add(`reads '${relation}', which is not on the relation list`);
       }
+      if (schema !== "" && schema !== "pg_catalog") outside.add(relation);
       declare(aliasOf(value), relation, `relation '${relation}'`);
     }
     if (key === "FuncCall" && isTree(value)) {
@@ -248,6 +272,24 @@ export function checkQuery(
     }
   });
 
+  // A relation outside pg_catalog is read only after the collector's pre-check, so the header declares it.
+  const requires = parseRequires(header.values.get("requires") ?? "");
+  const requiredName = requires === null ? null : `${requires.schema}.${requires.relation}`;
+  const requiredColumns = requires?.columns ?? null;
+  if (outside.size > 1) add("reads more than one relation outside pg_catalog");
+  for (const relation of outside) {
+    if (relation !== requiredName)
+      add(`reads '${relation}', which its 'requires' header must name`);
+  }
+  if (requiredName !== null && !outside.has(requiredName)) {
+    add(`its 'requires' header names '${requiredName}', which it does not read outside pg_catalog`);
+  }
+  for (const column of requiredColumns ?? []) {
+    if (requiredName !== null && !(allow.relations[requiredName] ?? []).includes(column)) {
+      add(`its 'requires' header lists column '${column}', which is not on the column list`);
+    }
+  }
+
   for (const fields of columnRefs) {
     const [first = "", second = "", ...rest] = fields;
     if (fields.length === 1) {
@@ -258,19 +300,36 @@ export function checkQuery(
         add(`column '${first}.${second}' uses an alias the statement does not declare`);
       } else if (relation !== null && !(allow.relations[relation] ?? []).includes(second)) {
         add(`reads column '${second}' of '${relation}', which is not on its column list`);
+      } else if (relation !== null && !(exception(relation) ?? [second]).includes(second)) {
+        add(
+          `reads column '${second}' of '${relation}', which its deny-list exception does not name`,
+        );
+      } else if (relation !== null && requiredColumns !== null && outside.has(relation)) {
+        if (!requiredColumns.includes(second)) {
+          add(
+            `reads column '${second}' of '${relation}', which its 'requires' header does not list`,
+          );
+        }
       }
     } else {
       add(`column '${fields.join(".")}' must be written alias.column`);
     }
   }
 
+  const takesOwn = params === "required-relation" || params === "field-cap";
+  if (takesOwn && page !== "single") add(`params '${params}' needs page: single`);
   const allowed: number[] =
     page === "keyset"
       ? PARAMETERS[params === "role-names" ? "role-names" : "keyset"]
-      : PARAMETERS.single;
+      : PARAMETERS[takesOwn ? params : "single"];
   for (const number of parameters) {
     if (!allowed.includes(number))
       add(`uses parameter $${String(number)}, which this query does not take`);
+  }
+  if (page === "single" && takesOwn) {
+    for (const number of allowed) {
+      if (!parameters.has(number)) add(`a '${params}' query must use parameter $${String(number)}`);
+    }
   }
   if (page === "keyset") {
     for (const number of allowed) {

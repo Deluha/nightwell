@@ -4,17 +4,20 @@ least-privilege role is in sql/scanner-role.sql.
 Inputs    database: scanned   code: not provided   project config: not provided
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               0           22  |         10           12            0  |         4
-  auth                   1           33  |          0           34            0  |         0
-  storage                8            0  |          0            8            0  |         0
+  database               1           28  |         17           11            1  |         5
+  auth                   2           33  |          0           35            0  |         0
+  storage               10            0  |          0           10            0  |         0
   realtime               7            0  |          0            7            0  |         0
-  edge-functions         2            0  |          0            2            0  |         0
-  rest                   0          372  |          0          372            0  |         0
-  total                 18          427  |         10          435            0  |         4
+  edge-functions         4            0  |          0            4            0  |         0
+  rest                   0          373  |          0          373            0  |         0
+  total                 24          434  |         17          440            1  |         5
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
 Findings
 database
+  Scheduled job in pg_cron (db.cron.job)
+    severity: needs-replacement   tie kind: postgres-extension   count: 2
+      weekly-grape-sync, nightly-restock
   Reference to the extensions schema (db.ext.schema-qualified-call)
     severity: needs-replacement   tie kind: open-source-service   count: 4
       public.bottle_embeddings.flavour_embedding, public.shelves.shelves_layout_check,
@@ -28,16 +31,40 @@ database
   Third-party open source extension (db.ext.third-party)
     severity: needs-replacement   tie kind: postgres-extension   count: 4
       pg_cron, hypopg, vector (+1 more)
+  Foreign server on postgres_fdw (db.fdw.server)
+    severity: portable   tie kind: none   count: 1
+      cellar_archive
+  Foreign server on a Wrappers wrapper (db.fdw.wrappers-server)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      cellar_hello_server
+  Call to a pgmq function (db.queue.call)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      public.request_restock(bottle bigint)
+  Message queue (db.queue.queue)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      restock_requests
   Privilege granted to a platform role (db.roles.grant-to-platform-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 8
+    severity: needs-replacement   tie kind: open-source-service   count: 7
       database postgres to dashboard_user (TEMPORARY),
       table public.members to supabase_auth_admin (SELECT),
-      database postgres to dashboard_user (CONNECT) (+5 more)
+      database postgres to dashboard_user (CONNECT) (+4 more)
+  pgsodium security label (db.seclabel.pgsodium)
+    severity: needs-redesign   tie kind: postgres-extension   count: 1
+      private.private.sealed_notes.note
+  Read of vault.decrypted_secrets (db.vault.decrypted-read)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      private.restock_token_present()
+  Secret stored in Vault (db.vault.secret)
+    severity: needs-replacement   tie kind: hosted-platform   count: 1
+      restock_token
 auth
   Call to an auth helper function (db.auth.helper-call)
     severity: needs-replacement   tie kind: open-source-service   count: 28
       public.my_bottles, public.tasting_notes.tasting_notes_insert_author,
       public.bottles.bottles_select_member (+25 more)
+  Function granted to the Auth hook role (db.auth.hook-function)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)
   Read of a JWT claim session setting (db.auth.jwt-claim-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 1
       public.members.members_select_own_setting
@@ -49,6 +76,9 @@ auth
     severity: needs-redesign   tie kind: open-source-service   count: 1
       auth.users.on_auth_user_created
 storage
+  Storage bucket (db.storage.bucket)
+    severity: needs-redesign   tie kind: open-source-service   count: 2
+      labels, cellar-photos
   Policy in the storage schema (db.storage.policy)
     severity: needs-redesign   tie kind: open-source-service   count: 8
       storage.objects.labels_select_own_folder, storage.objects.cellar_photos_public_read,
@@ -66,10 +96,16 @@ realtime
     severity: needs-redesign   tie kind: open-source-service   count: 2
       public.bottles, public.tasting_notes
 edge-functions
+  Scheduled job sending an HTTP request (db.cron.outbound-request)
+    severity: needs-redesign   tie kind: open-source-service   count: 2
+      nightly-restock, weekly-grape-sync
   Trigger calling supabase_functions.http_request (db.webhook.http-request-trigger)
     severity: needs-redesign   tie kind: open-source-service   count: 2
       public.grape_varieties.grape_webhook, public.bottles.new_bottle_webhook
 rest
+  User mapping for an API role (db.fdw.user-mapping-api-role)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      cellar_archive (authenticated)
   Relation exposed through the Data API (db.rest.exposed-relation)
     severity: needs-replacement   tie kind: open-source-service   count: 15
       public.profiles, public.bottles, public.archived_bottles (+12 more)

@@ -42,7 +42,9 @@ describe.skipIf(!poolerUp)("collecting through the transaction-mode pooler", () 
     const direct = await collectSnapshot({ ...base, connectionString: FIXTURE_DATABASE_URL });
 
     expect(pooled.coverage.map((entry) => entry.query)).toEqual(
-      loadQueries().map((query) => query.name),
+      loadQueries()
+        .map((query) => query.name)
+        .filter((name) => name !== "relation-check"),
     );
     expect(pooled.coverage.filter((entry) => entry.status !== "complete")).toEqual([]);
     // The preamble's SET LOCALs, the transaction timeout among them on this server, must have run

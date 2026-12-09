@@ -1,0 +1,49 @@
+schema_version: 1
+family: vault
+rules:
+  - id: db.vault.secret
+    title: Secret stored in Vault
+    area: database
+    category: extension
+    severity: needs-replacement
+    tie_kind: hosted-platform
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Vault", licence: Apache-2.0 }
+    rationale: "The Vault guide describes secrets as rows of vault.secrets. The encryption key is held outside the database and is managed for each project by Supabase, so secrets restored into a new project cannot be decrypted there."
+    resolution: "The secret has to be created again in the destination from its original value, because a restored secret cannot be decrypted in a new project."
+    message: "{subject} is a Vault secret."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [vault-secret] }
+  - id: db.vault.decrypted-read
+    title: Read of vault.decrypted_secrets
+    area: database
+    category: object-reference
+    severity: needs-replacement
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Vault", licence: Apache-2.0 }
+    rationale: "The Vault guide decrypts secrets through the view vault.decrypted_secrets. The scheduling guide keeps the URL and key of a scheduled call in Vault and reads them from that view."
+    resolution: "The destination has to offer a view of the same name that returns decrypted secrets, or the code has to read its secrets another way."
+    message: "{subject} reads {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx",
+          read: 2026-12-09,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/functions/schedule-functions.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { references-relation: { exact: vault.decrypted_secrets } }

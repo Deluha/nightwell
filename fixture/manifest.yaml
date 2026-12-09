@@ -412,8 +412,8 @@ entries:
         - { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/buckets/creating-buckets.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: true
+    expected_rules: [db.storage.bucket]
+    pending: false
     oracle: { mode: not-in-dump }
   - id: db.storage-bucket-public
     area: storage
@@ -424,8 +424,8 @@ entries:
         - { object: bucket, name: cellar-photos }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/storage/buckets/creating-buckets.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: true
+    expected_rules: [db.storage.bucket]
+    pending: false
     oracle: { mode: not-in-dump }
   - id: db.storage-policy-folder-per-user
     area: storage
@@ -749,8 +749,8 @@ entries:
         - { object: vault-secret, name: restock_token }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/vault.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: true
+    expected_rules: [db.vault.secret]
+    pending: false
     oracle: { mode: not-in-dump }
   - id: db.cron-job-http-post
     area: edge-functions
@@ -762,8 +762,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/schedule-functions.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/cron/quickstart.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: true
+    expected_rules: [db.cron.job, db.cron.outbound-request]
+    pending: false
     oracle: { mode: not-in-dump }
   - id: db.pgmq-queue
     area: database
@@ -775,8 +775,8 @@ entries:
         - { object: function, schema: public, name: request_restock, args: "bottle bigint" }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/queues/pgmq.mdx", read: 2026-11-26 }
-    expected_rules: [db.rest.exposed-routine]
-    pending: true
+    expected_rules: [db.queue.call, db.queue.queue, db.rest.exposed-routine]
+    pending: false
     oracle: { mode: probe-differs, probe: "select public.request_restock(1)" }
   - id: db.foreign-server-postgres-fdw
     area: database
@@ -789,7 +789,7 @@ entries:
         - { object: foreign-table, schema: public, name: archived_bottles }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/postgres_fdw.mdx", read: 2026-11-26 }
-    expected_rules: [db.rest.exposed-relation]
+    expected_rules: [db.fdw.server, db.rest.exposed-relation]
     pending: false
     oracle: { mode: probe-same, probe: "select count(*) from pg_foreign_table f join pg_class c on c.oid = f.ftrelid where c.relnamespace = 'public'::regnamespace and c.relname = 'archived_bottles'" }
   - id: db.auth-hook-custom-access-token
@@ -805,8 +805,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/auth/auth-hooks/custom-access-token-hook.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/auth/auth-hooks.mdx", read: 2026-11-26 }
-    expected_rules: [db.rest.exposed-routine, db.roles.grant-to-platform-role]
-    pending: true
+    expected_rules: [db.auth.hook-function, db.rest.exposed-routine, db.roles.grant-to-platform-role]
+    pending: false
     oracle: { mode: load-fails, fails_on: [supabase_auth_admin] }
   - id: db.rpc-search-bottles
     area: rest
@@ -1015,8 +1015,8 @@ entries:
         - { object: cron-job, name: weekly-grape-sync }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/schedule-functions.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: true
+    expected_rules: [db.cron.job, db.cron.outbound-request]
+    pending: false
     oracle: { mode: not-in-dump }
   - id: db.canary-role-setting
     area: rest
@@ -1039,8 +1039,8 @@ entries:
         - { object: user-mapping, name: cellar_archive, role: authenticated }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/postgres_fdw.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: true
+    expected_rules: [db.fdw.user-mapping-api-role]
+    pending: false
     oracle: { mode: not-in-dump }
   - id: db.canary-server-option
     area: database
@@ -1052,7 +1052,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/postgres_fdw.mdx", read: 2026-11-26 }
     note: "Unverified: the page read shows server options only as `alter server ... options (...)` for fetch_size, batch_size and extensions, not application_name; that postgres_fdw takes application_name as a server option rests on the PostgreSQL manual, which could not be read. The fixture's PostgreSQL 15 and 17 accept it."
-    expected_rules: []
+    expected_rules: [db.fdw.server]
     pending: false
     oracle: { mode: not-in-dump }
   - id: db.canary-policy-literal
@@ -2152,3 +2152,40 @@ entries:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: []
     pending: false
+  - id: db.wrappers-server-hello
+    area: database
+    kind: tie
+    description: "Foreign server cellar_hello_server on the Wrappers foreign data wrapper cellar_hello_wrapper, whose handler belongs to the wrappers extension"
+    location:
+      database:
+        - { object: foreign-server, name: cellar_hello_server }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/wrappers/overview.mdx", read: 2026-12-09 }
+    expected_rules: [db.fdw.wrappers-server]
+    pending: false
+    oracle: { mode: not-in-dump }
+  - id: db.seclabel-pgsodium-column
+    area: database
+    kind: tie
+    description: "pgsodium security label on the column private.sealed_notes.note, with the nil UUID as key id; the extension also creates the view private.decrypted_sealed_notes for the labelled table"
+    location:
+      database:
+        - { object: security-label, schema: private, table: sealed_notes, name: note }
+        - { object: view, schema: private, name: decrypted_sealed_notes }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx", read: 2026-12-09 }
+    expected_rules: [db.seclabel.pgsodium]
+    pending: false
+    oracle: { mode: load-fails, fails_on: [pgsodium] }
+  - id: db.vault-decrypted-read-function
+    area: database
+    kind: tie
+    description: "Function private.restock_token_present reads vault.decrypted_secrets"
+    location:
+      database:
+        - { object: function, schema: private, name: restock_token_present, args: "" }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx", read: 2026-12-09 }
+    expected_rules: [db.vault.decrypted-read]
+    pending: false
+    oracle: { mode: probe-differs, probe: "select private.restock_token_present()" }

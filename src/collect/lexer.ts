@@ -381,3 +381,43 @@ function escapeValue(text: string, at: number): [string, number] {
   }
   return [c, 1];
 }
+
+/** The server's limit on an identifier, in bytes: a longer name is no routine's. */
+const MAX_IDENTIFIER_BYTES = 63;
+/** How many times a dollar-quoted body may sit inside another. */
+const MAX_BODY_DEPTH = 2;
+
+/**
+ * The routine names a command calls, `schema.name` each, in the order found and without repeats: a
+ * two-part identifier followed by `(`, also inside a dollar-quoted body. Nothing else is read out of
+ * the text: no literal, no other token. A command past a cap yields none.
+ */
+export function routineCalls(command: string, depth = 0): string[] {
+  const { tokens, exceeded } = lex(command);
+  if (exceeded) return [];
+  const raw = (token: LexToken | undefined): string =>
+    token === undefined ? "" : command.slice(token.start, token.end);
+  const name = (token: LexToken | undefined): string | null => {
+    if (token === undefined) return null;
+    if (token.kind === "identifier" || token.kind === "keyword") return foldIdentifier(raw(token));
+    if (token.kind !== "quoted-identifier") return null;
+    const text = raw(token);
+    return text
+      .slice(1, text.endsWith('"') && text.length > 1 ? -1 : undefined)
+      .replaceAll('""', '"');
+  };
+  const found = new Set<string>();
+  tokens.forEach((token, at) => {
+    if (token.kind === "string" && raw(token).startsWith("$") && depth < MAX_BODY_DEPTH) {
+      for (const call of routineCalls(stringValue(raw(token)) ?? "", depth + 1)) found.add(call);
+    }
+    const [schema, name2] = [name(token), name(tokens[at + 2])];
+    if (schema === null || name2 === null) return;
+    if (raw(tokens[at + 1]) !== "." || raw(tokens[at + 3]) !== "(") return;
+    if (tokens[at - 1] !== undefined && raw(tokens[at - 1]) === ".") return;
+    if ([schema, name2].some((part) => Buffer.byteLength(part, "utf8") > MAX_IDENTIFIER_BYTES))
+      return;
+    found.add(`${schema}.${name2}`);
+  });
+  return [...found];
+}

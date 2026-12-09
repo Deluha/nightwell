@@ -120,7 +120,8 @@
             "operator",
             "role",
             "event-trigger",
-            "type"
+            "type",
+            "security-label"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

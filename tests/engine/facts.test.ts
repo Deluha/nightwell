@@ -467,10 +467,14 @@ describe("subjects and their facts", () => {
     expect(pairs(schemaGrant?.facts ?? [])).toEqual([
       "in-schema public catalog-dependency certain static",
       "names-role anon catalog-dependency certain static",
+      "privilege anon:USAGE catalog-dependency certain static",
     ]);
     expect(
       pairs(grants.find((g) => g.subject.kind === "grant" && g.subject.name === "db")?.facts ?? []),
-    ).toEqual(["names-role anon catalog-dependency certain static"]);
+    ).toEqual([
+      "names-role anon catalog-dependency certain static",
+      "privilege anon:CONNECT catalog-dependency certain static",
+    ]);
     expect(grants.find((g) => g.subject.signature === "a integer")).toBeDefined();
     const defaults = base.subjects.filter((s) => s.subject.kind === "default-privilege");
     expect(defaults.map((d) => [d.subject.schema, d.subject.name, d.subject.parent])).toEqual([
@@ -908,5 +912,65 @@ describe("identity and privileges", () => {
           .sort(),
       ).toEqual(["function:anon:SELECT", "schema:anon:SELECT", "table:anon:SELECT"]);
     });
+  });
+});
+
+describe("configuration relations", () => {
+  const base = run({
+    extensions: [{ name: "pgsodium", version: "1", schema: "ext" }],
+    cron_jobs: [
+      { name: "j", schedule: "* * * * *", active: true, calls: ["a.f", "b.g"], over_cap: false },
+    ],
+    vault_secrets: [{ id: "i", name: "s" }],
+    queues: [{ name: "q", unlogged: false, partitioned: false }],
+    buckets: [
+      { id: "b1", name: "named", public: true, file_size_limit: null, allowed_mime_types: null },
+      { id: "b2", name: "", public: false, file_size_limit: null, allowed_mime_types: null },
+    ],
+    foreign_servers: [
+      { name: "withHandler", wrapper: "w", handler_extension: "x" },
+      { name: "bare", wrapper: "w", handler_extension: null },
+    ],
+    user_mappings: [{ server: "srv", role: "anon" }],
+    security_labels: [
+      { provider: "pgsodium", object_type: "column", schema: "private", name: "private.t.c" },
+      { provider: "absent", object_type: "table", schema: null, name: "t" },
+    ],
+  });
+  const of = (kind: string, name: string) => find(base.subjects, kind, name);
+
+  test("a cron job calls each routine of its command, probably", () => {
+    expect(pairs(of("cron-job", "j").facts)).toEqual([
+      "calls-routine a.f token-stream probable static",
+      "calls-routine b.g token-stream probable static",
+    ]);
+  });
+
+  test("vault secrets, queues and buckets carry no facts; a bucket falls back to its id", () => {
+    expect(of("vault-secret", "s").facts).toEqual([]);
+    expect(of("queue", "q").facts).toEqual([]);
+    expect(of("bucket", "named").facts).toEqual([]);
+    expect(of("bucket", "b2").facts).toEqual([]);
+  });
+
+  test("a foreign server names its handler's extension when there is one", () => {
+    expect(pairs(of("foreign-server", "withHandler").facts)).toEqual([
+      "extension x catalog-dependency certain static",
+    ]);
+    expect(of("foreign-server", "bare").facts).toEqual([]);
+  });
+
+  test("a user mapping is the server with the role as its parent", () => {
+    const mapping = of("user-mapping", "srv");
+    expect(mapping.subject.parent).toBe("anon");
+    expect(pairs(mapping.facts)).toEqual(["names-role anon catalog-dependency certain static"]);
+  });
+
+  test("a security label names its provider only when that extension is installed", () => {
+    expect(pairs(of("security-label", "private.t.c").facts)).toEqual([
+      "extension pgsodium catalog-dependency certain static",
+      "in-schema private catalog-dependency certain static",
+    ]);
+    expect(of("security-label", "t").facts).toEqual([]);
   });
 });

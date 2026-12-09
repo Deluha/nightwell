@@ -297,4 +297,32 @@ describe("the checker", () => {
     };
     expect(checkAllowList(wild)).toHaveLength(4);
   });
+
+  describe("the column exception and the requires header", () => {
+    const UM = (columns: string) =>
+      `select um.srvname as a, ${columns} from pg_catalog.pg_user_mappings um order by um.srvname`;
+
+    test("a denied relation passes only when every column read is in its exception", () => {
+      expect(single(UM("um.usename as b"))).toBe("");
+      expect(single(UM("um.umoptions as b"))).toMatch(/pg_user_mappings/);
+      expect(single(UM("um.umoptions as b"))).not.toBe("");
+    });
+
+    test("an exception does not admit its relation under another name", () => {
+      expect(single("select s.srvname as a from pg_catalog.pg_user_mapping s")).not.toBe("");
+    });
+
+    const CRON = (columns: string) =>
+      `select j.jobid as a${columns} from cron.job j order by j.jobid`;
+    const ONE = [...HEADER.slice(0, 3), "-- page: single", "-- deparse: false"];
+
+    test("a relation outside pg_catalog needs a requires header naming it and its columns", () => {
+      expect(check(CRON(""), ONE)).toMatch(/requires/);
+      const ok = [...ONE, "-- requires: cron.job (jobid)"];
+      expect(check(CRON(""), ok)).toBe("");
+      expect(check(CRON(", j.command as c"), ok)).toMatch(/does not list/);
+      const two = `select j.jobid as a from cron.job j join vault.secrets v on v.id = j.jobid`;
+      expect(check(two, ok)).toMatch(/requires/);
+    });
+  });
 });

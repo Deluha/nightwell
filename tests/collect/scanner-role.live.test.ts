@@ -208,7 +208,10 @@ describe.skipIf(!LIVE)("the scanner role against the owner role", () => {
   });
 
   test("a query whose result differs has a named gap, and none is complete with fewer rows", () => {
-    const names = loadQueries().map((query) => query.name);
+    // The pre-check is no coverage entry of its own: it only decides the gaps of the others.
+    const names = loadQueries()
+      .map((query) => query.name)
+      .filter((name) => name !== "relation-check");
     expect(scanner.coverage.map((entry) => entry.query)).toEqual(
       owner.coverage.map((entry) => entry.query),
     );
@@ -228,6 +231,38 @@ describe.skipIf(!LIVE)("the scanner role against the owner role", () => {
       if (other.status === "complete")
         expect(other.rows, entry.query).toBeGreaterThanOrEqual(entry.rows);
     }
+  });
+
+  test("the pre-check as the scanner: row security applies, pgmq.meta is unreadable, Vault names are readable", () => {
+    const check = readFileSync("queries/relation-check.sql", "utf8")
+      .split("\n\n")
+      .slice(1)
+      .join("\n\n")
+      .replace(/;\s*$/, "");
+    const probe = (schema: string, relation: string, columns: string): string =>
+      `execute rc('${schema}', '${relation}', array[${columns
+        .split(", ")
+        .map((column) => `'${column}'`)
+        .join(", ")}]);`;
+    const out = psql(`begin;
+      prepare rc(text, text, text[]) as ${check};
+      grant ${ROLE} to current_user with set true;
+      set local role ${ROLE};
+      ${probe("cron", "job", COLUMNS["cron.job"])}
+      ${probe("storage", "buckets", COLUMNS["storage.buckets"])}
+      ${probe("vault", "secrets", COLUMNS["vault.secrets"])}
+      ${probe("pgmq", "meta", "queue_name, is_partitioned, is_unlogged, created_at")}
+      rollback;`);
+    // Each line is present|readable|row_security_applies.
+    const [cron, buckets, vault, pgmq] = out
+      .trim()
+      .split("\n")
+      .filter((line) => /^[tf]\|[tf]\|[tf]$/.test(line));
+    expect(cron).toBe("t|t|t");
+    expect(buckets).toBe("t|t|t");
+    expect(vault).toBe("t|t|f");
+    // Present or not, the scanner holds no grant on it, so the read ends in a gap, never a result.
+    expect(pgmq?.split("|")[1]).toBe("f");
   });
 
   test("a statement the role may not run is no-privilege, never an empty result", async () => {

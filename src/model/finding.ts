@@ -89,7 +89,7 @@ function splitParent(
  * The name a person reads: a table-scoped subject as `<table>.<name>` (the table's qualified name
  * is its parent), a grant as `<on> <object> to <grantee> (<privilege>)`, default privileges as
  * their grantor, scope, object type, grantee and privilege, an extension as its name, a role setting as
- * `role (setting)`, a routine with its identity arguments, and anything else as its qualified
+ * `role (setting)`, a user mapping as `server (role)`, a routine with its identity arguments, and anything else as its qualified
  * name. Unencoded: each renderer encodes.
  */
 export function subjectDisplay(subject: Subject): string {
@@ -98,6 +98,7 @@ export function subjectDisplay(subject: Subject): string {
   if (kind === "extension") return subject.name;
   if (kind === "role-setting")
     return parent === null ? subject.name : `${subject.name} (${parent})`;
+  if (kind === "user-mapping" && parent !== null) return `${subject.name} (${parent})`;
   const name = qualifiedName(subject);
   const parts =
     parent === null || (kind !== "grant" && kind !== "default-privilege")

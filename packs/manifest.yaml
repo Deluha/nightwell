@@ -91,6 +91,10 @@ files:
   - database/realtime.yaml
   - database/webhooks.yaml
   - database/extensions.yaml
+  - database/cron.yaml
+  - database/vault.yaml
+  - database/queues.yaml
+  - database/fdw.yaml
 changelog:
   - version: "0.1.0"
     added:
@@ -113,4 +117,16 @@ changelog:
       - db.roles.policy-to-api-role
       - db.storage.policy
       - db.webhook.http-request-trigger
+      - db.cron.job
+      - db.cron.outbound-request
+      - db.vault.secret
+      - db.vault.decrypted-read
+      - db.queue.queue
+      - db.queue.call
+      - db.fdw.wrappers-server
+      - db.fdw.server
+      - db.fdw.user-mapping-api-role
+      - db.auth.hook-function
+      - db.storage.bucket
+      - db.seclabel.pgsodium
     retired: []

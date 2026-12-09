@@ -69,6 +69,13 @@ export const snapshot = {
   privileges: [],
   database_settings: [],
   comments: [],
+  cron_jobs: [],
+  vault_secrets: [],
+  queues: [],
+  buckets: [],
+  foreign_servers: [],
+  user_mappings: [],
+  security_labels: [],
 };
 export const report = {
   schema_version: 1,

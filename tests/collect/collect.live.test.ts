@@ -37,7 +37,9 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("collecting the fixture",
 
     expect(first.coverage.filter((entry) => entry.status !== "complete")).toEqual([]);
     expect(first.coverage.map((entry) => entry.query)).toEqual(
-      loadQueries().map((query) => query.name),
+      loadQueries()
+        .map((query) => query.name)
+        .filter((name) => name !== "relation-check"),
     );
     expect(compareSnapshots(first, second)).toBe(true);
 

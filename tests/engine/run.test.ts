@@ -105,6 +105,30 @@ describe("runRules", () => {
     ]);
   });
 
+  describe("a rule's own confidence", () => {
+    const capRule = (confidence: Confidence) =>
+      rule("db.auth.capped", { "calls-routine": { prefix: "auth." } }, { confidence });
+    const run = (rule: Rule, value: Confidence) =>
+      runRules(pack(rule), {
+        subjects: [subjectFacts(fn("owner"), [fact("calls-routine", "auth.uid", value)])],
+        database: [],
+        calls: [],
+      }).findings[0]?.confidence;
+
+    test("caps a certain match", () => {
+      expect(run(capRule("probable"), "certain")).toBe("probable");
+    });
+
+    test("never raises a weaker match", () => {
+      expect(run(capRule("probable"), "possible")).toBe("possible");
+      expect(run(capRule("certain"), "probable")).toBe("probable");
+    });
+
+    test("leaves the match alone when the rule has none", () => {
+      expect(run(helper, "certain")).toBe("certain");
+    });
+  });
+
   test("the closure adds a finding for each caller, with the path and the origin's match", () => {
     const { findings } = runRules(pack(helper), base);
     expect(findings.map((f) => f.subject.name)).toEqual(

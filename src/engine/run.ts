@@ -2,6 +2,7 @@ import { propagate } from "./closure.ts";
 import { evaluate, type Match } from "./match.ts";
 import { MESSAGE_PLACEHOLDERS } from "./pack.ts";
 import { compareText } from "../model/canonical.ts";
+import { confidenceRank, type Confidence } from "../model/enumerations.ts";
 import type { FactBase } from "../model/facts.ts";
 import {
   findingId,
@@ -34,6 +35,13 @@ function shown(evidence: Match["evidence"], fallback: string): string {
     : evidence.value;
 }
 
+/** The weaker of the match's confidence and the rule's own, when it has one. */
+function capped(confidence: Confidence, ceiling: Confidence | undefined): Confidence {
+  return ceiling !== undefined && confidenceRank(ceiling) > confidenceRank(confidence)
+    ? ceiling
+    : confidence;
+}
+
 function direct(rule: Rule, subject: Subject, match: Match): Finding {
   const matched = match.evidence?.value ?? qualifiedName(subject);
   return {
@@ -42,7 +50,7 @@ function direct(rule: Rule, subject: Subject, match: Match): Finding {
     area: rule.area,
     category: rule.category,
     severity: rule.severity,
-    confidence: match.confidence,
+    confidence: capped(match.confidence, rule.confidence),
     tie_kind: rule.tie_kind,
     target: match.target,
     subject,

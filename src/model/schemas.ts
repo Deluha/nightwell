@@ -190,10 +190,11 @@ const rule: Schema = {
       resolution: str,
       message: str,
       sources: { type: "array", items: ref("SourceRef"), minItems: 1 },
+      confidence: oneOf(CONFIDENCES),
       applies_when: ref("Matcher"),
       match: ref("Matcher"),
     },
-    ["applies_when"],
+    ["confidence", "applies_when"],
   ),
   // A portable rule carries no tie kind; every other rule carries one.
   if: { type: "object", properties: { severity: { const: "portable" } }, required: ["severity"] },
@@ -347,6 +348,25 @@ const snapshotBody = object({
   database_settings: list(object({ name: str, database: nullable(str), value: ref("Expression") })),
   dependencies: list(object({ from: ref("Subject"), to: ref("Subject") })),
   comments: list(object({ on: ref("Subject"), length_bucket: oneOf(LENGTH_BUCKETS) })),
+  cron_jobs: list(
+    object({ name: str, schedule: str, active: bool, calls: list(str), over_cap: bool }),
+  ),
+  vault_secrets: list(object({ id: str, name: str })),
+  queues: list(object({ name: str, unlogged: bool, partitioned: bool })),
+  buckets: list(
+    object({
+      id: str,
+      name: str,
+      public: bool,
+      file_size_limit: nullable(int),
+      allowed_mime_types: nullable(list(str)),
+    }),
+  ),
+  foreign_servers: list(object({ name: str, wrapper: str, handler_extension: nullable(str) })),
+  user_mappings: list(object({ server: str, role: str })),
+  security_labels: list(
+    object({ provider: str, object_type: str, schema: nullable(str), name: str }),
+  ),
 });
 
 const reportBody = object({

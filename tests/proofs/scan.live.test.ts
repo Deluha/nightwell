@@ -104,8 +104,10 @@ describe.skipIf(!LIVE)("a scan of the fixture", () => {
       if (statement !== ROLLBACK_TO_SAVEPOINT) expect(seen.has(statement), statement).toBe(true);
     }
     const ran = report.coverage
-      .filter((entry) => entry.status !== "relation-absent")
+      .filter((entry) => entry.status === "complete" || entry.status === "limit-exceeded")
       .map((entry) => entry.query);
+    // The pre-check is sent for the queries that need it and has no coverage entry of its own.
+    ran.push("relation-check");
     const queriesSeen = loadQueries()
       .map((query) => query.name)
       .filter((name) => seen.has(name));

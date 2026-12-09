@@ -43,6 +43,7 @@
           "resolution": { "type": "string" },
           "message": { "type": "string" },
           "sources": { "type": "array", "items": { "$ref": "#/$defs/SourceRef" }, "minItems": 1 },
+          "confidence": { "enum": ["certain", "probable", "possible"] },
           "applies_when": { "$ref": "#/$defs/Matcher" },
           "match": { "$ref": "#/$defs/Matcher" }
         },
@@ -195,7 +196,8 @@
                   "operator",
                   "role",
                   "event-trigger",
-                  "type"
+                  "type",
+                  "security-label"
                 ]
               },
               "minItems": 1

@@ -1,19 +1,49 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { RuntimeError } from "../model/errors.ts";
 
+/** The parameter kinds a query header may name; a keyset query takes the page parameters as well. */
+export const QUERY_PARAMS = ["role-names", "required-relation", "field-cap"] as const;
+export type QueryParams = (typeof QUERY_PARAMS)[number];
+
+/** The relation outside the system catalogs that a query reads, and the columns it reads from it. */
+export interface RequiredRelation {
+  schema: string;
+  relation: string;
+  columns: string[];
+}
+
+const REQUIRES = /^([a-z_0-9]+)\.([a-z_0-9]+) \(([a-z_0-9]+(?:, [a-z_0-9]+)*)\)$/;
+
+/** Parses a `requires` header value: `<schema>.<relation> (<column>, <column>, ...)`; null when malformed. */
+export function parseRequires(value: string): RequiredRelation | null {
+  const match = REQUIRES.exec(value);
+  if (match?.[1] === undefined || match[2] === undefined || match[3] === undefined) return null;
+  return { schema: match[1], relation: match[2], columns: match[3].split(", ") };
+}
+
 export interface ShippedQuery {
   name: string;
   purpose: string;
   minServerVersion: number;
   page: "keyset" | "single";
   deparse: boolean;
-  params: "role-names" | null;
+  params: QueryParams | null;
+  /** Set when the query reads a relation outside pg_catalog: the collector checks it first. */
+  requires: RequiredRelation | null;
   sql: string;
 }
 
 const QUERIES_DIR = new URL("../../queries/", import.meta.url);
 const HEADER_LINE = /^-- ([a-z-]+): (.*)$/;
-const KEYS = ["query", "purpose", "min-server-version", "page", "deparse", "params"] as const;
+const KEYS = [
+  "query",
+  "purpose",
+  "min-server-version",
+  "page",
+  "deparse",
+  "params",
+  "requires",
+] as const;
 
 // Only the objects `loadQueries` reads from the package's own files are accepted by the session, so
 // no other text reaches a database.
@@ -51,14 +81,20 @@ export function parseQuery(file: string, sql: string): ShippedQuery {
   const deparse = need("deparse");
   if (deparse !== "true" && deparse !== "false") malformed(file, "deparse");
   const params = header.get("params") ?? null;
-  if (params !== null && params !== "role-names") malformed(file, "params");
+  if (params !== null && !(QUERY_PARAMS as readonly string[]).includes(params)) {
+    malformed(file, "params");
+  }
+  const requiresText = header.get("requires");
+  const requires = requiresText === undefined ? null : parseRequires(requiresText);
+  if (requiresText !== undefined && requires === null) malformed(file, "requires");
   const query: ShippedQuery = {
     name,
     purpose: need("purpose"),
     minServerVersion: version,
     page,
     deparse: deparse === "true",
-    params,
+    params: params as QueryParams | null,
+    requires,
     sql,
   };
   return query;

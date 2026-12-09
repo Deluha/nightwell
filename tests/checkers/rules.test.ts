@@ -20,7 +20,7 @@ const only = <T>(item: T | undefined): T => {
   if (item === undefined) throw new Error("the test input lacks an item");
   return item;
 };
-const TODAY = "2026-12-02";
+const TODAY = "2026-12-09";
 
 let base: RulesInput;
 beforeAll(() => {
@@ -83,7 +83,7 @@ describe("sources (R3)", () => {
     expect(run((i) => (first(i).url = "http://supabase.com/docs/a")).length).toBe(1);
   });
   test("a date in the future, before the floor, or malformed", () => {
-    expect(run((i) => (first(i).read = "2026-12-03"))).toEqual([
+    expect(run((i) => (first(i).read = "2026-12-10"))).toEqual([
       expect.stringContaining("in the future"),
     ]);
     expect(run((i) => (first(i).read = "2026-11-24"))).toEqual([
@@ -223,7 +223,7 @@ describe("the manifest entries", () => {
     const messages = run((i) => {
       const control = entry(i, "db.foreign-server-postgres-fdw");
       control["pending"] = true;
-      control["expected_rules"] = [];
+      control["expected_rules"] = ["db.fdw.server"];
     });
     expect(messages).toEqual([expect.stringContaining("db.rest.exposed-relation is not in")]);
   });

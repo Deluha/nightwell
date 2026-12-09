@@ -215,6 +215,50 @@ export interface CatalogSnapshot {
     on: ObjectRef;
     length_bucket: LengthBucket;
   }[];
+  /** Scheduled jobs; `calls` holds the qualified routine names of the command, never its text. */
+  cron_jobs: {
+    name: string;
+    schedule: string;
+    active: boolean;
+    calls: string[];
+    /** The command passed the field cap and was not read. */
+    over_cap: boolean;
+  }[];
+  /** The id and name of each Vault secret; never the secret. */
+  vault_secrets: {
+    id: string;
+    name: string;
+  }[];
+  queues: {
+    name: string;
+    unlogged: boolean;
+    partitioned: boolean;
+  }[];
+  buckets: {
+    id: string;
+    name: string;
+    public: boolean;
+    file_size_limit: number | null;
+    allowed_mime_types: string[] | null;
+  }[];
+  /** `handler_extension` is the extension that owns the wrapper's handler function. */
+  foreign_servers: {
+    name: string;
+    wrapper: string;
+    handler_extension: string | null;
+  }[];
+  /** The server and role of each user mapping; never its options. */
+  user_mappings: {
+    server: string;
+    role: string;
+  }[];
+  /** Where a security label sits; never the label. */
+  security_labels: {
+    provider: string;
+    object_type: string;
+    schema: string | null;
+    name: string;
+  }[];
 }
 export type Category = (typeof CATEGORIES)[number];
 export type Confidence = (typeof CONFIDENCES)[number];
@@ -511,6 +555,8 @@ export interface Rule {
   resolution: string;
   message: string;
   sources: SourceRef[];
+  /** The most confidence a finding of this rule may have; a weaker match keeps its own. */
+  confidence?: Confidence;
   applies_when?: Matcher;
   match: Matcher;
 }
@@ -573,6 +619,7 @@ export declare const SUBJECT_KINDS: readonly [
   "role",
   "event-trigger",
   "type",
+  "security-label",
 ];
 export type Severity = (typeof SEVERITIES)[number];
 export interface SnapshotHeader {

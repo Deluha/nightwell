@@ -97,3 +97,21 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `parseReport`, with the model types, the enumerations and the typed errors. A committed report,
   `docs/api-report.d.ts`, pins it. The JSON schemas for the report, the snapshot and the rule files ship
   in `schema/`; a committed report and snapshot are validated against them.
+
+### Database scan hardening (Phase 3)
+
+- The scanner role's SQL is described under the Phase 2 entry above.
+- A catalog pre-check (`relation-check`) runs before the configuration queries; a relation that is absent
+  or not readable by the scanning role is a named gap in `coverage`, not a failed scan.
+- Configuration relations are collected by name, never by value: scheduled jobs (with the routines their
+  command calls), Vault secrets (id and name), message queues, storage buckets, foreign servers (with the
+  extension that owns the wrapper's handler), user mappings (server and role) and security labels (provider
+  and place). They are new snapshot sections and engine subjects.
+- Twelve rules over them, each held to the fixture: `db.cron.job`, `db.cron.outbound-request`,
+  `db.vault.secret`, `db.vault.decrypted-read`, `db.queue.queue`, `db.queue.call`,
+  `db.fdw.wrappers-server`, `db.fdw.server` (portable), `db.fdw.user-mapping-api-role`,
+  `db.auth.hook-function`, `db.storage.bucket` and `db.seclabel.pgsodium`. A grant of `EXECUTE` to the
+  Auth hook role is now reported by `db.auth.hook-function` and no longer by
+  `db.roles.grant-to-platform-role`. Grants carry a `privilege` fact.
+- A rule may carry an optional `confidence`, the most a finding of that rule may have: the finding keeps
+  the lower of the match's confidence and the rule's. Additive within rule-file schema version 1.

@@ -2,6 +2,7 @@ import type { ConnectionRules } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry, RolePosture } from "../model/snapshot.ts";
 import { RuntimeError, StatementFailure } from "../model/errors.ts";
 import { openSession, type Row, type Session, type TlsOptions } from "./connection.ts";
+import { MAX_INPUT_BYTES } from "./lexer.ts";
 import { loadQueries, type ShippedQuery } from "./queries.ts";
 import { Redactor, type KeptStrings } from "./redact.ts";
 import { buildSnapshot, type RowsByQuery } from "./snapshot.ts";
@@ -35,6 +36,8 @@ export interface CollectOptions {
 
 const SERVER_QUERY = "server";
 const POSTURE_QUERY = "connecting-role";
+/** The pre-check of a relation outside the system catalogs; it runs for a query's `requires` and has no coverage entry. */
+const RELATION_CHECK_QUERY = "relation-check";
 const POSTURE_UNREADABLE =
   "The database did not report what the connecting role may do, so the scan stopped; check the connection.";
 const STATEMENT_REFUSED =
@@ -80,15 +83,61 @@ async function page(
   return rows;
 }
 
+/**
+ * R1: a relation outside the system catalogs is read only when the catalogs show it is a table with the
+ * columns the query reads, that the role may read them and that row security would not run for the
+ * role. Returns the named gap, or null when the query may run; a gap never reads the relation.
+ */
+async function precheck(
+  session: Session,
+  check: ShippedQuery,
+  query: ShippedQuery,
+): Promise<CoverageEntry | null> {
+  const required = query.requires;
+  if (required === null) return null;
+  const gap = (status: CoverageEntry["status"]): CoverageEntry => ({
+    query: query.name,
+    status,
+    rows: 0,
+    detail: null,
+  });
+  let rows: Row[];
+  try {
+    rows = await page(session, check, [required.schema, required.relation, required.columns]);
+  } catch (error) {
+    if (!(error instanceof StatementFailure)) throw error;
+    await session.run(ROLLBACK_TO_SAVEPOINT);
+    return failedCoverage(query.name, 0, error.sqlstate);
+  }
+  const row = rows[0];
+  const keys = ["present", "readable", "row_security_applies"] as const;
+  if (rows.length !== 1 || row === undefined || keys.some((key) => typeof row[key] !== "boolean")) {
+    return failedCoverage(query.name, 0, "XX000");
+  }
+  if (row["present"] !== true) return gap("relation-absent");
+  if (row["readable"] !== true) return gap("no-privilege");
+  if (row["row_security_applies"] === true) return gap("row-filtered");
+  return null;
+}
+
 async function readQuery(
   session: Session,
   query: ShippedQuery,
   roleNames: readonly string[],
+  check: ShippedQuery,
 ): Promise<{ rows: Row[]; coverage: CoverageEntry }> {
+  const gap = await precheck(session, check, query);
+  if (gap !== null) return { rows: [], coverage: gap };
   const rows: Row[] = [];
   try {
     if (query.page === "single") {
-      rows.push(...(await page(session, query, undefined)));
+      rows.push(
+        ...(await page(
+          session,
+          query,
+          query.params === "field-cap" ? [MAX_INPUT_BYTES] : undefined,
+        )),
+      );
     } else {
       const size = query.deparse ? DEPARSE_PAGE_SIZE : PAGE_SIZE;
       let after = "0";
@@ -125,7 +174,8 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
   const queries = loadQueries();
   const server = queries.find((query) => query.name === SERVER_QUERY);
   const postureQuery = queries.find((query) => query.name === POSTURE_QUERY);
-  if (server === undefined || postureQuery === undefined)
+  const relationCheck = queries.find((query) => query.name === RELATION_CHECK_QUERY);
+  if (server === undefined || postureQuery === undefined || relationCheck === undefined)
     throw new RuntimeError("A shipped query is missing; reinstall nightwell.");
   const session = await openSession(options.connectionString, {
     ...(options.signal === undefined ? {} : { signal: options.signal }),
@@ -154,7 +204,10 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
     ];
     const rows: Record<string, Row[]> = {};
     const others = queries.filter(
-      (query) => query.name !== SERVER_QUERY && query.name !== POSTURE_QUERY,
+      (query) =>
+        query.name !== SERVER_QUERY &&
+        query.name !== POSTURE_QUERY &&
+        query.name !== RELATION_CHECK_QUERY,
     );
     // Deparse functions take locks, so they run last.
     for (const query of [...others.filter((q) => !q.deparse), ...others.filter((q) => q.deparse)]) {
@@ -162,7 +215,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
         coverage.push({ query: query.name, status: "relation-absent", rows: 0, detail: null });
         continue;
       }
-      const result = await readQuery(session, query, options.roleNames);
+      const result = await readQuery(session, query, options.roleNames, relationCheck);
       rows[query.name] = result.rows;
       coverage.push(result.coverage);
     }

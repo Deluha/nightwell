@@ -17,7 +17,11 @@ that governs it is R1 in `../conventions.md`.
 1. Write the query as one `SELECT` in `queries/<name>.sql`, with the header the loader reads
    (`src/collect/queries.ts`), one `-- key: value` line each and a blank line after: `query` (the file
    name), `purpose`, `min-server-version`, `page` (`keyset` or `single`), `deparse` (`true` or `false`)
-   and, only for the role-names parameter, `params: role-names`. No other key is accepted.
+   and, where it takes one, `params` (`role-names`, `required-relation` for the `relation-check` query, or
+   `field-cap` for a query that bounds a free-text column with `octet_length`). A query that reads a
+   relation outside `pg_catalog` also carries `requires: <schema>.<relation> (<column>, ...)`, naming every
+   column it reads; the collector sends `relation-check` first and records a gap without reading the
+   relation when the check fails. No other key is accepted.
 2. Keyset rules: the first column is `page_key`, a `pg_catalog.int8` taken from an object identifier; the
    inner select keeps keys `> $1::pg_catalog.oid` and takes `limit $2::pg_catalog.int4`; the outer select
    orders by `page_key` first, then by every column that makes the order total. A key that can have no rows

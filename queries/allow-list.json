@@ -1,5 +1,6 @@
 {
   "relations": {
+    "cron.job": ["active", "command", "jobid", "jobname", "schedule", "username"],
     "pg_catalog.pg_attrdef": ["adbin", "adnum", "adrelid"],
     "pg_catalog.pg_attribute": [
       "attacl",
@@ -46,6 +47,8 @@
     "pg_catalog.pg_description": ["classoid", "description", "objoid", "objsubid"],
     "pg_catalog.pg_event_trigger": ["evtenabled", "evtevent", "evtfoid", "evtname", "oid"],
     "pg_catalog.pg_extension": ["extname", "extnamespace", "extversion", "oid"],
+    "pg_catalog.pg_foreign_data_wrapper": ["fdwhandler", "fdwname", "oid"],
+    "pg_catalog.pg_foreign_server": ["oid", "srvfdw", "srvname"],
     "pg_catalog.pg_inherits": ["inhparent", "inhrelid"],
     "pg_catalog.pg_language": ["lanname", "oid"],
     "pg_catalog.pg_namespace": ["nspacl", "nspname", "nspowner", "oid"],
@@ -76,11 +79,19 @@
     "pg_catalog.pg_publication_namespace": ["pnnspid", "pnpubid"],
     "pg_catalog.pg_publication_rel": ["prpubid", "prrelid"],
     "pg_catalog.pg_roles": ["oid", "rolbypassrls", "rolcanlogin", "rolname", "rolsuper"],
-    "pg_catalog.pg_trigger": ["oid", "tgenabled", "tgfoid", "tgisinternal", "tgname", "tgrelid"]
+    "pg_catalog.pg_seclabels": ["objname", "objnamespace", "objtype", "provider"],
+    "pg_catalog.pg_trigger": ["oid", "tgenabled", "tgfoid", "tgisinternal", "tgname", "tgrelid"],
+    "pg_catalog.pg_user_mappings": ["srvname", "usename"],
+    "pgmq.meta": ["is_partitioned", "is_unlogged", "queue_name"],
+    "storage.buckets": ["allowed_mime_types", "file_size_limit", "id", "name", "public"],
+    "vault.secrets": ["id", "name"]
   },
   "functions": [
     { "name": "pg_catalog.acldefault", "args": ["\"char\"", "oid"] },
-    { "name": "pg_catalog.aclexplode", "args": ["aclitem[]"] },
+    {
+      "name": "pg_catalog.aclexplode",
+      "args": ["aclitem[]"]
+    },
     { "name": "pg_catalog.array_agg", "args": ["anynonarray"] },
     { "name": "pg_catalog.current_database", "args": [] },
     { "name": "pg_catalog.current_setting", "args": ["text"] },
@@ -90,6 +101,7 @@
     { "name": "pg_catalog.has_schema_privilege", "args": ["name", "oid", "text"] },
     { "name": "pg_catalog.has_table_privilege", "args": ["name", "oid", "text"] },
     { "name": "pg_catalog.length", "args": ["text"] },
+    { "name": "pg_catalog.octet_length", "args": ["text"] },
     { "name": "pg_catalog.pg_get_constraintdef", "args": ["oid"] },
     { "name": "pg_catalog.pg_get_expr", "args": ["pg_node_tree", "oid"] },
     { "name": "pg_catalog.pg_get_function_identity_arguments", "args": ["oid"] },

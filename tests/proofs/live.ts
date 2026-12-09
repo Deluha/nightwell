@@ -93,7 +93,9 @@ export async function createScanRole(
   const sets = Object.entries(settings).map(
     ([key, value]) => `alter role ${role.name} set ${key} = '${value}';`,
   );
-  await adminSql(`create role ${role.name} login password '${role.password}';
+  // bypassrls as the owner role has it: the pre-check counts ownership only by the role itself, so a role
+  // that merely inherits the owner would otherwise meet row security on cron.job and be gapped.
+  await adminSql(`create role ${role.name} login bypassrls password '${role.password}';
     grant postgres to ${role.name} with inherit true;
     ${sets.join("\n")}`);
   return role;

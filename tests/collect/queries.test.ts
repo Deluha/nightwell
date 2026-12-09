@@ -65,6 +65,8 @@ describe("parsing a header", () => {
     ["a bad page", HEADER.replace("keyset", "all")],
     ["a bad deparse", HEADER.replace("false", "maybe")],
     ["a bad params", `${HEADER}\n-- params: anything\n`],
+    ["a malformed requires", `${HEADER}\n-- requires: cron.job jobid\n`],
+    ["a requires without a schema", `${HEADER}\n-- requires: job (jobid)\n`],
   ])("refuses %s", (_name, text) => {
     expect(() => parseQuery("sample.sql", text)).toThrow(RuntimeError);
   });
@@ -90,5 +92,22 @@ describe("the fixed statement set", () => {
     expect(statements.PAGE_SIZE).toBe(1000);
     expect(statements.DEPARSE_PAGE_SIZE).toBe(200);
     expect(statements.DEADLINE_DEFAULT_MS).toBe(120_000);
+  });
+
+  test("reads requires and the field-cap and required-relation params", () => {
+    const query = parseQuery(
+      "sample.sql",
+      `${HEADER}\n-- params: field-cap\n-- requires: cron.job (jobid, command)\n\nselect 1`,
+    );
+    expect(query.params).toBe("field-cap");
+    expect(query.requires).toEqual({
+      schema: "cron",
+      relation: "job",
+      columns: ["jobid", "command"],
+    });
+    expect(
+      parseQuery("sample.sql", `${HEADER}\n-- params: required-relation\n\nselect 1`).params,
+    ).toBe("required-relation");
+    expect(parseQuery("sample.sql", `${HEADER}\n\nselect 1`).requires).toBeNull();
   });
 });

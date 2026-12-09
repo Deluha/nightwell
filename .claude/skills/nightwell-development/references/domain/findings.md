@@ -86,6 +86,9 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | publication-table                                                          | `schema` and `name` are the table; `parent` is the publication                                                                                                                            |
 | grant                                                                      | `schema` and `name` are the object (for a column grant `name` is `table.column`); `signature` is the routine's identity arguments on a function; `parent` is `<on>:<grantee>:<privilege>` |
 | default-privilege                                                          | `schema` is the schema or null; `name` is the object type; `parent` is `<grantor>:<grantee>:<privilege>`                                                                                  |
+| cron-job, vault-secret, queue, foreign-server, bucket                      | `schema` is null; `name` is the job, secret, queue, server or bucket name (a bucket's id when it has no name)                                                                             |
+| user-mapping                                                               | `schema` is null; `name` is the server; `parent` is the role; displays as `<server> (<role>)`                                                                                             |
+| security-label                                                             | `schema` is the object's schema or null; `name` is the label's object name (`schema.table.column`)                                                                                        |
 | type                                                                       | `schema` and `name` are the type; no parent or signature                                                                                                                                  |
 | role-setting                                                               | `schema` is null; `name` is the role; `parent` is the setting name                                                                                                                        |
 
@@ -158,5 +161,11 @@ Beside the objects, the snapshot holds three kinds of fact that are not objects:
   A partition's row is its root's.
 - `database_settings`: settings that apply to a database for every role, with the value redacted as a
   role setting is.
+- Configuration sections, each read only after the relation pre-check passes (otherwise a named gap in
+  `coverage`): `cron_jobs` (name, schedule, `calls` as qualified routine names only, never the command
+  text; `over_cap` when the command passed the field cap), `vault_secrets` (id and name, never the
+  secret), `queues`, `buckets`, `foreign_servers` (with the extension that owns the wrapper's handler),
+  `user_mappings` (server and role, never options) and `security_labels` (provider, object type and
+  where it sits, never the label). The label's subject kind is `security-label`.
 - `dependencies` and `comments` refer to objects by subject; a dependency on a sequence, or on an
   object of a kind not listed in `SUBJECT_KINDS`, is dropped.

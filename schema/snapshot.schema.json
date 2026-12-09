@@ -412,6 +412,96 @@
         "required": ["on", "length_bucket"],
         "additionalProperties": false
       }
+    },
+    "cron_jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "schedule": { "type": "string" },
+          "active": { "type": "boolean" },
+          "calls": { "type": "array", "items": { "type": "string" } },
+          "over_cap": { "type": "boolean" }
+        },
+        "required": ["name", "schedule", "active", "calls", "over_cap"],
+        "additionalProperties": false
+      }
+    },
+    "vault_secrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "id": { "type": "string" }, "name": { "type": "string" } },
+        "required": ["id", "name"],
+        "additionalProperties": false
+      }
+    },
+    "queues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "unlogged": { "type": "boolean" },
+          "partitioned": { "type": "boolean" }
+        },
+        "required": ["name", "unlogged", "partitioned"],
+        "additionalProperties": false
+      }
+    },
+    "buckets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "public": { "type": "boolean" },
+          "file_size_limit": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
+          "allowed_mime_types": {
+            "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }]
+          }
+        },
+        "required": ["id", "name", "public", "file_size_limit", "allowed_mime_types"],
+        "additionalProperties": false
+      }
+    },
+    "foreign_servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "wrapper": { "type": "string" },
+          "handler_extension": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["name", "wrapper", "handler_extension"],
+        "additionalProperties": false
+      }
+    },
+    "user_mappings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "server": { "type": "string" }, "role": { "type": "string" } },
+        "required": ["server", "role"],
+        "additionalProperties": false
+      }
+    },
+    "security_labels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "provider": { "type": "string" },
+          "object_type": { "type": "string" },
+          "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+          "name": { "type": "string" }
+        },
+        "required": ["provider", "object_type", "schema", "name"],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
@@ -434,7 +524,14 @@
     "privileges",
     "database_settings",
     "dependencies",
-    "comments"
+    "comments",
+    "cron_jobs",
+    "vault_secrets",
+    "queues",
+    "buckets",
+    "foreign_servers",
+    "user_mappings",
+    "security_labels"
   ],
   "additionalProperties": false,
   "$defs": {
@@ -473,7 +570,8 @@
             "operator",
             "role",
             "event-trigger",
-            "type"
+            "type",
+            "security-label"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

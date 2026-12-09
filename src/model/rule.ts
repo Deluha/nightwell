@@ -1,6 +1,7 @@
 import type { FeatureArea } from "./areas.ts";
 import type {
   Category,
+  Confidence,
   ConnectionFailure,
   RuleStatus,
   Severity,
@@ -52,6 +53,8 @@ export interface Rule {
   resolution: string;
   message: string;
   sources: SourceRef[];
+  /** The most confidence a finding of this rule may have; a weaker match keeps its own. */
+  confidence?: Confidence;
   applies_when?: Matcher;
   match: Matcher;
 }

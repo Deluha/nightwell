@@ -44,6 +44,12 @@ What the database scan does with a scanned project, in `src/collect/`.
   only at a page with no rows, because the rows of a key may be none (an empty ACL, a table without
   columns); the queries that page over such keys leave them out of the page. One deadline (120 s by default) bounds the whole scan and
   closes the socket. The transaction is rolled back and the connection closed on every path.
+- **Configuration relations.** A relation outside the system catalogs (cron jobs, Vault secret names,
+  queue metadata, storage buckets) is read only after a catalog check shows it is a table with the
+  columns the query reads, that the role may read them and that row security would not run for the
+  role; a failed check is a named gap and the relation is never read. User mappings are read from the
+  catalog view that holds their options, through a listed column exception that admits only the server
+  and role names. Of a scheduled command only the qualified routine names are kept, never a literal.
 - **Connection.** The connection string is parsed by Nightwell, which accepts only `sslmode` and
   `application_name`. The driver is given an explicit value for every field it reads, so it reads no `PG*`
   variable and never the password file. A host that is not this machine needs TLS with the certificate

@@ -227,7 +227,8 @@ describe("the canonical snapshot", () => {
       "window",
     ]);
     expect(snapshot.routines[0]?.search_path).toEqual(["pg_catalog", "public"]);
-    expect(JSON.stringify(snapshot)).not.toContain("secret");
+    // The section's own key is the one place the word appears.
+    expect(JSON.stringify(snapshot).replace('"vault_secrets"', '"vault"')).not.toContain("secret");
     expect(snapshot.event_triggers[0]?.enabled).toBe(false);
     expect(snapshot.triggers.map((t) => [t.name, t.enabled])).toEqual([
       ["tr", true],
@@ -759,7 +760,7 @@ describe("the canonical snapshot", () => {
     const a = build({ schemas: [{ page_key: "1", name: "s", owner: "o", extension: null }] });
     const text = canonicalJson(a);
     expect(text.endsWith("}\n")).toBe(true);
-    expect(text.startsWith('{\n  "comments": [],')).toBe(true);
+    expect(text.startsWith('{\n  "buckets": [],')).toBe(true);
     const keys = Object.keys(JSON.parse(text) as object);
     expect(keys).toEqual([...keys].sort());
     const later = { ...a, header: { ...a.header, created_at: "2030-01-01T00:00:00.000Z" } };

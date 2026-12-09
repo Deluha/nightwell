@@ -943,7 +943,7 @@ describe("configuration relations", () => {
         over_cap: false,
       },
     ],
-    vault_secrets: [{ id: "i", name: "s" }],
+    vault_secrets: [{ name: "s" }],
     queues: [{ name: "q", unlogged: false, partitioned: false }],
     buckets: [
       { id: "b1", name: "named", public: true },

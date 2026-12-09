@@ -227,9 +227,8 @@ export interface CatalogSnapshot {
     /** The command passed the field cap and was not read. */
     over_cap: boolean;
   }[];
-  /** The id and name of each Vault secret; never the secret. */
+  /** The name of each Vault secret; never the secret. */
   vault_secrets: {
-    id: string;
     name: string;
   }[];
   queues: {

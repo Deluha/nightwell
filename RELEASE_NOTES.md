@@ -105,7 +105,7 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - A catalog pre-check (`relation-check`) runs before the configuration queries; a relation that is absent
   or not readable by the scanning role is a named gap in `coverage`, not a failed scan.
 - Configuration relations are collected by name, never by value, except that a scheduled job's command is
-  kept as its token stream with literals redacted: scheduled jobs, Vault secrets (id and name), message
+  kept as its token stream with literals redacted: scheduled jobs, Vault secrets (name only), message
   queues, storage buckets, foreign servers (with the
   extension that owns the wrapper's handler), user mappings (server and role) and security labels (provider
   and place). They are new snapshot sections and engine subjects.

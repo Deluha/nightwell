@@ -767,8 +767,8 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
     ]),
     cron_jobs: sorted(cronJobs, (j) => [j.name, j.schedule]),
     vault_secrets: sorted(
-      of("vault-secrets").map((row) => ({ id: text(row, "id"), name: text(row, "name") })),
-      (v) => [v.name, v.id],
+      of("vault-secrets").map((row) => ({ name: text(row, "name") })),
+      (v) => [v.name],
     ),
     queues: sorted(
       of("queues").map((row) => ({

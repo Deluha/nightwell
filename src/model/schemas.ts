@@ -357,7 +357,7 @@ const snapshotBody = object({
       over_cap: bool,
     }),
   ),
-  vault_secrets: list(object({ id: str, name: str })),
+  vault_secrets: list(object({ name: str })),
   queues: list(object({ name: str, unlogged: bool, partitioned: bool })),
   buckets: list(object({ id: str, name: str, public: bool })),
   foreign_servers: list(object({ name: str, wrapper: str, handler_extension: nullable(str) })),

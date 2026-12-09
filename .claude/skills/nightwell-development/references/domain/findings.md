@@ -163,7 +163,7 @@ Beside the objects, the snapshot holds three kinds of fact that are not objects:
   role setting is.
 - Configuration sections, each read only after the relation pre-check passes (otherwise a named gap in
   `coverage`): `cron_jobs` (name, schedule, `command` as the redacted token stream, literals
-  redacted, null over the field cap or the token cap; `over_cap` when the command passed the field cap), `vault_secrets` (id and name, never the
+  redacted, null over the field cap or the token cap; `over_cap` when the command passed the field cap), `vault_secrets` (name only, never the
   secret), `queues`, `buckets`, `foreign_servers` (with the extension that owns the wrapper's handler),
   `user_mappings` (server and role, never options) and `security_labels` (provider, object type and
   where it sits, never the label). The label's subject kind is `security-label`.

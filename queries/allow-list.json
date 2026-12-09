@@ -84,7 +84,7 @@
     "pg_catalog.pg_user_mappings": ["srvname", "usename"],
     "pgmq.meta": ["is_partitioned", "is_unlogged", "queue_name"],
     "storage.buckets": ["id", "name", "public"],
-    "vault.secrets": ["id", "name"]
+    "vault.secrets": ["name"]
   },
   "functions": [
     { "name": "pg_catalog.acldefault", "args": ["\"char\"", "oid"] },

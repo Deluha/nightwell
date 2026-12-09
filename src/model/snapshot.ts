@@ -240,8 +240,8 @@ export interface CatalogSnapshot {
     /** The command passed the field cap and was not read. */
     over_cap: boolean;
   }[];
-  /** The id and name of each Vault secret; never the secret. */
-  vault_secrets: { id: string; name: string }[];
+  /** The name of each Vault secret; never the secret. */
+  vault_secrets: { name: string }[];
   queues: { name: string; unlogged: boolean; partitioned: boolean }[];
   buckets: { id: string; name: string; public: boolean }[];
   /** `handler_extension` is the extension that owns the wrapper's handler function. */

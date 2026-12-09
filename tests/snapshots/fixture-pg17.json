@@ -193366,7 +193366,6 @@
   ],
   "vault_secrets": [
     {
-      "id": "bb9cb614-7933-46b6-945a-ffaf992dce72",
       "name": "restock_token"
     }
   ]

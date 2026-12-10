@@ -148,7 +148,7 @@ describe.skipIf(!LIVE)("the scanner role against the owner role", () => {
   });
 
   test("the file reports each column grant as granted", () => {
-    for (const table of ["cron.job", "vault.secrets", "storage.buckets", "pgmq.meta"])
+    for (const table of Object.keys(COLUMNS))
       expect(notices).toContain(`granted: select on ${table} (`);
     expect(notices).not.toContain("not granted");
   });
@@ -260,6 +260,15 @@ describe.skipIf(!LIVE)("the scanner role against the owner role", () => {
     expect(buckets).toBe("t|t|t");
     expect(vault).toBe("t|t|f");
     expect(pgmq).toBe("t|t|f");
+  });
+
+  test("the fingerprint is read by the owner; the scanner is given no grant on the two migration relations, so it has a named gap and no value", () => {
+    expect(owner.platform_migrations.auth).not.toBeNull();
+    expect(owner.platform_migrations.storage).not.toBeNull();
+    expect(scanner.platform_migrations).toEqual({ auth: null, storage: null });
+    for (const query of ["auth-migration", "storage-migration"]) {
+      expect(scanner.coverage.find((entry) => entry.query === query)?.status).toBe("no-privilege");
+    }
   });
 
   test("the queue list is complete for the scanner; cron jobs are row-filtered", () => {

@@ -26,7 +26,7 @@ describe.each([
   test("refuses text over 64 MiB before it parses it", () => {
     const error = failure(() => parse(" ".repeat(MAX_DOCUMENT_BYTES + 1)));
     expect(error.message).toBe(`The ${name} is larger than 64 MiB.`);
-    expect(parse(`${" ".repeat(MAX_DOCUMENT_BYTES - 1000)}${JSON.stringify(sample)}`)).toEqual(
+    expect(parse(`${" ".repeat(MAX_DOCUMENT_BYTES - 4000)}${JSON.stringify(sample)}`)).toEqual(
       sample,
     );
     // Parsing a document of the full 64 MiB takes several seconds on a shared CI runner.

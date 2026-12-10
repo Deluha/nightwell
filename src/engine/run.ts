@@ -8,6 +8,7 @@ import {
   findingId,
   qualifiedName,
   subjectDisplay,
+  subjectKey,
   type Finding,
   type Subject,
 } from "../model/finding.ts";
@@ -42,7 +43,12 @@ function capped(confidence: Confidence, ceiling: Confidence | undefined): Confid
     : confidence;
 }
 
-function direct(rule: Rule, subject: Subject, match: Match): Finding {
+function direct(
+  rule: Rule,
+  subject: Subject,
+  match: Match,
+  ceiling: Confidence | undefined,
+): Finding {
   const matched = match.evidence?.value ?? qualifiedName(subject);
   return {
     id: findingId(rule.id, subject),
@@ -50,7 +56,7 @@ function direct(rule: Rule, subject: Subject, match: Match): Finding {
     area: rule.area,
     category: rule.category,
     severity: rule.severity,
-    confidence: capped(match.confidence, rule.confidence),
+    confidence: capped(capped(match.confidence, rule.confidence), ceiling),
     tie_kind: rule.tie_kind,
     target: match.target,
     subject,
@@ -69,6 +75,8 @@ function direct(rule: Rule, subject: Subject, match: Match): Finding {
 export function runRules(
   pack: RulePack,
   facts: FactBase,
+  /** The subjects (by key) whose findings may be no stronger than `ceiling`. */
+  limit: { subjects: ReadonlySet<string>; ceiling: Confidence } | null = null,
 ): { findings: Finding[]; capped: boolean } {
   const databaseTarget = { subject: null, facts: facts.database, exposed: false };
   const found: Finding[] = [];
@@ -78,7 +86,15 @@ export function runRules(
     }
     for (const { subject, facts: subjectFacts, exposed } of facts.subjects) {
       const match = evaluate(rule.match, { subject, facts: subjectFacts, exposed });
-      if (match !== null) found.push(direct(rule, subject, match));
+      if (match !== null)
+        found.push(
+          direct(
+            rule,
+            subject,
+            match,
+            limit?.subjects.has(subjectKey(subject)) ? limit.ceiling : undefined,
+          ),
+        );
     }
   }
 
@@ -88,7 +104,10 @@ export function runRules(
     (origin, caller, path, confidence, target): Finding => ({
       ...origin,
       id: findingId(origin.rule_id, caller),
-      confidence,
+      confidence: capped(
+        confidence,
+        limit?.subjects.has(subjectKey(caller)) ? limit.ceiling : undefined,
+      ),
       target,
       subject: caller,
       evidence: { fact_source: "transitive", matched: origin.evidence.matched, path },

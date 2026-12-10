@@ -23,6 +23,27 @@
     "created_at": { "type": "string" },
     "tls": { "enum": ["verified", "unverified", "none"] },
     "connecting_role": { "$ref": "#/$defs/RolePosture" },
+    "platform": {
+      "type": "object",
+      "properties": {
+        "deployment": { "enum": ["hosted", "self-hosted-or-local", "not-supabase", "unknown"] },
+        "basis": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "signature-schemas",
+              "signature-roles",
+              "platform-host",
+              "auth-migration-unread",
+              "storage-migration-unread"
+            ]
+          }
+        },
+        "inventory": { "enum": ["matched", "differs", "none"] }
+      },
+      "required": ["deployment", "basis", "inventory"],
+      "additionalProperties": false
+    },
     "inputs": {
       "type": "object",
       "properties": {
@@ -76,6 +97,7 @@
     "created_at",
     "tls",
     "connecting_role",
+    "platform",
     "inputs",
     "exposed_schemas",
     "coverage",

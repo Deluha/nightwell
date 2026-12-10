@@ -4,10 +4,13 @@ import {
   CONFIDENCES,
   CONNECTION_FAILURES,
   COVERAGE_STATUSES,
+  DEPLOYMENT_BASES,
+  DEPLOYMENTS,
   EXPOSED_SCHEMA_SOURCES,
   FACT_SOURCES,
   INPUT_STATUSES,
   INPUTS,
+  INVENTORY_STATES,
   RULE_STATUSES,
   SEVERITIES,
   SUBJECT_KINDS,
@@ -31,7 +34,13 @@ import {
 
 type Schema = Record<string, unknown>;
 
-export const SCHEMA_NAMES = ["report", "snapshot", "rule-file", "pack-manifest"] as const;
+export const SCHEMA_NAMES = [
+  "report",
+  "snapshot",
+  "rule-file",
+  "pack-manifest",
+  "inventory",
+] as const;
 export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
 const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
@@ -211,6 +220,7 @@ const snapshotBody = object({
     label: nullable(str),
     tls: oneOf(TLS_STATES),
     connecting_role: ref("RolePosture"),
+    platform_host: bool,
     confidential: { const: true },
   }),
   coverage: list(ref("CoverageEntry")),
@@ -360,6 +370,7 @@ const snapshotBody = object({
   vault_secrets: list(object({ name: str })),
   queues: list(object({ name: str, unlogged: bool, partitioned: bool })),
   buckets: list(object({ id: str, name: str, public: bool })),
+  platform_migrations: object({ auth: nullable(str), storage: nullable(str) }),
   foreign_servers: list(object({ name: str, wrapper: str, handler_extension: nullable(str) })),
   user_mappings: list(object({ server: str, role: str })),
   security_labels: list(
@@ -375,6 +386,11 @@ const reportBody = object({
   created_at: str,
   tls: oneOf(TLS_STATES),
   connecting_role: ref("RolePosture"),
+  platform: object({
+    deployment: oneOf(DEPLOYMENTS),
+    basis: list(oneOf(DEPLOYMENT_BASES)),
+    inventory: oneOf(INVENTORY_STATES),
+  }),
   inputs: object(Object.fromEntries(INPUTS.map((input) => [input, oneOf(INPUT_STATUSES)]))),
   exposed_schemas: object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) }),
   coverage: list(ref("CoverageEntry")),
@@ -411,6 +427,7 @@ const packManifestBody = object({
       ),
     }),
     managed_schemas: list(str),
+    signature: object({ schemas: list(str), roles: list(str) }),
     exposed_schemas_default: list(str),
     exposed_schemas_setting: str,
   }),
@@ -429,12 +446,26 @@ const packManifestBody = object({
   ),
 });
 
+const inventoryBody = object({
+  inventory_format_version: { const: 1 },
+  image: str,
+  fingerprint: object({
+    server_version_num: int,
+    extensions: list(object({ name: str, version: str })),
+    auth_migration: nullable(str),
+    storage_migration: nullable(str),
+  }),
+  objects: list(ref("Subject")),
+  database_grants: list(object({ grantee: str, privilege: str })),
+});
+
 // The definitions each schema reaches, directly or through another definition.
 const NEEDS: Record<SchemaName, readonly string[]> = {
   report: ["Subject", "CoverageEntry", "RolePosture", "SourceRef", "Finding"],
   snapshot: ["Subject", "Expression", "Token", "CoverageEntry", "RolePosture"],
   "rule-file": ["SourceRef", "ValueSpec", "Matcher"],
   "pack-manifest": [],
+  inventory: ["Subject"],
 };
 
 const BODIES: Record<SchemaName, Schema> = {
@@ -442,6 +473,7 @@ const BODIES: Record<SchemaName, Schema> = {
   snapshot: snapshotBody,
   "rule-file": ruleFileBody,
   "pack-manifest": packManifestBody,
+  inventory: inventoryBody,
 };
 
 // The release tag a package version belongs to: the version without any prerelease suffix.
@@ -468,5 +500,6 @@ export function buildSchemas(tag: string): Record<SchemaName, object> {
     snapshot: build("snapshot"),
     "rule-file": build("rule-file"),
     "pack-manifest": build("pack-manifest"),
+    inventory: build("inventory"),
   };
 }

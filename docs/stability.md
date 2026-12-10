@@ -39,6 +39,12 @@ may change in any release.
   `owns_user_tables`, `can_write`) and no role name. When any is true the terminal summary warns and one
   line on standard error does too, which `--quiet` keeps. The exported API gains `RolePosture` and
   `AuditReport.connecting_role`. `sql/scanner-role.sql` ships with the package.
+- The report carries `platform` (`deployment`, `basis`, `inventory`); the snapshot carries its inputs
+  (`header.platform_host`, `platform_migrations`), not the derived value. The pack gains the platform
+  inventory (`inventory_format_version: 1`). The exported API gains `DEPLOYMENTS`, `INVENTORY_STATES`,
+  `DEPLOYMENT_BASES`, the types `Deployment`, `DeploymentBasis`, `InventoryState`, `PlatformReport`,
+  `PlatformInventory` and `PlatformFingerprint`, `AuditReport.platform` and `RulePack.inventories`.
+  `PackManifest.platform.signature` is a required field of the pack manifest format.
 
 ## Exit codes
 

@@ -2,15 +2,17 @@ Nightwell audit · pack 0.1.0 · label: local
 The connecting role bypasses row security, owns user tables and can write to user tables; a
 least-privilege role is in sql/scanner-role.sql.
 Inputs    database: scanned   code: not provided   project config: not provided
+Platform  deployment: self hosted or local   inventory: matched
+          basis: signature schemas, signature roles
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               1           28  |         17           11            1  |         5
+  database               1           24  |         17            7            1  |         5
   auth                   2           33  |          0           35            0  |         0
   storage               10            0  |          0           10            0  |         0
   realtime               7            0  |          0            7            0  |         0
   edge-functions         4            0  |          0            4            0  |         0
   rest                   0          373  |          0          373            0  |         0
-  total                 24          434  |         17          440            1  |         5
+  total                 24          430  |         17          436            1  |         5
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
 Findings
@@ -58,13 +60,9 @@ database
     severity: needs-replacement   tie kind: postgres-extension   count: 1
       restock_requests  certain
   Privilege granted to a platform role (db.roles.grant-to-platform-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 7
-      database postgres to dashboard_user (TEMPORARY)  certain
+    severity: needs-replacement   tie kind: open-source-service   count: 3
       table public.members to supabase_auth_admin (SELECT)  certain
-      database postgres to dashboard_user (CONNECT)  certain
-      database postgres to supabase_storage_admin (CREATE)  certain
-      database postgres to dashboard_user (CREATE)  certain
-      database postgres to supabase_etl_admin (CREATE)  certain
+      function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE)  ce…
       schema public to supabase_auth_admin (USAGE)  certain
   pgsodium security label (db.seclabel.pgsodium)
     severity: needs-redesign   tie kind: postgres-extension   count: 1

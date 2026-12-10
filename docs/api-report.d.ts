@@ -18,6 +18,7 @@ export interface AuditReport {
   tls: TlsState;
   /** The posture of the role the scan connected as, copied from the snapshot. */
   connecting_role: RolePosture;
+  platform: PlatformReport;
   inputs: Record<Input, InputStatus>;
   exposed_schemas: {
     values: string[];
@@ -241,6 +242,11 @@ export interface CatalogSnapshot {
     name: string;
     public: boolean;
   }[];
+  /** The newest migration each platform service recorded; null when its schema or table is absent. */
+  platform_migrations: {
+    auth: string | null;
+    storage: string | null;
+  };
   /** `handler_extension` is the extension that owns the wrapper's handler function. */
   foreign_servers: {
     name: string;
@@ -303,12 +309,29 @@ export declare const DEFAULT_PRIVILEGE_OBJECT_TYPES: readonly [
   "type",
   "schema",
 ];
+/** What kind of database a scan found: Supabase's hosted platform, a self-hosted or local one, or neither. */
+export declare const DEPLOYMENTS: readonly [
+  "hosted",
+  "self-hosted-or-local",
+  "not-supabase",
+  "unknown",
+];
+/** What a report's deployment and inventory state rest on. */
+export declare const DEPLOYMENT_BASES: readonly [
+  "signature-schemas",
+  "signature-roles",
+  "platform-host",
+  "auth-migration-unread",
+  "storage-migration-unread",
+];
 export interface DatabaseLocation {
   input: "database";
 }
 export declare class DeadlineError extends RuntimeError {
   readonly name = "DeadlineError";
 }
+export type Deployment = (typeof DEPLOYMENTS)[number];
+export type DeploymentBasis = (typeof DEPLOYMENT_BASES)[number];
 export declare const ERROR_KINDS: readonly ["usage", "configuration", "connection", "runtime"];
 export declare const EXPOSED_SCHEMA_SOURCES: readonly ["flag", "setting", "assumed"];
 export type ErrorKind = (typeof ERROR_KINDS)[number];
@@ -379,6 +402,8 @@ export declare const GRANT_TARGETS: readonly [
 ];
 export declare const INPUTS: readonly ["database", "code", "project-config"];
 export declare const INPUT_STATUSES: readonly ["scanned", "not-provided", "incomplete"];
+/** How a scanned database compares with the platform inventory the engine used. */
+export declare const INVENTORY_STATES: readonly ["matched", "differs", "none"];
 export type Input = (typeof INPUTS)[number];
 export declare class InputFormatError extends ConfigurationError {
   readonly name = "InputFormatError";
@@ -387,6 +412,7 @@ export declare class InputFormatError extends ConfigurationError {
   constructor(message: string, file: string | null, problems: readonly string[]);
 }
 export type InputStatus = (typeof INPUT_STATUSES)[number];
+export type InventoryState = (typeof INVENTORY_STATES)[number];
 /** The buckets a redacted string, a long number or a comment length falls into, shortest first. */
 export declare const LENGTH_BUCKETS: readonly ["0", "1-7", "8-31", "32-127", "128+"];
 export type LengthBucket = (typeof LENGTH_BUCKETS)[number];
@@ -477,6 +503,11 @@ export interface PackManifest {
   platform: {
     connection: ConnectionRules;
     managed_schemas: string[];
+    /** The schemas and roles whose presence marks a Supabase database. */
+    signature: {
+      schemas: string[];
+      roles: string[];
+    };
     /** The schemas the API exposes until a flag or a collected setting says otherwise. */
     exposed_schemas_default: string[];
     /** The name of the role or database setting that holds the exposed-schema list. */
@@ -491,6 +522,36 @@ export interface PackManifest {
       replaced_by: string[];
     }[];
   }[];
+}
+/** What marks one platform image: the server, its extensions and the newest migration of each service. */
+export interface PlatformFingerprint {
+  server_version_num: number;
+  /** Sorted by name; a list of pairs, because the schema validator takes no map of free keys. */
+  extensions: {
+    name: string;
+    version: string;
+  }[];
+  auth_migration: string | null;
+  storage_migration: string | null;
+}
+export interface PlatformInventory {
+  inventory_format_version: 1;
+  /** The manifest's image reference this file was taken from. */
+  image: string;
+  fingerprint: PlatformFingerprint;
+  /** Relations, routines, grants and default privileges of the managed schemas, sorted by identity. */
+  objects: Subject[];
+  /** Database-level grants to any role, sorted. */
+  database_grants: {
+    grantee: string;
+    privilege: string;
+  }[];
+}
+/** What kind of database the scan found, what that rests on, and how the platform inventory compared. */
+export interface PlatformReport {
+  deployment: Deployment;
+  basis: DeploymentBasis[];
+  inventory: InventoryState;
 }
 export declare const RELATION_KINDS: readonly [
   "table",
@@ -568,6 +629,8 @@ export interface RuleFile {
 export interface RulePack {
   manifest: PackManifest;
   rules: Rule[];
+  /** The platform inventories of the pack; a pack without any reads every managed schema as platform. */
+  inventories?: PlatformInventory[];
 }
 export type RuleStatus = (typeof RULE_STATUSES)[number];
 export interface RuleSummary {
@@ -631,6 +694,11 @@ export interface SnapshotHeader {
   /** What the connection negotiated: no host or certificate detail, only the state. */
   tls: TlsState;
   connecting_role: RolePosture;
+  /**
+   * The connection host matched one of the pack's platform host shapes; the host itself is never kept.
+   * A snapshot read from a file keeps what the file says.
+   */
+  platform_host: boolean;
   confidential: true;
 }
 export interface SourceRef {

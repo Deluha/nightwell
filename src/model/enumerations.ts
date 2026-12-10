@@ -137,3 +137,21 @@ export const CONNECTION_FAILURES = [
   "other",
 ] as const;
 export type ConnectionFailure = (typeof CONNECTION_FAILURES)[number];
+
+/** What kind of database a scan found: Supabase's hosted platform, a self-hosted or local one, or neither. */
+export const DEPLOYMENTS = ["hosted", "self-hosted-or-local", "not-supabase", "unknown"] as const;
+export type Deployment = (typeof DEPLOYMENTS)[number];
+
+/** How a scanned database compares with the platform inventory the engine used. */
+export const INVENTORY_STATES = ["matched", "differs", "none"] as const;
+export type InventoryState = (typeof INVENTORY_STATES)[number];
+
+/** What a report's deployment and inventory state rest on. */
+export const DEPLOYMENT_BASES = [
+  "signature-schemas",
+  "signature-roles",
+  "platform-host",
+  "auth-migration-unread",
+  "storage-migration-unread",
+] as const;
+export type DeploymentBasis = (typeof DEPLOYMENT_BASES)[number];

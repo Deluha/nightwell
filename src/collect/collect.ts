@@ -225,6 +225,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       serverVersionNum,
       createdAt: new Date().toISOString(),
       tls: session.tls,
+      platformHost: session.platformHost,
       connectingRole,
       coverage,
       redactor: new Redactor(options.keptStrings, options.keptSettingValues),

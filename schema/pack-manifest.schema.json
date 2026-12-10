@@ -55,12 +55,22 @@
           "additionalProperties": false
         },
         "managed_schemas": { "type": "array", "items": { "type": "string" } },
+        "signature": {
+          "type": "object",
+          "properties": {
+            "schemas": { "type": "array", "items": { "type": "string" } },
+            "roles": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["schemas", "roles"],
+          "additionalProperties": false
+        },
         "exposed_schemas_default": { "type": "array", "items": { "type": "string" } },
         "exposed_schemas_setting": { "type": "string" }
       },
       "required": [
         "connection",
         "managed_schemas",
+        "signature",
         "exposed_schemas_default",
         "exposed_schemas_setting"
       ],

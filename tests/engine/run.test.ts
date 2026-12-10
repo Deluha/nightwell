@@ -38,6 +38,7 @@ const pack = (...rules: Rule[]): RulePack => ({
     platform: {
       connection: { password_placeholders: [], platform_hosts: [], hints: [] },
       managed_schemas: [],
+      signature: { schemas: [], roles: [] },
       exposed_schemas_default: ["public"],
       exposed_schemas_setting: "s.schemas",
     },

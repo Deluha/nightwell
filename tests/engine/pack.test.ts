@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
 import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT } from "../../src/engine/yaml.ts";
-import { collectorInputs, loadRulePack } from "../../src/engine/pack.ts";
+import { collectorInputs, loadInventories, loadRulePack } from "../../src/engine/pack.ts";
 import { InputFormatError } from "../../src/model/errors.ts";
+import { inventoryFileName } from "../../src/model/inventory.ts";
 
 type Doc = Record<string, unknown>;
 
@@ -36,6 +37,7 @@ const manifest = (extra: Doc = {}): Doc => ({
   platform: {
     connection: { password_placeholders: [], platform_hosts: [], hints: [] },
     managed_schemas: ["auth"],
+    signature: { schemas: [], roles: [] },
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",
   },
@@ -362,5 +364,42 @@ describe("collectorInputs", () => {
       connection: { password_placeholders: [], platform_hosts: [], hints: [] },
       keptSettingValues: ["s.schemas"],
     });
+  });
+});
+
+describe("loadInventories", () => {
+  test("every verified image has an inventory file, and every file names a verified image", () => {
+    const images = loadRulePack().manifest.verified_against.images;
+    const loaded = loadInventories();
+    expect(loaded.map(({ inventory }) => inventory.image).sort()).toEqual([...images].sort());
+    for (const { file, inventory } of loaded) {
+      expect(file).toBe(`inventory/${inventoryFileName(inventory.image)}`);
+    }
+  });
+
+  test("an inventory that does not match the schema is refused with its file named", () => {
+    const dir = pack({ "inventory/x.json": '{"image": 1}' });
+    expect(() => loadInventories(dir)).toThrow(InputFormatError);
+    expect(() => loadInventories(dir)).toThrow(/inventory\/x\.json/);
+  });
+
+  test("a supplied pack directory's own inventory folder does not change the inventories", () => {
+    const builtIn = loadRulePack().inventories;
+    expect(builtIn?.length).toBeGreaterThan(0);
+    const dir = pack({
+      "auth.yaml": ruleFile(rule("db.auth.one"), rule("db.auth.two")),
+      "inventory/x.json": '{"image": 1}',
+    });
+    expect(loadRulePack(dir).inventories).toEqual(builtIn);
+  });
+
+  test("a pack without an inventory folder has none", () => {
+    expect(loadInventories(pack({}))).toEqual([]);
+  });
+
+  test("an inventory folder that cannot be listed is an error, not an empty list", () => {
+    const load = () => loadInventories(pack({ inventory: "not a folder" }));
+    expect(load).toThrow(InputFormatError);
+    expect(load).toThrow(/cannot be listed/);
   });
 });

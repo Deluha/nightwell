@@ -19,6 +19,8 @@ export type Row = Record<string, unknown>;
 export interface Session {
   /** What the connection negotiated; the snapshot records it. */
   tls: TlsState;
+  /** The host matched the pack's platform host shapes; the host itself is never kept. */
+  platformHost: boolean;
   /** Sends one statement of the fixed set, or one shipped query, and returns its rows. */
   run: (statement: string | ShippedQuery, params?: readonly unknown[]) => Promise<Row[]>;
   /** Idempotent; always call it in `finally`. */
@@ -451,6 +453,7 @@ export async function openSession(
 
   return {
     tls: negotiated,
+    platformHost: connection !== undefined && hostMatches(connection.platform_hosts, target.host),
     async run(statement, params) {
       const refused = failure();
       if (refused !== undefined) throw refused;

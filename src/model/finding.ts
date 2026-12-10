@@ -119,6 +119,55 @@ export function subjectDisplay(subject: Subject): string {
   return object;
 }
 
+/** The subject kind of a snapshot relation kind; a sequence is no subject. */
+export const RELATION_SUBJECT_KINDS = {
+  table: "table",
+  "partitioned-table": "table",
+  view: "view",
+  "materialized-view": "materialized-view",
+  "foreign-table": "foreign-table",
+} as const;
+
+/** The subject of one grant row; the engine and the platform inventory name a grant the same way. */
+export function grantSubject(grant: {
+  on: string;
+  schema: string | null;
+  name: string;
+  signature: string | null;
+  grantee: string;
+  privilege: string;
+}): Subject {
+  return {
+    kind: "grant",
+    schema: grant.schema,
+    name: grant.name,
+    signature: grant.signature,
+    parent: `${grant.on}:${grant.grantee}:${grant.privilege}`,
+  };
+}
+
+/** One string per database-level grant (grantee and privilege), for maps and sets. */
+export function databaseGrantKey(grant: { grantee: string; privilege: string }): string {
+  return JSON.stringify([grant.grantee, grant.privilege]);
+}
+
+/** The subject of one default-privilege row, named the way `grantSubject` names a grant. */
+export function defaultPrivilegeSubject(entry: {
+  role: string;
+  schema: string | null;
+  object_type: string;
+  grantee: string;
+  privilege: string;
+}): Subject {
+  return {
+    kind: "default-privilege",
+    schema: entry.schema,
+    name: entry.object_type,
+    signature: null,
+    parent: `${entry.role}:${entry.grantee}:${entry.privilege}`,
+  };
+}
+
 /** One string per subject identity, for maps and sets. */
 export function subjectKey(subject: Subject): string {
   return JSON.stringify([

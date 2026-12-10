@@ -17,11 +17,14 @@ export {
   CONFIDENCES,
   CONNECTION_FAILURES,
   COVERAGE_STATUSES,
+  DEPLOYMENT_BASES,
+  DEPLOYMENTS,
   ERROR_KINDS,
   EXPOSED_SCHEMA_SOURCES,
   FACT_SOURCES,
   INPUT_STATUSES,
   INPUTS,
+  INVENTORY_STATES,
   MATCHER_KINDS,
   OUTPUT_FORMATS,
   RULE_STATUSES,
@@ -34,11 +37,14 @@ export {
   type Confidence,
   type ConnectionFailure,
   type CoverageStatus,
+  type Deployment,
+  type DeploymentBasis,
   type ErrorKind,
   type ExposedSchemaSource,
   type FactSource,
   type Input,
   type InputStatus,
+  type InventoryState,
   type MatcherKind,
   type OutputFormat,
   type RuleStatus,
@@ -66,7 +72,8 @@ export type {
   SourceRef,
   Subject,
 } from "./model/finding.ts";
-export type { AuditReport, RenderOptions, RuleSummary } from "./model/report.ts";
+export type { AuditReport, PlatformReport, RenderOptions, RuleSummary } from "./model/report.ts";
+export type { PlatformFingerprint, PlatformInventory } from "./model/inventory.ts";
 export type {
   ConnectionRules,
   Matcher,

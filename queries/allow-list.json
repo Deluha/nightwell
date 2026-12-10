@@ -1,5 +1,6 @@
 {
   "relations": {
+    "auth.schema_migrations": ["version"],
     "cron.job": ["active", "command", "jobid", "jobname", "schedule"],
     "pg_catalog.pg_attrdef": ["adbin", "adnum", "adrelid"],
     "pg_catalog.pg_attribute": [
@@ -84,6 +85,7 @@
     "pg_catalog.pg_user_mappings": ["srvname", "usename"],
     "pgmq.meta": ["is_partitioned", "is_unlogged", "queue_name"],
     "storage.buckets": ["id", "name", "public"],
+    "storage.migrations": ["id", "name"],
     "vault.secrets": ["name"]
   },
   "functions": [

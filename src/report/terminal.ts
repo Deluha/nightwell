@@ -96,6 +96,34 @@ function inputs({ report }: Context): string {
   return `Inputs    ${parts.join("   ")}`;
 }
 
+const BASIS_LABEL = "          basis: ";
+const INVENTORY_DIFFERS =
+  "The platform inventory differs from this database: findings on managed-schema objects and database-level grants that the inventory does not list are capped at probable.";
+const INVENTORY_NONE =
+  "No platform inventory applies to this database: objects in the managed schemas were skipped.";
+
+/** The deployment, what it rests on, and what the inventory state means for the findings. */
+function platform({ report, width }: Context): string[] {
+  const { deployment, basis, inventory } = report.platform;
+  const hasInventoryScope = deployment === "hosted" || deployment === "self-hosted-or-local";
+  const note =
+    !hasInventoryScope || inventory === "matched"
+      ? []
+      : wrap(
+          (inventory === "differs" ? INVENTORY_DIFFERS : INVENTORY_NONE).split(" "),
+          "",
+          "",
+          width,
+        );
+  return [
+    `Platform  deployment: ${words(deployment)}   inventory: ${words(inventory)}`,
+    ...wrap(basis.map(words), ",", "", width - BASIS_LABEL.length).map(
+      (line, index) => `${index === 0 ? BASIS_LABEL : " ".repeat(BASIS_LABEL.length)}${line}`,
+    ),
+    ...note,
+  ];
+}
+
 function countRows(findings: readonly Finding[]): string[][] {
   const rows = FEATURE_AREAS.map((area): [string, readonly Finding[]] => [
     area,
@@ -247,6 +275,7 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
             paint(line, "yellow", context.color),
           )),
       inputs(context),
+      ...platform(context),
     ],
     counts(counted, context.width),
     findingsSection("Findings", counted, context),

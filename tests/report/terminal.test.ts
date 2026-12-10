@@ -217,4 +217,63 @@ describe("hostile content", () => {
       );
     });
   });
+
+  describe("the platform lines", () => {
+    const withPlatform = (platform: AuditReport["platform"]): string => {
+      const report: AuditReport = primaryReport();
+      report.platform = platform;
+      return render(report, "terminal", { width: 100 });
+    };
+    const hosted = ["signature-schemas", "signature-roles", "platform-host"] as const;
+
+    test("states the deployment, the inventory state and the basis, and no note when matched", () => {
+      const text = withPlatform({ deployment: "hosted", basis: [...hosted], inventory: "matched" });
+      expect(text).toContain("Platform  deployment: hosted   inventory: matched");
+      expect(text).toContain("basis: signature schemas, signature roles, platform host");
+      expect(text).not.toContain("capped at probable");
+      expect(text).not.toContain("were skipped");
+    });
+
+    test("says that findings decided by a differing inventory are capped at probable", () => {
+      const text = withPlatform({
+        deployment: "self-hosted-or-local",
+        basis: ["signature-schemas", "signature-roles", "auth-migration-unread"],
+        inventory: "differs",
+      });
+      expect(text).toContain("inventory: differs");
+      expect(text).toContain("auth migration unread");
+      expect(text.replaceAll(/\s+/g, " ")).toContain(
+        "findings on managed-schema objects and database-level grants that the inventory does not list are capped at probable.",
+      );
+    });
+
+    test("says that managed-schema objects were skipped when no inventory applies", () => {
+      const text = withPlatform({ deployment: "hosted", basis: [...hosted], inventory: "none" });
+      expect(text.replaceAll(/\s+/g, " ")).toContain(
+        "No platform inventory applies to this database: objects in the managed schemas were skipped.",
+      );
+    });
+
+    test.each(["not-supabase", "unknown"] as const)(
+      "adds no inventory note for %s",
+      (deployment) => {
+        const text = withPlatform({
+          deployment,
+          basis: ["signature-schemas", "signature-roles"],
+          inventory: "none",
+        });
+        expect(text).toContain(`deployment: ${deployment.replaceAll("-", " ")}`);
+        expect(text).not.toContain("were skipped");
+      },
+    );
+
+    test("encodes what a hostile report puts there", () => {
+      const text = withPlatform({
+        deployment: "hosted\u001b[31m" as never,
+        basis: ["platform-host\u001b[31m" as never],
+        inventory: "none",
+      });
+      expect(ACTIVE.test(text.replaceAll("\n", ""))).toBe(false);
+    });
+  });
 });

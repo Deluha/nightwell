@@ -300,3 +300,27 @@ describe("no named statement", () => {
     }
   });
 });
+
+describe("the platform host flag of a session", () => {
+  const driver = createRequire(import.meta.url);
+  const Client = driver("pg/lib/client.js") as typeof pg.Client;
+
+  const opened = async (host: string, connection?: ConnectionRules): Promise<boolean> => {
+    vi.spyOn(Client.prototype, "connect").mockImplementation(() => Promise.resolve() as never);
+    vi.spyOn(Client.prototype, "end").mockImplementation(() => Promise.resolve() as never);
+    const session = await openSession(`postgresql://u:pw@${host}/d`, {
+      ...(connection === undefined ? {} : { connection }),
+    });
+    await session.close();
+    return session.platformHost;
+  };
+
+  test("true when the host matches one of the pack's platform hosts", async () => {
+    expect(await opened("db.abc.platform.test", RULES)).toBe(true);
+  });
+
+  test("false when it does not match, and false without connection rules", async () => {
+    expect(await opened("db.example.com", RULES)).toBe(false);
+    expect(await opened("db.abc.platform.test")).toBe(false);
+  });
+});

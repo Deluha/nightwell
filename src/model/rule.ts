@@ -9,6 +9,7 @@ import type {
   TieKind,
 } from "./enumerations.ts";
 import type { SourceRef } from "./finding.ts";
+import type { PlatformInventory } from "./inventory.ts";
 
 // Database rules only; code rules extend the pattern when they exist.
 export const RULE_ID_PATTERN = "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$";
@@ -89,6 +90,8 @@ export interface PackManifest {
   platform: {
     connection: ConnectionRules;
     managed_schemas: string[];
+    /** The schemas and roles whose presence marks a Supabase database. */
+    signature: { schemas: string[]; roles: string[] };
     /** The schemas the API exposes until a flag or a collected setting says otherwise. */
     exposed_schemas_default: string[];
     /** The name of the role or database setting that holds the exposed-schema list. */
@@ -105,4 +108,6 @@ export interface PackManifest {
 export interface RulePack {
   manifest: PackManifest;
   rules: Rule[];
+  /** The platform inventories of the pack; a pack without any reads every managed schema as platform. */
+  inventories?: PlatformInventory[];
 }

@@ -106,7 +106,8 @@ is taken to hold none, because the parent `<grantor>:<grantee>:<privilege>` is r
 
 ## The report
 
-`AuditReport` records the tool and pack versions, the label, the status of each input (`database`,
+`AuditReport` records the tool and pack versions, the label, `platform` (`deployment`, `basis` and
+`inventory`; the values and how they are chosen are in `rule-files.md#platform-inventory`), the status of each input (`database`,
 `code`, `project-config`: `scanned`, `not-provided` or `incomplete`), the exposed schemas with their
 source (`flag`, `setting`, `assumed`), the coverage entries (each query's status and row count), the
 rules that fired (sorted by id, each with `since`, the pack version it arrived in), the findings
@@ -122,12 +123,17 @@ result, never an empty result.
 ### The terminal summary
 
 `render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
-label), the inputs, ties counted by area, findings grouped by area and rule, coverage gaps, what was not
+label), the inputs, the platform lines, ties counted by area, findings grouped by area and rule, coverage gaps, what was not
 assessed, the pack version, the two fixed statements of R11 and the next-step commands.
 
 - Ties are counted in two blocks that are never added together: by severity (`needs-redesign`,
   `needs-replacement`) and by tie kind. Each total row sums down one column only. Portable findings have
   no tie kind and are counted in their own column.
+- The platform lines state the deployment, the inventory state and the basis. On a Supabase deployment
+  (`hosted` or `self-hosted-or-local`) whose inventory `differs`, they say that findings on managed-schema
+  objects and database-level grants the inventory does not list are capped at probable; when it is `none`,
+  that objects in the managed schemas were skipped. No such note is printed when it is `matched`, or when
+  the deployment is `not-supabase` or `unknown`.
 - Rules whose status is `experimental` are listed in a separate section and are not in the counts.
 - A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose`
   lists every subject with its confidence and evidence path. Severity is always a word; colour (SGR only)
@@ -167,5 +173,10 @@ Beside the objects, the snapshot holds three kinds of fact that are not objects:
   secret), `queues`, `buckets`, `foreign_servers` (with the extension that owns the wrapper's handler),
   `user_mappings` (server and role, never options) and `security_labels` (provider, object type and
   where it sits, never the label). The label's subject kind is `security-label`.
+- `platform_migrations` (`auth`, `storage`): the newest `auth.schema_migrations.version` and
+  `storage.migrations.name`, read after the same pre-check; each is null when the table is absent, not
+  readable or holds no plain identifier. With the extension versions and the server version they are
+  the platform fingerprint. The header's `platform_host` says whether the connection host matched the
+  pack's platform host shapes; a snapshot read from a file keeps what the file says.
 - `dependencies` and `comments` refer to objects by subject; a dependency on a sequence, or on an
   object of a kind not listed in `SUBJECT_KINDS`, is dropped.

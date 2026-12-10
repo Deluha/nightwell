@@ -95,6 +95,11 @@ export interface SnapshotHeader {
   /** What the connection negotiated: no host or certificate detail, only the state. */
   tls: TlsState;
   connecting_role: RolePosture;
+  /**
+   * The connection host matched one of the pack's platform host shapes; the host itself is never kept.
+   * A snapshot read from a file keeps what the file says.
+   */
+  platform_host: boolean;
   confidential: true;
 }
 
@@ -244,6 +249,8 @@ export interface CatalogSnapshot {
   vault_secrets: { name: string }[];
   queues: { name: string; unlogged: boolean; partitioned: boolean }[];
   buckets: { id: string; name: string; public: boolean }[];
+  /** The newest migration each platform service recorded; null when its schema or table is absent. */
+  platform_migrations: { auth: string | null; storage: string | null };
   /** `handler_extension` is the extension that owns the wrapper's handler function. */
   foreign_servers: { name: string; wrapper: string; handler_extension: string | null }[];
   /** The server and role of each user mapping; never its options. */

@@ -75,6 +75,22 @@ platform:
     - pgmq
     - pgsodium
     - pgbouncer
+  # The schemas and roles whose presence marks a Supabase database. Sources: the "Managed schemas" row
+  # of the evidence base in ROADMAP.md for auth and storage; for the roles anon, authenticated and
+  # service_role, https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql,
+  # and for authenticator and supabase_admin the supautils configuration
+  # https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2,
+  # both read 2026-12-02 (the sources of packs/database/roles.yaml).
+  signature:
+    schemas:
+      - auth
+      - storage
+    roles:
+      - authenticator
+      - anon
+      - authenticated
+      - service_role
+      - supabase_admin
   # Source: https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts,
   # read 2026-12-02.
   exposed_schemas_default:

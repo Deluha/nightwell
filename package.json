@@ -43,6 +43,7 @@
     "schemas": "node scripts/dev/generate-schemas.ts",
     "api-report": "node scripts/dev/api-report.ts",
     "snapshot:fixture": "node scripts/dev/snapshot-fixture.ts",
+    "inventory:fixture": "node scripts/dev/inventory-fixture.ts",
     "verify": "node scripts/verify.ts",
     "fixture:start": "bash scripts/fixture/start.sh",
     "fixture:reset": "bash scripts/fixture/reset.sh",

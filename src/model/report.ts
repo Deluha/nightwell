@@ -1,5 +1,8 @@
 import type {
+  Deployment,
+  DeploymentBasis,
   ExposedSchemaSource,
+  InventoryState,
   Input,
   InputStatus,
   RuleStatus,
@@ -29,6 +32,13 @@ export const NOT_ASSESSED: readonly string[] = [
   "The hosted platform's own operations",
 ];
 
+/** What kind of database the scan found, what that rests on, and how the platform inventory compared. */
+export interface PlatformReport {
+  deployment: Deployment;
+  basis: DeploymentBasis[];
+  inventory: InventoryState;
+}
+
 export interface AuditReport {
   schema_version: 1;
   tool: { name: "nightwell"; version: string };
@@ -40,6 +50,7 @@ export interface AuditReport {
   tls: TlsState;
   /** The posture of the role the scan connected as, copied from the snapshot. */
   connecting_role: RolePosture;
+  platform: PlatformReport;
   inputs: Record<Input, InputStatus>;
   exposed_schemas: { values: string[]; source: ExposedSchemaSource };
   coverage: CoverageEntry[];

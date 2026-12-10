@@ -32,6 +32,9 @@ offline suite.
 `check-rules` and the fixture manifest test share the accepted sources and the earliest `read` date in
 `scripts/lib/accepted-sources.ts` (host and path rules; adding one is ask-first, R3).
 
+The allow-list's two relations for the platform fingerprint are `auth.schema_migrations` (`version`) and
+`storage.migrations` (`id`, `name`); the scanner role is granted neither, so a scan as that role names a gap for each.
+
 `hosted-queries` and `check-queries` share the tree reading and the forbidden constructs in
 `scripts/lib/sql-tree.ts`; each keeps its own lists.
 

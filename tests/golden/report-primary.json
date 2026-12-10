@@ -8,6 +8,12 @@
   "coverage": [
     {
       "detail": null,
+      "query": "auth-migration",
+      "rows": 1,
+      "status": "complete"
+    },
+    {
+      "detail": null,
       "query": "buckets",
       "rows": 2,
       "status": "complete"
@@ -87,7 +93,7 @@
     {
       "detail": null,
       "query": "function-grants",
-      "rows": 1563,
+      "rows": 1566,
       "status": "complete"
     },
     {
@@ -153,13 +159,13 @@
     {
       "detail": null,
       "query": "routine-privileges",
-      "rows": 2172,
+      "rows": 2176,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "routines",
-      "rows": 543,
+      "rows": 544,
       "status": "complete"
     },
     {
@@ -183,6 +189,12 @@
     {
       "detail": null,
       "query": "server",
+      "rows": 1,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "storage-migration",
       "rows": 1,
       "status": "complete"
     },
@@ -2294,38 +2306,6 @@
       "confidence": "certain",
       "evidence": {
         "fact_source": "catalog-dependency",
-        "matched": "dashboard_user",
-        "path": []
-      },
-      "id": "075f878fc697b443",
-      "location": {
-        "input": "database"
-      },
-      "message": "database postgres to dashboard_user (TEMPORARY) grants a privilege to the role dashboard_user.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "postgres",
-        "parent": "database:dashboard_user:TEMPORARY",
-        "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
         "matched": "supabase_auth_admin",
         "path": []
       },
@@ -2358,46 +2338,14 @@
       "confidence": "certain",
       "evidence": {
         "fact_source": "catalog-dependency",
-        "matched": "dashboard_user",
-        "path": []
-      },
-      "id": "2d2f6c8ac943998d",
-      "location": {
-        "input": "database"
-      },
-      "message": "database postgres to dashboard_user (CONNECT) grants a privilege to the role dashboard_user.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "postgres",
-        "parent": "database:dashboard_user:CONNECT",
-        "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
         "matched": "supabase_storage_admin",
         "path": []
       },
-      "id": "39776afe3a155216",
+      "id": "71a380dc8824c1b8",
       "location": {
         "input": "database"
       },
-      "message": "database postgres to supabase_storage_admin (CREATE) grants a privilege to the role supabase_storage_admin.",
+      "message": "function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE) grants a privilege to the role supabase_storage_admin.",
       "rule_id": "db.roles.grant-to-platform-role",
       "severity": "needs-replacement",
       "sources": [
@@ -2408,74 +2356,10 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "postgres",
-        "parent": "database:supabase_storage_admin:CREATE",
-        "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "dashboard_user",
-        "path": []
-      },
-      "id": "42ab89f587f27a9c",
-      "location": {
-        "input": "database"
-      },
-      "message": "database postgres to dashboard_user (CREATE) grants a privilege to the role dashboard_user.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "postgres",
-        "parent": "database:dashboard_user:CREATE",
-        "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_etl_admin",
-        "path": []
-      },
-      "id": "949a413b81bcf7de",
-      "location": {
-        "input": "database"
-      },
-      "message": "database postgres to supabase_etl_admin (CREATE) grants a privilege to the role supabase_etl_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "postgres",
-        "parent": "database:supabase_etl_admin:CREATE",
-        "schema": null,
-        "signature": null
+        "name": "cellar_label_checksum",
+        "parent": "function:supabase_storage_admin:EXECUTE",
+        "schema": "extensions",
+        "signature": "label text"
       },
       "target": "static",
       "tie_kind": "open-source-service"
@@ -17107,6 +16991,11 @@
   "pack": {
     "format_version": 1,
     "version": "0.1.0"
+  },
+  "platform": {
+    "basis": ["signature-schemas", "signature-roles"],
+    "deployment": "self-hosted-or-local",
+    "inventory": "matched"
   },
   "rules": [
     {

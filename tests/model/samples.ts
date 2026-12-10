@@ -49,6 +49,7 @@ export const snapshot = {
       owns_user_tables: false,
       can_write: false,
     },
+    platform_host: false,
     confidential: true,
   },
   coverage: [{ query: "q", status: "complete", rows: 0, detail: null }],
@@ -73,6 +74,7 @@ export const snapshot = {
   vault_secrets: [],
   queues: [],
   buckets: [],
+  platform_migrations: { auth: null, storage: null },
   foreign_servers: [],
   user_mappings: [],
   security_labels: [],
@@ -90,6 +92,11 @@ export const report = {
     owns_user_tables: false,
     can_write: false,
   },
+  platform: {
+    deployment: "self-hosted-or-local",
+    basis: ["signature-schemas", "signature-roles"],
+    inventory: "matched",
+  },
   inputs: { database: "scanned", code: "not-provided", "project-config": "not-provided" },
   exposed_schemas: { values: ["public"], source: "assumed" },
   coverage: [],
@@ -106,15 +113,29 @@ export const manifest = {
   platform: {
     connection: { password_placeholders: [], platform_hosts: [], hints: [] },
     managed_schemas: ["auth"],
+    signature: { schemas: ["auth"], roles: ["anon"] },
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",
   },
   files: ["auth.json"],
   changelog: [{ version: "1", added: ["db.auth.helper-call"], retired: [] }],
 };
+export const inventory = {
+  inventory_format_version: 1,
+  image: "supabase/postgres:17.0.0.001@sha256:abc",
+  fingerprint: {
+    server_version_num: 170000,
+    extensions: [{ name: "pg_graphql", version: "1.5.11" }],
+    auth_migration: "20250101000000",
+    storage_migration: null,
+  },
+  objects: [{ kind: "table", schema: "auth", name: "users", signature: null, parent: null }],
+  database_grants: [{ grantee: "postgres", privilege: "CREATE" }],
+};
 export const samples = {
   report,
   snapshot,
   "rule-file": ruleFile,
   "pack-manifest": manifest,
+  inventory,
 };

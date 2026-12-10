@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compareText } from "../model/canonical.ts";
@@ -12,6 +12,7 @@ import type {
   RulePack,
 } from "../model/rule.ts";
 import { VERSION_PATTERN } from "../model/rule.ts";
+import { INVENTORY_DIRECTORY, type PlatformInventory } from "../model/inventory.ts";
 import { validateDocument } from "../model/validate.ts";
 import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "./yaml.ts";
 
@@ -27,7 +28,11 @@ function fail(file: string, problem: string, rule?: string): never {
   throw new InputFormatError(`${JSON.stringify(file)}:${where} ${problem}.`, file, [problem]);
 }
 
-function inside(file: string): string[] {
+/** The largest inventory file read; an inventory of the platform's schemas is far below it. */
+const MAX_INVENTORY_BYTES = 4 * 1024 * 1024;
+const MAX_INVENTORY_SIZE_TEXT = "4 MiB";
+
+function inside(file: string, extension: string): string[] {
   const parts = file.split("/");
   const bad =
     file === "" ||
@@ -37,13 +42,17 @@ function inside(file: string): string[] {
     /^[A-Za-z]:/.test(file) ||
     parts.some((part) => part === "" || part === "." || part === "..");
   if (bad) fail(file, "the path must be relative and stay inside the pack directory");
-  if (!file.endsWith(".yaml")) fail(file, "the file must end in .yaml");
+  if (!file.endsWith(extension)) fail(file, `the file must end in ${extension}`);
   return parts;
 }
 
 // Every part of the path, not only the last, must be a real directory or file.
-function readPackFile(root: string, file: string): string {
-  const parts = inside(file);
+function readPackFile(
+  root: string,
+  file: string,
+  kind = { extension: ".yaml", maxBytes: MAX_YAML_BYTES, maxText: MAX_YAML_SIZE_TEXT },
+): string {
+  const parts = inside(file, kind.extension);
   let path = root;
   parts.forEach((part, index) => {
     path = join(path, part);
@@ -57,8 +66,8 @@ function readPackFile(root: string, file: string): string {
     if (index < parts.length - 1 ? !stat.isDirectory() : !stat.isFile()) {
       fail(file, "the path must be a regular file");
     }
-    if (index === parts.length - 1 && stat.size > MAX_YAML_BYTES) {
-      fail(file, `the file is over ${MAX_YAML_SIZE_TEXT}`);
+    if (index === parts.length - 1 && stat.size > kind.maxBytes) {
+      fail(file, `the file is over ${kind.maxText}`);
     }
   });
   try {
@@ -205,5 +214,57 @@ export function loadRulePack(dir: URL = new URL("../../packs/", import.meta.url)
       rules.push(rule);
     }
   }
-  return { manifest, rules: rules.sort((a, b) => compareText(a.id, b.id)) };
+  return {
+    manifest,
+    rules: rules.sort((a, b) => compareText(a.id, b.id)),
+    // Always the built-in directory: a pack a caller supplies carries rules only and cannot change
+    // what is skipped as platform (R10).
+    inventories: loadInventories().map(({ inventory }) => inventory),
+  };
+}
+
+/**
+ * The platform inventories of a pack directory, sorted by file name; none when the directory has no
+ * `inventory/` folder. Each file is validated against the inventory schema.
+ */
+export function loadInventories(dir: URL = new URL("../../packs/", import.meta.url)): {
+  file: string;
+  inventory: PlatformInventory;
+}[] {
+  const root = fileURLToPath(dir);
+  let names: string[];
+  try {
+    names = readdirSync(join(root, INVENTORY_DIRECTORY));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    return fail(INVENTORY_DIRECTORY, "the folder cannot be listed");
+  }
+  return names
+    .filter((name) => name.endsWith(".json"))
+    .sort(compareText)
+    .map((name) => {
+      const file = `${INVENTORY_DIRECTORY}/${name}`;
+      let document: unknown;
+      try {
+        document = JSON.parse(
+          readPackFile(root, file, {
+            extension: ".json",
+            maxBytes: MAX_INVENTORY_BYTES,
+            maxText: MAX_INVENTORY_SIZE_TEXT,
+          }),
+        );
+      } catch (error) {
+        if (error instanceof InputFormatError) throw error;
+        return fail(file, "the file is not valid JSON");
+      }
+      const problems = validateDocument("inventory", document);
+      if (problems.length > 0) {
+        throw new InputFormatError(
+          `${JSON.stringify(file)} does not match the inventory schema.`,
+          file,
+          problems,
+        );
+      }
+      return { file, inventory: document as PlatformInventory };
+    });
 }

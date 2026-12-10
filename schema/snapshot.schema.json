@@ -13,6 +13,7 @@
         "label": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
         "tls": { "enum": ["verified", "unverified", "none"] },
         "connecting_role": { "$ref": "#/$defs/RolePosture" },
+        "platform_host": { "type": "boolean" },
         "confidential": { "const": true }
       },
       "required": [
@@ -22,6 +23,7 @@
         "label",
         "tls",
         "connecting_role",
+        "platform_host",
         "confidential"
       ],
       "additionalProperties": false
@@ -463,6 +465,15 @@
         "additionalProperties": false
       }
     },
+    "platform_migrations": {
+      "type": "object",
+      "properties": {
+        "auth": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "storage": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["auth", "storage"],
+      "additionalProperties": false
+    },
     "foreign_servers": {
       "type": "array",
       "items": {
@@ -525,6 +536,7 @@
     "vault_secrets",
     "queues",
     "buckets",
+    "platform_migrations",
     "foreign_servers",
     "user_mappings",
     "security_labels"

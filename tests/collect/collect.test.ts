@@ -36,6 +36,7 @@ function fakeSession(given: Record<string, Answer>, sent: Sent[]) {
   const close = vi.fn(() => Promise.resolve());
   const session: Session = {
     tls: "none",
+    platformHost: false,
     run: (statement: string | ShippedQuery, params?: readonly unknown[]) => {
       const sql = typeof statement === "string" ? statement : statement.name;
       sent.push({ sql, params });

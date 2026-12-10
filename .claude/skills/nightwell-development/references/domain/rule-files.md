@@ -1,7 +1,7 @@
 # Rule files
 
 Contents (read the section the task needs): `#format`, `#loading-a-pack`, `#matching`, `#running`,
-`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`.
+`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`, `#platform-inventory`.
 
 The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
 the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
@@ -44,7 +44,7 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
 - `confidence` (`certain`, `probable`, `possible`) is the most a finding of the rule may have; it is
   additive within `schema_version` 1. See `#confidence-ladder`.
 - The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version: 1`,
-  `verified_against` (`cli`, `images`, `sdk`), `platform` (`managed_schemas`, `exposed_schemas_default`, `exposed_schemas_setting`), `files` and a `changelog` of versions, each with the rule
+  `verified_against` (`cli`, `images`, `sdk`), `platform` (`connection`, `managed_schemas`, `signature`, `exposed_schemas_default`, `exposed_schemas_setting`), `files` and a `changelog` of versions, each with the rule
   ids added and the rules retired with what replaces them.
 
 The role spec of every `privilege` matcher is `exact`, because the collector asks about those roles by
@@ -54,6 +54,9 @@ matcher, and the exposed-schema setting, whose value it keeps when it holds only
 commas and spaces.
 
 ## Loading a pack
+
+`platform.signature` (`schemas`, `roles`) names the schemas and roles whose presence marks a Supabase
+database; each entry cites a source in the manifest like its neighbours.
 
 `loadRulePack(dir?)` reads the manifest of the pack directory (the built-in one is `packs/manifest.yaml`), validates it against `pack-manifest`, then reads each listed
 file and validates it against `rule-file`; a document is checked by `validate` (`src/model/validate.ts`),
@@ -160,13 +163,25 @@ it never raises a weaker match. A rule uses it where the database alone does not
 
 ## Skip rules
 
-A subject is a user object. Skipped: anything in `pg_catalog` or `information_schema`; an object whose
-`extension` is set (the `extension` subject itself stays); an object in a schema of the pack's
-`platform.managed_schemas` (the analyzer has no other way to tell platform from user objects until the
-platform inventory exists). Kept although the schema is managed: policies and triggers on a table there
-(users add them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included. Grants on objects in a managed schema are platform grants and
-are skipped, and so is a grant whose grantee is the object's owner (owner privileges are implicit).
-Database-level grants are not skipped.
+A subject is a user object. Skipped always: anything in `pg_catalog` or `information_schema`, and an
+object whose `extension` is set (the `extension` subject itself stays; so does a grant on an
+extension-owned relation, sequence or routine). A grant whose grantee is the object's owner is skipped
+too (owner privileges are implicit). Policies and triggers on a table of a managed schema (users add
+them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included, are kept.
+
+What the pack's `platform.managed_schemas` skip depends on the platform inventory selected for the scan
+(`#platform-inventory`):
+
+- **No inventory selected** (the database is not Supabase, its deployment is `unknown`, or the pack has
+  no inventory): every relation, routine, grant and default privilege in a managed schema is skipped, and
+  database-level grants are kept.
+- **An inventory selected:** such an object is skipped only if its identity (`subjectKey` of the subject
+  the engine builds, the same key the inventory was written with) is in the inventory's `objects`;
+  otherwise it is an ordinary subject, and so are the columns of a relation admitted this way. A
+  database-level grant is skipped if its (grantee, privilege) is in `database_grants`.
+- **The inventory `differs`:** every finding whose subject was admitted only because the inventory does
+  not list it is capped at `probable`, by the same `capped()` of `src/engine/run.ts` that applies a
+  rule's own ceiling. A finding that reaches such a subject through the call closure carries the cap.
 
 ## Closure
 
@@ -192,7 +207,53 @@ connection code (`src/collect/connection.ts`) names no platform; each field is d
   is refused as a configuration error before any connection.
 - `platform_hosts`: host globs of the hosted platform. `verify: false` (`--tls-no-verify`) is refused
   for a host that matches, before any connection.
+- A snapshot's header `platform_host` is true when the connection host matched `platform_hosts` (the same
+  matcher as the TLS refusal, `hostMatches` in `src/collect/connection.ts`); no host is stored.
 - `hints`: each has `failure` (a connection failure class), `hosts` (globs), an optional
   `user_not_matching` (a glob; the hint applies only when the user does not match it) and `message`.
   The first hint whose failure, host and user all fit is appended to the fixed sentence of the failure.
   Hosts are compared in lower case, without a final dot.
+
+## Platform inventory
+
+One file per manifest image in `verified_against.images`: `packs/inventory/<image tag>.json`, named by
+`inventoryFileName` (the repository and tag with `/` and `:` as `-`, no digest; the image
+`supabase/postgres:17.12.0.002` is the file for `supabase-postgres-17.12.0.002`).
+It has `inventory_format_version: 1`, its own schema (`schema/inventory.schema.json`, from
+`src/model/inventory.ts`) and is generated, never edited, by `npm run inventory:fixture`
+(`scripts/dev/inventory-fixture.ts`): the pinned image boots on a temporary stack with no migrations and
+no seed, is scanned as `postgres`, and `deriveInventory` (`src/engine/inventory.ts`) writes:
+
+- `image` (the manifest's reference) and `fingerprint`: the server version number, the
+  extensions as a sorted list of `{name, version}`, the newest `auth.schema_migrations.version`
+  (`auth_migration`) and the newest `storage.migrations.name` (`storage_migration`), each null when absent.
+- `objects`: the subject identities (`Subject`; `subjectKey` is the comparison key) of every relation,
+  routine, grant and default privilege in the managed schemas, sorted; `database_grants`: the
+  database-level grants (`grantee`, `privilege`) to any role, sorted.
+
+`loadInventories(dir?)` (`src/engine/pack.ts`) reads and validates the folder (at most 4 MiB a file);
+`tests/engine/pack.test.ts` holds every verified image to a file and every file to a verified image.
+`RulePack.inventories` holds the built-in files: `loadRulePack(dir)` reads inventories only from the
+built-in `packs/inventory/`, never from `dir`, so an external pack carries detection rules only and
+cannot change what is skipped as platform (R10).
+
+### Selection and comparison
+
+`detectPlatform` (`src/engine/platform.ts`) is a pure function of the snapshot, the manifest and the
+inventories. The report's `platform` holds its result:
+
+- `deployment`: `not-supabase` when no signature schema and no signature role is present; `unknown` when
+  only some are, or when the `schemas` or `roles` query has a coverage gap; otherwise Supabase: `hosted`
+  when the snapshot header's `platform_host` is true, else `self-hosted-or-local`.
+- `basis` (`DEPLOYMENT_BASES`): `signature-schemas` and `signature-roles` always; `platform-host` when it
+  made the deployment hosted; `auth-migration-unread` or `storage-migration-unread` when that migration
+  value is null because its query has a coverage gap.
+- `inventory` (`INVENTORY_STATES`): `none` unless the deployment is `hosted` or `self-hosted-or-local` and
+  the pack has an inventory. The inventory of the server's major version (`server_version_num` / 10000) is
+  used, else the one of the nearest major (the newer on a tie); of several of one major, the one that
+  matches, else the last by file name. `matched` when the fingerprint compares equal on every part read
+  and the major is the same; any other result is `differs`.
+- The fingerprint compares the server version number, the extensions the inventory lists (each must be
+  installed at the same version; an extension the project installed is not compared) and each migration
+  value. A migration whose query has a coverage gap is not compared and is named in `basis`; one whose
+  query was complete is compared, so an empty value differs from a listed one.

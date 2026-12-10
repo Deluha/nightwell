@@ -1,16 +1,30 @@
 import { confidenceRank, type Confidence, type Target } from "../model/enumerations.ts";
 import type { Fact, FactBase, FactKind, SubjectFacts } from "../model/facts.ts";
 import { compareText } from "../model/canonical.ts";
-import { qualifiedName, subjectKey, type Subject } from "../model/finding.ts";
+import {
+  databaseGrantKey,
+  defaultPrivilegeSubject,
+  grantSubject,
+  qualifiedName,
+  RELATION_SUBJECT_KINDS,
+  subjectKey,
+  type Subject,
+} from "../model/finding.ts";
+import type { PlatformInventory } from "../model/inventory.ts";
 import type { CatalogSnapshot, Token } from "../model/snapshot.ts";
 
 export interface ExtractOptions {
   exposedSchemas: readonly string[];
   /** Schemas the platform owns; their objects are not user objects. */
   managedSchemas: readonly string[];
+  /**
+   * The platform inventory the scan matched or came nearest to. With one, an object of a managed schema
+   * is skipped only when the inventory lists it; without, every object of a managed schema is skipped.
+   */
+  inventory?: PlatformInventory | undefined;
+  /** Filled with the key of each subject admitted only because the inventory does not list it. */
+  admitted?: Set<string> | undefined;
 }
-
-type Relation = CatalogSnapshot["relations"][number];
 
 const SYSTEM_SCHEMAS: ReadonlySet<string> = new Set(["pg_catalog", "information_schema"]);
 /** A name followed by `(` after one of these words is a relation with a column list, not a call. */
@@ -33,13 +47,6 @@ const DEPENDENT_KINDS: ReadonlySet<string> = new Set([
   "materialized-view",
   "trigger",
 ]);
-const RELATION_SUBJECT_KINDS = {
-  table: "table",
-  "partitioned-table": "table",
-  view: "view",
-  "materialized-view": "materialized-view",
-  "foreign-table": "foreign-table",
-} as const;
 
 function compare(a: string | null, b: string | null): number {
   if (a === b) return 0;
@@ -197,6 +204,26 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   const isPlatform = (schema: string | null): boolean =>
     isSystem(schema) || (schema !== null && managedSchemas.has(schema));
 
+  const inventoried = new Set(options.inventory?.objects.map(subjectKey));
+  const listedGrants = new Set(options.inventory?.database_grants.map(databaseGrantKey));
+  const admitted = options.admitted ?? new Set<string>();
+  // The tables of a managed schema that the inventory does not list: what hangs on one is admitted too.
+  const admittedTables = new Set<string>();
+  /** Whether what hangs on a table (a constraint, a publication membership) is the platform's. */
+  const isPlatformPart = (schema: string, table: string): boolean =>
+    isPlatform(schema) && !admittedTables.has(`${schema}.${table}`);
+  /**
+   * Whether an object is the platform's, not the user's. A managed schema's object counts as the
+   * platform's unless an inventory is in use and does not list it; that one is recorded as admitted.
+   */
+  const isPlatformObject = (schema: string | null, object: Subject): boolean => {
+    if (!isPlatform(schema)) return false;
+    if (isSystem(schema) || options.inventory === undefined) return true;
+    if (inventoried.has(subjectKey(object))) return true;
+    admitted.add(subjectKey(object));
+    return false;
+  };
+
   const drafts = new Map<string, { subject: Subject; facts: Fact[]; exposed: boolean }>();
   const functionsByName = new Map<string, Fact[][]>();
 
@@ -291,38 +318,43 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
     }
   };
 
-  const userRelation = (relation: Relation): boolean =>
-    relation.extension === null && !isPlatform(relation.schema);
-
   for (const relation of snapshot.relations) {
     const kind = relation.kind === "sequence" ? undefined : RELATION_SUBJECT_KINDS[relation.kind];
-    if (kind === undefined || !userRelation(relation)) continue;
+    if (kind === undefined || relation.extension !== null) continue;
+    const drafted = subject(kind, relation.schema, relation.name);
+    if (isPlatformObject(relation.schema, drafted)) continue;
     const table = `${relation.schema}.${relation.name}`;
+    if (admitted.has(subjectKey(drafted))) admittedTables.add(table);
     const facts = [
       stated("in-schema", relation.schema),
       ...privilegeFacts("relation", relation.schema, relation.name, null),
       ...expression(relation.definition?.tokens, "certain"),
     ];
-    add(subject(kind, relation.schema, relation.name), facts, exposedSchemas.has(relation.schema));
+    add(drafted, facts, exposedSchemas.has(relation.schema));
+    // A column belongs to its table: it is admitted with it.
+    const part = (kindOf: Subject["kind"], name: string): Subject => {
+      const child = subject(kindOf, relation.schema, name, table);
+      if (admitted.has(subjectKey(drafted))) admitted.add(subjectKey(child));
+      return child;
+    };
     for (const column of relation.columns) {
       const type = qualifiedType(column.type);
-      add(subject("column", relation.schema, column.name, table), [
+      add(part("column", column.name), [
         ...(type === null ? [] : [stated("references-type", type)]),
         ...expression(column.generated?.tokens, "certain"),
       ]);
       if (column.default !== null) {
-        add(
-          subject("column-default", relation.schema, column.name, table),
-          expression(column.default.tokens, "certain"),
-        );
+        add(part("column-default", column.name), expression(column.default.tokens, "certain"));
       }
     }
   }
 
   for (const constraint of snapshot.constraints) {
     const table = `${constraint.schema}.${constraint.table}`;
-    if (isPlatform(constraint.schema) || ownedRelations.has(table)) continue;
-    add(subject("constraint", constraint.schema, constraint.name, table), [
+    if (isPlatformPart(constraint.schema, constraint.table) || ownedRelations.has(table)) continue;
+    const drafted = subject("constraint", constraint.schema, constraint.name, table);
+    if (admittedTables.has(table)) admitted.add(subjectKey(drafted));
+    add(drafted, [
       stated("in-schema", constraint.schema),
       ...(constraint.kind === "foreign-key" && constraint.references !== null
         ? [
@@ -360,9 +392,9 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   }
 
   for (const routine of snapshot.routines) {
-    if (routine.extension !== null || isPlatform(routine.schema)) continue;
     const signature = routine.signature;
     const drafted = subject("function", routine.schema, routine.name, null, signature);
+    if (routine.extension !== null || isPlatformObject(routine.schema, drafted)) continue;
     add(
       drafted,
       [
@@ -377,43 +409,32 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   for (const grant of snapshot.grants) {
     const schema = grant.on === "schema" ? grant.name : grant.schema;
     const objectName = grant.on === "column" ? (grant.name.split(".")[0] ?? "") : grant.name;
-    if (isPlatform(schema) || ownerOf(grant, objectName) === grant.grantee) continue;
+    const granted = grantSubject(grant);
+    if (grant.on === "database" && options.inventory !== undefined) {
+      if (listedGrants.has(databaseGrantKey(grant))) continue;
+      admitted.add(subjectKey(granted));
+    } else if (isPlatformObject(schema, granted)) continue;
+    if (ownerOf(grant, objectName) === grant.grantee) continue;
     if (grant.on === "function" && ownedFunctions.has(`${grant.schema}.${grant.name}`)) continue;
     if (
-      (grant.on === "table" || grant.on === "column") &&
+      (grant.on === "table" || grant.on === "column" || grant.on === "sequence") &&
       ownedRelations.has(`${grant.schema}.${objectName}`)
     )
       continue;
-    add(
-      subject(
-        "grant",
-        grant.schema,
-        grant.name,
-        `${grant.on}:${grant.grantee}:${grant.privilege}`,
-        grant.signature,
-      ),
-      [
-        stated("names-role", grant.grantee),
-        stated("privilege", `${grant.grantee}:${grant.privilege}`),
-        ...(schema === null ? [] : [stated("in-schema", schema)]),
-      ],
-    );
+    add(granted, [
+      stated("names-role", grant.grantee),
+      stated("privilege", `${grant.grantee}:${grant.privilege}`),
+      ...(schema === null ? [] : [stated("in-schema", schema)]),
+    ]);
   }
 
   for (const entry of snapshot.default_privileges) {
-    if (isPlatform(entry.schema)) continue;
-    add(
-      subject(
-        "default-privilege",
-        entry.schema,
-        entry.object_type,
-        `${entry.role}:${entry.grantee}:${entry.privilege}`,
-      ),
-      [
-        stated("names-role", entry.grantee),
-        ...(entry.schema === null ? [] : [stated("in-schema", entry.schema)]),
-      ],
-    );
+    const drafted = defaultPrivilegeSubject(entry);
+    if (isPlatformObject(entry.schema, drafted)) continue;
+    add(drafted, [
+      stated("names-role", entry.grantee),
+      ...(entry.schema === null ? [] : [stated("in-schema", entry.schema)]),
+    ]);
   }
 
   for (const role of snapshot.roles) {
@@ -469,8 +490,10 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
 
   for (const publication of snapshot.publications) {
     for (const table of publication.tables) {
-      if (isPlatform(table.schema)) continue;
-      add(subject("publication-table", table.schema, table.table, publication.name), [
+      if (isPlatformPart(table.schema, table.table)) continue;
+      const drafted = subject("publication-table", table.schema, table.table, publication.name);
+      if (admittedTables.has(`${table.schema}.${table.table}`)) admitted.add(subjectKey(drafted));
+      add(drafted, [
         stated("publication-member", publication.name),
         stated("references-relation", `${table.schema}.${table.table}`),
       ]);

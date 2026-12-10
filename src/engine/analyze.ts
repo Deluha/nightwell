@@ -4,6 +4,7 @@ import type { RulePack } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
 import { toolVersion } from "../tool-version.ts";
 import { extractFacts } from "./facts.ts";
+import { detectPlatform } from "./platform.ts";
 import { runRules } from "./run.ts";
 
 /**
@@ -50,11 +51,21 @@ export function analyze(
   options: { exposedSchemas?: readonly string[] } = {},
 ): AuditReport {
   const exposed = exposedSchemas(snapshot, pack, options);
+  const { platform, inventory } = detectPlatform(snapshot, pack.manifest, pack.inventories);
+  const admitted = new Set<string>();
   const facts = extractFacts(snapshot, {
     exposedSchemas: exposed.values,
     managedSchemas: pack.manifest.platform.managed_schemas,
+    inventory: inventory ?? undefined,
+    admitted,
   });
-  const { findings, capped } = runRules(pack, facts);
+  // An inventory that differs from the scan decided which objects are the platform's: what it let
+  // through is stated no stronger than probable.
+  const { findings, capped } = runRules(
+    pack,
+    facts,
+    platform.inventory === "differs" ? { subjects: admitted, ceiling: "probable" } : null,
+  );
 
   const coverage: CoverageEntry[] = [...snapshot.coverage];
   if (capped) {
@@ -89,6 +100,7 @@ export function analyze(
     created_at: snapshot.header.created_at,
     tls: snapshot.header.tls,
     connecting_role: snapshot.header.connecting_role,
+    platform,
     inputs: {
       database: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
       code: "not-provided",

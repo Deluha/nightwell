@@ -24,6 +24,7 @@ export interface SnapshotOptions {
   /** ISO time; the only volatile field. */
   createdAt: string;
   tls: TlsState;
+  platformHost: boolean;
   connectingRole: RolePosture;
   coverage: readonly CoverageEntry[];
   redactor: Redactor;
@@ -67,6 +68,12 @@ const text = (row: Row, key: string): string => {
 const textOrNull = (row: Row, key: string): string | null => {
   const value = row[key];
   return typeof value === "string" ? value : null;
+};
+/** A migration identifier is kept only when it is short and plain; anything else reads as none (R9, R10). */
+const MIGRATION_ID = /^[A-Za-z0-9_.-]{1,128}$/;
+const migrationId = (row: Row | undefined, key: string): string | null => {
+  const value = row === undefined ? null : textOrNull(row, key);
+  return value !== null && MIGRATION_ID.test(value) ? value : null;
 };
 const flag = (row: Row, key: string): boolean => row[key] === true;
 const list = (row: Row, key: string): string[] => {
@@ -657,6 +664,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       label: options.label,
       tls: options.tls,
       connecting_role: { ...options.connectingRole },
+      platform_host: options.platformHost,
       confidential: true,
     },
     coverage: sorted(coverage, (entry) => [entry.query]),
@@ -786,6 +794,10 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       })),
       (b) => [b.id, b.name],
     ),
+    platform_migrations: {
+      auth: migrationId(of("auth-migration")[0], "version"),
+      storage: migrationId(of("storage-migration")[0], "name"),
+    },
     foreign_servers: sorted(
       of("foreign-servers").map((row) => ({
         name: text(row, "name"),

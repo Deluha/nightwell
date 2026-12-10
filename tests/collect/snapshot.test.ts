@@ -22,6 +22,7 @@ function build(
     serverVersionNum: 170012,
     createdAt: "2026-12-02T00:00:00.000Z",
     tls: "none",
+    platformHost: false,
     connectingRole: {
       superuser: false,
       bypass_rls: false,
@@ -57,6 +58,24 @@ const relation = (
 });
 
 describe("the canonical snapshot", () => {
+  test("the newest platform migrations are kept when plain, and read as none otherwise", () => {
+    const kept = build({
+      "auth-migration": [{ version: "20261030120000" }],
+      "storage-migration": [{ name: "s3-multipart-uploads-parts-index" }],
+    });
+    expect(kept.platform_migrations).toEqual({
+      auth: "20261030120000",
+      storage: "s3-multipart-uploads-parts-index",
+    });
+    const hostile = build({
+      "auth-migration": [{ version: "a b\u001b[31m" }],
+      "storage-migration": [{ name: "x".repeat(129) }],
+    });
+    expect(hostile.platform_migrations).toEqual({ auth: null, storage: null });
+    expect(build({}).platform_migrations).toEqual({ auth: null, storage: null });
+    expect(kept.header.platform_host).toBe(false);
+  });
+
   test("header, letters mapped to enumerations, no object identifiers", () => {
     const snapshot = build(
       {

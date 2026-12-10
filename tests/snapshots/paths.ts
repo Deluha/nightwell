@@ -15,7 +15,10 @@ export interface SnapshotVariant {
   command: string;
 }
 
-export const SNAPSHOT_VARIANTS: Record<SnapshotMajor, SnapshotVariant> = {
+type VariantsByMajor = { readonly [M in SnapshotMajor]: SnapshotVariant & { readonly major: M } };
+
+/** The variants by major; each is keyed by its own `major` field, so key and field cannot differ. */
+export const SNAPSHOT_VARIANTS: VariantsByMajor = {
   17: {
     major: 17,
     pin: "PG17_DB",
@@ -61,7 +64,5 @@ export function pinnedImages(): Record<string, string> {
 
 /** The primary snapshot's files. */
 export const SNAPSHOT_PATH = SNAPSHOT_VARIANTS[PRIMARY_MAJOR].snapshot;
-export const PROVENANCE_PATH = SNAPSHOT_VARIANTS[PRIMARY_MAJOR].provenance;
-export const SNAPSHOT_COMMAND = SNAPSHOT_VARIANTS[PRIMARY_MAJOR].command;
 /** Fixed, so regenerating on an unchanged fixture changes no byte of the file. */
 export const CREATED_AT = "2026-01-01T00:00:00.000Z";

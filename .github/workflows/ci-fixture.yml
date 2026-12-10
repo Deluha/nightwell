@@ -1,6 +1,6 @@
 # Boots the demo fixture on PostgreSQL 17 and runs every live test (the file filter `.live.test.ts`
 # matches exactly the live files; the offline harness test must not run with NIGHTWELL_LIVE=1), then
-# boots it on PostgreSQL 15 and runs the manifest and collector live tests.
+# boots it on PostgreSQL 15 and runs the manifest, collector and snapshot live tests.
 name: ci-fixture
 
 on:

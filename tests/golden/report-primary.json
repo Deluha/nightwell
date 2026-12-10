@@ -16995,6 +16995,7 @@
   "platform": {
     "basis": ["signature-schemas", "signature-roles"],
     "deployment": "self-hosted-or-local",
+    "hosted_reference": "none",
     "inventory": "matched"
   },
   "rules": [

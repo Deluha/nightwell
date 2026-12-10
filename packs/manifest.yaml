@@ -5,6 +5,7 @@ verified_against:
   cli: "3.4.0"
   images:
     - supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
+    - supabase/postgres:15.20.0.004@sha256:49653bf383f8e932839ae2b4723c5d7b367b00b5f507a24267eee39352030e58
   sdk: []
 platform:
   connection:
@@ -107,6 +108,9 @@ platform:
   # Source: https://github.com/supabase/splinter (the "Prior art" row of the evidence base in ROADMAP.md),
   # whose API lints read the exposed-schema list from this setting; read 2026-12-02.
   exposed_schemas_setting: pgrst.db_schemas
+  # No rule in this pack has been checked against a snapshot of a hosted project; rules are proven
+  # on local boots only. A date (YYYY-MM-DD) replaces `none` when such a snapshot is made.
+  hosted_reference: none
 files:
   - database/auth.yaml
   - database/roles.yaml

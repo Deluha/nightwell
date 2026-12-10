@@ -2,6 +2,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, test } from "vitest";
 import {
   buildSchemas,
+  HOSTED_REFERENCE_PATTERN,
   RULE_ID_PATTERN,
   SCHEMA_NAMES,
   validate,
@@ -19,6 +20,7 @@ const schemas = buildSchemas("v0.0.0");
 const STRINGS: Record<string, string[]> = {
   [RULE_ID_PATTERN]: ["db.auth.helper-call", "db.x-1.y2", "db.rest.exposed-routine"],
   [VERSION_PATTERN]: ["0.1.0", "1.20.300"],
+  [HOSTED_REFERENCE_PATTERN]: ["none", "2026-12-10"],
   "^\\d{4}-\\d{2}-\\d{2}$": ["2026-12-02", "1999-01-31"],
   "^[0-9a-f]{16}$": ["0123456789abcdef", "fedcba9876543210"],
   "^[a-z0-9-]+$": ["auth", "rest-2"],

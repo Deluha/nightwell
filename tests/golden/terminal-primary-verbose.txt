@@ -4,6 +4,7 @@ least-privilege role is in sql/scanner-role.sql.
 Inputs    database: scanned   code: not provided   project config: not provided
 Platform  deployment: self hosted or local   inventory: matched
           basis: signature schemas, signature roles
+          hosted reference: none (rules proven on local boots only)
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
   database               1           24  |         17            7            1  |         5

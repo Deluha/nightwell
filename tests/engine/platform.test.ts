@@ -19,6 +19,7 @@ const manifest = (): PackManifest => ({
     signature: { schemas: ["auth", "storage"], roles: ["anon", "service"] },
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",
+    hosted_reference: "none",
   },
   files: [],
   changelog: [],
@@ -85,11 +86,20 @@ function gap(
 }
 
 describe("detectPlatform: the deployment", () => {
+  test("the report carries the manifest's hosted reference", () => {
+    const dated = manifest();
+    dated.platform.hosted_reference = "2026-12-10";
+    expect(detectPlatform(platformSnapshot(), dated, []).platform.hosted_reference).toBe(
+      "2026-12-10",
+    );
+  });
+
   test("every signature schema and role, and no platform host: self-hosted or local", () => {
     expect(detect(platformSnapshot()).platform).toEqual({
       deployment: "self-hosted-or-local",
       basis: ["signature-schemas", "signature-roles"],
       inventory: "matched",
+      hosted_reference: "none",
     });
   });
 
@@ -100,6 +110,7 @@ describe("detectPlatform: the deployment", () => {
       deployment: "hosted",
       basis: ["signature-schemas", "signature-roles", "platform-host"],
       inventory: "matched",
+      hosted_reference: "none",
     });
   });
 
@@ -113,6 +124,7 @@ describe("detectPlatform: the deployment", () => {
         deployment: "not-supabase",
         basis: ["signature-schemas", "signature-roles"],
         inventory: "none",
+        hosted_reference: "none",
       },
       inventory: null,
     });
@@ -125,13 +137,21 @@ describe("detectPlatform: the deployment", () => {
   ])("a partial signature is unknown (%s)", (_, change) => {
     const snapshot = platformSnapshot();
     change(snapshot);
-    expect(detect(snapshot).platform).toMatchObject({ deployment: "unknown", inventory: "none" });
+    expect(detect(snapshot).platform).toMatchObject({
+      deployment: "unknown",
+      inventory: "none",
+      hosted_reference: "none",
+    });
   });
 
   test.each(["schemas", "roles"])("a coverage gap on the %s query is unknown", (query) => {
     const snapshot = platformSnapshot();
     gap(snapshot, query);
-    expect(detect(snapshot).platform).toMatchObject({ deployment: "unknown", inventory: "none" });
+    expect(detect(snapshot).platform).toMatchObject({
+      deployment: "unknown",
+      inventory: "none",
+      hosted_reference: "none",
+    });
   });
 
   test("a gap on a query that decides nothing here leaves the deployment alone", () => {
@@ -148,6 +168,7 @@ describe("detectPlatform: the inventory", () => {
         deployment: "self-hosted-or-local",
         basis: ["signature-schemas", "signature-roles"],
         inventory: "none",
+        hosted_reference: "none",
       },
       inventory: null,
     });
@@ -254,6 +275,7 @@ describe("detectPlatform: the inventory", () => {
         "storage-migration-unread",
       ],
       inventory: "differs",
+      hosted_reference: "none",
     });
   });
 
@@ -589,7 +611,11 @@ describe("the engine with an inventory", () => {
     snapshot.schemas = [];
     snapshot.roles = [];
     const report = analyze(snapshot, pack([withListed()]));
-    expect(report.platform).toMatchObject({ deployment: "not-supabase", inventory: "none" });
+    expect(report.platform).toMatchObject({
+      deployment: "not-supabase",
+      inventory: "none",
+      hosted_reference: "none",
+    });
     expect(seen(report).filter((line) => line.includes("in-managed"))).toEqual([]);
   });
 });

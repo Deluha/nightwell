@@ -102,9 +102,15 @@ const INVENTORY_DIFFERS =
 const INVENTORY_NONE =
   "No platform inventory applies to this database: objects in the managed schemas were skipped.";
 
+// The pack's hosted reference, stated once (R11): what the rules were and were not checked against.
+const HOSTED_REFERENCE_LINE = (value: string): string =>
+  value === "none"
+    ? "hosted reference: none (rules proven on local boots only)"
+    : `hosted reference: ${encode(value)}`;
+
 /** The deployment, what it rests on, and what the inventory state means for the findings. */
 function platform({ report, width }: Context): string[] {
-  const { deployment, basis, inventory } = report.platform;
+  const { deployment, basis, inventory, hosted_reference: hostedReference } = report.platform;
   const hasInventoryScope = deployment === "hosted" || deployment === "self-hosted-or-local";
   const note =
     !hasInventoryScope || inventory === "matched"
@@ -120,6 +126,7 @@ function platform({ report, width }: Context): string[] {
     ...wrap(basis.map(words), ",", "", width - BASIS_LABEL.length).map(
       (line, index) => `${index === 0 ? BASIS_LABEL : " ".repeat(BASIS_LABEL.length)}${line}`,
     ),
+    `          ${HOSTED_REFERENCE_LINE(hostedReference)}`,
     ...note,
   ];
 }

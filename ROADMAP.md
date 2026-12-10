@@ -791,6 +791,12 @@ Confirmed at sign-off (owner, 2026-12-09):
   (owner, 2026-12-10): `storage.migrations.id` is allow-listed too, read only to order the rows and never
   stored. Amended (owner, 2026-12-10): schemas the CLI creates (`supabase_migrations`) are listed in
   `platform.tooling_schemas`; their objects stay the platform's even when the inventory lacks them.
+- Commit 5 (owner, 2026-12-10): the PostgreSQL 15 variant snapshot is committed with its provenance
+  (`tests/snapshots/fixture-pg15.json`; `npm run snapshot:fixture -- --pg 15`). Amended (owner,
+  2026-12-10): the hosted reference snapshot is not made in this phase; the pack manifest's
+  `platform.hosted_reference: none` states that no rule is proven on a hosted project. The
+  PostgreSQL 15 image gets its own inventory. The manifest field is required, `none` or the date of
+  the snapshot, and the report's `platform` carries it.
 
 ### Phase 4 — Tel'arn: application code scan
 

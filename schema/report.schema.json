@@ -39,9 +39,10 @@
             ]
           }
         },
-        "inventory": { "enum": ["matched", "differs", "none"] }
+        "inventory": { "enum": ["matched", "differs", "none"] },
+        "hosted_reference": { "type": "string", "pattern": "^(none|\\d{4}-\\d{2}-\\d{2})$" }
       },
-      "required": ["deployment", "basis", "inventory"],
+      "required": ["deployment", "basis", "inventory", "hosted_reference"],
       "additionalProperties": false
     },
     "inputs": {

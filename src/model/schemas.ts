@@ -18,7 +18,12 @@ import {
   TIE_KINDS,
   TLS_STATES,
 } from "./enumerations.ts";
-import { RULE_ID_PATTERN, VERSION_PATTERN } from "./rule.ts";
+import {
+  DATE_PATTERN,
+  HOSTED_REFERENCE_PATTERN,
+  RULE_ID_PATTERN,
+  VERSION_PATTERN,
+} from "./rule.ts";
 import {
   CONSTRAINT_KINDS,
   DEFAULT_PRIVILEGE_OBJECT_TYPES,
@@ -43,7 +48,6 @@ export const SCHEMA_NAMES = [
 ] as const;
 export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
-const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 const FINDING_ID_PATTERN = "^[0-9a-f]{16}$";
 
 const str: Schema = { type: "string" };
@@ -55,6 +59,7 @@ const list = (items: Schema): Schema => ({ type: "array", items });
 const ref = (name: string): Schema => ({ $ref: `#/$defs/${name}` });
 const oneOf = (values: readonly string[]): Schema => ({ enum: [...values] });
 const date: Schema = { type: "string", pattern: DATE_PATTERN };
+const hostedReference: Schema = { type: "string", pattern: HOSTED_REFERENCE_PATTERN };
 
 // Every object is closed: a key the model does not know is a failure.
 function object(properties: Record<string, Schema>, optional: readonly string[] = []): Schema {
@@ -390,6 +395,7 @@ const reportBody = object({
     deployment: oneOf(DEPLOYMENTS),
     basis: list(oneOf(DEPLOYMENT_BASES)),
     inventory: oneOf(INVENTORY_STATES),
+    hosted_reference: hostedReference,
   }),
   inputs: object(Object.fromEntries(INPUTS.map((input) => [input, oneOf(INPUT_STATUSES)]))),
   exposed_schemas: object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) }),
@@ -431,6 +437,7 @@ const packManifestBody = object({
     signature: object({ schemas: list(str), roles: list(str) }),
     exposed_schemas_default: list(str),
     exposed_schemas_setting: str,
+    hosted_reference: hostedReference,
   }),
   files: list(str),
   changelog: list(

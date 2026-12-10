@@ -46,6 +46,10 @@ may change in any release.
   `PlatformInventory` and `PlatformFingerprint`, `AuditReport.platform` and `RulePack.inventories`.
   `PackManifest.platform.signature` and `PackManifest.platform.tooling_schemas` are required fields
   of the pack manifest format.
+- The pack manifest's `platform.hosted_reference` is a required field: `none`, or the date
+  (`YYYY-MM-DD`) of the hosted-project snapshot the rules were checked against. The report's
+  `platform` carries it as `hosted_reference`, and `PlatformReport` and `PackManifest.platform` gain
+  it.
 
 ## Exit codes
 

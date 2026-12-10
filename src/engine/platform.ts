@@ -91,7 +91,12 @@ export function detectPlatform(
     inventory: PlatformInventory | null = null,
     state: InventoryState = "none",
   ) => ({
-    platform: { deployment, basis: [...basis, ...more], inventory: state },
+    platform: {
+      deployment,
+      basis: [...basis, ...more],
+      inventory: state,
+      hosted_reference: manifest.platform.hosted_reference,
+    },
     inventory,
   });
 

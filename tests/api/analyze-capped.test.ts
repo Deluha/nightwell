@@ -18,6 +18,7 @@ test("a closure cut at its cap is a coverage entry and makes the input incomplet
         signature: { schemas: [], roles: [] },
         exposed_schemas_default: [],
         exposed_schemas_setting: "s",
+        hosted_reference: "none",
       },
       files: [],
       changelog: [],

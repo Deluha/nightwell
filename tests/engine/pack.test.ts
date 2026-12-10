@@ -41,6 +41,7 @@ const manifest = (extra: Doc = {}): Doc => ({
     signature: { schemas: [], roles: [] },
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",
+    hosted_reference: "none",
   },
   files: ["auth.yaml"],
   changelog: [{ version: "0.1.0", added: ["db.auth.one", "db.auth.two"], retired: [] }],
@@ -132,6 +133,32 @@ describe("loadRulePack", () => {
       );
       expect(error.file).toBe("manifest.yaml");
       expect(error.message).toContain("a tooling schema must also be a managed schema");
+    });
+
+    test.each(["unknown", "2026-1-1", "None", ""])(
+      "the hosted reference is none or a date, not %j",
+      (value) => {
+        const doc = manifest();
+        const platform = doc["platform"] as Doc;
+        const error = failure(
+          pack(
+            { "auth.yaml": goodRules },
+            { ...doc, platform: { ...platform, hosted_reference: value } },
+          ),
+        );
+        expect(error.file).toBe("manifest.yaml");
+        expect(error.problems.join()).toContain("hosted_reference");
+      },
+    );
+
+    test("a hosted reference may be a date", () => {
+      const doc = manifest();
+      const platform = doc["platform"] as Doc;
+      const dir = pack(
+        { "auth.yaml": goodRules },
+        { ...doc, platform: { ...platform, hosted_reference: "2026-12-10" } },
+      );
+      expect(loadRulePack(dir).manifest.platform.hosted_reference).toBe("2026-12-10");
     });
 
     test("a supplied pack gets the built-in tooling schemas, not its own", () => {

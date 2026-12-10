@@ -2,6 +2,7 @@
 // It boots the image on its own temporary stack with no migrations and no seed (a distinct project
 // id and ports, so a running fixture is untouched), scans it as `postgres`, derives the inventory,
 // writes it canonically and removes the stack. Docker must be running; the image is pulled by digest.
+// `--pg 17|15` picks the image (default 17): `npm run inventory:fixture -- --pg 15`.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,11 +14,13 @@ import { collectSnapshot } from "../../src/index.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { INVENTORY_DIRECTORY, inventoryFileName } from "../../src/model/inventory.ts";
 import { FIXTURE_DATABASE_URL } from "../../tests/collect/fixture-url.ts";
+import { pinnedImages, variantFromArgs } from "../../tests/snapshots/paths.ts";
 
 const PROJECT_ID = "cellarbook_inventory";
 const DB_PORT = 54422;
 const SHADOW_PORT = 54420;
-const PIN = "PG17_DB";
+const variant = variantFromArgs();
+const PIN = variant.pin;
 // The fixture's synthetic connection string (its one home: tests/collect/fixture-url.ts), on this
 // stack's own port.
 const databaseUrl = new URL(FIXTURE_DATABASE_URL);
@@ -30,11 +33,9 @@ const run = (command: string, args: string[], env: NodeJS.ProcessEnv = {}): void
 };
 
 const pinned = (name: string): string => {
-  const line = readFileSync("fixture/versions.env", "utf8")
-    .split("\n")
-    .find((candidate) => candidate.startsWith(`${name}=`));
-  if (line === undefined) throw new Error(`no pin named ${name} in fixture/versions.env`);
-  return line.slice(name.length + 1);
+  const image = pinnedImages()[name];
+  if (image === undefined) throw new Error(`no pin named ${name} in fixture/versions.env`);
+  return image;
 };
 
 const image = pinned(PIN);
@@ -57,7 +58,7 @@ replace(/("seed": \{(?:\s|\/\/[^\n]*)*)"enabled": true/, '$1"enabled": false');
 
 const workdir = mkdtempSync(join(tmpdir(), "nightwell-inventory-"));
 const cli = "node_modules/.bin/supabase";
-const env = { SUPABASE_DB_MAJOR_VERSION: "17" };
+const env = { SUPABASE_DB_MAJOR_VERSION: String(variant.major) };
 let result: string | undefined;
 try {
   mkdirSync(join(workdir, "supabase"));

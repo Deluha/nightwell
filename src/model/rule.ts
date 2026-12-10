@@ -17,6 +17,13 @@ export const RULE_ID_PATTERN = "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$";
 // A release version, three numbers; the pack version, a rule's `since` and the changelog use it.
 export const VERSION_PATTERN = "^\\d+\\.\\d+\\.\\d+$";
 
+// A day, YYYY-MM-DD.
+export const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
+
+// Whether a hosted project's snapshot was ever used to check the pack: the literal `none`, or the
+// day (YYYY-MM-DD) the snapshot was taken. The manifest and the report use it.
+export const HOSTED_REFERENCE_PATTERN = `^(none|${DATE_PATTERN.slice(1, -1)})$`;
+
 export type ValueSpec =
   { exact: string | string[] } | { prefix: string | string[] } | { glob: string | string[] };
 
@@ -101,6 +108,11 @@ export interface PackManifest {
     exposed_schemas_default: string[];
     /** The name of the role or database setting that holds the exposed-schema list. */
     exposed_schemas_setting: string;
+    /**
+     * `none` when no rule of the pack has been checked against a snapshot of a hosted project, else
+     * the date (YYYY-MM-DD) such a snapshot was taken.
+     */
+    hosted_reference: string;
   };
   files: string[];
   changelog: {

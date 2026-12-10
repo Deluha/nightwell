@@ -30,12 +30,17 @@ and how to run it: `fixture/README.md`.
 5. Boot on 17 and on 15 (`npm run fixture:start`, `npm run fixture:start -- --pg 15`) and run the oracle.
 6. A mismatch means the manifest is wrong: correct the entry, never the oracle's verdict rules.
 7. A pin changes only in `fixture/versions.env`, read from the registry on the day, with its digest.
+8. Regenerate the committed snapshots on their boots (`npm run snapshot:fixture`, and
+   `npm run snapshot:fixture -- --pg 15` on the PostgreSQL 15 boot); after a database pin changes
+   also that image's inventory (`npm run inventory:fixture`, `-- --pg 15`) and its
+   `verified_against` entry.
 
 ## Verification
 
 - `npm run verify` passes.
 - `NIGHTWELL_LIVE=1 npx vitest run tests/fixture` on PostgreSQL 17; the manifest live test
-  (`tests/fixture/manifest.live.test.ts`) on PostgreSQL 15.
+  (`tests/fixture/manifest.live.test.ts`) and `tests/snapshots/fixture-pg15.live.test.ts` on
+  PostgreSQL 15.
 - The secret scan passes (the hooks run it); no real key, host or project reference appears.
 
 ## Docs to update

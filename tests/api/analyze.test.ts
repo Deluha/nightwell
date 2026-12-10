@@ -41,6 +41,7 @@ const pack: RulePack = {
       signature: { schemas: [], roles: [] },
       exposed_schemas_default: ["public", "web"],
       exposed_schemas_setting: SETTING,
+      hosted_reference: "none",
     },
     files: [],
     changelog: [],

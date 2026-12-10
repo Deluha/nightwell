@@ -32,11 +32,16 @@ export const NOT_ASSESSED: readonly string[] = [
   "The hosted platform's own operations",
 ];
 
-/** What kind of database the scan found, what that rests on, and how the platform inventory compared. */
+/**
+ * What kind of database the scan found, what that rests on, how the platform inventory compared,
+ * and the pack's hosted reference: `none`, or the date of the hosted-project snapshot its rules
+ * were checked against.
+ */
 export interface PlatformReport {
   deployment: Deployment;
   basis: DeploymentBasis[];
   inventory: InventoryState;
+  hosted_reference: string;
 }
 
 export interface AuditReport {

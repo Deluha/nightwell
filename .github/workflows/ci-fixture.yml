@@ -32,8 +32,8 @@ jobs:
         run: npm run fixture:stop
       - name: Start the fixture on PostgreSQL 15
         run: npm run fixture:start -- --pg 15
-      - name: Manifest and collector live tests on PostgreSQL 15
-        run: NIGHTWELL_LIVE=1 npx vitest run tests/fixture/manifest.live.test.ts tests/collect/collect.live.test.ts
+      - name: Manifest, collector and snapshot live tests on PostgreSQL 15
+        run: NIGHTWELL_LIVE=1 npx vitest run tests/fixture/manifest.live.test.ts tests/collect/collect.live.test.ts tests/snapshots/fixture-pg15.live.test.ts
       - name: Stop the fixture
         if: always()
         run: npm run fixture:stop

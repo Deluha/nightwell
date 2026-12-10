@@ -14,7 +14,7 @@
 | `tests/hooks/`         | The session hooks in `.claude/hooks/`: the output cap and the fail-open paths               |
 | `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                    |
 | `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture  |
-| `tests/snapshots/`     | The committed primary snapshot of the fixture, its provenance and the tests that hold it    |
+| `tests/snapshots/`     | The fixture snapshots (17 primary, 15), their provenance and their tests                    |
 
 ## Running
 
@@ -47,6 +47,10 @@ the diff is the reviewable proof, and a missing golden file fails the test. The 
 committed snapshot are validated against `schema/*.schema.json` (`tests/report/golden-json.test.ts`).
 `tests/golden/messages.txt` pins one message per rule, chosen by smallest finding id (`tests/report/messages.test.ts`). The switch is `NIGHTWELL_UPDATE_GOLDEN=1`, for example
 `NIGHTWELL_UPDATE_GOLDEN=1 npx vitest run tests/report`.
+
+The snapshots' files and commands are defined once in `tests/snapshots/paths.ts`, one entry per
+PostgreSQL major. The live snapshot test of a variant runs only when the running fixture is on that
+major (`running-major.ts`) and shares its check with the other variant (`fresh-collection.ts`).
 
 ## Conventions
 

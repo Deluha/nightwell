@@ -517,6 +517,11 @@ export interface PackManifest {
     exposed_schemas_default: string[];
     /** The name of the role or database setting that holds the exposed-schema list. */
     exposed_schemas_setting: string;
+    /**
+     * `none` when no rule of the pack has been checked against a snapshot of a hosted project, else
+     * the date (YYYY-MM-DD) such a snapshot was taken.
+     */
+    hosted_reference: string;
   };
   files: string[];
   changelog: {
@@ -552,11 +557,16 @@ export interface PlatformInventory {
     privilege: string;
   }[];
 }
-/** What kind of database the scan found, what that rests on, and how the platform inventory compared. */
+/**
+ * What kind of database the scan found, what that rests on, how the platform inventory compared,
+ * and the pack's hosted reference: `none`, or the date of the hosted-project snapshot its rules
+ * were checked against.
+ */
 export interface PlatformReport {
   deployment: Deployment;
   basis: DeploymentBasis[];
   inventory: InventoryState;
+  hosted_reference: string;
 }
 export declare const RELATION_KINDS: readonly [
   "table",

@@ -139,3 +139,11 @@ Nothing is released yet. Entries are added phase by phase and become the release
   inventory does not list, and a database-level grant it does not list, is an ordinary subject, so a
   function a project added to `extensions` is reported; when the inventory differs from the scan, the
   findings that rest on that absence are capped at probable, and the terminal summary says so.
+- Variant snapshots: the PostgreSQL 15 fixture's snapshot is committed with its provenance
+  (`npm run snapshot:fixture -- --pg 15`), and its image has its own platform inventory,
+  `packs/inventory/supabase-postgres-15.20.0.004.json` (`npm run inventory:fixture -- --pg 15`),
+  listed in `verified_against.images`. No hosted-project snapshot was taken in this phase: the pack
+  manifest gains the required field `platform.hosted_reference`, `none` here (no rule has been
+  checked against a hosted project; rules are proven on local boots only), or the date of such a
+  snapshot. The report's `platform` gains `hosted_reference`, the terminal summary states it once,
+  and the exported API's `PackManifest.platform` and `PlatformReport` gain it.

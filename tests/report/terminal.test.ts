@@ -137,6 +137,7 @@ describe("hostile content", () => {
     return {
       ...report,
       label: hostile,
+      platform: { ...report.platform, hosted_reference: "2026\u001b[31m" },
       pack: { ...report.pack, version: hostile },
       not_assessed: [hostile],
       coverage: [{ query: hostile, status: "partial", rows: 1, detail: hostile }],
@@ -161,6 +162,8 @@ describe("hostile content", () => {
       const text = render(hostileReport(), "terminal", { verbose });
       expect(text).not.toMatch(ACTIVE);
       expect(text).not.toMatch(/^::/m);
+      expect(text).not.toContain("\u001b");
+      expect(text).toContain("2026\\x1b[31m");
       expect(text).toContain("\\x1b[2J");
       expect(text).toContain("\\x07");
       expect(text).toContain("\\x0d");
@@ -227,7 +230,12 @@ describe("hostile content", () => {
     const hosted = ["signature-schemas", "signature-roles", "platform-host"] as const;
 
     test("states the deployment, the inventory state and the basis, and no note when matched", () => {
-      const text = withPlatform({ deployment: "hosted", basis: [...hosted], inventory: "matched" });
+      const text = withPlatform({
+        deployment: "hosted",
+        basis: [...hosted],
+        inventory: "matched",
+        hosted_reference: "none",
+      });
       expect(text).toContain("Platform  deployment: hosted   inventory: matched");
       expect(text).toContain("basis: signature schemas, signature roles, platform host");
       expect(text).not.toContain("capped at probable");
@@ -239,6 +247,7 @@ describe("hostile content", () => {
         deployment: "self-hosted-or-local",
         basis: ["signature-schemas", "signature-roles", "auth-migration-unread"],
         inventory: "differs",
+        hosted_reference: "none",
       });
       expect(text).toContain("inventory: differs");
       expect(text).toContain("auth migration unread");
@@ -248,7 +257,12 @@ describe("hostile content", () => {
     });
 
     test("says that managed-schema objects were skipped when no inventory applies", () => {
-      const text = withPlatform({ deployment: "hosted", basis: [...hosted], inventory: "none" });
+      const text = withPlatform({
+        deployment: "hosted",
+        basis: [...hosted],
+        inventory: "none",
+        hosted_reference: "none",
+      });
       expect(text.replaceAll(/\s+/g, " ")).toContain(
         "No platform inventory applies to this database: objects in the managed schemas were skipped.",
       );
@@ -261,17 +275,37 @@ describe("hostile content", () => {
           deployment,
           basis: ["signature-schemas", "signature-roles"],
           inventory: "none",
+          hosted_reference: "none",
         });
         expect(text).toContain(`deployment: ${deployment.replaceAll("-", " ")}`);
         expect(text).not.toContain("were skipped");
       },
     );
 
+    test("states the hosted reference once, factually", () => {
+      const none = withPlatform({
+        deployment: "hosted",
+        basis: [...hosted],
+        inventory: "matched",
+        hosted_reference: "none",
+      });
+      expect(none.split("hosted reference").length).toBe(2);
+      expect(none).toContain("hosted reference: none (rules proven on local boots only)");
+      const dated = withPlatform({
+        deployment: "hosted",
+        basis: [...hosted],
+        inventory: "matched",
+        hosted_reference: "2026-12-10",
+      });
+      expect(dated).toContain("hosted reference: 2026-12-10");
+    });
+
     test("encodes what a hostile report puts there", () => {
       const text = withPlatform({
         deployment: "hosted\u001b[31m" as never,
         basis: ["platform-host\u001b[31m" as never],
         inventory: "none",
+        hosted_reference: "none",
       });
       expect(ACTIVE.test(text.replaceAll("\n", ""))).toBe(false);
     });

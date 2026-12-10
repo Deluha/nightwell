@@ -45,9 +45,15 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   additive within `schema_version` 1. See `#confidence-ladder`.
 - The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version: 1`,
   `verified_against` (`cli`, `images`, `sdk`), `platform` (`connection`, `managed_schemas`,
-  `tooling_schemas`, `signature`, `exposed_schemas_default`, `exposed_schemas_setting`), `files` and
-  a `changelog` of versions, each with the rule ids added and the rules retired with what replaces
-  them.
+  `tooling_schemas`, `signature`, `exposed_schemas_default`, `exposed_schemas_setting`,
+  `hosted_reference`), `files` and a `changelog` of versions, each with the rule ids added and the
+  rules retired with what replaces them.
+- `platform.hosted_reference` (`HOSTED_REFERENCE_PATTERN`, defined once in `src/model/rule.ts`) is
+  required: the literal `none` when no rule of the pack has been checked against a snapshot of a
+  hosted project (rules are proven on local boots only), else the date (`YYYY-MM-DD`) such a
+  snapshot was taken. It was added without a `pack_format_version` bump, as `signature` and
+  `tooling_schemas` were: the format is unreleased. The report's `platform.hosted_reference` copies
+  it and the terminal summary states it once.
 
 The role spec of every `privilege` matcher is `exact`, because the collector asks about those roles by
 name. `collectorInputs` (`src/engine/pack.ts`) derives what the collector needs from a pack: the exact and
@@ -223,11 +229,14 @@ connection code (`src/collect/connection.ts`) names no platform; each field is d
 
 One file per manifest image in `verified_against.images`: `packs/inventory/<image tag>.json`, named by
 `inventoryFileName` (the repository and tag with `/` and `:` as `-`, no digest; the image
-`supabase/postgres:17.12.0.002` is the file for `supabase-postgres-17.12.0.002`).
+`supabase/postgres:17.12.0.002` is the file for `supabase-postgres-17.12.0.002`). The manifest lists
+the PostgreSQL 17 image and the PostgreSQL 15 image (`supabase-postgres-15.20.0.004`), each with its
+own file.
 It has `inventory_format_version: 1`, its own schema (`schema/inventory.schema.json`, from
 `src/model/inventory.ts`) and is generated, never edited, by `npm run inventory:fixture`
-(`scripts/dev/inventory-fixture.ts`): the pinned image boots on a temporary stack with no migrations and
-no seed, is scanned as `postgres`, and `deriveInventory` (`src/engine/inventory.ts`) writes:
+(`-- --pg 15` for PostgreSQL 15; `scripts/dev/inventory-fixture.ts`): the pinned image boots on a
+temporary stack with no migrations and no seed, is scanned as `postgres`, and `deriveInventory`
+(`src/engine/inventory.ts`) writes:
 
 - `image` (the manifest's reference) and `fingerprint`: the server version number, the
   extensions as a sorted list of `{name, version}`, the newest `auth.schema_migrations.version`
@@ -263,6 +272,7 @@ inventories. The report's `platform` holds its result:
 - `basis` (`DEPLOYMENT_BASES`): `signature-schemas` and `signature-roles` always; `platform-host` when it
   made the deployment hosted; `auth-migration-unread` or `storage-migration-unread` when that migration
   value is null because its query has a coverage gap.
+- `hosted_reference`: the manifest's value, unchanged.
 - `inventory` (`INVENTORY_STATES`): `none` unless the deployment is `hosted` or `self-hosted-or-local` and
   the pack has an inventory. The inventory of the server's major version (`server_version_num` / 10000) is
   used, else the one of the nearest major (the newer on a tie); of several of one major, the one that

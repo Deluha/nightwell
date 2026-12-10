@@ -37,6 +37,7 @@ const pack: RulePack = {
     platform: {
       connection: { password_placeholders: [], platform_hosts: [], hints: [] },
       managed_schemas: ["auth"],
+      tooling_schemas: [],
       signature: { schemas: [], roles: [] },
       exposed_schemas_default: ["public", "web"],
       exposed_schemas_setting: SETTING,

@@ -37,6 +37,7 @@ const manifest = (extra: Doc = {}): Doc => ({
   platform: {
     connection: { password_placeholders: [], platform_hosts: [], hints: [] },
     managed_schemas: ["auth"],
+    tooling_schemas: [],
     signature: { schemas: [], roles: [] },
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",
@@ -118,6 +119,54 @@ describe("loadRulePack", () => {
 
     test("must be YAML", () => {
       expect(failure(pack({}, "a: [" as never)).file).toBe("manifest.yaml");
+    });
+
+    test("a tooling schema must also be a managed schema", () => {
+      const doc = manifest();
+      const platform = doc["platform"] as Doc;
+      const error = failure(
+        pack(
+          { "auth.yaml": goodRules },
+          { ...doc, platform: { ...platform, tooling_schemas: ["x"] } },
+        ),
+      );
+      expect(error.file).toBe("manifest.yaml");
+      expect(error.message).toContain("a tooling schema must also be a managed schema");
+    });
+
+    test("a supplied pack gets the built-in tooling schemas, not its own", () => {
+      const doc = manifest();
+      const platform = doc["platform"] as Doc;
+      const supplied = pack(
+        { "auth.yaml": goodRules },
+        {
+          ...doc,
+          platform: {
+            ...platform,
+            managed_schemas: ["auth", "public"],
+            tooling_schemas: ["public"],
+          },
+        },
+      );
+      const builtIn = loadRulePack().manifest.platform;
+      expect(builtIn.tooling_schemas).toContain("supabase_migrations");
+      // supabase_migrations is not managed by the supplied pack, so it has no effect there.
+      expect(loadRulePack(supplied).manifest.platform.tooling_schemas).toEqual([]);
+
+      const managing = pack(
+        { "auth.yaml": goodRules },
+        {
+          ...doc,
+          platform: {
+            ...platform,
+            managed_schemas: ["auth", "public", "supabase_migrations"],
+            tooling_schemas: ["public"],
+          },
+        },
+      );
+      expect(loadRulePack(managing).manifest.platform.tooling_schemas).toEqual(
+        builtIn.tooling_schemas,
+      );
     });
 
     test("versions are three numbers", () => {

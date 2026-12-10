@@ -19,6 +19,7 @@ import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "./yaml.ts";
 export const MAX_MATCHER_DEPTH = 8;
 export const MESSAGE_PLACEHOLDERS = ["subject", "matched", "schema"] as const;
 const MANIFEST_FILE = "manifest.yaml";
+const BUILT_IN_PACK = new URL("../../packs/", import.meta.url);
 const DATABASE_ONLY_KINDS: readonly string[] = ["subject-kind", "exposed-schema"];
 
 const versionPattern = new RegExp(VERSION_PATTERN);
@@ -186,13 +187,32 @@ function checkManifest(manifest: PackManifest): void {
   for (const version of [manifest.pack_version, ...manifest.changelog.map((e) => e.version)]) {
     if (!versionPattern.test(version)) fail(MANIFEST_FILE, "a version must be three numbers");
   }
+  const { managed_schemas, tooling_schemas } = manifest.platform;
+  if (tooling_schemas.some((name) => !managed_schemas.includes(name))) {
+    fail(MANIFEST_FILE, "a tooling schema must also be a managed schema");
+  }
 }
 
 /** The rules of a pack directory, sorted by id; the built-in pack when no directory is given. */
-export function loadRulePack(dir: URL = new URL("../../packs/", import.meta.url)): RulePack {
+export function loadRulePack(dir: URL = BUILT_IN_PACK): RulePack {
   const root = fileURLToPath(dir);
-  const manifest = load(root, MANIFEST_FILE, "pack-manifest") as PackManifest;
-  checkManifest(manifest);
+  const read = load(root, MANIFEST_FILE, "pack-manifest") as PackManifest;
+  checkManifest(read);
+  // Tooling schemas: built-in list only, kept to the schemas this pack manages (R10).
+  const builtIn = load(
+    fileURLToPath(BUILT_IN_PACK),
+    MANIFEST_FILE,
+    "pack-manifest",
+  ) as PackManifest;
+  const manifest: PackManifest = {
+    ...read,
+    platform: {
+      ...read.platform,
+      tooling_schemas: builtIn.platform.tooling_schemas.filter((name) =>
+        read.platform.managed_schemas.includes(name),
+      ),
+    },
+  };
 
   const added = new Map<string, number>();
   for (const entry of manifest.changelog) {
@@ -227,7 +247,7 @@ export function loadRulePack(dir: URL = new URL("../../packs/", import.meta.url)
  * The platform inventories of a pack directory, sorted by file name; none when the directory has no
  * `inventory/` folder. Each file is validated against the inventory schema.
  */
-export function loadInventories(dir: URL = new URL("../../packs/", import.meta.url)): {
+export function loadInventories(dir: URL = BUILT_IN_PACK): {
   file: string;
   inventory: PlatformInventory;
 }[] {

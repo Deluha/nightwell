@@ -56,6 +56,7 @@ export function analyze(
   const facts = extractFacts(snapshot, {
     exposedSchemas: exposed.values,
     managedSchemas: pack.manifest.platform.managed_schemas,
+    toolingSchemas: pack.manifest.platform.tooling_schemas,
     inventory: inventory ?? undefined,
     admitted,
   });

@@ -15,6 +15,7 @@ const manifest = (): PackManifest => ({
   platform: {
     connection: { password_placeholders: [], platform_hosts: [], hints: [] },
     managed_schemas: ["auth", "storage"],
+    tooling_schemas: [],
     signature: { schemas: ["auth", "storage"], roles: ["anon", "service"] },
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",
@@ -356,6 +357,46 @@ describe("the engine with an inventory", () => {
       "db.auth.in-managed function added  certain",
       "db.auth.in-managed table added_table  certain",
     ]);
+  });
+
+  test("a tooling schema's objects stay the platform's when the inventory lacks them", () => {
+    const base = manifest();
+    const tooled: RulePack = {
+      manifest: {
+        ...base,
+        platform: {
+          ...base.platform,
+          managed_schemas: ["auth", "storage", "tool"],
+          tooling_schemas: ["tool"],
+        },
+      },
+      rules: [rule("db.auth.in-managed", { "in-schema": { exact: ["storage", "tool"] } })],
+      inventories: [withListed()],
+    };
+    const snapshot = scan();
+    snapshot.relations = [relation("tool", "history"), relation("storage", "added_table")];
+    snapshot.constraints = [
+      {
+        schema: "tool",
+        table: "history",
+        name: "history_check",
+        kind: "check",
+        definition: toks("c"),
+        references: null,
+      },
+    ];
+    snapshot.grants.push({
+      on: "schema",
+      schema: "tool",
+      name: "tool",
+      signature: null,
+      grantor: "g",
+      grantee: "anon",
+      privilege: "USAGE",
+      grantable: false,
+    });
+    const report = analyze(snapshot, tooled);
+    expect(seen(report)).toEqual(["db.auth.in-managed table added_table  certain"]);
   });
 
   test("a differing inventory caps what was admitted by its absence, and nothing else", () => {

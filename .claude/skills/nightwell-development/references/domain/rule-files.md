@@ -44,8 +44,10 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
 - `confidence` (`certain`, `probable`, `possible`) is the most a finding of the rule may have; it is
   additive within `schema_version` 1. See `#confidence-ladder`.
 - The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version: 1`,
-  `verified_against` (`cli`, `images`, `sdk`), `platform` (`connection`, `managed_schemas`, `signature`, `exposed_schemas_default`, `exposed_schemas_setting`), `files` and a `changelog` of versions, each with the rule
-  ids added and the rules retired with what replaces them.
+  `verified_against` (`cli`, `images`, `sdk`), `platform` (`connection`, `managed_schemas`,
+  `tooling_schemas`, `signature`, `exposed_schemas_default`, `exposed_schemas_setting`), `files` and
+  a `changelog` of versions, each with the rule ids added and the rules retired with what replaces
+  them.
 
 The role spec of every `privilege` matcher is `exact`, because the collector asks about those roles by
 name. `collectorInputs` (`src/engine/pack.ts`) derives what the collector needs from a pack: the exact and
@@ -175,10 +177,13 @@ What the pack's `platform.managed_schemas` skip depends on the platform inventor
 - **No inventory selected** (the database is not Supabase, its deployment is `unknown`, or the pack has
   no inventory): every relation, routine, grant and default privilege in a managed schema is skipped, and
   database-level grants are kept.
-- **An inventory selected:** such an object is skipped only if its identity (`subjectKey` of the subject
-  the engine builds, the same key the inventory was written with) is in the inventory's `objects`;
-  otherwise it is an ordinary subject, and so are the columns of a relation admitted this way. A
-  database-level grant is skipped if its (grantee, privilege) is in `database_grants`.
+- **An inventory selected:** such an object is skipped only if its identity (`subjectKey` of the
+  subject the engine builds, the same key the inventory was written with) is in the inventory's
+  `objects` or its schema is a tooling schema; otherwise it is an ordinary subject, and so are the
+  columns of a relation admitted this way. A database-level grant is skipped if its (grantee,
+  privilege) is in `database_grants`. An object whose schema is in `platform.tooling_schemas` is
+  skipped whatever the inventory lists, and is never admitted (`#platform-inventory` explains the
+  field).
 - **The inventory `differs`:** every finding whose subject was admitted only because the inventory does
   not list it is capped at `probable`, by the same `capped()` of `src/engine/run.ts` that applies a
   rule's own ceiling. A finding that reaches such a subject through the call closure carries the cap.
@@ -236,6 +241,16 @@ no seed, is scanned as `postgres`, and `deriveInventory` (`src/engine/inventory.
 `RulePack.inventories` holds the built-in files: `loadRulePack(dir)` reads inventories only from the
 built-in `packs/inventory/`, never from `dir`, so an external pack carries detection rules only and
 cannot change what is skipped as platform (R10).
+
+`platform.tooling_schemas` in the manifest names the managed schemas whose objects are the
+platform's even when the inventory lacks them, because a tool creates them after the image boots
+(the CLI creates `supabase_migrations` and its tables). Each entry must also be in
+`managed_schemas`; the pack load rejects a manifest where it is not. Like the inventories, the list
+comes only from the built-in manifest: `loadRulePack(dir)` replaces a supplied manifest's list with
+the built-in one, kept to the schemas the supplied pack also manages, so a supplied pack cannot
+change what is skipped as platform (R10). `extractFacts` (`src/engine/facts.ts`) checks it in
+`isPlatformObject`, the one place that admits an object; constraints and publication members follow
+their table.
 
 ### Selection and comparison
 

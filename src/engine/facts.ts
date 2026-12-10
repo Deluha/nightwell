@@ -18,8 +18,14 @@ export interface ExtractOptions {
   /** Schemas the platform owns; their objects are not user objects. */
   managedSchemas: readonly string[];
   /**
+   * Managed schemas that tooling creates: their objects are the platform's even when the inventory
+   * lacks them.
+   */
+  toolingSchemas: readonly string[];
+  /**
    * The platform inventory the scan matched or came nearest to. With one, an object of a managed schema
-   * is skipped only when the inventory lists it; without, every object of a managed schema is skipped.
+   * is skipped only when the inventory lists it or its schema is a tooling schema; without, every
+   * object of a managed schema is skipped.
    */
   inventory?: PlatformInventory | undefined;
   /** Filled with the key of each subject admitted only because the inventory does not list it. */
@@ -199,6 +205,7 @@ function settle(facts: readonly Fact[]): Fact[] {
 export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions): FactBase {
   const exposedSchemas = new Set(options.exposedSchemas);
   const managedSchemas = new Set(options.managedSchemas);
+  const toolingSchemas = new Set(options.toolingSchemas);
   const isSystem = (schema: string | null): boolean =>
     schema !== null && SYSTEM_SCHEMAS.has(schema);
   const isPlatform = (schema: string | null): boolean =>
@@ -214,11 +221,13 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
     isPlatform(schema) && !admittedTables.has(`${schema}.${table}`);
   /**
    * Whether an object is the platform's, not the user's. A managed schema's object counts as the
-   * platform's unless an inventory is in use and does not list it; that one is recorded as admitted.
+   * platform's unless an inventory is in use, does not list it and the schema is not a tooling
+   * schema; that one is recorded as admitted.
    */
   const isPlatformObject = (schema: string | null, object: Subject): boolean => {
     if (!isPlatform(schema)) return false;
     if (isSystem(schema) || options.inventory === undefined) return true;
+    if (schema !== null && toolingSchemas.has(schema)) return true;
     if (inventoried.has(subjectKey(object))) return true;
     admitted.add(subjectKey(object));
     return false;

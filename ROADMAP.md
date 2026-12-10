@@ -789,7 +789,8 @@ Confirmed at sign-off (owner, 2026-12-09):
   unread. Amended (owner, 2026-12-10): `platform` is a report field only; the snapshot carries its
   inputs (`header.platform_host`, `platform_migrations`), so the derived value has one home. Amended
   (owner, 2026-12-10): `storage.migrations.id` is allow-listed too, read only to order the rows and never
-  stored.
+  stored. Amended (owner, 2026-12-10): schemas the CLI creates (`supabase_migrations`) are listed in
+  `platform.tooling_schemas`; their objects stay the platform's even when the inventory lacks them.
 
 ### Phase 4 — Tel'arn: application code scan
 

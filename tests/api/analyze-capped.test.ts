@@ -14,6 +14,7 @@ test("a closure cut at its cap is a coverage entry and makes the input incomplet
       platform: {
         connection: { password_placeholders: [], platform_hosts: [], hints: [] },
         managed_schemas: [],
+        tooling_schemas: [],
         signature: { schemas: [], roles: [] },
         exposed_schemas_default: [],
         exposed_schemas_setting: "s",

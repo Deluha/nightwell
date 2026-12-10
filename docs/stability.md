@@ -44,7 +44,8 @@ may change in any release.
   inventory (`inventory_format_version: 1`). The exported API gains `DEPLOYMENTS`, `INVENTORY_STATES`,
   `DEPLOYMENT_BASES`, the types `Deployment`, `DeploymentBasis`, `InventoryState`, `PlatformReport`,
   `PlatformInventory` and `PlatformFingerprint`, `AuditReport.platform` and `RulePack.inventories`.
-  `PackManifest.platform.signature` is a required field of the pack manifest format.
+  `PackManifest.platform.signature` and `PackManifest.platform.tooling_schemas` are required fields
+  of the pack manifest format.
 
 ## Exit codes
 

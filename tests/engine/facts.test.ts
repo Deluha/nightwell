@@ -6,7 +6,7 @@ import { Redactor } from "../../src/collect/redact.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import { emptySnapshot, policy, relation, routine, toks } from "./build.ts";
 
-const options = { exposedSchemas: ["public"], managedSchemas: ["auth", "ext"] };
+const options = { exposedSchemas: ["public"], managedSchemas: ["auth", "ext"], toolingSchemas: [] };
 
 function run(patch: Partial<CatalogSnapshot>, opts = options) {
   return extractFacts({ ...emptySnapshot(), ...patch }, opts);

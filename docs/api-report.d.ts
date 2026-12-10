@@ -503,6 +503,11 @@ export interface PackManifest {
   platform: {
     connection: ConnectionRules;
     managed_schemas: string[];
+    /**
+     * The managed schemas a tool creates; their objects are the platform's whatever the inventory
+     * lists.
+     */
+    tooling_schemas: string[];
     /** The schemas and roles whose presence marks a Supabase database. */
     signature: {
       schemas: string[];

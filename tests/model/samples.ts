@@ -113,6 +113,7 @@ export const manifest = {
   platform: {
     connection: { password_placeholders: [], platform_hosts: [], hints: [] },
     managed_schemas: ["auth"],
+    tooling_schemas: [],
     signature: { schemas: ["auth"], roles: ["anon"] },
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",

@@ -75,6 +75,14 @@ platform:
     - pgmq
     - pgsodium
     - pgbouncer
+  # Managed schemas that the CLI, not the image, creates: their objects are the platform's even when
+  # the inventory lacks them. Source:
+  # https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/apps/cli/src/command-internal/migration-history.ts,
+  # read 2026-12-10: the CLI creates the schema, creates schema_migrations (version text NOT NULL
+  # PRIMARY KEY) and adds statements text[] and name text with ALTER TABLE ... ADD COLUMN IF NOT
+  # EXISTS, and creates seed_files (path text NOT NULL PRIMARY KEY, hash text NOT NULL).
+  tooling_schemas:
+    - supabase_migrations
   # The schemas and roles whose presence marks a Supabase database. Sources: the "Managed schemas" row
   # of the evidence base in ROADMAP.md for auth and storage; for the roles anon, authenticated and
   # service_role, https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql,

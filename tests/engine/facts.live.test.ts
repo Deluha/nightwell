@@ -48,7 +48,11 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("facts of the fixture", (
       keptSettingValues: [],
       toolVersion: "dev",
     });
-    base = extractFacts(snapshot, { exposedSchemas: ["public"], managedSchemas: MANAGED });
+    base = extractFacts(snapshot, {
+      exposedSchemas: ["public"],
+      managedSchemas: MANAGED,
+      toolingSchemas: [],
+    });
   });
 
   test("a policy that calls the uid helper has it from both sources", () => {

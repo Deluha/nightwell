@@ -55,6 +55,7 @@
           "additionalProperties": false
         },
         "managed_schemas": { "type": "array", "items": { "type": "string" } },
+        "tooling_schemas": { "type": "array", "items": { "type": "string" } },
         "signature": {
           "type": "object",
           "properties": {
@@ -70,6 +71,7 @@
       "required": [
         "connection",
         "managed_schemas",
+        "tooling_schemas",
         "signature",
         "exposed_schemas_default",
         "exposed_schemas_setting"

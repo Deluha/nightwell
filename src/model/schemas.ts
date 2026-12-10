@@ -427,6 +427,7 @@ const packManifestBody = object({
       ),
     }),
     managed_schemas: list(str),
+    tooling_schemas: list(str),
     signature: object({ schemas: list(str), roles: list(str) }),
     exposed_schemas_default: list(str),
     exposed_schemas_setting: str,

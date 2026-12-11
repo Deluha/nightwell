@@ -1,8 +1,33 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
-import { isShippedQuery, loadQueries, parseQuery } from "../../src/collect/queries.ts";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import {
+  isShippedQuery,
+  loadQueries,
+  loadReadList,
+  parseQuery,
+} from "../../src/collect/queries.ts";
 import * as statements from "../../src/collect/statements.ts";
 import { RuntimeError } from "../../src/model/errors.ts";
+
+// File name to the text `readFileSync` returns for it; every other read reaches the real file.
+const replaced = new Map<string, string>();
+
+vi.mock("node:fs", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...real,
+    readFileSync: ((path: Parameters<typeof real.readFileSync>[0], ...rest: unknown[]) => {
+      const name = String(path).split("/").pop() ?? "";
+      return (
+        replaced.get(name) ?? (real.readFileSync as (...args: unknown[]) => unknown)(path, ...rest)
+      );
+    }) as typeof real.readFileSync,
+  };
+});
+
+afterEach(() => {
+  replaced.clear();
+});
 
 const HEADER = [
   "-- query: sample",
@@ -125,5 +150,17 @@ describe("the fixed statement set", () => {
       parseQuery("sample.sql", `${HEADER}\n-- params: required-relation\n\nselect 1`).params,
     ).toBe("required-relation");
     expect(parseQuery("sample.sql", `${HEADER}\n\nselect 1`).requires).toBeNull();
+  });
+});
+
+describe("loadReadList", () => {
+  test("an allow-list of the wrong shape names allow-list.json", () => {
+    replaced.set("allow-list.json", JSON.stringify({ relations: [], functions: [] }));
+    expect(() => loadReadList()).toThrow(/allow-list\.json is malformed \(shape\)/);
+  });
+
+  test("a deny-list without exceptions names deny-list.json", () => {
+    replaced.set("deny-list.json", JSON.stringify({ relations: [], functions: [] }));
+    expect(() => loadReadList()).toThrow(/deny-list\.json is malformed \(shape\)/);
   });
 });

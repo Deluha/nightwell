@@ -137,12 +137,13 @@ result, never an empty result.
 label); a warning when `tls` is `unverified`; a warning on the connecting role's posture, when it has one;
 the inputs; when a configuration file applied, its path, digest and the count of rules switched off; the
 platform lines, with the hosted reference; the counts; the findings grouped by area and rule, followed by
-a count of the findings suppressed by `<path>` when any suppression has not expired; the experimental section; coverage
-gaps; what was not assessed; the rule pack version, a line for each external pack (name, version, digest)
-and a note when a rule carries the wording `hosted-deployment-unknown` (a self-hosted wording exists, but the
-deployment is unknown, so the hosted one is used); the two fixed statements of R11; and the next-step
-commands. A finding whose suppression has not expired is left out of the listing and the counts, and the
-JSON report keeps it; an expired suppression shows its finding again, listed with ` (suppression expired)` after its subject.
+a count of the findings suppressed by `<path>` when any suppression has not expired; the experimental
+section; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
+(name, version, digest) and a note when a rule carries the wording `hosted-deployment-unknown` (a
+self-hosted wording exists, but the deployment is unknown, so the hosted one is used); the two fixed
+statements of R11; and the next-step commands. A finding whose suppression has not expired is left out of
+the listing and the counts, and the JSON report keeps it; an expired suppression shows its finding again,
+listed with ` (suppression expired)` after its subject.
 
 - Ties are counted in two blocks that are never added together: by severity (`needs-redesign`,
   `needs-replacement`) and by tie kind. Each total row sums down one column only. Portable findings have

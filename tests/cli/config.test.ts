@@ -245,8 +245,8 @@ describe("a file that is wrong", () => {
       file({ rules_off: [{ rule: RULE, reason: "postgresql:10.0.0.5" }] }),
     ],
     [
-      "has a reason that is a scheme with a version and a user name",
-      file({ rules_off: [{ rule: RULE, reason: "Postgres:15.4@h" }] }),
+      "has a reason that is a scheme with a four-part version",
+      file({ rules_off: [{ rule: RULE, reason: "Postgres:15.4.1.2" }] }),
     ],
     [
       "has a reason that is a scheme with punctuation and no version",
@@ -353,6 +353,7 @@ describe("a file that is wrong", () => {
     "Postgres: handled by our own role setup",
     "Upgraded to Postgres:15",
     "Upgraded to Postgres:15.4.",
+    "Upgraded to Postgres:15.4.1",
     "see https://example.org?by=a@b.c",
     "mail a@b.c about it",
   ])("a reason that only looks like a connection string is accepted: %s", async (reason) => {

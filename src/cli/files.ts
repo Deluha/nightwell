@@ -19,8 +19,8 @@ import { encodeForTerminal } from "../report/encode.ts";
 const SCHEME = "postgres(?:ql)?:";
 export const CONNECTION_STRING_START = new RegExp(`^${SCHEME}//`, "i");
 const SCHEME_PREFIX = new RegExp(`^${SCHEME}`, "i");
-// A scheme word that prose uses on its own, as in "Postgres: ok" or "Postgres:15".
-const SCHEME_IN_PROSE = new RegExp(`^${SCHEME}\\d*$`, "i");
+// A scheme word that prose uses on its own, as in "Postgres: ok" or "Postgres:15.4,".
+const SCHEME_IN_PROSE = new RegExp(`^${SCHEME}(?:\\d+(?:\\.\\d+)*)?[.,;:)]?$`, "i");
 // The keyword/value form of a connection string: `host=h user=u password=p`, `sslpassword=p` too.
 const KEYWORD_PASSWORD = /password\s*=/i;
 // In free prose: a PostgreSQL URL, a PostgreSQL scheme with a user name ("(postgresql:u@h/d)"), or any
@@ -35,7 +35,7 @@ const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
  */
 export function isConnectionString(text: string): boolean {
   const trimmed = text.trim();
-  if (CONNECTION_STRING_START.test(trimmed) || SCHEME_PREFIX.test(trimmed)) return true;
+  if (SCHEME_PREFIX.test(trimmed)) return true;
   if (KEYWORD_PASSWORD.test(trimmed)) return true;
   try {
     const url = new URL(trimmed);

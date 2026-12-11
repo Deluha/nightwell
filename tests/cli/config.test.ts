@@ -241,6 +241,10 @@ describe("a file that is wrong", () => {
       file({ rules_off: [{ rule: RULE, reason: "postgresql:host/db" }] }),
     ],
     [
+      "has a reason with a key passphrase pair",
+      file({ rules_off: [{ rule: RULE, reason: "host=h sslpassword=x" }] }),
+    ],
+    [
       "has a reason with a key passphrase parameter",
       file({ rules_off: [{ rule: RULE, reason: "postgresql:host/db?sslpassword=x" }] }),
     ],
@@ -261,6 +265,10 @@ describe("a file that is wrong", () => {
     "has an impossible date",
     "is over the size cap",
   ]);
+
+  test("every case listed as failing for another reason is a case", () => {
+    for (const name of otherErrors) expect(cases.map(([c]) => c)).toContain(name);
+  });
 
   test.each(cases)("a file that %s ends with exit 2 and no scan", async (name, text) => {
     const root = tree({ "nightwell.config.json": text });
@@ -332,6 +340,7 @@ describe("a file that is wrong", () => {
   test.each([
     "Postgres: handled by our own role setup",
     "Upgraded to Postgres:15",
+    "Upgraded to Postgres:15.4.",
     "see https://example.org?by=a@b.c",
     "mail a@b.c about it",
   ])("a reason that only looks like a connection string is accepted: %s", async (reason) => {

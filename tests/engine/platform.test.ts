@@ -5,7 +5,7 @@ import type { PlatformInventory } from "../../src/model/inventory.ts";
 import type { Matcher, PackManifest, Rule, RulePack } from "../../src/model/rule.ts";
 import type { CoverageStatus } from "../../src/model/enumerations.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
-import { emptySnapshot, relation, routine, toks } from "./build.ts";
+import { emptySnapshot, NO_DIGEST, relation, routine, toks } from "./build.ts";
 
 const manifest = (): PackManifest => ({
   schema_version: 1,
@@ -331,6 +331,8 @@ describe("the engine with an inventory", () => {
     manifest: manifest(),
     rules,
     inventories,
+    digest: NO_DIGEST,
+    external: [],
   });
   const scan = (): CatalogSnapshot => {
     const snapshot = platformSnapshot();
@@ -406,6 +408,8 @@ describe("the engine with an inventory", () => {
       },
       rules: [rule("db.auth.in-managed", { "in-schema": { exact: ["storage", "tool"] } })],
       inventories: [withListed()],
+      digest: NO_DIGEST,
+      external: [],
     };
     const snapshot = scan();
     snapshot.relations = [relation("tool", "history"), relation("storage", "added_table")];
@@ -517,6 +521,8 @@ describe("the engine with an inventory", () => {
         },
         rules: [...rules, kinds, calls],
         inventories,
+        digest: NO_DIGEST,
+        external: [],
       };
     };
     const hung = (report: ReturnType<typeof analyze>) =>

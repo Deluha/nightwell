@@ -59,7 +59,7 @@ interface Context {
 const words = (value: string): string => encode(value).replaceAll("-", " ");
 
 /** Greedy wrap of already encoded items; every line starts with the indent. */
-function wrap(
+export function wrap(
   items: readonly string[],
   separator: string,
   indent: string,
@@ -90,6 +90,16 @@ function header({ report, width }: Context): string {
 }
 
 const UNVERIFIED_TLS = "TLS certificate verification was turned off for this scan.";
+
+function configuration({ report, width }: Context): string[] {
+  if (report.config === null) return [];
+  const { path, digest, rules_off: off } = report.config;
+  const indent = "          ";
+  return [
+    `Config    ${encodeWithin(path, width - indent.length)}`,
+    `${indent}digest: ${encode(digest)}   rules switched off: ${off.length}`,
+  ];
+}
 
 function inputs({ report }: Context): string {
   const parts = INPUTS.map((input) => `${words(input)}: ${words(report.inputs[input])}`);
@@ -189,6 +199,10 @@ function groups(findings: readonly Finding[]): Group[] {
   return result;
 }
 
+const EXPIRED_MARKER = " (suppression expired)";
+const marked = (finding: Finding): string =>
+  `${subjectDisplay(finding.subject)}${finding.suppression?.expired === true ? EXPIRED_MARKER : ""}`;
+
 function subjects(group: Group, { verbose, width }: Context): string[] {
   const indent = "      ";
   const room = width - indent.length;
@@ -196,7 +210,7 @@ function subjects(group: Group, { verbose, width }: Context): string[] {
     return group.findings.map((finding) => {
       const path =
         finding.evidence.path.length === 0 ? "" : `  via ${finding.evidence.path.join(" > ")}`;
-      const line = `${subjectDisplay(finding.subject)}  ${finding.confidence}${path}`;
+      const line = `${marked(finding)}  ${finding.confidence}${path}`;
       return `${indent}${encodeWithin(line, room)}`;
     });
   }
@@ -205,7 +219,7 @@ function subjects(group: Group, { verbose, width }: Context): string[] {
     // The suffix and the separator that wrap adds count against the room of the line.
     const last = index === all.length - 1;
     const more = rest > 0 && last ? ` (+${rest} more)` : "";
-    return `${encodeWithin(subjectDisplay(finding.subject), room - more.length - (last ? 0 : 1))}${more}`;
+    return `${encodeWithin(marked(finding), room - more.length - (last ? 0 : 1))}${more}`;
   });
   return wrap(shown, ",", indent, width);
 }
@@ -266,11 +280,15 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
     verbose: options.verbose ?? false,
     width: Math.max(MIN_WIDTH, options.width ?? DEFAULT_WIDTH),
   };
+  const { width } = context;
   const experimental = new Set(
     report.rules.filter((rule) => rule.status === "experimental").map((rule) => rule.id),
   );
-  const counted = report.findings.filter((finding) => !experimental.has(finding.rule_id));
-  const separate = report.findings.filter((finding) => experimental.has(finding.rule_id));
+  // A suppression that has not expired takes its finding out of the listing; the JSON report keeps it.
+  const suppressed = report.findings.filter((finding) => finding.suppression?.expired === false);
+  const shown = report.findings.filter((finding) => finding.suppression?.expired !== false);
+  const counted = shown.filter((finding) => !experimental.has(finding.rule_id));
+  const separate = shown.filter((finding) => experimental.has(finding.rule_id));
   const posture = postureWarning(report.connecting_role);
   const sections = [
     [
@@ -282,10 +300,18 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
             paint(line, "yellow", context.color),
           )),
       inputs(context),
+      ...configuration(context),
       ...platform(context),
     ],
     counts(counted, context.width),
-    findingsSection("Findings", counted, context),
+    [
+      ...findingsSection("Findings", counted, context),
+      ...(suppressed.length === 0
+        ? []
+        : [
+            `  ${suppressed.length} ${suppressed.length === 1 ? "finding" : "findings"} suppressed by ${encodeWithin(report.config?.path ?? "the configuration file", width - 40)}`,
+          ]),
+    ],
     ...(separate.length === 0
       ? []
       : [
@@ -302,7 +328,18 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
           ? `${NOT_ASSESSED_LABEL}${line}`
           : `${" ".repeat(NOT_ASSESSED_LABEL.length)}${line}`,
     ),
-    [`Rule pack: ${encode(report.pack.version)}`],
+    [
+      `Rule pack: ${encode(report.pack.version)}`,
+      ...report.pack.external.map(
+        (pack) =>
+          `External pack: ${encode(pack.name)} ${encode(pack.version)} ${encode(pack.digest)}`,
+      ),
+      ...(report.rules.some((rule) => rule.wording === "hosted-deployment-unknown")
+        ? [
+            "Some rules have self-hosted wording; the deployment is unknown, so the hosted wording is used.",
+          ]
+        : []),
+    ],
     wrap(STATEMENTS, "", "", context.width),
     NEXT_STEPS.map((command, index) => `${index === 0 ? "Next: " : "      "}${command}`),
   ];

@@ -24,6 +24,19 @@ export const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 // day (YYYY-MM-DD) the snapshot was taken. The manifest and the report use it.
 export const HOSTED_REFERENCE_PATTERN = `^(none|${DATE_PATTERN.slice(1, -1)})$`;
 
+// The name of an external pack: a short slug. `built-in` also fits it and is refused for an external pack.
+export const PACK_NAME_PATTERN = "^[a-z][a-z0-9-]{0,39}$";
+
+/** What a report calls the rules of the built-in pack. */
+export const BUILT_IN_PACK_NAME = "built-in";
+
+// A file of an external pack: a relative path of plain name parts, so a name printed in a message
+// carries nothing a terminal acts on.
+export const EXTERNAL_FILE_PATTERN = "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.yaml$";
+
+/** The most rule files an external pack may list. */
+export const MAX_EXTERNAL_FILES = 64;
+
 export type ValueSpec =
   { exact: string | string[] } | { prefix: string | string[] } | { glob: string | string[] };
 
@@ -43,6 +56,19 @@ export type Matcher =
   | { "publication-member": ValueSpec }
   | { privilege: { role: ValueSpec; privilege: string[] } }
   | { "exposed-schema": boolean };
+
+/**
+ * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording
+ * only, never severity, category or area. Omitted text falls back to the rule's own.
+ */
+export interface SelfHostedOverride {
+  /** Null exactly when the rule's severity is portable. */
+  tie_kind: TieKind | null;
+  message: string;
+  rationale?: string;
+  resolution?: string;
+  sources: SourceRef[];
+}
 
 export interface Rule {
   id: string;
@@ -65,6 +91,7 @@ export interface Rule {
   confidence?: Confidence;
   applies_when?: Matcher;
   match: Matcher;
+  self_hosted?: SelfHostedOverride;
 }
 
 export interface RuleFile {
@@ -122,9 +149,31 @@ export interface PackManifest {
   }[];
 }
 
+/** The manifest of an external pack: detection rules only, nothing about the platform. */
+export interface ExternalPackManifest {
+  schema_version: 1;
+  name: string;
+  pack_version: string;
+  pack_format_version: 1;
+  files: string[];
+}
+
+/** An external pack that was loaded into a `RulePack`. */
+export interface ExternalPackInfo {
+  name: string;
+  version: string;
+  digest: string;
+  /** The ids of its rules, which are also in `RulePack.rules`. */
+  rule_ids: string[];
+}
+
 export interface RulePack {
   manifest: PackManifest;
+  /** The built-in rules and those of every external pack, sorted by id. */
   rules: Rule[];
+  /** `sha256:` and the hex digest of the built-in pack's files; see `packDigest`. */
+  digest: string;
+  external: ExternalPackInfo[];
   /** The platform inventories of the pack; a pack without any reads every managed schema as platform. */
   inventories?: PlatformInventory[];
 }

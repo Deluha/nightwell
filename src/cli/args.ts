@@ -1,10 +1,11 @@
 import { parseArgs } from "node:util";
+import { isValidLabel, LABEL_RULE, SCHEMA_NAME_PATTERN } from "../model/config.ts";
 import { OUTPUT_FORMATS, type OutputFormat } from "../model/enumerations.ts";
 import { UsageError } from "../model/errors.ts";
 import { encodeForTerminal as escapeForTerminal } from "../report/encode.ts";
 import { isConnectionString } from "./files.ts";
 
-export const COMMANDS = ["audit", "snapshot", "render"] as const;
+export const COMMANDS = ["audit", "snapshot", "render", "rules", "reads"] as const;
 export type Command = (typeof COMMANDS)[number];
 
 /** The flags each command takes; every flag has one name across commands. */
@@ -16,6 +17,8 @@ export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
     "tls-no-verify",
     "exposed-schemas",
     "label",
+    "config",
+    "rules",
     "timeout",
     "allow-gaps",
     "format",
@@ -38,20 +41,13 @@ export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
     "verbose",
   ],
   render: ["allow-gaps", "format", "out", "force", "quiet", "verbose", "color", "no-color"],
+  rules: ["rules", "format"],
+  reads: ["format"],
 };
 
-const MAX_LABEL_LENGTH = 200;
 const MAX_TIMEOUT_SECONDS = 86_400;
-const SCHEMA_NAME = /^[A-Za-z_][A-Za-z0-9_$]{0,62}$/;
+const SCHEMA_NAME = new RegExp(SCHEMA_NAME_PATTERN);
 const SECONDS = /^\d+(\.\d+)?$/;
-
-function hasControlCharacter(text: string): boolean {
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) return true;
-  }
-  return false;
-}
 
 export interface Arguments {
   command: Command | null;
@@ -64,6 +60,10 @@ export interface Arguments {
   tlsNoVerify: boolean;
   exposedSchemas: string[] | undefined;
   label: string | null;
+  /** The configuration file, as given; undefined means search upward from the working directory. */
+  config: string | undefined;
+  /** The directory of an external rule pack, as given. */
+  rules: string | undefined;
   timeoutMs: number | undefined;
   allowGaps: boolean;
   format: OutputFormat | undefined;
@@ -75,6 +75,10 @@ export interface Arguments {
   color: boolean | undefined;
   /** The report file `render` reads. */
   input: string | undefined;
+  /** What `rules` does: its second word. */
+  action: "list" | "explain" | undefined;
+  /** The rule `rules explain` describes, as given. */
+  ruleId: string | undefined;
 }
 
 const usage = (message: string): UsageError => new UsageError(message);
@@ -93,6 +97,8 @@ export function parseArguments(argv: readonly string[]): Arguments {
         "tls-no-verify": { type: "boolean" },
         "exposed-schemas": { type: "string" },
         label: { type: "string" },
+        config: { type: "string" },
+        rules: { type: "string" },
         timeout: { type: "string" },
         "allow-gaps": { type: "boolean" },
         format: { type: "string" },
@@ -123,9 +129,19 @@ export function parseArguments(argv: readonly string[]): Arguments {
     throw usage("Unknown command.");
   }
   const command = (name as Command | undefined) ?? null;
+  const [action, ruleId, ...beyond] = extra;
   if (command === "render" && !(values.help ?? false)) {
     if (extra.length === 0) throw usage("The command 'render' needs a report file.");
     if (extra.length > 1) throw usage("Unexpected argument after the report file.");
+  } else if (command === "rules" && !(values.help ?? false)) {
+    if (action !== "list" && action !== "explain") {
+      throw usage("The command 'rules' needs 'list' or 'explain <id>'.");
+    }
+    if (action === "list" && ruleId !== undefined) throw usage("Unexpected argument after 'list'.");
+    if (action === "explain" && ruleId === undefined) {
+      throw usage("The command 'rules explain' needs a rule id.");
+    }
+    if (beyond.length > 0) throw usage("Unexpected argument after the rule id.");
   } else if (extra.length > 0) {
     throw usage("Unexpected argument after the command.");
   }
@@ -164,6 +180,8 @@ export function parseArguments(argv: readonly string[]): Arguments {
     tlsNoVerify: values["tls-no-verify"] ?? false,
     exposedSchemas: schemaList(values["exposed-schemas"]),
     label: label(values.label),
+    config: values.config,
+    rules: values.rules,
     timeoutMs: timeout(values.timeout),
     allowGaps: values["allow-gaps"] ?? false,
     format: format(values.format),
@@ -173,6 +191,8 @@ export function parseArguments(argv: readonly string[]): Arguments {
     verbose: values.verbose ?? false,
     color: lastColor(tokens),
     input: command === "render" ? extra[0] : undefined,
+    action: command === "rules" && (action === "list" || action === "explain") ? action : undefined,
+    ruleId: command === "rules" && action === "explain" ? ruleId : undefined,
   };
 }
 
@@ -205,11 +225,7 @@ function schemaList(text: string | undefined): string[] | undefined {
 function label(text: string | undefined): string | null {
   if (text === undefined) return null;
   if (isConnectionString(text)) throw usage("The flag --label does not take a connection string.");
-  if (text.length > MAX_LABEL_LENGTH || hasControlCharacter(text)) {
-    throw usage(
-      `The flag --label takes text of at most ${MAX_LABEL_LENGTH} characters without control characters.`,
-    );
-  }
+  if (!isValidLabel(text)) throw usage(`The flag --label takes ${LABEL_RULE}.`);
   return text;
 }
 

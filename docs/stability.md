@@ -14,11 +14,14 @@ may change in any release.
 
 ## Commands and flags
 
-| Command                 | Does                                                    | Flags                                                                                                                                                                                             |
-| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `audit`                 | Scans a database or reads a snapshot; writes the report | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
-| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot  | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                    |
-| `render <report.json>`  | Writes a saved report in another form, without scanning | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                                                   |
+| Command                 | Does                                                          | Flags                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audit`                 | Scans a database or reads a snapshot; writes the report       | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--config`, `--rules`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
+| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                                           |
+| `rules list`            | Lists every rule in the pack, with its pack                   | `--rules`, `--format`                                                                                                                                                                                                    |
+| `rules explain <id>`    | Shows one rule's full text, including its self-hosted wording | `--rules`, `--format`                                                                                                                                                                                                    |
+| `reads`                 | Lists every relation, column and function a scan may read     | `--format`                                                                                                                                                                                                               |
+| `render <report.json>`  | Writes a saved report in another form, without scanning       | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                                                                          |
 
 - `--format` is `terminal` or `json`. The default is `terminal` when standard output is a terminal and
   `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
@@ -50,6 +53,68 @@ may change in any release.
   (`YYYY-MM-DD`) of the hosted-project snapshot the rules were checked against. The report's
   `platform` carries it as `hosted_reference`, and `PlatformReport` and `PackManifest.platform` gain
   it.
+
+## Configuration file
+
+`nightwell.config.json` is read by `audit` only; `snapshot` does not analyse, and `render` re-renders a saved
+report without analysis. Its format is `schema/config.schema.json`, `schema_version` 1.
+
+- Keys: `label` and `exposed_schemas` (checked as `--label` and `--exposed-schemas` are), `format`
+  (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`) and `suppressions`. A suppression is
+  `{ id, reason, expires? }` for one finding id, or `{ rule, object, reason, expires? }` for a rule and an
+  `object` in the report's subject shape (`kind`, `schema`, `name`, `signature`, `parent`). `reason` is
+  required, one line of 1 to 500 characters. `expires` is `YYYY-MM-DD`.
+- The file is strict: a key that is not listed is a schema error (exit 2). No key sets the rules directory,
+  the connection, an output path or a severity. `paths` and `ignore` are not keys.
+- Discovery: from the working directory upward, stopping at and including the first directory that holds
+  `.git`, never above it. With no `.git` in any ancestor only the working directory is looked in. The
+  nearest file wins. `--config <file>` names a file and turns discovery off. A link is not followed, and a
+  file over 64 KiB, that is not JSON, that nests deeper than 64 levels or that fails its schema is a
+  configuration error (exit 2), found before any scan.
+- Precedence: a flag wins over the file for `label`, `exposed_schemas` and `format`. The report's
+  `exposed_schemas.source` is `config` for a list that came from the file alone and `flag` when the flag was given.
+- A rule named in `rules_off`, or in a rule-and-object suppression, that is not in the rule pack is a
+  configuration error (exit 2). A rule switched off produces no findings.
+- A suppression never removes a finding: the report keeps it with `suppression` (`reason`, `expires`,
+  `expired`). A suppression applies through its `expires` day, compared with the current UTC day; after it the
+  finding is marked `expired: true`, counts as unsuppressed and one line on standard error says so. A
+  suppression that matches no finding gets one line on standard error naming its index and rule or id. Both
+  lines are notes, which `--quiet` drops. No exit code changes.
+- The terminal summary leaves out a finding with an unexpired suppression and says how many it left out;
+  the JSON report is canonical and holds all of them.
+- The report carries `config`: `null` when no file applied, else `path` (relative to the working directory,
+  POSIX separators), `digest` (`sha256:` and the hex digest of the file's bytes) and `rules_off` (`id` and
+  `reason`).
+- The exported API gains `parseConfig`, the types `Config`, `RuleSwitch`, `Suppression`, `IdSuppression`,
+  `ObjectSuppression`, `AnalysisConfig`, `ConfigReport` and `FindingSuppression`, `AuditReport.config`,
+  `Finding.suppression` and the `config` option of `analyze`, which takes the parsed file, its path and
+  digest, and the analysis day.
+
+## Rule packs: digest, external packs and listings
+
+- The report's `pack` carries `digest` (`sha256:` and the hex digest over the manifest, each listed rule
+  file and each inventory file, sorted by name, each part framed by its path and byte lengths) and
+  `external`, a list of `{ name, version, digest }` (empty when none is loaded). Each `rules[]` entry carries
+  `pack` (`built-in` or the external pack's name) and, for a rule with a self-hosted wording, `wording`
+  (`hosted`, `self-hosted` or `hosted-deployment-unknown`). The terminal summary names an external pack and
+  its digest.
+- `--rules <dir>` (on `audit`, `rules list` and `rules explain`) loads one external pack: a directory with a
+  `manifest.yaml` (`schema/external-pack-manifest.schema.json`, `schema_version` 1: `name`, `pack_version`,
+  `pack_format_version` equal to the built-in pack's, and `files`) and rule files in the built-in format. It
+  holds detection rules only: no platform data, inventories or changelog, and a rule needs no changelog
+  entry. A rule id that is built-in, retired in the built-in changelog or defined twice, the name `built-in`,
+  more than 64 files, a link, or a file over the size cap is a configuration error (exit 2). The external
+  rules do not widen what a scan collects. `rules_off` and suppressions may name an external rule when the
+  pack is loaded.
+- A rule may carry `self_hosted` (`tie_kind`, `message`, `sources`, optional `rationale` and `resolution`):
+  its wording when the report's deployment is `self-hosted-or-local`. It never changes severity, category or
+  area. With deployment `unknown` the hosted wording stays and `wording` says so.
+- `rules list`, `rules explain` and `reads` write `schema_version` 1 documents with `--format json`: `rules`
+  (id, title, area, category, severity, tie_kind, status, pack), `rule` (that, with the full text) and
+  `relations`, `functions`, `value_functions` and `settings` for `reads`.
+- The exported API: `loadRulePack` takes `{ external?: string }`; `RulePack` gains `digest` and `external`;
+  `EXPOSED_SCHEMA_SOURCES` gains `config`; `RULE_WORDINGS` and the types `RuleWording`, `ExternalPackInfo`,
+  `ExternalPackManifest` and `SelfHostedOverride` are new.
 
 ## Exit codes
 

@@ -30,6 +30,20 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
   },
   "exposed-schemas": { usage: "--exposed-schemas <a,b>", text: ["The schemas the API exposes"] },
   label: { usage: "--label <text>", text: ["A label for the report"] },
+  config: {
+    usage: "--config <file>",
+    text: [
+      "Read this configuration file; the default is nightwell.config.json, searched",
+      "upward from the working directory to the repository root",
+    ],
+  },
+  rules: {
+    usage: "--rules <dir>",
+    text: [
+      "Add the detection rules of an external pack: a directory with a manifest.yaml and",
+      "the rule files it lists",
+    ],
+  },
   timeout: {
     usage: "--timeout <seconds>",
     text: [`Whole-scan deadline (default ${DEADLINE_DEFAULT_MS / 1000})`],
@@ -81,12 +95,16 @@ const SUMMARY: Readonly<Record<Command, string>> = {
   audit: "Scan a database, or read a snapshot, and write the report",
   snapshot: "Scan a database and write the redacted catalog snapshot",
   render: "Write a saved JSON report in another form, without scanning",
+  rules: "List the rules, or explain one",
+  reads: "List every relation, column and function a scan may read",
 };
 
 const USAGE: Readonly<Record<Command, string>> = {
   audit: "nightwell audit [options]",
   snapshot: "nightwell snapshot --out <file> [options]",
   render: "nightwell render <report.json> [options]",
+  rules: "nightwell rules list [options]\n       nightwell rules explain <id> [options]",
+  reads: "nightwell reads [options]",
 };
 
 const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>> = {
@@ -115,6 +133,12 @@ const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>
       "Write the saved report as JSON to a new file",
     ],
   ],
+  rules: [
+    ["nightwell rules list", "List every rule with its severity and tie kind"],
+    ["nightwell rules explain db.vault.secret", "Print one rule's text and sources"],
+    ["nightwell rules list --rules ./my-pack --format json", "Include an external pack"],
+  ],
+  reads: [["nightwell reads --format json", "List what the collector may read, as JSON"]],
 };
 
 function flagLines(flags: readonly string[], scoped: boolean): string[] {

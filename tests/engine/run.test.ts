@@ -10,6 +10,7 @@ import {
 import type { Fact, FactBase, FactKind } from "../../src/model/facts.ts";
 import { findingId, type Subject } from "../../src/model/finding.ts";
 import type { Matcher, Rule, RulePack } from "../../src/model/rule.ts";
+import { NO_DIGEST } from "./build.ts";
 
 const rule = (id: string, match: Matcher, extra: Partial<Rule> = {}): Rule => ({
   id,
@@ -48,6 +49,8 @@ const pack = (...rules: Rule[]): RulePack => ({
     changelog: [],
   },
   rules,
+  digest: NO_DIGEST,
+  external: [],
 });
 const fact = (
   kind: FactKind,

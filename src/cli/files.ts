@@ -66,6 +66,11 @@ function link(path: string): ConfigurationError {
 
 /** Reads a regular file; a link is never followed. */
 export function readRegularFile(path: string, limits: ReadLimits): string {
+  return readRegularBytes(path, limits).toString("utf8");
+}
+
+/** The bytes of `readRegularFile`, for a caller that digests them. */
+export function readRegularBytes(path: string, limits: ReadLimits): Buffer {
   const unreadable = new ConfigurationError(
     `The file ${quote(path)} cannot be read. Check the path and its permissions.`,
   );
@@ -93,7 +98,7 @@ export function readRegularFile(path: string, limits: ReadLimits): string {
         `The file ${quote(path)} is larger than ${limits.maxBytes} bytes.`,
       );
     }
-    return readFileSync(fd, "utf8");
+    return readFileSync(fd);
   } catch (error) {
     throw error instanceof ConfigurationError ? error : unreadable;
   } finally {

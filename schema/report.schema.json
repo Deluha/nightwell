@@ -14,12 +14,52 @@
       "type": "object",
       "properties": {
         "version": { "type": "string" },
-        "format_version": { "type": "integer", "minimum": 0 }
+        "format_version": { "type": "integer", "minimum": 0 },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "external": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+              "version": { "type": "string" },
+              "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+            },
+            "required": ["name", "version", "digest"],
+            "additionalProperties": false
+          }
+        }
       },
-      "required": ["version", "format_version"],
+      "required": ["version", "format_version", "digest", "external"],
       "additionalProperties": false
     },
     "label": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+    "config": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "path": { "type": "string" },
+            "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+            "rules_off": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+                  "reason": { "type": "string" }
+                },
+                "required": ["id", "reason"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["path", "digest", "rules_off"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
+    },
     "created_at": { "type": "string" },
     "tls": { "enum": ["verified", "unverified", "none"] },
     "connecting_role": { "$ref": "#/$defs/RolePosture" },
@@ -59,7 +99,7 @@
       "type": "object",
       "properties": {
         "values": { "type": "array", "items": { "type": "string" } },
-        "source": { "enum": ["flag", "setting", "assumed"] }
+        "source": { "enum": ["flag", "config", "setting", "assumed"] }
       },
       "required": ["values", "source"],
       "additionalProperties": false
@@ -81,9 +121,20 @@
             "properties": { "name": { "type": "string" }, "licence": { "type": "string" } },
             "required": ["name", "licence"],
             "additionalProperties": false
-          }
+          },
+          "pack": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+          "wording": { "enum": ["hosted", "self-hosted", "hosted-deployment-unknown"] }
         },
-        "required": ["id", "title", "status", "since", "rationale", "resolution", "component"],
+        "required": [
+          "id",
+          "title",
+          "status",
+          "since",
+          "rationale",
+          "resolution",
+          "component",
+          "pack"
+        ],
         "additionalProperties": false
       }
     },
@@ -95,6 +146,7 @@
     "tool",
     "pack",
     "label",
+    "config",
     "created_at",
     "tls",
     "connecting_role",
@@ -239,7 +291,22 @@
           "additionalProperties": false
         },
         "message": { "type": "string" },
-        "sources": { "type": "array", "items": { "$ref": "#/$defs/SourceRef" } }
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/SourceRef" } },
+        "suppression": {
+          "type": "object",
+          "properties": {
+            "reason": { "type": "string" },
+            "expires": {
+              "anyOf": [
+                { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                { "type": "null" }
+              ]
+            },
+            "expired": { "type": "boolean" }
+          },
+          "required": ["reason", "expires", "expired"],
+          "additionalProperties": false
+        }
       },
       "required": [
         "id",

@@ -30,6 +30,10 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `category`, `severity`, `tie_kind`, `status` (`experimental`, `stable`, `deprecated`), `since` (the
   pack version the rule arrived in, three numbers, a version of the changelog), `verified`, `component` (`name`, `licence`), `rationale`, `resolution`, `message`, `sources` (url and
   date read), an optional `confidence`, an optional `applies_when` and `match`.
+- An optional `self_hosted` (`tie_kind`, `message`, `sources`, optional `rationale`, `resolution`) replaces the
+  tie kind and wording when the report's deployment is `self-hosted-or-local`; never severity, category or
+  area. `tie_kind` is null exactly when the severity is `portable`; the sources and wording follow the
+  rule's own checks. An `unknown` deployment keeps the hosted wording.
 - A component's `licence` is read from the project's LICENSE file: its SPDX id, or `PostgreSQL (by text)`
   when the file holds the PostgreSQL licence text and names no id.
 - A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). The family part is a short
@@ -85,6 +89,14 @@ Checks beyond the schemas, each naming the file and the rule id:
   in `src/engine/pack.ts`).
 
 The accepted-host check (R3) belongs to `check-rules`, not the loader. Rules are returned sorted by id.
+
+## External pack and digest
+
+`loadRulePack({ external })` also reads one directory by `external-pack-manifest` (`name`, `pack_version`,
+`pack_format_version`, `files`; no platform, inventory or changelog) with the same rule files, at most 64,
+read without links and under the size cap. Its ids may not be built-in, retired in the built-in changelog or
+repeated, and it needs no changelog entry; it never widens `collectorInputs`. Both packs carry a `digest`
+(`packDigest`) over the manifest and each file's bytes, framed by path and length.
 
 ## Matching
 

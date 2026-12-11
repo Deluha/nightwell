@@ -9,7 +9,7 @@ rules:
     tie_kind: hosted-platform
     status: stable
     since: "0.1.0"
-    verified: "2026-12-09"
+    verified: "2026-12-11"
     component: { name: "Supabase Vault", licence: Apache-2.0 }
     rationale: "The Vault guide describes secrets as rows of vault.secrets. The encryption key is held outside the database and is managed for each project by Supabase, so secrets restored into a new project cannot be decrypted there."
     resolution: "The secret has to be created again in the destination from its original value, because a restored secret cannot be decrypted in a new project."
@@ -22,6 +22,16 @@ rules:
     match:
       all:
         - { subject-kind: [vault-secret] }
+    self_hosted:
+      tie_kind: postgres-extension
+      rationale: "In the Docker deployment, the compose file mounts the named volume db-config at /etc/postgresql-custom, and its comment says the volume persists the pgsodium decryption key between restarts."
+      resolution: "The Docker deployment keeps the pgsodium decryption key in the db-config volume mounted at /etc/postgresql-custom."
+      message: "{subject} is a Vault secret."
+      sources:
+        - {
+            url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/docker/docker-compose.yml",
+            read: 2026-12-11,
+          }
   - id: db.vault.decrypted-read
     title: Read of vault.decrypted_secrets
     area: database

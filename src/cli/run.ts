@@ -1,3 +1,6 @@
+import { resolve } from "node:path";
+import process from "node:process";
+import { loadReadList } from "../collect/queries.ts";
 import * as publicApi from "../index.ts";
 import { canonicalJson } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
@@ -9,10 +12,14 @@ import {
 } from "../model/errors.ts";
 import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
+import type { RulePack } from "../model/rule.ts";
 import type { RolePosture } from "../model/snapshot.ts";
 import { encodeForTerminal } from "../report/encode.ts";
+import { explainRule, listReads, listRules, renderListing } from "../report/listings.ts";
 import { toolVersion } from "../tool-version.ts";
 import { parseArguments, type Arguments } from "./args.ts";
+import { assertKnownRules } from "../model/config.ts";
+import { configWarnings, ConfigFileError, loadConfig, today, withConfig } from "./config.ts";
 import { DEFAULT_DB_SOURCE, resolveDatabase } from "./db-source.ts";
 import { exitCodeFor, exitCodeForCoverage, EXIT_OK } from "./exit.ts";
 import { checkOutput, quote, readRegularFile, writeOutput } from "./files.ts";
@@ -22,7 +29,13 @@ import { chooseFormat, renderOptions } from "./output.ts";
 
 export type Api = Pick<
   typeof publicApi,
-  "analyze" | "collectSnapshot" | "loadRulePack" | "parseReport" | "parseSnapshot" | "render"
+  | "analyze"
+  | "collectSnapshot"
+  | "loadRulePack"
+  | "parseConfig"
+  | "parseReport"
+  | "parseSnapshot"
+  | "render"
 >;
 
 const FORMAT_HINT = "Check the file, or make a new snapshot with 'nightwell snapshot'.";
@@ -41,7 +54,8 @@ type Warn = (posture?: RolePosture) => void;
 /** The lines of an error's report: the first is the message, any others are its problems. */
 function lines(error: unknown): string[] {
   if (error instanceof InputFormatError) {
-    return [`${error.message} ${FORMAT_HINT}`, ...error.problems.map((problem) => `  ${problem}`)];
+    const hint = error instanceof ConfigFileError ? "" : ` ${FORMAT_HINT}`;
+    return [`${error.message}${hint}`, ...error.problems.map((problem) => `  ${problem}`)];
   }
   // Library errors carry fixed wording; anything else is replaced by one.
   return [error instanceof NightwellError ? error.message : UNEXPECTED];
@@ -112,8 +126,33 @@ function present(report: AuditReport, args: Arguments, io: Io, api: Api): number
   return exitCodeForCoverage(incomplete, args.allowGaps);
 }
 
-async function auditCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
-  if (args.out !== undefined) checkOutput(args.out, args.force);
+/** The built-in pack, with the external pack `--rules` names when it is given. */
+function loadPack(args: Arguments, io: Io, api: Api): RulePack {
+  if (args.rules === undefined) return api.loadRulePack();
+  try {
+    return api.loadRulePack({ external: resolve(io.cwd ?? process.cwd(), args.rules) });
+  } catch (error) {
+    if (!(error instanceof InputFormatError)) throw error;
+    throw new ConfigFileError(
+      `${error.message} Correct the pack in ${quote(args.rules)}.`,
+      error.file,
+      error.problems,
+    );
+  }
+}
+
+async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
+  if (given.out !== undefined) checkOutput(given.out, given.force);
+  // The file is read and checked before any scan, so a mistake in it costs no connection.
+  const pack = loadPack(given, io, api);
+  const loaded = loadConfig(given, io, api.parseConfig);
+  if (loaded !== null)
+    assertKnownRules(
+      loaded.config,
+      pack.rules.map((rule) => rule.id),
+    );
+  const args = loaded === null ? given : withConfig(given, loaded.config);
+  const day = today(io);
   let snapshot;
   if (args.snapshot === undefined) {
     snapshot = await collect(args, io, api, warn);
@@ -122,13 +161,20 @@ async function auditCommand(args: Arguments, io: Io, api: Api, warn: Warn): Prom
     snapshot = api.parseSnapshot(text);
     warn(snapshot.header.connecting_role);
   }
-  const analysis = api.analyze(
-    snapshot,
-    api.loadRulePack(),
-    args.exposedSchemas === undefined ? {} : { exposedSchemas: args.exposedSchemas },
-  );
+  const analysis = api.analyze(snapshot, pack, {
+    ...(args.exposedSchemas === undefined
+      ? {}
+      : {
+          exposedSchemas: args.exposedSchemas,
+          exposedSchemasSource: given.exposedSchemas === undefined ? "config" : "flag",
+        }),
+    ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
+  });
   if (args.verbose) {
     io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
+  }
+  if (loaded !== null) {
+    for (const line of configWarnings(loaded.config, analysis.findings, day)) io.err(line);
   }
   return present({ ...analysis, label: args.label }, args, io, api);
 }
@@ -158,6 +204,24 @@ function renderCommand(args: Arguments, io: Io, api: Api, warn: Warn): number {
   return present(report, args, io, api);
 }
 
+function rulesCommand(args: Arguments, io: Io, api: Api): number {
+  const pack = loadPack(args, io, api);
+  const listing =
+    args.action === "explain" ? explainRule(pack, args.ruleId ?? "") : listRules(pack);
+  if (listing === null) {
+    throw new UsageError(
+      `The rule ${quote(args.ruleId ?? "")} is not in the pack. Run 'nightwell rules list' to see every rule id.`,
+    );
+  }
+  io.out(renderListing(listing, chooseFormat(args, io)));
+  return EXIT_OK;
+}
+
+function readsCommand(args: Arguments, io: Io): number {
+  io.out(renderListing(listReads(loadReadList()), chooseFormat(args, io)));
+  return EXIT_OK;
+}
+
 /** Runs the CLI on the given arguments and returns the exit code. */
 export async function run(argv: readonly string[], io: Io, api: Api = publicApi): Promise<number> {
   try {
@@ -185,6 +249,10 @@ export async function run(argv: readonly string[], io: Io, api: Api = publicApi)
         return await snapshotCommand(args, notes, api, warn);
       case "render":
         return renderCommand(args, notes, api, warn);
+      case "rules":
+        return rulesCommand(args, notes, api);
+      case "reads":
+        return readsCommand(args, notes);
     }
   } catch (error) {
     // A message is encoded where it is made; the problems quote the input and are encoded here.

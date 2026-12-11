@@ -1,4 +1,5 @@
 export * from "./areas.ts";
+export * from "./config.ts";
 export * from "./enumerations.ts";
 export * from "./errors.ts";
 export * from "./facts.ts";

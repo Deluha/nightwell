@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { analyze, type RulePack } from "../../src/index.ts";
-import { emptySnapshot } from "../engine/build.ts";
+import { emptySnapshot, NO_DIGEST } from "../engine/build.ts";
 
 vi.mock("../../src/engine/run.ts", () => ({ runRules: () => ({ findings: [], capped: true }) }));
 
@@ -24,6 +24,8 @@ test("a closure cut at its cap is a coverage entry and makes the input incomplet
       changelog: [],
     },
     rules: [],
+    digest: NO_DIGEST,
+    external: [],
   };
   const report = analyze(emptySnapshot(), pack);
   expect(report.coverage).toEqual([

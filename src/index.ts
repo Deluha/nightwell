@@ -7,10 +7,18 @@ import type { RulePack } from "./model/rule.ts";
 import { toolVersion } from "./tool-version.ts";
 
 export { analyze } from "./engine/analyze.ts";
-export { parseReport, parseSnapshot } from "./model/parse.ts";
+export { parseConfig, parseReport, parseSnapshot } from "./model/parse.ts";
 export { render } from "./report/render.ts";
 
 export type { TlsOptions } from "./collect/connection.ts";
+export type {
+  AnalysisConfig,
+  Config,
+  IdSuppression,
+  ObjectSuppression,
+  RuleSwitch,
+  Suppression,
+} from "./model/config.ts";
 export { FEATURE_AREAS, type FeatureArea } from "./model/areas.ts";
 export {
   CATEGORIES,
@@ -28,6 +36,7 @@ export {
   MATCHER_KINDS,
   OUTPUT_FORMATS,
   RULE_STATUSES,
+  RULE_WORDINGS,
   SEVERITIES,
   SUBJECT_KINDS,
   TARGETS,
@@ -48,6 +57,7 @@ export {
   type MatcherKind,
   type OutputFormat,
   type RuleStatus,
+  type RuleWording,
   type Severity,
   type SubjectKind,
   type Target,
@@ -68,19 +78,29 @@ export type {
   DatabaseLocation,
   Evidence,
   Finding,
+  FindingSuppression,
   Location,
   SourceRef,
   Subject,
 } from "./model/finding.ts";
-export type { AuditReport, PlatformReport, RenderOptions, RuleSummary } from "./model/report.ts";
+export type {
+  AuditReport,
+  ConfigReport,
+  PlatformReport,
+  RenderOptions,
+  RuleSummary,
+} from "./model/report.ts";
 export type { PlatformFingerprint, PlatformInventory } from "./model/inventory.ts";
 export type {
   ConnectionRules,
+  ExternalPackInfo,
+  ExternalPackManifest,
   Matcher,
   PackManifest,
   Rule,
   RuleFile,
   RulePack,
+  SelfHostedOverride,
   ValueSpec,
 } from "./model/rule.ts";
 export {
@@ -107,9 +127,13 @@ export {
   type TokenType,
 } from "./model/snapshot.ts";
 
-/** The built-in rule pack. */
-export function loadRulePack(): RulePack {
-  return loadPack();
+/**
+ * The built-in rule pack. `external` is the path of a directory holding an external pack's
+ * `manifest.yaml` and rule files: its detection rules are added, and its name, version and digest
+ * are listed in `RulePack.external`. A scan keeps and asks only for what the built-in pack names.
+ */
+export function loadRulePack(options: { external?: string } = {}): RulePack {
+  return loadPack(undefined, options.external);
 }
 
 /**

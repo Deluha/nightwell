@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { compareText } from "../model/canonical.ts";
 import { RuntimeError } from "../model/errors.ts";
 
 /** The parameter kinds a query header may name; a keyset query takes the page parameters as well. */
@@ -113,4 +114,66 @@ export function loadQueries(): readonly ShippedQuery[] {
       return query;
     });
   return cache;
+}
+
+/** Everything the collector may read, from `queries/allow-list.json` and the deny-list's exceptions. */
+export interface ReadList {
+  /** Sorted by name. `deny_list_exception` marks a relation the deny-list admits for named columns only. */
+  relations: { relation: string; columns: string[]; deny_list_exception: boolean }[];
+  functions: { name: string; args: string[] }[];
+  value_functions: string[];
+  settings: string[];
+}
+
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function readJson(file: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(readFileSync(new URL(file, QUERIES_DIR), "utf8"));
+    if (isRecord(value)) return value;
+  } catch {
+    // Reported below with the other malformed cases.
+  }
+  return malformed(file, "not a JSON object");
+}
+
+/** The allow-list and the deny-list's exceptions, as the one list of what a scan reads. */
+export function loadReadList(): ReadList {
+  const allow = readJson("allow-list.json");
+  const deny = readJson("deny-list.json");
+  const { relations, functions, value_functions: valueFunctions, settings } = allow;
+  const exceptions = deny["exceptions"];
+  if (
+    !isRecord(relations) ||
+    !Object.values(relations).every(isStrings) ||
+    !Array.isArray(functions) ||
+    !functions.every(
+      (fn) => isRecord(fn) && typeof fn["name"] === "string" && isStrings(fn["args"]),
+    ) ||
+    !isStrings(valueFunctions) ||
+    !isStrings(settings) ||
+    !Array.isArray(exceptions) ||
+    !exceptions.every((entry) => isRecord(entry) && typeof entry["relation"] === "string")
+  ) {
+    return malformed("allow-list.json", "shape");
+  }
+  const excepted = new Set(exceptions.map((entry) => (entry as { relation: string }).relation));
+  return {
+    relations: Object.keys(relations)
+      .sort()
+      .map((relation) => ({
+        relation,
+        columns: [...((relations as Record<string, string[]>)[relation] ?? [])].sort(),
+        deny_list_exception: excepted.has(relation),
+      })),
+    functions: (functions as { name: string; args: string[] }[])
+      .map(({ name, args }) => ({ name, args: [...args] }))
+      .sort((a, b) => compareText(a.name, b.name) || a.args.length - b.args.length),
+    value_functions: [...valueFunctions].sort(),
+    settings: [...settings].sort(),
+  };
 }

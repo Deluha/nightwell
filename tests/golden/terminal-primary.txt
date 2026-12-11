@@ -7,13 +7,13 @@ Platform  deployment: self hosted or local   inventory: matched
           hosted reference: none (rules proven on local boots only)
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               1           24  |         17            7            1  |         5
+  database               1           24  |         18            7            0  |         5
   auth                   2           33  |          0           35            0  |         0
   storage               10            0  |          0           10            0  |         0
   realtime               7            0  |          0            7            0  |         0
   edge-functions         4            0  |          0            4            0  |         0
   rest                   0          373  |          0          373            0  |         0
-  total                 24          430  |         17          436            1  |         5
+  total                 24          430  |         18          436            0  |         5
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
 Findings
@@ -58,7 +58,7 @@ database
     severity: needs-replacement   tie kind: postgres-extension   count: 1
       nightly-restock
   Secret stored in Vault (db.vault.secret)
-    severity: needs-replacement   tie kind: hosted-platform   count: 1
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
       restock_token
 auth
   Call to an auth helper function (db.auth.helper-call)

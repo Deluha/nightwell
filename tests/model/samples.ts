@@ -82,8 +82,9 @@ export const snapshot = {
 export const report = {
   schema_version: 1,
   tool: { name: "nightwell", version: "0.1.0" },
-  pack: { version: "1", format_version: 1 },
+  pack: { version: "1", format_version: 1, digest: `sha256:${"0".repeat(64)}`, external: [] },
   label: null,
+  config: null,
   created_at: "2026-12-02T00:00:00Z",
   tls: "verified",
   connecting_role: {
@@ -123,6 +124,13 @@ export const manifest = {
   files: ["auth.json"],
   changelog: [{ version: "1", added: ["db.auth.helper-call"], retired: [] }],
 };
+export const externalManifest = {
+  schema_version: 1,
+  name: "team-rules",
+  pack_version: "1.0.0",
+  pack_format_version: 1,
+  files: ["team.yaml"],
+};
 export const inventory = {
   inventory_format_version: 1,
   image: "supabase/postgres:17.0.0.001@sha256:abc",
@@ -135,10 +143,27 @@ export const inventory = {
   objects: [{ kind: "table", schema: "auth", name: "users", signature: null, parent: null }],
   database_grants: [{ grantee: "postgres", privilege: "CREATE" }],
 };
+export const config = {
+  schema_version: 1,
+  label: "before the move",
+  exposed_schemas: ["public"],
+  format: "json",
+  rules_off: [{ rule: "db.auth.helper-call", reason: "tracked elsewhere" }],
+  suppressions: [
+    { id: "0123456789abcdef", reason: "accepted", expires: "2027-01-31" },
+    {
+      rule: "db.auth.helper-call",
+      object: { kind: "function", schema: "public", name: "f", signature: "", parent: null },
+      reason: "accepted",
+    },
+  ],
+};
 export const samples = {
   report,
   snapshot,
   "rule-file": ruleFile,
   "pack-manifest": manifest,
+  "external-pack-manifest": externalManifest,
   inventory,
+  config,
 };

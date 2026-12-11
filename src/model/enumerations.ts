@@ -59,7 +59,7 @@ export const COVERAGE_STATUSES = [
 ] as const;
 export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 
-export const EXPOSED_SCHEMA_SOURCES = ["flag", "setting", "assumed"] as const;
+export const EXPOSED_SCHEMA_SOURCES = ["flag", "config", "setting", "assumed"] as const;
 export type ExposedSchemaSource = (typeof EXPOSED_SCHEMA_SOURCES)[number];
 
 // The kinds of database object a finding or a dependency can name; `function` is the routine kind.
@@ -155,3 +155,11 @@ export const DEPLOYMENT_BASES = [
   "storage-migration-unread",
 ] as const;
 export type DeploymentBasis = (typeof DEPLOYMENT_BASES)[number];
+
+/**
+ * Which wording a rule with a self-hosted override carries in a report: the override's when the
+ * deployment is self-hosted or local; the hosted wording otherwise, with the unknown deployment
+ * named as the reason.
+ */
+export const RULE_WORDINGS = ["hosted", "self-hosted", "hosted-deployment-unknown"] as const;
+export type RuleWording = (typeof RULE_WORDINGS)[number];

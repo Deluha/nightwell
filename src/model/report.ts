@@ -6,6 +6,7 @@ import type {
   Input,
   InputStatus,
   RuleStatus,
+  RuleWording,
   TlsState,
 } from "./enumerations.ts";
 import type { Finding } from "./finding.ts";
@@ -19,6 +20,10 @@ export interface RuleSummary {
   rationale: string;
   resolution: string;
   component: { name: string; licence: string };
+  /** `built-in`, or the name of the external pack the rule came from. */
+  pack: string;
+  /** Present only for a rule with a self-hosted override: which wording this report carries. */
+  wording?: RuleWording;
 }
 
 /** What no scan of the database can see; every report lists it (R11). */
@@ -44,11 +49,26 @@ export interface PlatformReport {
   hosted_reference: string;
 }
 
+/** The configuration file an audit applied; the report holds `null` when none applied. */
+export interface ConfigReport {
+  path: string;
+  digest: string;
+  rules_off: { id: string; reason: string }[];
+}
+
 export interface AuditReport {
   schema_version: 1;
   tool: { name: "nightwell"; version: string };
-  pack: { version: string; format_version: number };
+  pack: {
+    version: string;
+    format_version: number;
+    /** `sha256:` and the hex digest of the built-in pack's files. */
+    digest: string;
+    /** The external packs that were loaded, empty when there are none. */
+    external: { name: string; version: string; digest: string }[];
+  };
   label: string | null;
+  config: ConfigReport | null;
   /** Volatile: never compared. */
   created_at: string;
   /** How the scan's database connection was secured, copied from the snapshot. */

@@ -797,6 +797,13 @@ Confirmed at sign-off (owner, 2026-12-09):
   `platform.hosted_reference: none` states that no rule is proven on a hosted project. The
   PostgreSQL 15 image gets its own inventory. The manifest field is required, `none` or the date of
   the snapshot, and the report's `platform` carries it.
+- Commit 7 (owner, 2026-12-11): a suppressed finding stays in the report, marked with its
+  `suppression` (`reason`, `expires`, `expired`); the terminal leaves it out behind a count, and an
+  expired one shows again with a warning. The report names the configuration file by its path
+  relative to the working directory and its `sha256` digest. `paths` and `ignore` keys wait for
+  Phase 4. An external pack has its own manifest (`name`, `pack_version`, `pack_format_version`,
+  `files`; no inventories, platform or changelog); a built-in or retired id in it is an error, and
+  the report carries `pack.digest` and `pack.external` (`name`, `version`, `digest`).
 
 ### Phase 4 — Tel'arn: application code scan
 

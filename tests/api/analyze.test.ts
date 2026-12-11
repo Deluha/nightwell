@@ -8,7 +8,7 @@ import {
   type RulePack,
 } from "../../src/index.ts";
 import { NOT_ASSESSED } from "../../src/model/report.ts";
-import { emptySnapshot, routine, toks } from "../engine/build.ts";
+import { emptySnapshot, NO_DIGEST, routine, toks } from "../engine/build.ts";
 
 const SETTING = "s.schemas";
 const rule = (id: string, match: Matcher): Rule => ({
@@ -51,6 +51,8 @@ const pack: RulePack = {
     rule("db.auth.silent", { "calls-routine": { exact: "auth.nothing" } }),
     rule("db.rest.exposed", { "exposed-schema": true }),
   ],
+  digest: NO_DIGEST,
+  external: [],
 };
 
 function snapshot(): CatalogSnapshot {
@@ -80,6 +82,7 @@ describe("analyze", () => {
     expect(report.rules.map((r) => r.id)).toEqual(["db.auth.fires"]);
     expect(report.rules[0]).toEqual({
       id: "db.auth.fires",
+      pack: "built-in",
       title: "title of db.auth.fires",
       status: "stable",
       since: "0.1.0",

@@ -32,6 +32,14 @@ export interface Evidence {
   path: string[];
 }
 
+/** A suppression that matched the finding; the finding is kept, never removed. */
+export interface FindingSuppression {
+  reason: string;
+  expires: string | null;
+  /** True when `expires` is before the analysis day; the finding then counts as unsuppressed. */
+  expired: boolean;
+}
+
 export interface DatabaseLocation {
   input: "database";
 }
@@ -51,6 +59,7 @@ export interface Finding {
   evidence: Evidence;
   message: string;
   sources: SourceRef[];
+  suppression?: FindingSuppression;
 }
 
 /** `schema.name`, or the name when the schema is null. */

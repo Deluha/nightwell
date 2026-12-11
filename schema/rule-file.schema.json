@@ -45,7 +45,25 @@
           "sources": { "type": "array", "items": { "$ref": "#/$defs/SourceRef" }, "minItems": 1 },
           "confidence": { "enum": ["certain", "probable", "possible"] },
           "applies_when": { "$ref": "#/$defs/Matcher" },
-          "match": { "$ref": "#/$defs/Matcher" }
+          "match": { "$ref": "#/$defs/Matcher" },
+          "self_hosted": {
+            "type": "object",
+            "properties": {
+              "tie_kind": {
+                "enum": ["postgres-extension", "open-source-service", "hosted-platform", null]
+              },
+              "message": { "type": "string" },
+              "rationale": { "type": "string" },
+              "resolution": { "type": "string" },
+              "sources": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/SourceRef" },
+                "minItems": 1
+              }
+            },
+            "required": ["tie_kind", "message", "sources"],
+            "additionalProperties": false
+          }
         },
         "required": [
           "id",
@@ -70,11 +88,27 @@
           "properties": { "severity": { "const": "portable" } },
           "required": ["severity"]
         },
-        "then": { "type": "object", "properties": { "tie_kind": { "type": "null" } } },
+        "then": {
+          "type": "object",
+          "properties": {
+            "tie_kind": { "type": "null" },
+            "self_hosted": { "type": "object", "properties": { "tie_kind": { "type": "null" } } }
+          }
+        },
         "else": {
           "type": "object",
           "properties": {
-            "tie_kind": { "enum": ["postgres-extension", "open-source-service", "hosted-platform"] }
+            "tie_kind": {
+              "enum": ["postgres-extension", "open-source-service", "hosted-platform"]
+            },
+            "self_hosted": {
+              "type": "object",
+              "properties": {
+                "tie_kind": {
+                  "enum": ["postgres-extension", "open-source-service", "hosted-platform"]
+                }
+              }
+            }
           }
         }
       }

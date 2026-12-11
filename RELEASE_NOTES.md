@@ -171,3 +171,20 @@ Nothing is released yet. Entries are added phase by phase and become the release
   checked against a hosted project; rules are proven on local boots only), or the date of such a
   snapshot. The report's `platform` gains `hosted_reference`, the terminal summary states it once,
   and the exported API's `PackManifest.platform` and `PlatformReport` gain it.
+- Configuration file: `nightwell.config.json` (`schema_version` 1, published as
+  `schema/config.schema.json`), read by `audit`, found upward from the working directory to the first
+  directory holding `.git` and never above it, or named by the new `--config <file>`. Keys: `label`,
+  `exposed_schemas`, `format` (a flag wins), `rules_off` and `suppressions` (a finding id, or a rule and an
+  object), each with a required reason and an optional `expires` day. A suppressed finding stays in the
+  JSON report with a `suppression`; the terminal summary counts it instead of listing it; an expired one
+  returns with a warning; a suppression that matches nothing warns; the exit code never changes. An unknown
+  key, or a rule the pack lacks, is a configuration error (exit 2). The report gains a required `config`
+  (`null`, or the file's relative path, digest and the rules switched off) and a finding an optional
+  `suppression`, within `schema_version` 1. The exported API gains `parseConfig`, the configuration types,
+  `AuditReport.config`, `Finding.suppression` and the `config` option of `analyze`.
+- Rule packs: the report's `pack` gains `digest` and `external`, a rule summary gains `pack` and an
+  optional `wording`, and `--rules <dir>` loads an external pack of detection rules (its manifest is
+  `schema/external-pack-manifest.schema.json`). The new commands `rules list`, `rules explain <id>` and
+  `reads` list the rules and what a scan may read. A rule may carry `self_hosted`, its tie kind and wording
+  on a self-hosted or local deployment; `db.vault.secret` now reads as a Postgres extension tie there. The
+  report's `exposed_schemas.source` gains `config`. The exported API changes as `docs/stability.md` lists.

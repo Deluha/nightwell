@@ -136,3 +136,6 @@ export function policy(
     ...extra,
   };
 }
+
+/** A well-formed pack digest for a pack built by hand. */
+export const NO_DIGEST = `sha256:${"0".repeat(64)}`;

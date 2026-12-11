@@ -2,8 +2,13 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, test } from "vitest";
 import {
   buildSchemas,
+  DIGEST_PATTERN,
+  EXTERNAL_FILE_PATTERN,
   HOSTED_REFERENCE_PATTERN,
+  PACK_NAME_PATTERN,
+  REASON_PATTERN,
   RULE_ID_PATTERN,
+  SCHEMA_NAME_PATTERN,
   SCHEMA_NAMES,
   validate,
   validateDocument,
@@ -24,6 +29,11 @@ const STRINGS: Record<string, string[]> = {
   "^\\d{4}-\\d{2}-\\d{2}$": ["2026-12-02", "1999-01-31"],
   "^[0-9a-f]{16}$": ["0123456789abcdef", "fedcba9876543210"],
   "^[a-z0-9-]+$": ["auth", "rest-2"],
+  [DIGEST_PATTERN]: [`sha256:${"ab".repeat(32)}`],
+  [REASON_PATTERN]: ["accepted for now", "x"],
+  [SCHEMA_NAME_PATTERN]: ["public", "app_1"],
+  [PACK_NAME_PATTERN]: ["team-rules", "acme"],
+  [EXTERNAL_FILE_PATTERN]: ["team.yaml", "sub/rules_1.yaml"],
 };
 const WORDS = ["a", "", "x y", "public", "select", "ünï", "a/b", "~0", "__proto__", "q\u0000z"];
 
@@ -89,7 +99,15 @@ function generator(schema: Json, random: () => number) {
         string,
         Json
       >;
-      for (const [key, sub] of Object.entries(overrides)) out[key] = make(sub, depth + 1);
+      for (const [key, sub] of Object.entries(overrides)) {
+        // A branch that states only some members of an optional object adjusts it when present.
+        const partial = sub["type"] === "object" && sub["required"] === undefined;
+        const present = out[key];
+        if (partial && isObject(present)) {
+          for (const [inner, innerSub] of Object.entries(sub["properties"] as Record<string, Json>))
+            present[inner] = make(innerSub, depth + 2);
+        } else if (!partial) out[key] = make(sub, depth + 1);
+      }
     }
     return out;
   }

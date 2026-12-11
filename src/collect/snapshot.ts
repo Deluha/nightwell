@@ -7,7 +7,7 @@ import type {
   RolePosture,
   RoutineRef,
 } from "../model/snapshot.ts";
-import { canonicalJson, compareText } from "../model/canonical.ts";
+import { canonicalBytes, canonicalJson, compareText } from "../model/canonical.ts";
 import { foldIdentifier, lex } from "./lexer.ts";
 import { lengthBucket, type Redactor } from "./redact.ts";
 import type { Row } from "./connection.ts";
@@ -953,7 +953,7 @@ interface Sheddable {
  * it is. The result may still be over the limit when nothing is left to cut; the caller checks.
  */
 export function shedToLimit(snapshot: CatalogSnapshot, limit: number): CatalogSnapshot {
-  let excess = bytesOf(canonicalJson(snapshot)) - limit;
+  let excess = canonicalBytes(snapshot) - limit;
   if (excess <= 0) return snapshot;
   excess += Math.max(16, Math.ceil(limit / 1000));
   const lists: Sheddable[] = SHEDDABLE.map(([key, query]) => {

@@ -116,7 +116,13 @@ Nothing is released yet. Entries are added phase by phase and become the release
   schedules, versions) is measured on the server against the 1 MiB field cap and sent as NULL with an
   `over_cap` flag when over it; the query's coverage entry is then `limit-exceeded`. A role's settings
   are bounded one setting at a time, so one large setting does not hide the others, the exposed-schema
-  list included.
+  list included. The settings of one role are also bounded in total: the kept ones (smallest first) stay
+  within one cap together and the rest are dropped with `over_cap` set; the order is kept.
+- The scan holds less memory on a very large catalog: the snapshot is sized and written without a copy of
+  the whole document or of the rows it was built from, and the output is byte for byte what it was.
+- A grant on a relation or routine that is missing from a `relations` or `routines` read that is not
+  complete is dropped, as its owner is unknown. An `extensions` read that is not complete gives inventory
+  state `none`.
 - Live budget proofs (`tests/proofs/budgets.live.test.ts`): a held exclusive lock, a concurrent schema
   change, a killed client, a generated catalog of 5,000 tables and 10,000 policies and a hostile catalog
   (a 100 MB function body, a million comments, a 10,000-node call cycle) stay within the deadline and

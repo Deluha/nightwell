@@ -8,8 +8,8 @@ import { fingerprintOf } from "./inventory.ts";
 /** The server's major version; `server_version_num` is major times 10000 plus the rest. */
 const majorOf = (serverVersionNum: number): number => Math.floor(serverVersionNum / 10000);
 
-/** A query whose rows the snapshot lacks in part or whole. */
-const gapIn = (snapshot: CatalogSnapshot, query: string): boolean =>
+/** True when the coverage of a query is not complete: its rows are lacking in part or whole. */
+export const coverageIncomplete = (snapshot: CatalogSnapshot, query: string): boolean =>
   snapshot.coverage.some((entry) => entry.query === query && entry.status !== "complete");
 
 /** Compares only what the snapshot read: the server, the inventory's extensions, and each migration it read. */
@@ -32,7 +32,7 @@ function compare(
     query: string,
     basis: DeploymentBasis,
   ): void => {
-    if (gapIn(snapshot, query)) unread.push(basis);
+    if (coverageIncomplete(snapshot, query)) unread.push(basis);
     else equal &&= read === expected;
   };
   migration(
@@ -101,7 +101,8 @@ export function detectPlatform(
     inventory,
   });
 
-  if (gapIn(snapshot, "schemas") || gapIn(snapshot, "roles")) return done("unknown");
+  if (coverageIncomplete(snapshot, "schemas") || coverageIncomplete(snapshot, "roles"))
+    return done("unknown");
   const present = [
     ...schemas.filter((name) => schemasPresent.has(name)),
     ...roles.filter((name) => rolesPresent.has(name)),
@@ -116,7 +117,7 @@ export function detectPlatform(
   if (chosen === null) return done(deployment);
   // An extension left out of the read looks like one the inventory lists but the database lacks, so
   // neither state can be claimed; no inventory is applied, which reports no more than a full read would.
-  if (gapIn(snapshot, "extensions")) return done(deployment, chosen.unread);
+  if (coverageIncomplete(snapshot, "extensions")) return done(deployment, chosen.unread);
   // An equal fingerprint holds the same server version, so the same major.
   return done(deployment, chosen.unread, chosen.inventory, chosen.equal ? "matched" : "differs");
 }

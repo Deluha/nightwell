@@ -31,6 +31,22 @@ describe("the shipped queries", () => {
     expect(queries.every(isShippedQuery)).toBe(true);
   });
 
+  test("role-settings caps the total of a role's settings as well as each one", () => {
+    const sql = loadQueries().find((query) => query.name === "role-settings")?.sql ?? "";
+    // Each element is capped, and the kept ones are bounded by a running total in ascending size, so
+    // that a small setting survives a huge sibling; the output keeps the setconfig order (`ord`).
+    expect(sql).toContain("octet_length(e.setting) <= $3");
+    expect(sql).toContain(
+      "sum(pg_catalog.octet_length(e.setting)) over (order by pg_catalog.octet_length(e.setting), e.ord)",
+    );
+    expect(sql).not.toContain("array_agg");
+    expect(sql).toContain("t.running <= $3");
+    expect(sql).toContain("order by t.ord");
+    // over_cap compares the source total with the kept total: no quadratic `<> all`.
+    expect(sql).not.toContain("<> all");
+    expect(sql).toContain("unnest(k.kept)");
+  });
+
   test("a parsed header is not shipped: only the loader registers a query", () => {
     const parsed = parseQuery("sample.sql", `${HEADER}\n\nselect 1;`);
     expect(isShippedQuery(parsed)).toBe(false);

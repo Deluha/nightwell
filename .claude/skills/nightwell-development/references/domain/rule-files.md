@@ -174,7 +174,7 @@ it never raises a weaker match. A rule uses it where the database alone does not
 A subject is a user object. Skipped always: anything in `pg_catalog` or `information_schema`, and an
 object whose `extension` is set (the `extension` subject itself stays; so does a grant on an
 extension-owned relation, sequence or routine). A grant whose grantee is the object's owner is skipped
-too (owner privileges are implicit). Policies and triggers on a table of a managed schema (users add
+too (owner privileges are implicit); so is a grant on a relation or routine that is missing from a `relations` or `routines` read that is not complete (its owner and extension are unknown). Policies and triggers on a table of a managed schema (users add
 them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included, are kept.
 
 What the pack's `platform.managed_schemas` skip depends on the platform inventory selected for the scan
@@ -278,6 +278,7 @@ inventories. The report's `platform` holds its result:
   used, else the one of the nearest major (the newer on a tie); of several of one major, the one that
   matches, else the last by file name. `matched` when the fingerprint compares equal on every part read
   and the major is the same; any other result is `differs`.
+- An `extensions` read that is not complete gives inventory state `none`: no inventory is applied.
 - The fingerprint compares the server version number, the extensions the inventory lists (each must be
   installed at the same version; an extension the project installed is not compared) and each migration
   value. A migration whose query has a coverage gap is not compared and is named in `basis`; one whose

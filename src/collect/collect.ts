@@ -2,7 +2,7 @@ import type { ConnectionRules } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry, RolePosture } from "../model/snapshot.ts";
 import { RuntimeError, StatementFailure } from "../model/errors.ts";
 import { openSession, type Row, type Session, type TlsOptions } from "./connection.ts";
-import { canonicalJson } from "../model/canonical.ts";
+import { canonicalBytes } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_TEXT } from "../model/parse.ts";
 import { MAX_INPUT_BYTES } from "./lexer.ts";
 import { loadQueries, type ShippedQuery } from "./queries.ts";
@@ -232,7 +232,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       { query: SERVER_QUERY, status: "complete", rows: serverRows.length, detail: null },
       { query: POSTURE_QUERY, status: "complete", rows: postureRows.length, detail: null },
     ];
-    const rows: Record<string, Row[]> = {};
+    let rows: Record<string, Row[]> = {};
     const others = queries.filter(
       (query) =>
         query.name !== SERVER_QUERY &&
@@ -262,11 +262,10 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
     });
     // The collector writes no more than a reader accepts, measured on the canonical form that is written:
     // rows over the limit are left out and named in the coverage; only a snapshot that cannot be cut to fit stops the scan.
+    // The rows are no longer needed: release them before the snapshot is sized and cut.
+    rows = {};
     const snapshot = shedToLimit(built, MAX_DOCUMENT_BYTES);
-    if (
-      snapshot !== built &&
-      Buffer.byteLength(canonicalJson(snapshot), "utf8") > MAX_DOCUMENT_BYTES
-    ) {
+    if (snapshot !== built && canonicalBytes(snapshot) > MAX_DOCUMENT_BYTES) {
       throw new RuntimeError(SNAPSHOT_TOO_LARGE);
     }
     return snapshot;

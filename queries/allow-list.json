@@ -113,6 +113,7 @@
     { "name": "pg_catalog.pg_get_userbyid", "args": ["oid"] },
     { "name": "pg_catalog.pg_get_viewdef", "args": ["oid"] },
     { "name": "pg_catalog.pg_identify_object", "args": ["oid", "oid", "int4"] },
+    { "name": "pg_catalog.sum", "args": ["int4"] },
     { "name": "pg_catalog.unnest", "args": ["anyarray"] }
   ],
   "value_functions": ["current_user"],

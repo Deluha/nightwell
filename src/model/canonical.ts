@@ -6,7 +6,8 @@
  * characters (bidirectional, zero-width, tags), line and paragraph separators and lone surrogates.
  */
 export const TERMINAL_ACTIVE = "\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cs}";
-const ACTIVE = new RegExp(`[${TERMINAL_ACTIVE}]`, "gu");
+/** The layout's own line feed is left out of the match, so the replace sees only the characters it changes. */
+const ACTIVE = new RegExp(`(?!\\n)[${TERMINAL_ACTIVE}]`, "gu");
 
 /** Code-unit order, so a result never depends on the locale. */
 export function compareText(a: string, b: string): number {
@@ -20,17 +21,17 @@ const escapeUnits = (character: string): string =>
     (_, index) => `\\u${character.charCodeAt(index).toString(16).padStart(4, "0")}`,
   ).join("");
 
-function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys);
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([, v]) => v !== undefined)
-        .sort(([a], [b]) => compareText(a, b))
-        .map(([key, v]) => [key, sortKeys(v)]),
-    );
+/**
+ * The replacer that sorts the keys of each object as `JSON.stringify` reaches it, so no copy of the
+ * whole document is held: only the object being written has a sorted twin, and that is released at once.
+ */
+function sortedKeys(_key: string, value: unknown): unknown {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+  const sorted: Record<string, unknown> = {};
+  for (const key of Object.keys(value).sort(compareText)) {
+    sorted[key] = (value as Record<string, unknown>)[key];
   }
-  return value;
+  return sorted;
 }
 
 /**
@@ -39,6 +40,17 @@ function sortKeys(value: unknown): unknown {
  * raw control left is the layout's own line feed.
  */
 export function canonicalJson(value: unknown): string {
-  const text = JSON.stringify(sortKeys(value), null, 2);
-  return `${text.replace(ACTIVE, (character) => (character === "\n" ? character : escapeUnits(character)))}\n`;
+  return `${canonicalBody(value)}\n`;
+}
+
+/**
+ * The size in bytes of `canonicalJson(value)` as UTF-8, measured without building the text with its
+ * line feed appended, which would copy a large document once more.
+ */
+export function canonicalBytes(value: unknown): number {
+  return Buffer.byteLength(canonicalBody(value), "utf8") + 1;
+}
+
+function canonicalBody(value: unknown): string {
+  return JSON.stringify(value, sortedKeys, 2).replace(ACTIVE, escapeUnits);
 }

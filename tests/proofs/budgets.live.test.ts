@@ -13,6 +13,7 @@ import { analyze, collectSnapshot, loadRulePack } from "../../src/index.ts";
 import { CLIENT_NAME } from "../../src/collect/connection.ts";
 import { DEADLINE_DEFAULT_MS, MAX_ROWS_PER_QUERY } from "../../src/collect/statements.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
+import { MAX_INPUT_BYTES } from "../../src/collect/lexer.ts";
 import { MAX_DOCUMENT_BYTES } from "../../src/model/parse.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import {
@@ -349,6 +350,36 @@ describe.skipIf(!LIVE)("scan budgets", () => {
       expect(result.inputs.database).toBe("incomplete");
       const closure = result.coverage.find((candidate) => candidate.query === "closure");
       expect(closure === undefined || closure.status === "limit-exceeded").toBe(true);
+    }, 600_000);
+
+    test("a role with many settings, each under the cap, is kept to the cap in total", async () => {
+      const name = `${ROLE_PREFIX}settings_${randomBytes(4).toString("hex")}`;
+      const each = 100_000;
+      const count = 15; // 1.5 MB in all, over MAX_INPUT_BYTES, each setting well under it
+      const bytesOf = (index: number): number =>
+        `nw.s${String(index).padStart(2, "0")}=`.length + each;
+      try {
+        // pg_db_role_setting is cluster-wide: the role is dropped below, and with it its settings.
+        await adminSql(`create role ${name} nologin;`);
+        await adminSql(
+          `do $$ begin for i in 1..${String(count)} loop
+             execute format('alter role ${name} set %I = %L', 'nw.s' || lpad(i::text, 2, '0'), repeat('x', ${String(each)}));
+           end loop; end $$;`,
+        );
+        const { value } = await measure(() => collectSnapshot({ connectionString: url }));
+        const settings = value.roles.find((candidate) => candidate.name === name)?.settings ?? [];
+        const total = settings.reduce((sum, _setting, at) => sum + bytesOf(at + 1), 0);
+        console.info(
+          `budget role settings: ${String(settings.length)} of ${String(count)} kept, ${String(total)} bytes, cap ${String(MAX_INPUT_BYTES)}`,
+        );
+        expect(count * each).toBeGreaterThan(MAX_INPUT_BYTES);
+        expect(settings.length).toBeGreaterThan(0);
+        expect(settings.length).toBeLessThan(count);
+        expect(total).toBeLessThanOrEqual(MAX_INPUT_BYTES);
+        expect(entry(value, "role-settings")).toMatchObject({ status: "limit-exceeded" });
+      } finally {
+        await adminSql(`drop role if exists ${name};`);
+      }
     }, 600_000);
   });
 });

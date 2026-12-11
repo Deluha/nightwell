@@ -32,5 +32,5 @@ from (
 ) c
 join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
 left join pg_catalog.pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum
-cross join lateral (select pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) as expression) x
+cross join lateral (select pg_catalog.pg_get_expr(ad.adbin, ad.adrelid) as expression offset 0) x
 order by page_key, attnum;

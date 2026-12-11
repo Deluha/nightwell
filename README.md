@@ -38,11 +38,14 @@ not see, and a plan for moving to plain PostgreSQL.
 
 - A scan runs one read-only transaction, bounded by a deadline of 120 seconds by default.
 - It takes access-share locks on the relations it reads, so a schema change on them waits until the scan
-  ends, at most the deadline.
+  ends, at most the deadline. While that schema change waits, other sessions' queries on the same relation
+  wait behind it.
 - A lock the scan cannot get within 1 second becomes a named `lock-timeout` gap in the coverage of the
   snapshot, not a wait.
 - The open transaction holds back vacuum's cleanup of dead rows for the length of the scan.
-- Run it off-peak, or against a read replica, to keep the scan away from the primary's workload.
+- Run it off-peak, or against a read replica, to keep the scan away from the primary's workload. On a
+  replica, a conflict with recovery can cancel the scan's statements
+  ([Hot Standby](https://www.postgresql.org/docs/current/hot-standby.html#HOT-STANDBY-CONFLICT)).
 
 ## Development
 

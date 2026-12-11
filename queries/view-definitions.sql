@@ -21,5 +21,5 @@ from (
   order by c0.oid
   limit $2::pg_catalog.int4
 ) c
-cross join lateral (select pg_catalog.pg_get_viewdef(c.oid) as definition) d
+cross join lateral (select pg_catalog.pg_get_viewdef(c.oid) as definition offset 0) d
 order by page_key;

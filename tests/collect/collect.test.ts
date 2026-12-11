@@ -16,6 +16,7 @@ type Answer = (params: readonly unknown[] | undefined) => Row[] | Error;
 interface Sent {
   sql: string;
   params: readonly unknown[] | undefined;
+  maxRows: number | undefined;
 }
 
 const POSTURE_ROW = {
@@ -37,9 +38,9 @@ function fakeSession(given: Record<string, Answer>, sent: Sent[]) {
   const session: Session = {
     tls: "none",
     platformHost: false,
-    run: (statement: string | ShippedQuery, params?: readonly unknown[]) => {
+    run: (statement: string | ShippedQuery, params?: readonly unknown[], maxRows?: number) => {
       const sql = typeof statement === "string" ? statement : statement.name;
-      sent.push({ sql, params });
+      sent.push({ sql, params, maxRows });
       const answer = answers[sql]?.(params) ?? [];
       return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     },
@@ -372,24 +373,82 @@ describe("collectSnapshot", () => {
   });
 
   describe("limits", () => {
-    test("a query that reaches the row cap stops paging and is limit-exceeded", async () => {
-      let calls = 0;
+    const schemaPages = (total: number): Answer => {
+      let sentRows = 0;
+      return () => {
+        const size = Math.min(statements.PAGE_SIZE, total - sentRows);
+        return Array.from({ length: size }, () => ({
+          page_key: String(++sentRows),
+          name: `s${String(sentRows)}`,
+          owner: "o",
+          extension: null,
+        }));
+      };
+    };
+
+    test("a query past the row cap stops paging, keeps the rows up to the cap and is limit-exceeded", async () => {
       const { snapshot } = await collect({
         ...server(170012),
-        schemas: () =>
-          Array.from({ length: statements.PAGE_SIZE }, (_, i) => ({
-            page_key: String(calls++ * statements.PAGE_SIZE + i + 1),
-            name: "s",
-            owner: "o",
-            extension: null,
-          })),
+        schemas: schemaPages(statements.MAX_ROWS_PER_QUERY + 1),
       });
-      expect(calls).toBe(statements.MAX_ROWS_PER_QUERY);
+      expect(snapshot.schemas).toHaveLength(statements.MAX_ROWS_PER_QUERY);
       expect(snapshot.coverage.find((c) => c.query === "schemas")).toEqual({
         query: "schemas",
         status: "limit-exceeded",
         rows: statements.MAX_ROWS_PER_QUERY,
         detail: "row limit",
+      });
+    });
+
+    test("a query of exactly the row cap is complete", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        schemas: schemaPages(statements.MAX_ROWS_PER_QUERY),
+      });
+      expect(snapshot.schemas).toHaveLength(statements.MAX_ROWS_PER_QUERY);
+      expect(snapshot.coverage.find((c) => c.query === "schemas")?.status).toBe("complete");
+    });
+
+    test.each(["buckets", "cron-jobs", "queues", "vault-secrets", "security-labels"])(
+      "the single-page query %s is bounded at one row past the cap, and the rows up to the cap are kept",
+      async (name) => {
+        const { snapshot } = await collect({
+          ...server(170012),
+          [name]: () =>
+            Array.from({ length: statements.MAX_ROWS_PER_QUERY + 1 }, (_, i) => ({
+              id: String(i),
+              name: `n${String(i)}`,
+              job_id: String(i),
+              job_name: `j${String(i)}`,
+              schedule: "* * * * *",
+              active: true,
+              command: "select 1",
+            })),
+        });
+        const read = sent.find((s) => s.sql === name);
+        expect(read?.maxRows).toBe(statements.MAX_ROWS_PER_QUERY + 1);
+        expect(snapshot.coverage.find((c) => c.query === name)).toEqual({
+          query: name,
+          status: "limit-exceeded",
+          rows: statements.MAX_ROWS_PER_QUERY,
+          detail: "row limit",
+        });
+      },
+    );
+
+    test("a single-page query of exactly the row cap is complete", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        queues: () =>
+          Array.from({ length: statements.MAX_ROWS_PER_QUERY }, (_, i) => ({
+            name: `q${String(i)}`,
+            unlogged: false,
+            partitioned: false,
+          })),
+      });
+      expect(snapshot.coverage.find((c) => c.query === "queues")).toMatchObject({
+        status: "complete",
+        rows: statements.MAX_ROWS_PER_QUERY,
       });
     });
 

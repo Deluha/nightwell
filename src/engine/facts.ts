@@ -309,6 +309,23 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
     owners.set(`function:${routine.schema}.${routine.name}(${routine.signature})`, routine.owner);
   }
   for (const schema of snapshot.schemas) owners.set(`schema:${schema.name}`, schema.owner);
+  // A list that was read in part may lack the object a grant is on; its owner and its extension are
+  // then unknown, and a grant without them would be a tie the whole read would have dropped.
+  const incomplete = (query: string): boolean =>
+    snapshot.coverage.some((entry) => entry.query === query && entry.status !== "complete");
+  const ownerUnknown = (grant: CatalogSnapshot["grants"][number]): boolean => {
+    if (grant.on === "function") {
+      return (
+        incomplete("routines") &&
+        !owners.has(`function:${grant.schema}.${grant.name}(${grant.signature ?? ""})`)
+      );
+    }
+    if (grant.on === "table" || grant.on === "column" || grant.on === "sequence") {
+      const name = grant.on === "column" ? (grant.name.split(".")[0] ?? "") : grant.name;
+      return incomplete("relations") && !owners.has(`relation:${grant.schema}.${name}`);
+    }
+    return false;
+  };
   const ownerOf = (
     grant: CatalogSnapshot["grants"][number],
     objectName: string,
@@ -423,7 +440,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
       if (listedGrants.has(databaseGrantKey(grant))) continue;
       admitted.add(subjectKey(granted));
     } else if (isPlatformObject(schema, granted)) continue;
-    if (ownerOf(grant, objectName) === grant.grantee) continue;
+    if (ownerOf(grant, objectName) === grant.grantee || ownerUnknown(grant)) continue;
     if (grant.on === "function" && ownedFunctions.has(`${grant.schema}.${grant.name}`)) continue;
     if (
       (grant.on === "table" || grant.on === "column" || grant.on === "sequence") &&

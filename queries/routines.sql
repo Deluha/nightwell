@@ -43,5 +43,6 @@ from (
 join pg_catalog.pg_language l on l.oid = p.prolang
 cross join lateral (
   select case when p.prosqlbody is not null then pg_catalog.pg_get_function_sqlbody(p.oid) end as sql_body
+  offset 0
 ) sb
 order by page_key;

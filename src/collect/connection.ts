@@ -21,8 +21,15 @@ export interface Session {
   tls: TlsState;
   /** The host matched the pack's platform host shapes; the host itself is never kept. */
   platformHost: boolean;
-  /** Sends one statement of the fixed set, or one shipped query, and returns its rows. */
-  run: (statement: string | ShippedQuery, params?: readonly unknown[]) => Promise<Row[]>;
+  /**
+   * Sends one statement of the fixed set, or one shipped query, and returns its rows. With `maxRows`
+   * the server stops sending at that many rows, and the rest of the result is never read.
+   */
+  run: (
+    statement: string | ShippedQuery,
+    params?: readonly unknown[],
+    maxRows?: number,
+  ) => Promise<Row[]>;
   /** Idempotent; always call it in `finally`. */
   close: () => Promise<void>;
 }
@@ -153,6 +160,31 @@ const driver = createRequire(import.meta.url);
 const Client = driver("pg/lib/client.js") as typeof pg.Client;
 const TypeOverrides = driver("pg/lib/type-overrides.js") as typeof pg.TypeOverrides;
 const defaultTypes = new TypeOverrides();
+const PgQuery = driver("pg/lib/query.js") as new (config: {
+  text: string;
+  values?: unknown[];
+  rows?: number;
+}) => pg.Submittable & {
+  callback?: (error: Error | null | undefined, result: pg.QueryResult) => void;
+  handlePortalSuspended(connection: { sync: () => void }): void;
+  handleError(error: unknown, connection: { sync: () => void }): void;
+};
+
+/**
+ * A query that asks the server for a bounded number of rows. The driver would fetch the next batch
+ * when the portal is suspended; this one ends the exchange, so the rest of the result is not sent.
+ */
+class BoundedQuery extends PgQuery {
+  override handlePortalSuspended(connection: { sync: () => void }): void {
+    connection.sync();
+  }
+
+  /** The driver pipelines no sync for a row-limited query, so after a server error the server waits for one. */
+  override handleError(error: unknown, connection: { sync: () => void }): void {
+    if (isDatabaseError(error)) connection.sync();
+    super.handleError(error, connection);
+  }
+}
 
 /** A server error as the driver builds it from the wire; its class is not exported by a file of its own. */
 function isDatabaseError(error: unknown): error is pg.DatabaseError {
@@ -454,7 +486,7 @@ export async function openSession(
   return {
     tls: negotiated,
     platformHost: connection !== undefined && hostMatches(connection.platform_hosts, target.host),
-    async run(statement, params) {
+    async run(statement, params, maxRows) {
       const refused = failure();
       if (refused !== undefined) throw refused;
       const text = isShippedQuery(statement) ? statement.sql : statement;
@@ -464,10 +496,19 @@ export async function openSession(
       try {
         // Never a `name`: a named statement is prepared on one server connection, which a
         // transaction-mode pooler may not hand back, so the scan sends unnamed statements only.
-        const result = await Promise.race([
-          client.query({ text, ...(params === undefined ? {} : { values: [...params] }) }),
-          interrupted,
-        ]);
+        const config = { text, ...(params === undefined ? {} : { values: [...params] }) };
+        const pending =
+          maxRows === undefined
+            ? client.query(config)
+            : new Promise<pg.QueryResult>((resolve, reject) => {
+                const bounded = new BoundedQuery({ ...config, rows: maxRows });
+                bounded.callback = (error, result) => {
+                  if (error === null || error === undefined) resolve(result);
+                  else reject(error);
+                };
+                client.query(bounded);
+              });
+        const result = await Promise.race([pending, interrupted]);
         return result.rows as Row[];
       } catch (error) {
         const earlier = failure();

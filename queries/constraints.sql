@@ -28,5 +28,5 @@ from (
 ) k
 left join pg_catalog.pg_class rc on rc.oid = k.confrelid
 left join pg_catalog.pg_namespace rn on rn.oid = rc.relnamespace
-cross join lateral (select pg_catalog.pg_get_constraintdef(k.oid) as definition) d
+cross join lateral (select pg_catalog.pg_get_constraintdef(k.oid) as definition offset 0) d
 order by page_key;

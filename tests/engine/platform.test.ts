@@ -194,6 +194,18 @@ describe("detectPlatform: the inventory", () => {
     expect(detect(missing).platform.inventory).toBe("differs");
   });
 
+  test("an incomplete read of the extensions claims neither a match nor a difference", () => {
+    for (const status of ["limit-exceeded", "partial", "no-privilege"] as const) {
+      const snapshot = platformSnapshot();
+      snapshot.extensions = [];
+      snapshot.coverage.push({ query: "extensions", status, rows: 0, detail: null });
+      expect(detect(snapshot)).toMatchObject({ platform: { inventory: "none" }, inventory: null });
+    }
+    const complete = platformSnapshot();
+    complete.coverage.push({ query: "extensions", status: "complete", rows: 1, detail: null });
+    expect(detect(complete).platform.inventory).toBe("matched");
+  });
+
   test.each([
     ["the server's minor version", (s: CatalogSnapshot) => (s.header.server_version_num = 170002)],
     ["the auth migration", (s: CatalogSnapshot) => (s.platform_migrations.auth = "101")],

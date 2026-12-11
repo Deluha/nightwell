@@ -41,7 +41,7 @@ function scratchUrl(role: TestRole, database: string): string {
 
 async function dropStaleDatabases(): Promise<void> {
   const names = await adminSql(
-    `select datname from pg_database where datname like '${DATABASE_PREFIX}%';`,
+    `select datname from pg_database where starts_with(datname, '${DATABASE_PREFIX}');`,
   );
   for (const name of names.split("\n").filter((line) => line !== "")) {
     await adminSql(`drop database if exists ${name} with (force);`);
@@ -58,6 +58,7 @@ interface Measured<T> {
   value: T;
   ms: number;
   rssGrowth: number;
+  peakRss: number;
 }
 
 /** Runs a scan while sampling the process's resident memory every 100 ms. */
@@ -70,20 +71,25 @@ async function measure<T>(run: () => Promise<T>): Promise<Measured<T>> {
   const start = Date.now();
   try {
     const value = await run();
-    return {
-      value,
-      ms: Date.now() - start,
-      rssGrowth: Math.max(peak, process.memoryUsage().rss) - before,
-    };
+    const peakRss = Math.max(peak, process.memoryUsage().rss);
+    return { value, ms: Date.now() - start, rssGrowth: peakRss - before, peakRss };
   } finally {
     clearInterval(timer);
   }
 }
 
-const report = (label: string, ms: number, rssGrowth?: number): void => {
+const MIB = 2 ** 20;
+/** Printed so that a flaky run can be compared with earlier ones. */
+const report = (
+  label: string,
+  ms: number,
+  memory?: { rssGrowth: number; peakRss: number },
+): void => {
   const rss =
-    rssGrowth === undefined ? "" : `, rss growth ${String(Math.round(rssGrowth / 2 ** 20))} MiB`;
-  console.log(`budget ${label}: ${String(ms)} ms${rss}`);
+    memory === undefined
+      ? ""
+      : `, peak rss ${String(Math.round(memory.peakRss / MIB))} MiB, rss growth ${String(Math.round(memory.rssGrowth / MIB))} MiB`;
+  console.info(`budget ${label}: ${String(ms)} ms${rss}`);
 };
 
 const entry = (snapshot: CatalogSnapshot, query: string) =>
@@ -144,10 +150,10 @@ describe.skipIf(!LIVE)("scan budgets", () => {
     }, SETUP_TIMEOUT);
 
     test("is read within 60 s and 1 GiB of memory, complete for relations and policies", async () => {
-      const { value, ms, rssGrowth } = await measure(() =>
+      const { value, ms, rssGrowth, peakRss } = await measure(() =>
         collectSnapshot({ connectionString: url }),
       );
-      report("generated catalog", ms, rssGrowth);
+      report("generated catalog", ms, { rssGrowth, peakRss });
       expect(ms).toBeLessThan(60_000);
       expect(rssGrowth).toBeLessThan(GIB);
       expect(entry(value, "relations")).toMatchObject({ status: "complete" });
@@ -173,10 +179,10 @@ describe.skipIf(!LIVE)("scan budgets", () => {
           30_000,
           "the lock holder",
         );
-        const { value, ms, rssGrowth } = await measure(() =>
+        const { value, ms, rssGrowth, peakRss } = await measure(() =>
           collectSnapshot({ connectionString: url }),
         );
-        report("lock timeout", ms, rssGrowth);
+        report("lock timeout", ms, { rssGrowth, peakRss });
         expect(ms).toBeLessThan(DEADLINE_DEFAULT_MS / 2);
         expect(entry(value, "cron-jobs")).toMatchObject({ status: "lock-timeout" });
         expect(entry(value, "relations")).toMatchObject({ status: "complete" });
@@ -216,7 +222,7 @@ describe.skipIf(!LIVE)("scan budgets", () => {
         const ddlEnd = await ddl;
         const finishedAfter = ddlEnd - (ended.at ?? ddlEnd);
         report("schema change waited", ddlEnd - ddlStart);
-        console.log(`budget schema change: ended ${String(finishedAfter)} ms after the scan`);
+        console.info(`budget schema change: ended ${String(finishedAfter)} ms after the scan`);
         expect(finishedAfter).toBeLessThanOrEqual(5000);
         expect(ddlEnd - ddlStart).toBeLessThan(120_000);
       } finally {
@@ -313,10 +319,10 @@ describe.skipIf(!LIVE)("scan budgets", () => {
         ),
       );
       expect(comments).toBeGreaterThanOrEqual(1_000_000);
-      const { value, ms, rssGrowth } = await measure(() =>
+      const { value, ms, rssGrowth, peakRss } = await measure(() =>
         collectSnapshot({ connectionString: url }),
       );
-      report("hostile catalog", ms, rssGrowth);
+      report("hostile catalog", ms, { rssGrowth, peakRss });
       expect(ms).toBeLessThan(DEADLINE_DEFAULT_MS);
       expect(rssGrowth).toBeLessThan(GIB);
 
@@ -327,7 +333,7 @@ describe.skipIf(!LIVE)("scan budgets", () => {
       expect(Buffer.byteLength(canonicalJson(value), "utf8")).toBeLessThanOrEqual(
         MAX_DOCUMENT_BYTES,
       );
-      console.log(
+      console.info(
         `budget coverage: ${JSON.stringify(value.coverage.filter((e) => e.status !== "complete" && e.status !== "relation-absent"))}`,
       );
       expect(entry(value, "comments")?.rows).toBeGreaterThanOrEqual(MAX_ROWS_PER_QUERY);
@@ -338,7 +344,7 @@ describe.skipIf(!LIVE)("scan budgets", () => {
 
       const analysed = Date.now();
       const result = analyze(value, loadRulePack());
-      console.log(`budget analyze: ${String(Date.now() - analysed)} ms`);
+      console.info(`budget analyze: ${String(Date.now() - analysed)} ms`);
       // The gaps make the scan incomplete; the closure stays within its cap or says so.
       expect(result.inputs.database).toBe("incomplete");
       const closure = result.coverage.find((candidate) => candidate.query === "closure");

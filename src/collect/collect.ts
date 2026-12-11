@@ -84,9 +84,10 @@ async function page(
   session: Session,
   query: ShippedQuery,
   params: readonly unknown[] | undefined,
+  maxRows?: number,
 ): Promise<Row[]> {
   await session.run(SAVEPOINT);
-  const rows = await session.run(query, params);
+  const rows = await session.run(query, params, maxRows);
   await session.run(RELEASE_SAVEPOINT);
   return rows;
 }
@@ -134,6 +135,13 @@ function extraParams(query: ShippedQuery, roleNames: readonly string[]): unknown
   return query.params === "field-cap" ? [MAX_INPUT_BYTES] : [];
 }
 
+const rowLimit = (query: string, rows: readonly Row[]): CoverageEntry => ({
+  query,
+  status: "limit-exceeded",
+  rows: rows.length,
+  detail: "row limit",
+});
+
 async function readQuery(
   session: Session,
   query: ShippedQuery,
@@ -142,16 +150,19 @@ async function readQuery(
 ): Promise<{ rows: Row[]; coverage: CoverageEntry }> {
   const gap = await precheck(session, check, query);
   if (gap !== null) return { rows: [], coverage: gap };
-  const rows: Row[] = [];
+  let rows: Row[] = [];
   try {
     if (query.page === "single") {
-      rows.push(
-        ...(await page(
-          session,
-          query,
-          query.params === "field-cap" ? [MAX_INPUT_BYTES] : undefined,
-        )),
+      // The rows of a user-writable table are bounded on the wire: one row past the cap is read, so the
+      // cap itself can be told from an overflow, and the rest is never sent.
+      const read = await page(
+        session,
+        query,
+        query.params === "field-cap" ? [MAX_INPUT_BYTES] : undefined,
+        MAX_ROWS_PER_QUERY + 1,
       );
+      rows = read.slice(0, MAX_ROWS_PER_QUERY);
+      if (read.length > MAX_ROWS_PER_QUERY) return { rows, coverage: rowLimit(query.name, rows) };
     } else {
       const size = query.deparse ? DEPARSE_PAGE_SIZE : PAGE_SIZE;
       let after = "0";
@@ -162,16 +173,10 @@ async function readQuery(
         const rowsOfPage = await page(session, query, params);
         if (rowsOfPage.length === 0) break;
         rows.push(...rowsOfPage);
-        if (rows.length >= MAX_ROWS_PER_QUERY) {
-          return {
-            rows,
-            coverage: {
-              query: query.name,
-              status: "limit-exceeded",
-              rows: rows.length,
-              detail: "row limit",
-            },
-          };
+        // Exactly the cap is complete only if the next page is empty, so only a row past it is an overflow.
+        if (rows.length > MAX_ROWS_PER_QUERY) {
+          rows.length = MAX_ROWS_PER_QUERY;
+          return { rows, coverage: rowLimit(query.name, rows) };
         }
         const last = String(rowsOfPage.at(-1)?.["page_key"]);
         if (last === after) {

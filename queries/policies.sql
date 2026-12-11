@@ -36,5 +36,6 @@ from (
 cross join lateral (
   select pg_catalog.pg_get_expr(p.polqual, p.polrelid) as using_expression,
     pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid) as check_expression
+  offset 0
 ) e
 order by page_key;

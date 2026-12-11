@@ -8,6 +8,7 @@ import {
 } from "../../src/collect/snapshot.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import type { CoverageEntry } from "../../src/model/snapshot.ts";
+import { routine } from "../engine/build.ts";
 
 const complete = (query: string, rows = 0): CoverageEntry => ({
   query,
@@ -1013,6 +1014,49 @@ describe("the snapshot size limit", () => {
     expect(canonicalJson(shedToLimit(sample(), limit))).toBe(canonicalJson(cut));
     expect(snapshot.comments).toHaveLength(200);
   });
+
+  test("a routine keeps its place and loses only its body, from the end", () => {
+    const base = sample();
+    const snapshot = {
+      ...base,
+      comments: [],
+      routines: Array.from({ length: 40 }, (_, i) => ({
+        ...routine("s", `f${String(i).padStart(2, "0")}`, "select 1 from t where x = 1"),
+        signature: String(i),
+      })),
+      coverage: [...base.coverage, complete("routines", 40)],
+    };
+    const limit = Math.floor(size(snapshot) * 0.8);
+    const cut = shedToLimit(snapshot, limit);
+    expect(size(cut)).toBeLessThanOrEqual(limit);
+    expect(cut.routines.map((r) => r.name)).toEqual(snapshot.routines.map((r) => r.name));
+    const bare = cut.routines.filter((r) => r.body === null).length;
+    expect(bare).toBeGreaterThan(0);
+    expect(cut.routines.slice(0, 40 - bare).every((r) => r.body !== null)).toBe(true);
+    expect(cut.coverage.find((e) => e.query === "routines")).toEqual({
+      query: "routines",
+      status: "limit-exceeded",
+      rows: 40,
+      detail: `${String(bare)} left out at the snapshot size limit`,
+    });
+  });
+
+  test.each(["lock-timeout", "partial"] as const)(
+    "a %s entry keeps its status and gains the note",
+    (status) => {
+      const snapshot = sample();
+      const entry = { query: "comments", status, rows: 200, detail: null };
+      const cut = shedToLimit(
+        { ...snapshot, coverage: [entry, ...snapshot.coverage.slice(1)] },
+        Math.floor(size(snapshot) * 0.6),
+      );
+      const left = 200 - cut.comments.length;
+      expect(cut.coverage.find((e) => e.query === "comments")).toEqual({
+        ...entry,
+        detail: `${String(left)} left out at the snapshot size limit`,
+      });
+    },
+  );
 
   test("a snapshot that cannot be cut to the limit is returned with every sheddable list empty", () => {
     const cut = shedToLimit(sample(), 10);

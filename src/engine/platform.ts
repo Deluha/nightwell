@@ -20,7 +20,8 @@ function compare(
   const scanned = fingerprintOf(snapshot);
   const known = inventory.fingerprint;
   const unread: DeploymentBasis[] = [];
-  // An extension the user installed is not the platform's: only the inventory's own are compared.
+  // An extension the user installed is not the platform's: only the inventory's own are compared. An
+  // extension missing from an incomplete read is told apart by the caller, which does not compare then.
   const installed = new Map(scanned.extensions.map(({ name, version }) => [name, version]));
   let equal =
     scanned.server_version_num === known.server_version_num &&
@@ -113,6 +114,9 @@ export function detectPlatform(
   if (hosted) basis.push("platform-host");
   const chosen = select(snapshot, inventories);
   if (chosen === null) return done(deployment);
+  // An extension left out of the read looks like one the inventory lists but the database lacks, so
+  // neither state can be claimed; no inventory is applied, which reports no more than a full read would.
+  if (gapIn(snapshot, "extensions")) return done(deployment, chosen.unread);
   // An equal fingerprint holds the same server version, so the same major.
   return done(deployment, chosen.unread, chosen.inventory, chosen.equal ? "matched" : "differs");
 }

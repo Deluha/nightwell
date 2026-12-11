@@ -104,13 +104,19 @@ Nothing is released yet. Entries are added phase by phase and become the release
 
 - The scanner role's SQL is described under the Phase 2 entry above.
 - Collector limits: a query stops at 200,000 rows across its pages and its coverage entry is
-  `limit-exceeded`; a snapshot larger than the 64 MiB document limit is cut to fit, entries leaving the
-  end of its largest lists, and each query that lost rows is `limit-exceeded` with the count left out
+  `limit-exceeded` only when a row past the cap exists, the rows up to the cap being kept; a single-page
+  query (storage buckets, cron jobs, queues, Vault secret names, security labels) is bounded on the wire
+  at one row past the cap, so the server sends no more; a snapshot larger than the 64 MiB document limit
+  is cut to fit, entries leaving the end of its largest lists (a routine keeps its place and loses its
+  body, from the end, so no grant is read against a missing owner), and each query that lost rows is
+  `limit-exceeded` with the count left out
   (only a snapshot that cannot be cut to fit ends the scan with a runtime error, exit code 3); a lock timeout on a relation's check or read is a `lock-timeout` gap for that relation,
   and on the server, posture or preamble statements it ends the scan with an error that names the lock.
 - Wire bound: every free-text column a query reads (definitions, expressions, bodies, settings, names,
   schedules, versions) is measured on the server against the 1 MiB field cap and sent as NULL with an
-  `over_cap` flag when over it; the query's coverage entry is then `limit-exceeded`.
+  `over_cap` flag when over it; the query's coverage entry is then `limit-exceeded`. A role's settings
+  are bounded one setting at a time, so one large setting does not hide the others, the exposed-schema
+  list included.
 - Live budget proofs (`tests/proofs/budgets.live.test.ts`): a held exclusive lock, a concurrent schema
   change, a killed client, a generated catalog of 5,000 tables and 10,000 policies and a hostile catalog
   (a 100 MB function body, a million comments, a 10,000-node call cycle) stay within the deadline and

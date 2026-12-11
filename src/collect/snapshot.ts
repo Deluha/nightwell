@@ -914,13 +914,15 @@ export function compareSnapshots(a: CatalogSnapshot, b: CatalogSnapshot): boolea
   return canonicalJson(withoutTime(a)) === canonicalJson(withoutTime(b));
 }
 
-/** The snapshot lists whose rows one collector query alone supplies, and so may be cut at the size limit. */
+/**
+ * The snapshot lists whose rows one collector query alone supplies, and so may be cut at the size limit.
+ * Routines are not among them: a routine is the owner a grant is read against, so only its body is cut.
+ */
 const SHEDDABLE: readonly (readonly [keyof CatalogSnapshot, string])[] = [
   ["comments", "comments"],
   ["constraints", "constraints"],
   ["dependencies", "dependencies"],
   ["policies", "policies"],
-  ["routines", "routines"],
   ["triggers", "triggers"],
 ];
 
@@ -928,41 +930,73 @@ const SHED_DETAIL = "left out at the snapshot size limit";
 /** Room for the status and the note a coverage entry gains when its list loses rows. */
 const SHED_NOTE_RESERVE = 160;
 const bytesOf = (text: string): number => Buffer.byteLength(text, "utf8");
+/** An entry inside a list sits four columns deeper than it is sized alone, and is followed by a comma. */
+const sizeInList = (entry: unknown): number => {
+  const text = canonicalJson(entry);
+  return bytesOf(text) + 4 * (text.split("\n").length - 1) + 1;
+};
+
+interface Sheddable {
+  key: keyof CatalogSnapshot;
+  query: string;
+  sizes: number[];
+  total: number;
+  /** The list with every entry from `count` on cut, and how many entries that changed. */
+  cut: (count: number) => { list: unknown[]; changed: number };
+}
 
 /**
  * Cuts a snapshot to fit a size limit, measured on its canonical form: the largest sheddable list
  * loses entries from its end, then the next largest if the excess remains, and the coverage entry of
- * each query that lost rows reads limit-exceeded with the count. A snapshot within the limit is returned
- * as it is. The result may still be over the limit when nothing is left to cut; the caller checks.
+ * each query that lost rows reads limit-exceeded with the count. Routines keep their place and lose
+ * their bodies, from the end, as a list of their own sizes. A snapshot within the limit is returned as
+ * it is. The result may still be over the limit when nothing is left to cut; the caller checks.
  */
 export function shedToLimit(snapshot: CatalogSnapshot, limit: number): CatalogSnapshot {
   let excess = bytesOf(canonicalJson(snapshot)) - limit;
   if (excess <= 0) return snapshot;
   excess += Math.max(16, Math.ceil(limit / 1000));
-  const lists = SHEDDABLE.map(([key, query]) => {
+  const lists: Sheddable[] = SHEDDABLE.map(([key, query]) => {
     const list = snapshot[key] as readonly unknown[];
-    // An entry inside the list sits four columns deeper than it is sized alone, and is followed by a comma.
-    const sizes = list.map((entry) => {
-      const text = canonicalJson(entry);
-      return bytesOf(text) + 4 * (text.split("\n").length - 1) + 1;
-    });
-    return { key, query, sizes, total: sizes.reduce((sum, size) => sum + size, 0) };
-  }).sort((a, b) => b.total - a.total || compareText(a.key, b.key));
+    const sizes = list.map(sizeInList);
+    return {
+      key,
+      query,
+      sizes,
+      total: sizes.reduce((sum, size) => sum + size, 0),
+      cut: (count) => ({ list: list.slice(0, count), changed: list.length - count }),
+    };
+  });
+  // A body that is already absent saves nothing and is not counted as left out.
+  const bodySizes = snapshot.routines.map((routine) =>
+    routine.body === null ? 0 : sizeInList(routine.body) - 4,
+  );
+  lists.push({
+    key: "routines",
+    query: "routines",
+    sizes: bodySizes,
+    total: bodySizes.reduce((sum, size) => sum + size, 0),
+    cut: (count) => ({
+      list: snapshot.routines.map((routine, index) =>
+        index >= count ? { ...routine, body: null } : routine,
+      ),
+      changed: snapshot.routines.filter((routine, index) => index >= count && routine.body !== null)
+        .length,
+    }),
+  });
+  lists.sort((a, b) => b.total - a.total || compareText(a.key, b.key));
 
-  const kept: Record<string, number> = {};
+  const cut: Record<string, unknown> = {};
   const left = new Map<string, number>();
-  for (const { key, query, sizes } of lists) {
+  for (const { key, query, sizes, cut: apply } of lists) {
     if (excess <= 0) break;
     // The coverage entry grows by its status and a note naming the count.
     excess += SHED_NOTE_RESERVE;
     let count = sizes.length;
     while (count > 0 && excess > 0) excess -= sizes[--count] ?? 0;
-    kept[key] = count;
-    left.set(query, sizes.length - count);
-  }
-  const cut: Record<string, unknown> = {};
-  for (const [key, count] of Object.entries(kept)) {
-    cut[key] = (snapshot[key as keyof CatalogSnapshot] as readonly unknown[]).slice(0, count);
+    const result = apply(count);
+    cut[key] = result.list;
+    left.set(query, result.changed);
   }
   return {
     ...snapshot,
@@ -973,7 +1007,7 @@ export function shedToLimit(snapshot: CatalogSnapshot, limit: number): CatalogSn
       const note = `${String(dropped)} ${SHED_DETAIL}`;
       return {
         ...entry,
-        status: "limit-exceeded",
+        status: entry.status === "complete" ? "limit-exceeded" : entry.status,
         detail: entry.detail === null ? note : `${entry.detail}; ${note}`,
       };
     }),

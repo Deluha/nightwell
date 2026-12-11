@@ -29,5 +29,5 @@ from (
 ) t
 join pg_catalog.pg_proc fp on fp.oid = t.tgfoid
 join pg_catalog.pg_namespace fn on fn.oid = fp.pronamespace
-cross join lateral (select pg_catalog.pg_get_triggerdef(t.oid) as definition) d
+cross join lateral (select pg_catalog.pg_get_triggerdef(t.oid) as definition offset 0) d
 order by page_key;

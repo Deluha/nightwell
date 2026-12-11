@@ -3,7 +3,7 @@ import { isValidLabel, LABEL_RULE, SCHEMA_NAME_PATTERN } from "../model/config.t
 import { OUTPUT_FORMATS, type OutputFormat } from "../model/enumerations.ts";
 import { UsageError } from "../model/errors.ts";
 import { encodeForTerminal as escapeForTerminal } from "../report/encode.ts";
-import { isConnectionString } from "./files.ts";
+import { containsConnectionString } from "./files.ts";
 
 export const COMMANDS = ["audit", "snapshot", "render", "rules", "reads"] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -224,7 +224,8 @@ function schemaList(text: string | undefined): string[] | undefined {
 
 function label(text: string | undefined): string | null {
   if (text === undefined) return null;
-  if (isConnectionString(text)) throw usage("The flag --label does not take a connection string.");
+  if (containsConnectionString(text))
+    throw usage("The flag --label does not take a connection string.");
   if (!isValidLabel(text)) throw usage(`The flag --label takes ${LABEL_RULE}.`);
   return text;
 }

@@ -13,7 +13,7 @@ import { ConfigurationError, InputFormatError } from "../model/errors.ts";
 import type { Finding } from "../model/finding.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 import type { Arguments } from "./args.ts";
-import { containsConnectionString, isConnectionString, quote, readRegularBytes } from "./files.ts";
+import { containsConnectionString, quote, readRegularBytes } from "./files.ts";
 import type { Io } from "./io.ts";
 
 /** A configuration file or an external pack that fails its checks; the CLI words its hint apart from a snapshot's. */
@@ -74,8 +74,10 @@ export function loadConfig(
     if (!(error instanceof InputFormatError)) throw error;
     throw new ConfigFileError(`${error.message} Correct ${quote(path)}.`, path, error.problems);
   }
-  if (config.label !== undefined && isConnectionString(config.label)) {
-    throw new ConfigurationError("The configuration key label does not take a connection string.");
+  if (config.label !== undefined && containsConnectionString(config.label)) {
+    throw new ConfigurationError(
+      `The configuration key label does not take a connection string. Correct ${quote(path)}.`,
+    );
   }
   const refuse = (entry: string, index: number): ConfigurationError =>
     new ConfigurationError(
@@ -107,7 +109,12 @@ export function withConfig(args: Arguments, config: Config): Arguments {
 /** The analysis day, UTC. */
 export const today = (io: Io): string => (io.now?.() ?? new Date()).toISOString().slice(0, 10);
 
-/** One line for each suppression that matches no finding, or that has expired. */
+/**
+ * One line for each suppression that matches no finding. For an expired suppression that matches a
+ * finding no unexpired suppression covers, one line saying its findings count again (all of them, or
+ * N of them when another suppression covers the rest). An unexpired one, or one whose findings are
+ * all covered, gets no line.
+ */
 export function configWarnings(
   config: Config,
   findings: readonly Finding[],
@@ -119,15 +126,16 @@ export function configWarnings(
     if (!findings.some((finding) => suppressionMatches(suppression, finding))) {
       return [`nightwell: warning: ${encodeForTerminal(name)} matches no finding.\n`];
     }
-    const uncovered = findings.some(
+    if (!isExpired(suppression, day)) return [];
+    const matched = findings.filter((finding) => suppressionMatches(suppression, finding));
+    const uncovered = matched.filter(
       (finding) =>
-        suppressionMatches(suppression, finding) &&
         !suppressions.some((other) => !isExpired(other, day) && suppressionMatches(other, finding)),
-    );
-    return isExpired(suppression, day) && uncovered
-      ? [
-          `nightwell: warning: ${encodeForTerminal(name)} expired on ${encodeForTerminal(suppression.expires ?? "")}; its findings count again.\n`,
-        ]
-      : [];
+    ).length;
+    if (uncovered === 0) return [];
+    const count = uncovered === matched.length ? "its" : `${uncovered} of its`;
+    return [
+      `nightwell: warning: ${encodeForTerminal(name)} expired on ${encodeForTerminal(suppression.expires ?? "")}; ${count} findings count again.\n`,
+    ];
   });
 }

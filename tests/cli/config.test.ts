@@ -208,6 +208,10 @@ describe("a file that is wrong", () => {
       "has a reason with a URL that holds a user name",
       file({ rules_off: [{ rule: RULE, reason: "see https://u@h/x" }] }),
     ],
+    [
+      "has a label with a connection string in prose",
+      file({ label: "prod via postgresql://u@h/d" }),
+    ],
     ["has an empty reason", file({ rules_off: [{ rule: RULE, reason: "" }] })],
     [
       "has an impossible date",
@@ -230,6 +234,42 @@ describe("a file that is wrong", () => {
     expect(result.err).not.toContain("u@h");
     expect(result.err).not.toContain("make a new snapshot");
     expect(calls.calls).toEqual([]);
+  });
+
+  test("a label with a connection string in prose is refused, from the file and from the flag", async () => {
+    const root = tree({ "nightwell.config.json": file({ label: "prod via postgresql://u@h/d" }) });
+    const fromFile = await audit(root, root);
+    expect(fromFile.code).toBe(EXIT_USAGE);
+    expect(fromFile.err).toContain(
+      "The configuration key label does not take a connection string.",
+    );
+    const clean = tree({});
+    const fromFlag = await audit(clean, clean, ["--label", "prod via postgresql://u@h/d"]);
+    expect(fromFlag.code).toBe(EXIT_USAGE);
+    expect(fromFlag.err).toContain("The flag --label does not take a connection string.");
+    expect(fromFlag.err).not.toContain("u@h");
+  });
+
+  test.each([
+    "Postgres: handled by our own role setup",
+    "see https://example.org?by=a@b.c",
+    "mail a@b.c about it",
+  ])("a reason that only looks like a connection string is accepted: %s", async (reason) => {
+    const root = tree({
+      "nightwell.config.json": file({ rules_off: [{ rule: RULE, reason }] }),
+    });
+    expect((await audit(root, root)).code).toBe(EXIT_OK);
+  });
+
+  test("a reason error names the entry and the file", async () => {
+    const root = tree({
+      "nightwell.config.json": file({
+        suppressions: [{ id: finding.id, reason: "see postgresql://u@h/d" }],
+      }),
+    });
+    const result = await audit(root, root);
+    expect(result.err).toContain("suppression 0");
+    expect(result.err).toContain("nightwell.config.json");
   });
 
   test("the message names the file and its problems", async () => {

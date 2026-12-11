@@ -19,6 +19,9 @@ export const CONNECTION_STRING_START = /^postgres(ql)?:\/\//i;
 const SCHEME_PREFIX = /^postgres(ql)?:/i;
 // The keyword/value form of a connection string: `host=h user=u password=p`.
 const KEYWORD_PASSWORD = /\bpassword\s*=/i;
+// In free prose: a PostgreSQL URL, or any URL with a user name before the host.
+const POSTGRES_SCHEME = /\bpostgres(ql)?:\/\//i;
+const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/?#@]+@/i;
 const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
 
 /**
@@ -37,11 +40,7 @@ export function isConnectionString(text: string): boolean {
   }
 }
 
-/** A URL with a user name before the host, anywhere in a text. */
-const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/@]+@/i;
-const POSTGRES_SCHEME = /postgres(ql)?:/i;
-
-/** True when free prose holds a connection string anywhere in it; for a reason, not a whole value. */
+/** True when free text, such as a label or a reason, holds a connection string anywhere in it. */
 export function containsConnectionString(text: string): boolean {
   return POSTGRES_SCHEME.test(text) || KEYWORD_PASSWORD.test(text) || CREDENTIAL_URL.test(text);
 }

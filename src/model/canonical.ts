@@ -23,15 +23,17 @@ const escapeUnits = (character: string): string =>
 
 /**
  * The replacer that sorts the keys of each object as `JSON.stringify` reaches it, so no copy of the
- * whole document is held: only the object being written has a sorted twin, and that is released at once.
+ * whole document is held: only the sorted twins of the objects along the current path exist, each
+ * released once it is written. The input is plain JSON data (`toJSON` and `Date` are not the model's).
+ * `Object.fromEntries` defines each key, so an own `__proto__` key survives as data.
  */
 function sortedKeys(_key: string, value: unknown): unknown {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
-  const sorted: Record<string, unknown> = {};
-  for (const key of Object.keys(value).sort(compareText)) {
-    sorted[key] = (value as Record<string, unknown>)[key];
-  }
-  return sorted;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort(compareText)
+      .map((key) => [key, (value as Record<string, unknown>)[key]]),
+  );
 }
 
 /**

@@ -260,10 +260,10 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       coverage,
       redactor: new Redactor(options.keptStrings, options.keptSettingValues),
     });
-    // The collector writes no more than a reader accepts, measured on the canonical form that is written:
-    // rows over the limit are left out and named in the coverage; only a snapshot that cannot be cut to fit stops the scan.
     // The rows are no longer needed: release them before the snapshot is sized and cut.
     rows = {};
+    // The collector writes no more than a reader accepts, measured on the canonical form that is written:
+    // rows over the limit are left out and named in the coverage; only a snapshot that cannot be cut to fit stops the scan.
     const snapshot = shedToLimit(built, MAX_DOCUMENT_BYTES);
     if (snapshot !== built && canonicalBytes(snapshot) > MAX_DOCUMENT_BYTES) {
       throw new RuntimeError(SNAPSHOT_TOO_LARGE);

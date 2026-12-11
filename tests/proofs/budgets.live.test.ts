@@ -358,27 +358,41 @@ describe.skipIf(!LIVE)("scan budgets", () => {
       const count = 15; // 1.5 MB in all, over MAX_INPUT_BYTES, each setting well under it
       const bytesOf = (index: number): number =>
         `nw.s${String(index).padStart(2, "0")}=`.length + each;
+      const other = `${ROLE_PREFIX}settings_${randomBytes(4).toString("hex")}`;
+      expect(count * each).toBeGreaterThan(MAX_INPUT_BYTES);
       try {
-        // pg_db_role_setting is cluster-wide: the role is dropped below, and with it its settings.
+        // pg_db_role_setting is cluster-wide: the roles are dropped below, and with them their settings.
         await adminSql(`create role ${name} nologin;`);
         await adminSql(
           `do $$ begin for i in 1..${String(count)} loop
              execute format('alter role ${name} set %I = %L', 'nw.s' || lpad(i::text, 2, '0'), repeat('x', ${String(each)}));
            end loop; end $$;`,
         );
+        // A second role: one setting over the cap alone, beside small ones. The kept ones are the
+        // small three; the snapshot lists a role's settings by name, so the query's setconfig order
+        // (c, d, a, b) and size order (b, c, a) are not what is read back (a, b, c).
+        await adminSql(`create role ${other} nologin;`);
+        await adminSql(
+          `alter role ${other} set nw.c_mid = '${"x".repeat(1_000)}';
+           alter role ${other} set nw.d_huge = '${"x".repeat(MAX_INPUT_BYTES + 1)}';
+           alter role ${other} set nw.a_big = '${"x".repeat(300_000)}';
+           alter role ${other} set nw.b_small = 'y';`,
+        );
         const { value } = await measure(() => collectSnapshot({ connectionString: url }));
+        const kept = value.roles.find((candidate) => candidate.name === other)?.settings ?? [];
+        expect(kept.map((setting) => setting.name)).toEqual(["nw.a_big", "nw.b_small", "nw.c_mid"]);
         const settings = value.roles.find((candidate) => candidate.name === name)?.settings ?? [];
         const total = settings.reduce((sum, _setting, at) => sum + bytesOf(at + 1), 0);
         console.info(
           `budget role settings: ${String(settings.length)} of ${String(count)} kept, ${String(total)} bytes, cap ${String(MAX_INPUT_BYTES)}`,
         );
-        expect(count * each).toBeGreaterThan(MAX_INPUT_BYTES);
         expect(settings.length).toBeGreaterThan(0);
         expect(settings.length).toBeLessThan(count);
         expect(total).toBeLessThanOrEqual(MAX_INPUT_BYTES);
         expect(entry(value, "role-settings")).toMatchObject({ status: "limit-exceeded" });
       } finally {
         await adminSql(`drop role if exists ${name};`);
+        await adminSql(`drop role if exists ${other};`);
       }
     }, 600_000);
   });

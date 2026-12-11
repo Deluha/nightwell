@@ -7,8 +7,8 @@ describe("canonical form", () => {
     [],
     { a: 1, b: [true, null, "x"] },
     { text: "héllo wörld, 日本語, 😀" },
-    { control: "a\u0001b\u007fc\u0085d\tе" },
-    { separators: "a b c" },
+    { control: "a\u0001b\u007fc\u0085d\te" },
+    { separators: "a\u2028b\u2029c" },
     { nested: { z: { y: 1, x: 2 }, a: [{ b: 1, a: 2 }] } },
   ];
 
@@ -20,7 +20,7 @@ describe("canonical form", () => {
   );
 
   test("escapes the characters a terminal acts on", () => {
-    expect(canonicalJson({ s: "a b\u0085c" })).toBe('{\n  "s": "a\\u2028b\\u0085c"\n}\n');
+    expect(canonicalJson({ s: "a\u2028b\u0085c" })).toBe('{\n  "s": "a\\u2028b\\u0085c"\n}\n');
   });
 
   test("keys are sorted by code unit at every depth", () => {

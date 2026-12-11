@@ -389,7 +389,11 @@ describe.skipIf(!LIVE)("scan budgets", () => {
         expect(settings.length).toBeGreaterThan(0);
         expect(settings.length).toBeLessThan(count);
         expect(total).toBeLessThanOrEqual(MAX_INPUT_BYTES);
-        expect(entry(value, "role-settings")).toMatchObject({ status: "limit-exceeded" });
+        // Both roles' rows are flagged: the first only in total, the second by one setting alone.
+        expect(entry(value, "role-settings")).toMatchObject({
+          status: "limit-exceeded",
+          detail: "2 over the size limit",
+        });
       } finally {
         await adminSql(`drop role if exists ${name};`);
         await adminSql(`drop role if exists ${other};`);

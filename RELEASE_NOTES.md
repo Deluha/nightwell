@@ -188,3 +188,4 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `reads` list the rules and what a scan may read. A rule may carry `self_hosted`, its tie kind and wording
   on a self-hosted or local deployment; `db.vault.secret` now reads as a Postgres extension tie there. The
   report's `exposed_schemas.source` gains `config`. The exported API changes as `docs/stability.md` lists.
+  A connection string in a reason is refused.

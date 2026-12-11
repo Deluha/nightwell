@@ -120,7 +120,9 @@ describe("reads", () => {
     }
     expect(result.functions).toHaveLength(allow.functions.length);
     expect(result.settings).toEqual([...allow.settings].sort());
-    expect((await capture(["reads"])).out).toContain(Object.keys(allow.relations)[0]);
+    const terminal = (await capture(["reads", "--format", "terminal"])).out;
+    expect(terminal).toContain(Object.keys(allow.relations)[0]);
+    expect(terminal).toMatch(/pg_user_mappings.*\(deny-list exception: only these columns\)/);
   });
 });
 

@@ -125,6 +125,25 @@ describe("analysis with a configuration", () => {
     );
   });
 
+  test("an expired suppression gives way to a later one that has not expired", () => {
+    const report = run(
+      configured(
+        {
+          suppressions: [
+            { id: first.id, reason: "old", expires: "2026-12-01" },
+            { id: first.id, reason: "current", expires: "2027-01-01" },
+          ],
+        },
+        "2026-12-11",
+      ),
+    );
+    expect(report.findings.find((finding) => finding.id === first.id)?.suppression).toEqual({
+      reason: "current",
+      expires: "2027-01-01",
+      expired: false,
+    });
+  });
+
   test("the same input gives the same report", () => {
     const options = configured({ suppressions: [{ id: first.id, reason: "r" }] });
     expect(run(options)).toEqual(run(options));

@@ -77,6 +77,13 @@ export function loadConfig(
   if (config.label !== undefined && isConnectionString(config.label)) {
     throw new ConfigurationError("The configuration key label does not take a connection string.");
   }
+  const reasons = [
+    ...(config.rules_off ?? []).map((entry) => entry.reason),
+    ...(config.suppressions ?? []).map((entry) => entry.reason),
+  ];
+  if (reasons.some((reason) => isConnectionString(reason))) {
+    throw new ConfigurationError("The configuration key reason does not take a connection string.");
+  }
   return {
     config,
     path,

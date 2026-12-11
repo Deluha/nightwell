@@ -11,13 +11,13 @@ rules:
     since: "0.1.0"
     verified: "2026-12-11"
     component: { name: "Supabase Vault", licence: Apache-2.0 }
-    rationale: "The Vault guide describes secrets as rows of vault.secrets. The encryption key is held outside the database and is managed for each project by Supabase, so secrets restored into a new project cannot be decrypted there."
-    resolution: "The secret has to be created again in the destination from its original value, because a restored secret cannot be decrypted in a new project."
+    rationale: "The Vault guide describes secrets as rows of vault.secrets, encrypted with a root key that Supabase creates and manages for each project outside the database. Restore to a new project and Branching copy the key; a new project filled with pg_dump and pg_restore has its own key and cannot decrypt the copied secrets until the old project's root key is copied to it."
+    resolution: "The guide states that the pgsodium Management API endpoint returns a project's 64-character hex root key, to decrypt the data outside Supabase or to copy it to another project, and that it is available only for active projects."
     message: "{subject} is a Vault secret."
     sources:
       - {
           url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx",
-          read: 2026-12-09,
+          read: 2026-12-11,
         }
     match:
       all:
@@ -30,6 +30,10 @@ rules:
       sources:
         - {
             url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/docker/docker-compose.yml",
+            read: 2026-12-11,
+          }
+        - {
+            url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx",
             read: 2026-12-11,
           }
   - id: db.vault.decrypted-read

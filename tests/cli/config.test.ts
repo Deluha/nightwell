@@ -188,6 +188,14 @@ describe("a file that is wrong", () => {
     ["has an unknown key", file({ rules: "elsewhere" })],
     ["names a connection", file({ db: "postgresql://u@h/d" })],
     ["has a label that is a connection string", file({ label: "postgresql://u@h/d" })],
+    [
+      "has a rules_off reason that is a connection string",
+      file({ rules_off: [{ rule: RULE, reason: "postgresql://u@h/d" }] }),
+    ],
+    [
+      "has a suppression reason that is a connection string",
+      file({ suppressions: [{ id: finding.id, reason: "postgresql://u@h/d" }] }),
+    ],
     ["has an empty reason", file({ rules_off: [{ rule: RULE, reason: "" }] })],
     [
       "has an impossible date",
@@ -218,6 +226,7 @@ describe("a file that is wrong", () => {
     expect(result.err).toContain("nightwell: The configuration file does not match its schema.");
     expect(result.err).toContain('"nightwell.config.json"');
     expect(result.err).toContain('has an unknown property "rules"');
+    expect(result.out).toBe("");
   });
 
   test("an unknown rule is exit 2 before any scan, naming the entry and not the value", async () => {

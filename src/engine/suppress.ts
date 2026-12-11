@@ -2,8 +2,9 @@ import { isExpired, suppressionMatches, type Suppression } from "../model/config
 import type { Finding } from "../model/finding.ts";
 
 /**
- * Marks each finding the first matching suppression covers. A finding is never removed: the report
- * holds every finding, and a suppression whose day has passed marks it `expired`.
+ * Marks each finding with the first matching suppression that has not expired; only when every
+ * matching one has expired, the first match is used and marks it `expired`. A finding is never
+ * removed: the report holds every finding.
  */
 export function suppress(
   findings: readonly Finding[],
@@ -12,7 +13,8 @@ export function suppress(
 ): Finding[] {
   if (suppressions.length === 0) return [...findings];
   return findings.map((finding) => {
-    const found = suppressions.find((suppression) => suppressionMatches(suppression, finding));
+    const matching = suppressions.filter((suppression) => suppressionMatches(suppression, finding));
+    const found = matching.find((suppression) => !isExpired(suppression, today)) ?? matching[0];
     if (found === undefined) return finding;
     return {
       ...finding,

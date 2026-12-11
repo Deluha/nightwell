@@ -2485,6 +2485,10 @@
         {
           "read": "2026-12-11",
           "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/docker/docker-compose.yml"
+        },
+        {
+          "read": "2026-12-11",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx"
         }
       ],
       "subject": {
@@ -16990,7 +16994,7 @@
     "The hosted platform's own operations"
   ],
   "pack": {
-    "digest": "sha256:d9e9ab05e0ac0c1069e7681781b1206155731f203c0e72b17bf41a1e283d2d2a",
+    "digest": "sha256:7865b8e33a3f426f5313c677dfb098545b4da207e919bcc1f2e23b00c6e344cc",
     "external": [],
     "format_version": 1,
     "version": "0.1.0"

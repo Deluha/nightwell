@@ -20,7 +20,7 @@ const only = <T>(item: T | undefined): T => {
   if (item === undefined) throw new Error("the test input lacks an item");
   return item;
 };
-const TODAY = "2026-12-09";
+const TODAY = "2026-12-11";
 
 let base: RulesInput;
 beforeAll(() => {
@@ -83,7 +83,7 @@ describe("sources (R3)", () => {
     expect(run((i) => (first(i).url = "http://supabase.com/docs/a")).length).toBe(1);
   });
   test("a date in the future, before the floor, or malformed", () => {
-    expect(run((i) => (first(i).read = "2026-12-10"))).toEqual([
+    expect(run((i) => (first(i).read = "2026-12-12"))).toEqual([
       expect.stringContaining("in the future"),
     ]);
     expect(run((i) => (first(i).read = "2026-11-24"))).toEqual([

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { analyze, loadRulePack, parseSnapshot } from "../../src/index.ts";
+import { validateDocument } from "../../src/model/validate.ts";
 import { SNAPSHOT_PATH } from "../snapshots/paths.ts";
 
 const RULE = "db.vault.secret";
@@ -43,12 +44,19 @@ describe("the self_hosted override", () => {
     expect(summary?.wording).toBe("hosted-deployment-unknown");
   });
 
-  test("never changes the severity, category or area", () => {
+  test("the rule-file schema rejects a self_hosted severity", () => {
     const own = loadRulePack().rules.find((rule) => rule.id === RULE);
-    const { summary, finding } = vault(analyze(snapshot(), loadRulePack()));
-    expect(finding?.severity).toBe(own?.severity);
-    expect(finding?.category).toBe(own?.category);
-    expect(finding?.area).toBe(own?.area);
-    expect(summary).toBeDefined();
+    const document = (selfHosted: object) => ({
+      schema_version: 1,
+      family: "vault",
+      rules: [{ ...own, self_hosted: selfHosted }],
+    });
+    const allowed = { ...own?.self_hosted };
+    expect(validateDocument("rule-file", document(allowed))).toEqual([]);
+    const problems = validateDocument(
+      "rule-file",
+      document({ ...allowed, severity: "informational" }),
+    );
+    expect(problems.join("\n")).toContain("severity");
   });
 });

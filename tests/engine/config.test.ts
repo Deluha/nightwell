@@ -144,6 +144,25 @@ describe("analysis with a configuration", () => {
     });
   });
 
+  test("with every match expired, the first match applies and is marked expired", () => {
+    const report = run(
+      configured(
+        {
+          suppressions: [
+            { id: first.id, reason: "older", expires: "2026-12-01" },
+            { id: first.id, reason: "newer", expires: "2026-12-05" },
+          ],
+        },
+        "2026-12-11",
+      ),
+    );
+    expect(report.findings.find((finding) => finding.id === first.id)?.suppression).toEqual({
+      reason: "older",
+      expires: "2026-12-01",
+      expired: true,
+    });
+  });
+
   test("the same input gives the same report", () => {
     const options = configured({ suppressions: [{ id: first.id, reason: "r" }] });
     expect(run(options)).toEqual(run(options));

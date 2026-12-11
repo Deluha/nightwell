@@ -80,6 +80,10 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   finding is marked `expired: true`, counts as unsuppressed and one line on standard error says so. A
   suppression that matches no finding gets one line on standard error naming its index and rule or id. Both
   lines are notes, which `--quiet` drops. No exit code changes.
+- `label` and any `reason` may not hold a connection string: that is a configuration error (exit 2), and the
+  value is not echoed.
+- When several suppressions match a finding, the first unexpired one applies, else the first match, marked
+  expired. The expired note is given only when the finding is not covered by another suppression.
 - The terminal summary leaves out a finding with an unexpired suppression and says how many it left out;
   the JSON report is canonical and holds all of them.
 - The report carries `config`: `null` when no file applied, else `path` (relative to the working directory,

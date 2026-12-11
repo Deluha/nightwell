@@ -37,6 +37,15 @@ export function isConnectionString(text: string): boolean {
   }
 }
 
+/** A URL with a user name before the host, anywhere in a text. */
+const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/@]+@/i;
+const POSTGRES_SCHEME = /postgres(ql)?:/i;
+
+/** True when free prose holds a connection string anywhere in it; for a reason, not a whole value. */
+export function containsConnectionString(text: string): boolean {
+  return POSTGRES_SCHEME.test(text) || KEYWORD_PASSWORD.test(text) || CREDENTIAL_URL.test(text);
+}
+
 /**
  * A value from outside the process, quoted and encoded for the terminal (R10). A connection string,
  * which a person may have typed in the wrong place, is never echoed (R9).

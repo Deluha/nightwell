@@ -13,7 +13,7 @@ import { ConfigurationError, InputFormatError } from "../model/errors.ts";
 import type { Finding } from "../model/finding.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 import type { Arguments } from "./args.ts";
-import { isConnectionString, quote, readRegularBytes } from "./files.ts";
+import { containsConnectionString, isConnectionString, quote, readRegularBytes } from "./files.ts";
 import type { Io } from "./io.ts";
 
 /** A configuration file or an external pack that fails its checks; the CLI words its hint apart from a snapshot's. */
@@ -77,13 +77,16 @@ export function loadConfig(
   if (config.label !== undefined && isConnectionString(config.label)) {
     throw new ConfigurationError("The configuration key label does not take a connection string.");
   }
-  const reasons = [
-    ...(config.rules_off ?? []).map((entry) => entry.reason),
-    ...(config.suppressions ?? []).map((entry) => entry.reason),
-  ];
-  if (reasons.some((reason) => isConnectionString(reason))) {
-    throw new ConfigurationError("The configuration key reason does not take a connection string.");
-  }
+  const refuse = (entry: string, index: number): ConfigurationError =>
+    new ConfigurationError(
+      `The reason of ${entry} ${index} does not take a connection string. Correct ${quote(path)}.`,
+    );
+  (config.rules_off ?? []).forEach((entry, i) => {
+    if (containsConnectionString(entry.reason)) throw refuse("rules_off entry", i);
+  });
+  (config.suppressions ?? []).forEach((entry, i) => {
+    if (containsConnectionString(entry.reason)) throw refuse("suppression", i);
+  });
   return {
     config,
     path,
@@ -110,12 +113,18 @@ export function configWarnings(
   findings: readonly Finding[],
   day: string,
 ): string[] {
-  return (config.suppressions ?? []).flatMap((suppression, index) => {
+  const suppressions = config.suppressions ?? [];
+  return suppressions.flatMap((suppression, index) => {
     const name = `suppression ${index} (${"id" in suppression ? `id ${suppression.id}` : `rule ${suppression.rule}`})`;
     if (!findings.some((finding) => suppressionMatches(suppression, finding))) {
       return [`nightwell: warning: ${encodeForTerminal(name)} matches no finding.\n`];
     }
-    return isExpired(suppression, day)
+    const uncovered = findings.some(
+      (finding) =>
+        suppressionMatches(suppression, finding) &&
+        !suppressions.some((other) => !isExpired(other, day) && suppressionMatches(other, finding)),
+    );
+    return isExpired(suppression, day) && uncovered
       ? [
           `nightwell: warning: ${encodeForTerminal(name)} expired on ${encodeForTerminal(suppression.expires ?? "")}; its findings count again.\n`,
         ]

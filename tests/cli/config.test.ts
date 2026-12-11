@@ -196,6 +196,18 @@ describe("a file that is wrong", () => {
       "has a suppression reason that is a connection string",
       file({ suppressions: [{ id: finding.id, reason: "postgresql://u@h/d" }] }),
     ],
+    [
+      "has a rules_off reason with a connection string in prose",
+      file({ rules_off: [{ rule: RULE, reason: "see postgresql://u@h/d" }] }),
+    ],
+    [
+      "has a suppression reason with a connection string in prose",
+      file({ suppressions: [{ id: finding.id, reason: "see postgresql://u@h/d" }] }),
+    ],
+    [
+      "has a reason with a URL that holds a user name",
+      file({ rules_off: [{ rule: RULE, reason: "see https://u@h/x" }] }),
+    ],
     ["has an empty reason", file({ rules_off: [{ rule: RULE, reason: "" }] })],
     [
       "has an impossible date",
@@ -215,7 +227,7 @@ describe("a file that is wrong", () => {
     expect(result.code).toBe(EXIT_USAGE);
     expect(result.out).toBe("");
     expect(result.err).toMatch(/^nightwell: /);
-    expect(result.err).not.toContain("u:p@h");
+    expect(result.err).not.toContain("u@h");
     expect(result.err).not.toContain("make a new snapshot");
     expect(calls.calls).toEqual([]);
   });
@@ -287,6 +299,20 @@ describe("suppressions through the command", () => {
     expect(reportOf(result).findings[0]?.suppression?.expired).toBe(true);
     const today = await audit(root, root, ["--quiet"]);
     expect(today.err).toBe("");
+  });
+
+  test("an expired suppression covered by an unexpired one does not warn that findings count again", async () => {
+    const root = tree({
+      "nightwell.config.json": file({
+        suppressions: [
+          { id: finding.id, reason: "old", expires: "2026-12-10" },
+          { id: finding.id, reason: "current", expires: "2027-01-01" },
+        ],
+      }),
+    });
+    const result = await audit(root, root);
+    expect(result.err).not.toContain("count again");
+    expect(reportOf(result).findings[0]?.suppression?.expired).toBe(false);
   });
 
   test("a suppression that matches no finding warns, naming its index and rule", async () => {

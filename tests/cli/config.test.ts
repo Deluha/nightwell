@@ -241,6 +241,18 @@ describe("a file that is wrong", () => {
       file({ rules_off: [{ rule: RULE, reason: "postgresql:host/db" }] }),
     ],
     [
+      "has a reason that is a scheme with an IPv4 host",
+      file({ rules_off: [{ rule: RULE, reason: "postgresql:10.0.0.5" }] }),
+    ],
+    [
+      "has a reason that is a scheme with a version and a user name",
+      file({ rules_off: [{ rule: RULE, reason: "Postgres:15.4@h" }] }),
+    ],
+    [
+      "has a reason that is a scheme with punctuation and no version",
+      file({ rules_off: [{ rule: RULE, reason: "postgres::" }] }),
+    ],
+    [
       "has a reason with a key passphrase pair",
       file({ rules_off: [{ rule: RULE, reason: "host=h sslpassword=x" }] }),
     ],

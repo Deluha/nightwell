@@ -15,14 +15,17 @@ import process from "node:process";
 import { ConfigurationError } from "../model/errors.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 
-export const CONNECTION_STRING_START = /^postgres(ql)?:\/\//i;
-const SCHEME_PREFIX = /^postgres(ql)?:/i;
-// The keyword/value form of a connection string: `host=h user=u password=p`.
-const KEYWORD_PASSWORD = /\bpassword\s*=/i;
-// In free prose: a PostgreSQL URL, or any URL with a user name before the host.
-const POSTGRES_SCHEME = /\bpostgres(ql)?:\/\//i;
-// A PostgreSQL scheme followed by a user name anywhere, as in "(postgresql:u@h/d)" or "db=postgresql:u@h".
-const POSTGRES_USER = /\bpostgres(ql)?:\S*@/i;
+// The one home of the PostgreSQL URL scheme, `postgres:` or `postgresql:`.
+const SCHEME = "postgres(?:ql)?:";
+export const CONNECTION_STRING_START = new RegExp(`^${SCHEME}//`, "i");
+const SCHEME_PREFIX = new RegExp(`^${SCHEME}`, "i");
+// A scheme word that prose uses on its own, as in "Postgres: ok" or "Postgres:15".
+const SCHEME_IN_PROSE = new RegExp(`^${SCHEME}\\d*$`, "i");
+// The keyword/value form of a connection string: `host=h user=u password=p`, `sslpassword=p` too.
+const KEYWORD_PASSWORD = /password\s*=/i;
+// In free prose: a PostgreSQL URL, a PostgreSQL scheme with a user name ("(postgresql:u@h/d)"), or any
+// URL with a user name before the host.
+const POSTGRES_IN_TEXT = new RegExp(`\\b${SCHEME}(?://|\\S*@)`, "i");
 const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/?#@]+@/i;
 const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
 
@@ -44,19 +47,18 @@ export function isConnectionString(text: string): boolean {
 
 /**
  * True when free text, such as a label or a reason, has a whitespace-separated word that is a connection
- * string (`isConnectionString`) or holds one anywhere in it: a PostgreSQL URL, a `password=` pair, or a
- * URL with a user name.
+ * string (`isConnectionString`), other than a scheme word prose uses such as "Postgres:15", or holds one
+ * anywhere in it: a PostgreSQL URL, a PostgreSQL scheme with a user name, a `password=` pair, or a URL
+ * with a user name.
  */
 export function containsConnectionString(text: string): boolean {
   return (
-    // A word that is a connection string, such as "https:/u@h"; PostgreSQL schemes are left to the
-    // patterns below, so prose such as "Postgres: ok" or "Postgres:15" stays accepted.
+    // A word that is a connection string, such as "https:/u@h" or "postgresql:host/db".
     text
       .trim()
       .split(/\s+/)
-      .some((token) => !SCHEME_PREFIX.test(token) && isConnectionString(token)) ||
-    POSTGRES_USER.test(text) ||
-    POSTGRES_SCHEME.test(text) ||
+      .some((token) => !SCHEME_IN_PROSE.test(token) && isConnectionString(token)) ||
+    POSTGRES_IN_TEXT.test(text) ||
     KEYWORD_PASSWORD.test(text) ||
     CREDENTIAL_URL.test(text)
   );

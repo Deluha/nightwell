@@ -236,6 +236,14 @@ describe("a file that is wrong", () => {
       "has a reason with a scheme and a user name after a key",
       file({ rules_off: [{ rule: RULE, reason: "db=postgresql:u@h/d" }] }),
     ],
+    [
+      "has a reason that is a scheme with a host and no user name",
+      file({ rules_off: [{ rule: RULE, reason: "postgresql:host/db" }] }),
+    ],
+    [
+      "has a reason with a key passphrase parameter",
+      file({ rules_off: [{ rule: RULE, reason: "postgresql:host/db?sslpassword=x" }] }),
+    ],
     ["has an empty reason", file({ rules_off: [{ rule: RULE, reason: "" }] })],
     [
       "has an impossible date",
@@ -243,6 +251,16 @@ describe("a file that is wrong", () => {
     ],
     ["is over the size cap", file({ label: "x".repeat(MAX_CONFIG_BYTES) })],
   ];
+
+  // Every other case is refused for holding a connection string, and says so.
+  const otherErrors = new Set([
+    "is not JSON",
+    "has an unknown key",
+    "names a connection",
+    "has an empty reason",
+    "has an impossible date",
+    "is over the size cap",
+  ]);
 
   test.each(cases)("a file that %s ends with exit 2 and no scan", async (name, text) => {
     const root = tree({ "nightwell.config.json": text });
@@ -256,8 +274,7 @@ describe("a file that is wrong", () => {
     expect(result.out).toBe("");
     expect(result.err).toMatch(/^nightwell: /);
     expect(result.err).not.toContain("u@h");
-    if (name.startsWith("has a label") || (name.includes("reason") && !name.includes("empty")))
-      expect(result.err).toMatch(/does not take a connection string/);
+    if (!otherErrors.has(name)) expect(result.err).toMatch(/does not take a connection string/);
     expect(result.err).not.toContain("make a new snapshot");
     expect(calls.calls).toEqual([]);
   });

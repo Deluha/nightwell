@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { configWarnings } from "../../src/cli/config.ts";
 import { EXIT_OK, EXIT_USAGE } from "../../src/cli/exit.ts";
 import { analyze, loadRulePack, parseReport, type AuditReport } from "../../src/index.ts";
-import { MAX_CONFIG_BYTES } from "../../src/model/config.ts";
+import { MAX_CONFIG_BYTES, type Config } from "../../src/model/config.ts";
+import type { Finding } from "../../src/model/finding.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { routine } from "../engine/build.ts";
 import { capture, completeSnapshot, fakeCollector, tempDir, type Captured } from "./harness.ts";
@@ -218,6 +220,14 @@ describe("a file that is wrong", () => {
       "has a reason that is a scheme with a user name",
       file({ rules_off: [{ rule: RULE, reason: "postgresql:u@h/d" }] }),
     ],
+    [
+      "has a reason with a scheme and a user name before a remark",
+      file({ rules_off: [{ rule: RULE, reason: "postgresql:u@h/d (prod)" }] }),
+    ],
+    [
+      "has a reason with a scheme and a user name in prose",
+      file({ rules_off: [{ rule: RULE, reason: "see postgresql:u@h/d" }] }),
+    ],
     ["has an empty reason", file({ rules_off: [{ rule: RULE, reason: "" }] })],
     [
       "has an impossible date",
@@ -238,6 +248,8 @@ describe("a file that is wrong", () => {
     expect(result.out).toBe("");
     expect(result.err).toMatch(/^nightwell: /);
     expect(result.err).not.toContain("u@h");
+    if (/"(label|reason)":"[^"]*u@h/.test(text))
+      expect(result.err).toMatch(/does not take a connection string/);
     expect(result.err).not.toContain("make a new snapshot");
     expect(calls.calls).toEqual([]);
   });
@@ -255,6 +267,37 @@ describe("a file that is wrong", () => {
     expect(fromFlag.code).toBe(EXIT_USAGE);
     expect(fromFlag.err).toContain("The flag --label does not take a connection string.");
     expect(fromFlag.err).not.toContain("u@h");
+  });
+
+  test("a label that is a scheme with a user name is refused from the flag", async () => {
+    const clean = tree({});
+    const result = await audit(clean, clean, ["--label", "postgresql:u@h/d"]);
+    expect(result.code).toBe(EXIT_USAGE);
+    expect(result.err).toMatch(/does not take a connection string/);
+    expect(result.err).not.toContain("u@h");
+  });
+
+  test("two findings that share an id are told apart by their subject when an expiry warns", () => {
+    const subject = (schema: string, name: string) => ({
+      kind: "table",
+      schema,
+      name,
+      signature: null,
+      parent: null,
+    });
+    const first = { id: "shared", rule_id: RULE, subject: subject('"a', 'b".c') };
+    const second = { id: "shared", rule_id: RULE, subject: subject("a", '"b.c"') };
+    const findings = [first, second] as unknown as Finding[];
+    const config = {
+      schema_version: 1,
+      suppressions: [
+        { id: "shared", reason: "old", expires: "2026-12-10" },
+        { rule: RULE, object: first.subject, reason: "current" },
+      ],
+    } as unknown as Config;
+    const lines = configWarnings(config, findings, "2026-12-11");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("its finding counts again.");
   });
 
   test.each([

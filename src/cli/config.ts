@@ -125,13 +125,12 @@ export function configWarnings(
       return [`nightwell: warning: ${encodeForTerminal(name)} matches no finding.\n`];
     }
     if (!isExpired(suppression, day)) return [];
-    // A finding id is unique, so a suppression matches one finding at most.
-    const covered = findings.some(
+    const uncovered = findings.some(
       (finding) =>
         suppressionMatches(suppression, finding) &&
-        suppressions.some((other) => !isExpired(other, day) && suppressionMatches(other, finding)),
+        !suppressions.some((other) => !isExpired(other, day) && suppressionMatches(other, finding)),
     );
-    if (covered) return [];
+    if (!uncovered) return [];
     return [
       `nightwell: warning: ${encodeForTerminal(name)} expired on ${encodeForTerminal(suppression.expires ?? "")}; its finding counts again.\n`,
     ];

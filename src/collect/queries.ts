@@ -125,6 +125,29 @@ export interface ReadList {
   settings: string[];
 }
 
+/** The shape of `queries/allow-list.json`. */
+export interface AllowList {
+  /** Each relation, schema-qualified, with exactly the columns the queries read. */
+  relations: Record<string, string[]>;
+  /** Each function, schema-qualified, with its argument types; the count is what is checked. */
+  functions: { name: string; args: string[] }[];
+  /** The SQL value functions a query may use, written by their SQL names; `VALUE_FUNCTIONS` maps the parser's names to them. */
+  value_functions: string[];
+  /** The settings `current_setting` may read. */
+  settings: string[];
+  /** Schema-qualified type names a query may cast to. */
+  types: string[];
+}
+
+/** The shape of `queries/deny-list.json`. */
+export interface DenyList {
+  /** Qualified relation names and simple globs; they win over the allow-list. */
+  relations: string[];
+  functions: string[];
+  /** A denied relation a query may read, only through the columns listed here. */
+  exceptions?: { relation: string; columns: string[] }[];
+}
+
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === "string");
 
@@ -161,16 +184,18 @@ export function loadReadList(): ReadList {
   ) {
     return malformed("allow-list.json", "shape");
   }
-  const excepted = new Set(exceptions.map((entry) => (entry as { relation: string }).relation));
+  const excepted = new Set(
+    exceptions.map((entry) => (entry as NonNullable<DenyList["exceptions"]>[number]).relation),
+  );
   return {
     relations: Object.keys(relations)
       .sort()
       .map((relation) => ({
         relation,
-        columns: [...((relations as Record<string, string[]>)[relation] ?? [])].sort(),
+        columns: [...((relations as AllowList["relations"])[relation] ?? [])].sort(),
         deny_list_exception: excepted.has(relation),
       })),
-    functions: (functions as { name: string; args: string[] }[])
+    functions: (functions as AllowList["functions"])
       .map(({ name, args }) => ({ name, args: [...args] }))
       .sort((a, b) => compareText(a.name, b.name) || a.args.length - b.args.length),
     value_functions: [...valueFunctions].sort(),

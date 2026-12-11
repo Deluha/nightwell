@@ -5,7 +5,8 @@
 - The command-line interface: commands, flags and exit codes.
 - The file formats: report, catalog snapshot, rule pack, gate baseline and configuration file. Each
   carries its own schema version.
-- Finding ids and rule ids.
+- Finding ids and rule ids. A finding id is not guaranteed unique: subjects whose qualified names
+  differ only in where a dot falls share one.
 - The exported API. It is pinned by `docs/api-report.d.ts`, and a change to that report is reviewed as an
   API change.
 

@@ -189,3 +189,6 @@ Nothing is released yet. Entries are added phase by phase and become the release
   on a self-hosted or local deployment; `db.vault.secret` now reads as a Postgres extension tie there. The
   report's `exposed_schemas.source` gains `config`. The exported API changes as `docs/stability.md` lists.
   A label or reason that contains a connection string anywhere is refused, from the file or `--label`.
+- The generated platform inventories and catalog snapshots are marked generated in `.gitattributes`, so
+  diffs collapse them. Finding ids are not guaranteed unique: two subjects whose qualified names differ
+  only in where a dot falls share an id.

@@ -72,8 +72,11 @@ rule id, the subject kind, the qualified name, the signature and the parent, joi
 signature or parent is the empty string). The qualified name is `schema.name`, or the name when the
 schema is null. Object ids, line numbers, the message, the severity and the pack version are never
 part of it, so an id survives a re-scan and a new pack. Rule ids are dotted lower case
-(`db.<family>.<name>`) and never reused. An id is unique in a report: one subject exists per identity
-(kind, qualified name, signature, parent), however many sources state it.
+(`db.<family>.<name>`) and never reused. One subject exists per identity
+(kind, qualified name, signature, parent), however many sources state it. The qualified name is joined
+unquoted, so two identities that differ only in where a dot falls (`"a.b".c` and `a."b.c"`) share an id;
+this is kept by owner decision (2026-12-11), and code that keys on the id (suppressions,
+`configWarnings`) must not assume ids are unique.
 
 ## Subject conventions
 
@@ -106,14 +109,22 @@ is taken to hold none, because the parent `<grantor>:<grantee>:<privilege>` is r
 
 ## The report
 
-`AuditReport` records the tool and pack versions, the label, `platform` (`deployment`, `basis` and
-`inventory`; the values and how they are chosen are in `rule-files.md#platform-inventory`), the status of each input (`database`,
-`code`, `project-config`: `scanned`, `not-provided` or `incomplete`), the exposed schemas with their
-source (`flag`, `setting`, `assumed`), the coverage entries (each query's status and row count), the
-rules that fired (sorted by id, each with `since`, the pack version it arrived in), the findings
-(sorted by area, rule id, id) and what was not assessed.
-The exposed schemas come from `--exposed-schemas` (`flag`), else from a role or database setting of the
-pack's `exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
+`AuditReport` records the tool version, `pack` (`version`, `format_version`, `digest`, which is `sha256:`
+and the hex digest of the built-in pack's files, and `external`: the name, version and digest of each
+external pack loaded), the label, `config` (the configuration file applied: `path` relative to the
+working directory, `digest`, and `rules_off`, each with an id and a reason; `null` when no file
+applied), `tls` and `connecting_role` (copied from the snapshot), `platform` (`deployment`, `basis`,
+`inventory` and `hosted_reference`; the values and how they are chosen are in
+`rule-files.md#platform-inventory`), the status of each input (`database`, `code`, `project-config`:
+`scanned`, `not-provided` or `incomplete`), the exposed schemas with their source (`flag`, `config`,
+`setting`, `assumed`), the coverage entries (each query's status and row count), the rules that fired
+(sorted by id, each with `since`, the pack version it arrived in, `pack`, which is `built-in` or the
+external pack's name, and `wording`, present only for a rule with a self-hosted override), the findings
+(sorted by area, rule id, id) and what was not assessed. A finding may carry `suppression` (`reason`,
+`expires`, `expired`); a suppressed finding stays in the report.
+The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
+`exposed_schemas` (`config`), else from a role or database setting of the pack's
+`exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
 database setting), else from the pack's `exposed_schemas_default` (`assumed`). The database input is
 `incomplete` when any coverage entry is not `complete`; a closure cut at its cap adds the entry `closure`
 with the status `limit-exceeded`. `not_assessed` is the fixed list `NOT_ASSESSED` in `src/model/report.ts`.
@@ -123,8 +134,15 @@ result, never an empty result.
 ### The terminal summary
 
 `render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
-label), the inputs, the platform lines, ties counted by area, findings grouped by area and rule, coverage gaps, what was not
-assessed, the pack version, the two fixed statements of R11 and the next-step commands.
+label); a warning when `tls` is `unverified`; a warning on the connecting role's posture, when it has one;
+the inputs; when a configuration file applied, its path, digest and the count of rules switched off; the
+platform lines, with the hosted reference; the counts; the findings grouped by area and rule, followed by
+`N findings suppressed by <path>` when any suppression has not expired; the experimental section; coverage
+gaps; what was not assessed; the rule pack version, a line for each external pack (name, version, digest)
+and a note when a rule carries the wording `hosted-deployment-unknown` (a self-hosted wording exists, but the
+deployment is unknown, so the hosted one is used); the two fixed statements of R11; and the next-step
+commands. A finding whose suppression has not expired is left out of the listing and the counts, and the
+JSON report keeps it; an expired suppression shows its finding again.
 
 - Ties are counted in two blocks that are never added together: by severity (`needs-redesign`,
   `needs-replacement`) and by tie kind. Each total row sums down one column only. Portable findings have

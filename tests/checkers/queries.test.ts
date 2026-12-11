@@ -1,12 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { loadModule, parseSync } from "libpg-query";
 import { beforeAll, describe, expect, test } from "vitest";
-import {
-  checkAllowList,
-  checkQuery,
-  type AllowList,
-  type DenyList,
-} from "../../scripts/checkers/queries.ts";
+import { checkAllowList, checkQuery } from "../../scripts/checkers/queries.ts";
+import type { AllowList, DenyList } from "../../src/collect/queries.ts";
 
 const DIR = "queries";
 const allow = JSON.parse(readFileSync(`${DIR}/allow-list.json`, "utf8")) as AllowList;

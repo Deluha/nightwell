@@ -679,7 +679,7 @@ hostile catalogs, the remaining ties.
 | 5 | Variant snapshots: PostgreSQL 15 from a local boot. The hosted reference snapshot, owner-assisted: on the throwaway project the session takes an empty-project snapshot (the hosted platform inventory), applies the demo's migrations, the owner creates one webhook in the dashboard, the session takes the reference snapshot and records which scanner-role grants succeed; the owner deletes the project; the snapshot is committed only after deletion is confirmed and the canary and secret scans pass. If the owner is unavailable the phase ships without it and the rules that need it are marked unproven on hosted projects in the pack manifest. |
 | 6 | Limits and availability: caps on bytes per field, rows per query, snapshot size and closure size, each a named coverage status; with another session holding an exclusive lock the scan finishes within its deadline with a named gap; a concurrent schema change is not blocked beyond the documented bound; a killed client leaves no open transaction; a generated catalog of 5,000 tables and 10,000 policies, and a hostile one (a 100 MB body, a million comments, a 10,000-node call cycle), scan within time, memory and lock budgets. Docs state the lock and vacuum cost and recommend an off-peak run or a replica. |
 | 7 | Suppressions and switches: a configuration file with a published schema, found upward from the working directory but never above the repository root, holding paths, ignore globs, exposed schemas, a label, format settings, and suppressions by finding id or rule and object, each with a required reason and optional expiry; a rule can be switched off with a reason; severity cannot be overridden; the file can never set the rules directory, connection input or an output path outside the working directory; its path and digest are shown in every report. `--rules <dir>` adds an external pack of detection rules only, which cannot reuse a built-in id and is named in every report. `rules list`, `rules explain <id>`, and a listing of every relation and column the collector reads. |
-| 8 | `check-rules` extended to the new families and variant snapshots; the pending list in the manifest emptied; `--pseudonymize` for snapshots shared outside a team, with a test that analysis yields the same rules and counts; a scheduled, non-blocking mutation-testing job on the engine; docs; release-notes entry. |
+| 8 | `check-rules` extended to the new families, variant snapshots and `self_hosted` overrides; the pending list in the manifest emptied; `--pseudonymize` for snapshots shared outside a team, with a test that analysis yields the same rules and counts; a scheduled, non-blocking mutation-testing job on the engine; docs; release-notes entry. |
 
 Sign-off: the rule table for the new families; the scanner-role SQL; the caps and budgets; the
 configuration-file schema and suppression syntax; whether an external pack extends or replaces the
@@ -804,6 +804,10 @@ Confirmed at sign-off (owner, 2026-12-09):
   Phase 4. An external pack has its own manifest (`name`, `pack_version`, `pack_format_version`,
   `files`; no inventories, platform or changelog); a built-in or retired id in it is an error, and
   the report carries `pack.digest` and `pack.external` (`name`, `version`, `digest`).
+  The exported API additions (`loadRulePack(options)`, `RulePack.digest` and `.external`,
+  `parseConfig` and their types) are signed off. `db.vault.secret` keeps `needs-replacement` /
+  `hosted-platform`. Finding ids are kept as they are: two subjects whose qualified names differ only
+  in where a dot falls share an id.
 
 ### Phase 4 — Tel'arn: application code scan
 

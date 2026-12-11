@@ -1,1 +1,6 @@
 * text=auto eol=lf
+# Generated files (npm run inventory:fixture, npm run snapshot:fixture): collapsed in diffs.
+packs/inventory/supabase-postgres-15.20.0.004.json linguist-generated=true
+packs/inventory/supabase-postgres-17.12.0.002.json linguist-generated=true
+tests/snapshots/fixture-pg15.json linguist-generated=true
+tests/snapshots/fixture-pg17.json linguist-generated=true

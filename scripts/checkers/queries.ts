@@ -3,7 +3,12 @@
 // columns, functions and types from the allow-list, nothing on the deny-list, only built-in
 // operators, and only the parameters the query's page mode allows. The lists are data in
 // `queries/`; a change to a list is reviewed like the queries themselves.
-import { parseRequires, QUERY_PARAMS } from "../../src/collect/queries.ts";
+import {
+  parseRequires,
+  QUERY_PARAMS,
+  type AllowList,
+  type DenyList,
+} from "../../src/collect/queries.ts";
 import { matchesAny } from "../lib/glob.ts";
 import type { Problem } from "../lib/problem.ts";
 import {
@@ -18,27 +23,6 @@ import {
   walkTree,
   type Tree,
 } from "../lib/sql-tree.ts";
-
-export interface AllowList {
-  /** Each relation, schema-qualified, with exactly the columns the queries read. */
-  relations: Record<string, string[]>;
-  /** Each function, schema-qualified, with its argument types; the count is what is checked. */
-  functions: { name: string; args: string[] }[];
-  /** The SQL value functions a query may use, written by their SQL names; `VALUE_FUNCTIONS` maps the parser's names to them. */
-  value_functions: string[];
-  /** The settings `current_setting` may read. */
-  settings: string[];
-  /** Schema-qualified type names a query may cast to. */
-  types: string[];
-}
-
-export interface DenyList {
-  /** Qualified relation names and simple globs; they win over the allow-list. */
-  relations: string[];
-  functions: string[];
-  /** A denied relation a query may read, only through the columns listed here. */
-  exceptions?: { relation: string; columns: string[] }[];
-}
 
 const RULE = "query";
 const HEADER_KEYS = ["query", "purpose", "min-server-version", "page", "deparse"] as const;

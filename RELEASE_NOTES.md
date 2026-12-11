@@ -103,6 +103,18 @@ Nothing is released yet. Entries are added phase by phase and become the release
 ### Database scan hardening (Phase 3)
 
 - The scanner role's SQL is described under the Phase 2 entry above.
+- Collector limits: a query stops at 200,000 rows across its pages and its coverage entry is
+  `limit-exceeded`; a snapshot larger than the 64 MiB document limit is cut to fit, entries leaving the
+  end of its largest lists, and each query that lost rows is `limit-exceeded` with the count left out
+  (only a snapshot that cannot be cut to fit ends the scan with a runtime error, exit code 3); a lock timeout on a relation's check or read is a `lock-timeout` gap for that relation,
+  and on the server, posture or preamble statements it ends the scan with an error that names the lock.
+- Wire bound: every free-text column a query reads (definitions, expressions, bodies, settings, names,
+  schedules, versions) is measured on the server against the 1 MiB field cap and sent as NULL with an
+  `over_cap` flag when over it; the query's coverage entry is then `limit-exceeded`.
+- Live budget proofs (`tests/proofs/budgets.live.test.ts`): a held exclusive lock, a concurrent schema
+  change, a killed client, a generated catalog of 5,000 tables and 10,000 policies and a hostile catalog
+  (a 100 MB function body, a million comments, a 10,000-node call cycle) stay within the deadline and
+  the memory budget. The README gains a "Cost on the scanned database" section.
 - A catalog pre-check (`relation-check`) runs before the configuration queries; a relation that is absent
   or not readable by the scanning role is a named gap in `coverage`, not a failed scan.
 - Configuration relations are collected by name, never by value, except that a scheduled job's command is

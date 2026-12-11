@@ -32,8 +32,8 @@ function docker(args: readonly string[], input?: string): Promise<Ran> {
 }
 
 /** Runs SQL as the fixture's superuser and returns its unaligned, tuples-only output. */
-export async function adminSql(sql: string): Promise<string> {
-  const args = ["exec", "-i", CONTAINER, "psql", "-U", ADMIN, "-d", "postgres", "-At"];
+export async function adminSql(sql: string, database = "postgres"): Promise<string> {
+  const args = ["exec", "-i", CONTAINER, "psql", "-U", ADMIN, "-d", database, "-At"];
   const { out } = await docker([...args, "-v", "ON_ERROR_STOP=1", "-f", "-"], `${sql}\n`);
   return out.trim();
 }

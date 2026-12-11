@@ -42,14 +42,20 @@ What the database scan does with a scanned project, in `src/collect/`.
   around each page; the query files of the package; and `ROLLBACK`. Deparse queries run last, in pages
   of 200 objects; the others in pages of 1000. A page is keyed on the last row's key and the read ends
   only at a page with no rows, because the rows of a key may be none (an empty ACL, a table without
-  columns); the queries that page over such keys leave them out of the page. One deadline (120 s by default) bounds the whole scan and
+  columns); the queries that page over such keys leave them out of the page. A query stops at 200,000 rows across its pages and is recorded `limit-exceeded`. A snapshot larger than
+  64 MiB (the size a reader accepts) is cut to fit: entries leave the end of its largest lists, and the
+  coverage entry of each query that lost rows reads `limit-exceeded` with the count left out; only a
+  snapshot that cannot be cut to fit ends the scan with an error. A lock timeout on one relation's read or
+  check is a `lock-timeout` gap for that relation; on the server, role-posture or preamble statements, which
+  belong to no one relation, it ends the scan with an error that names the lock. One deadline (120 s by default) bounds the whole scan and
   closes the socket. The transaction is rolled back and the connection closed on every path.
 - **Configuration relations.** A relation outside the system catalogs (cron jobs, Vault secret names,
   queue metadata, storage buckets) is read only after a catalog check shows it is a table with the
   columns the query reads, that the role may read them and that row security would not run for the
   role; a failed check is a named gap and the relation is never read. User mappings are read from the
   catalog view that holds their options, through a listed column exception that admits only the server
-  and role names. The two platform migration relations (`auth.schema_migrations` and `storage.migrations`) are read the same way, one row each, and only the newest version string of each is kept; a string that is not short and plain is dropped. The scanner role is granted nothing on them, so a scan as that role names a gap and compares the rest. A scheduled command is stored only as its redacted token stream (literals redacted) and is not sent at all over the field cap.
+  and role names. The two platform migration relations (`auth.schema_migrations` and `storage.migrations`) are read the same way, one row each, and only the newest version string of each is kept; a string that is not short and plain is dropped. The scanner role is granted nothing on them, so a scan as that role names a gap and compares the rest. A scheduled command is stored only as its redacted token stream (literals redacted).
+- **Wire bound.** Every free-text column the collector reads is bounded on the wire: the query measures it with `octet_length` against one cap (1 MiB, `MAX_INPUT_BYTES`, passed as a parameter), sends NULL for a field over it and sets an `over_cap` flag, so an oversized value never leaves the server. A row so flagged is counted in its query's coverage entry, which reads `limit-exceeded`; its text is never stored, and a row whose name is the over-cap field is left out of the snapshot.
 - **Connection.** The connection string is parsed by Nightwell, which accepts only `sslmode` and
   `application_name`. The driver is given an explicit value for every field it reads, so it reads no `PG*`
   variable and never the password file. A host that is not this machine needs TLS with the certificate
@@ -116,6 +122,7 @@ Controls in force today. A checker fails if a row names no test or a test that d
 | C19 | One encoder writes every value printed to a terminal: controls, bidirectional and zero-width characters become visible escapes, a backslash is doubled, and the output is cut only after encoding                                                                                                                                                                                                                                                                                   | `tests/report/encode.test.ts`, `tests/report/terminal.test.ts`                                                     |
 | C20 | The committed report golden, every committed snapshot and the report the API produces validate against the schemas that ship in the package                                                                                                                                                                                                                                                                                                                                         | `tests/report/golden-json.test.ts`                                                                                 |
 | C21 | The parsers of rule files, snapshots and reports have size, depth and time caps, accept no YAML alias or custom tag, and are fuzzed                                                                                                                                                                                                                                                                                                                                                 | `tests/engine/fuzz.test.ts`, `tests/api/parse.test.ts`, `tests/model/validate.test.ts`                             |
+| C22 | Scan limits and lock budgets hold on large and hostile catalogs: a lock held exclusively is a named `lock-timeout` gap, a schema change waits no longer than the scan, a killed client leaves no open transaction, and a catalog of 5,000 tables and 10,000 policies, and one with a 100 MB function body, a million comments and a 10,000-node call cycle, are read within the deadline and 1 GiB of memory                                                                        | `tests/proofs/budgets.live.test.ts`                                                                                |
 
 ## Planned controls
 
@@ -125,7 +132,6 @@ phase named.
 | Control                                                                                          | Phase |
 | ------------------------------------------------------------------------------------------------ | ----- |
 | Every output form beyond the terminal and JSON encodes untrusted values for its context          | 8, 9  |
-| Scan limits and lock budgets hold on large and hostile catalogs                                  | 3     |
 | The code scan reads regular files only, follows no link out of its root and executes nothing     | 4     |
 | Shim SQL carries no value from the scanned project; the self-check reports unsafe setups         | 6     |
 | The lock-in gate takes its configuration from the trusted branch under an untrusted pull request | 9     |

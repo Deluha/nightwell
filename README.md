@@ -34,6 +34,16 @@ not see, and a plan for moving to plain PostgreSQL.
 - Reports and catalog snapshots describe your project's structure. They are redacted by default, but
   treat them as confidential and do not attach them to a public issue.
 
+## Cost on the scanned database
+
+- A scan runs one read-only transaction, bounded by a deadline of 120 seconds by default.
+- It takes access-share locks on the relations it reads, so a schema change on them waits until the scan
+  ends, at most the deadline.
+- A lock the scan cannot get within 1 second becomes a named `lock-timeout` gap in the coverage of the
+  snapshot, not a wait.
+- The open transaction holds back vacuum's cleanup of dead rows for the length of the scan.
+- Run it off-peak, or against a read replica, to keep the scan away from the primary's workload.
+
 ## Development
 
 ```sh

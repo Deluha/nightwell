@@ -2,13 +2,17 @@ import type { ConnectionRules } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry, RolePosture } from "../model/snapshot.ts";
 import { RuntimeError, StatementFailure } from "../model/errors.ts";
 import { openSession, type Row, type Session, type TlsOptions } from "./connection.ts";
+import { canonicalJson } from "../model/canonical.ts";
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENT_TEXT } from "../model/parse.ts";
 import { MAX_INPUT_BYTES } from "./lexer.ts";
 import { loadQueries, type ShippedQuery } from "./queries.ts";
 import { Redactor, type KeptStrings } from "./redact.ts";
-import { buildSnapshot, type RowsByQuery } from "./snapshot.ts";
+import { buildSnapshot, shedToLimit, type RowsByQuery } from "./snapshot.ts";
 import {
   DEADLINE_DEFAULT_MS,
+  LOCK_TIMEOUT,
   DEPARSE_PAGE_SIZE,
+  MAX_ROWS_PER_QUERY,
   PAGE_SIZE,
   PREAMBLE,
   RELEASE_SAVEPOINT,
@@ -42,11 +46,15 @@ const POSTURE_UNREADABLE =
   "The database did not report what the connecting role may do, so the scan stopped; check the connection.";
 const STATEMENT_REFUSED =
   "The database refused a statement the scan needs, so the scan stopped; check the user of the connection and the server.";
+const LOCK_TIMEOUT_REFUSED = `A statement waited longer than the ${LOCK_TIMEOUT} lock timeout, so the scan stopped; another session holds a lock the scan needs, so run it again later.`;
+const SNAPSHOT_TOO_LARGE = `The snapshot is larger than ${MAX_DOCUMENT_TEXT}, so the scan stopped; scan a smaller database.`;
+/** SQLSTATE of a lock that was not available within the lock timeout. */
+const LOCK_NOT_AVAILABLE = "55P03";
 /** A guard against a keyset that does not advance. */
 const MAX_PAGES = 100_000;
 const STATUS_BY_SQLSTATE: Readonly<Record<string, CoverageEntry["status"]>> = {
   "42501": "no-privilege",
-  "55P03": "lock-timeout",
+  [LOCK_NOT_AVAILABLE]: "lock-timeout",
 };
 
 function failedCoverage(query: string, rows: number, sqlstate: string): CoverageEntry {
@@ -120,6 +128,12 @@ async function precheck(
   return null;
 }
 
+/** The parameters a keyset query takes after the page key and size: the role names or the field cap. */
+function extraParams(query: ShippedQuery, roleNames: readonly string[]): unknown[] {
+  if (query.params === "role-names") return [roleNames];
+  return query.params === "field-cap" ? [MAX_INPUT_BYTES] : [];
+}
+
 async function readQuery(
   session: Session,
   query: ShippedQuery,
@@ -144,10 +158,21 @@ async function readQuery(
       // A page that holds fewer rows than keys is not the last: the rows of a key may be none. Only
       // a page without rows ends the read, and the next page starts after the last row's key.
       for (let pages = 0; pages < MAX_PAGES; pages++) {
-        const params = query.params === null ? [after, size] : [after, size, roleNames];
+        const params = [after, size, ...extraParams(query, roleNames)];
         const rowsOfPage = await page(session, query, params);
         if (rowsOfPage.length === 0) break;
         rows.push(...rowsOfPage);
+        if (rows.length >= MAX_ROWS_PER_QUERY) {
+          return {
+            rows,
+            coverage: {
+              query: query.name,
+              status: "limit-exceeded",
+              rows: rows.length,
+              detail: "row limit",
+            },
+          };
+        }
         const last = String(rowsOfPage.at(-1)?.["page_key"]);
         if (last === after) {
           return { rows, coverage: failedCoverage(query.name, rows.length, "XX000") };
@@ -219,7 +244,7 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       rows[query.name] = result.rows;
       coverage.push(result.coverage);
     }
-    return buildSnapshot(rows satisfies RowsByQuery, {
+    const built = buildSnapshot(rows satisfies RowsByQuery, {
       toolVersion: options.toolVersion,
       label: options.label ?? null,
       serverVersionNum,
@@ -230,10 +255,24 @@ export async function collectSnapshot(options: CollectOptions): Promise<CatalogS
       coverage,
       redactor: new Redactor(options.keptStrings, options.keptSettingValues),
     });
+    // The collector writes no more than a reader accepts, measured on the canonical form that is written:
+    // rows over the limit are left out and named in the coverage; only a snapshot that cannot be cut to fit stops the scan.
+    const snapshot = shedToLimit(built, MAX_DOCUMENT_BYTES);
+    if (
+      snapshot !== built &&
+      Buffer.byteLength(canonicalJson(snapshot), "utf8") > MAX_DOCUMENT_BYTES
+    ) {
+      throw new RuntimeError(SNAPSHOT_TOO_LARGE);
+    }
+    return snapshot;
   } catch (error) {
     // A statement failure that no coverage entry records, such as a savepoint that cannot be rolled
     // back, must not leave the library with a message about a query.
-    throw error instanceof StatementFailure ? new RuntimeError(STATEMENT_REFUSED) : error;
+    if (!(error instanceof StatementFailure)) throw error;
+    // Only a path that belongs to no one relation can refuse the scan; a lock timeout there names the lock.
+    throw new RuntimeError(
+      error.sqlstate === LOCK_NOT_AVAILABLE ? LOCK_TIMEOUT_REFUSED : STATEMENT_REFUSED,
+    );
   } finally {
     await session.run(ROLLBACK).catch(() => undefined);
     await session.close();

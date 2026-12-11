@@ -18,7 +18,7 @@ that governs it is R1 in `../conventions.md`.
    (`src/collect/queries.ts`), one `-- key: value` line each and a blank line after: `query` (the file
    name), `purpose`, `min-server-version`, `page` (`keyset` or `single`), `deparse` (`true` or `false`)
    and, where it takes one, `params` (`role-names`, `required-relation` for the `relation-check` query, or
-   `field-cap` for a query that bounds a free-text column with `octet_length`). A query that reads a
+   `field-cap` for a query that bounds free-text columns with `octet_length`; a keyset query takes the cap as `$3`, after the page key `$1` and size `$2`, a single-page one as `$1`). A query that reads a
    relation outside `pg_catalog` also carries `requires: <schema>.<relation> (<column>, ...)`, naming every
    column it reads; the collector sends `relation-check` first and records a gap without reading the
    relation when the check fails. No other key is accepted.
@@ -27,6 +27,7 @@ that governs it is R1 in `../conventions.md`.
    orders by `page_key` first, then by every column that makes the order total. A key that can have no rows
    (an empty ACL, a table without columns) is left out of the page, because the read ends only at a page
    with no rows. A `deparse: true` query runs last, in pages of 200.
+   2a. Cap every free-text column (R10): header `params: field-cap`; compute a deparse function once (`cross join lateral (select <function>(...) as x) d`); send `case when pg_catalog.octet_length(d.x) <= $3::pg_catalog.int4 then d.x end` (`$1` on a single-page query; an array through `::pg_catalog.text`); add `coalesce(octet_length(...) > $3::pg_catalog.int4 or ..., false) as over_cap`. The collector passes `MAX_INPUT_BYTES`, never a literal. In `src/collect/snapshot.ts` call `capped(query, row)` for the row so the query reads `limit-exceeded`; a row whose name is the capped field is left out (`kept`).
 3. Write schema-qualified names, enumerated columns, `alias.column`, a total order and no `*`. Add each
    relation with its columns, and each function with its signature, to `queries/allow-list.json`; never a
    class or a wildcard entry. A value function such as `current_user` needs a `value_functions` entry. The deny-list holds regardless.

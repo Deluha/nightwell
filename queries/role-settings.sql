@@ -3,11 +3,13 @@
 -- min-server-version: 150000
 -- page: keyset
 -- deparse: false
+-- params: field-cap
 
 select (s.setrole::pg_catalog.int8 + 1) as page_key,
   r.rolname as role_name,
   d.datname as database_name,
-  s.setconfig as settings
+  case when pg_catalog.octet_length(s.setconfig::pg_catalog.text) <= $3::pg_catalog.int4 then s.setconfig end as settings,
+  coalesce(pg_catalog.octet_length(s.setconfig::pg_catalog.text) > $3::pg_catalog.int4, false) as over_cap
 from (
   select s0.setrole
   from pg_catalog.pg_db_role_setting s0

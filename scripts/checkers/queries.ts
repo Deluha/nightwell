@@ -47,13 +47,14 @@ const OPTIONAL_HEADER_KEYS = ["params", "requires"] as const;
 export const VALUE_FUNCTIONS: Readonly<Record<string, string>> = {
   SVFOP_CURRENT_USER: "current_user",
 };
-/** The parameters each page mode and each params kind takes; a params kind other than role-names is single-page. */
-const PARAMETERS = {
-  keyset: [1, 2],
-  "role-names": [1, 2, 3],
-  "required-relation": [1, 2, 3],
-  "field-cap": [1],
-  single: [] as number[],
+/**
+ * The parameters each page mode takes, by params kind (`none` for no params header). A keyset query
+ * takes the page key as `$1` and the page size as `$2`; `role-names` and `field-cap` add `$3`. A
+ * single-page `field-cap` query takes the cap as `$1`.
+ */
+const PARAMETERS: Readonly<Record<string, Readonly<Record<string, number[]>>>> = {
+  keyset: { none: [1, 2], "role-names": [1, 2, 3], "field-cap": [1, 2, 3] },
+  single: { none: [], "required-relation": [1, 2, 3], "field-cap": [1] },
 };
 
 /** The checks that need no query: an entry that names a class or a wildcard is not allowed. */
@@ -392,11 +393,12 @@ export function checkQuery(
   }
 
   const takesOwn = params === "required-relation" || params === "field-cap";
-  if (takesOwn && page !== "single") add(`params '${params}' needs page: single`);
-  const allowed: number[] =
-    page === "keyset"
-      ? PARAMETERS[params === "role-names" ? "role-names" : "keyset"]
-      : PARAMETERS[takesOwn ? params : "single"];
+  if (params === "required-relation" && page !== "single") {
+    add(`params '${params}' needs page: single`);
+  }
+  // A params kind the page mode does not take falls back to the mode's own parameters.
+  const modeTable = PARAMETERS[page === "keyset" ? "keyset" : "single"] ?? {};
+  const allowed: number[] = modeTable[params ?? "none"] ?? modeTable["none"] ?? [];
   for (const number of parameters) {
     if (!allowed.includes(number))
       add(`uses parameter $${String(number)}, which this query does not take`);

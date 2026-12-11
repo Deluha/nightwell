@@ -21,7 +21,7 @@ describe("the shipped queries", () => {
       minServerVersion: 150000,
       page: "keyset",
       deparse: true,
-      params: null,
+      params: "field-cap",
     });
     expect(queries.find((query) => query.name === "relation-privileges")?.params).toBe(
       "role-names",

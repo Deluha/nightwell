@@ -5,6 +5,8 @@ import type { CatalogSnapshot } from "./snapshot.ts";
 import { DEFAULT_MAX_DEPTH, validateDocument } from "./validate.ts";
 
 export const MAX_DOCUMENT_BYTES = 64 * 1024 * 1024;
+/** The document limit as worded in a message, derived from the byte limit. */
+export const MAX_DOCUMENT_TEXT = `${String(MAX_DOCUMENT_BYTES / (1024 * 1024))} MiB`;
 
 const OPENERS = new Set(["{", "["]);
 const CLOSERS = new Set(["}", "]"]);
@@ -33,7 +35,7 @@ function nesting(text: string): number {
 // Every message is fixed text: nothing of the input, which may be hostile, is repeated (R10).
 function parseDocument(text: string, name: Extract<SchemaName, "snapshot" | "report">): unknown {
   if (Buffer.byteLength(text, "utf8") > MAX_DOCUMENT_BYTES) {
-    throw new InputFormatError(`The ${name} is larger than 64 MiB.`, null, []);
+    throw new InputFormatError(`The ${name} is larger than ${MAX_DOCUMENT_TEXT}.`, null, []);
   }
   if (nesting(text) > DEFAULT_MAX_DEPTH) {
     throw new InputFormatError(

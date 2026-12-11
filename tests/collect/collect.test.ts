@@ -121,7 +121,7 @@ describe("collectSnapshot", () => {
     expect(order.slice(0, firstDeparse).some((name) => deparse.has(name))).toBe(false);
     expect(sent.find((s) => s.sql === "database-grants")?.params).toBeUndefined();
     expect(sent.find((s) => s.sql === "schemas")?.params).toEqual(["0", 1000]);
-    expect(sent.find((s) => s.sql === "columns")?.params).toEqual(["0", 200]);
+    expect(sent.find((s) => s.sql === "columns")?.params).toEqual(["0", 200, 1024 * 1024]);
     expect(sent.find((s) => s.sql === "routine-privileges")?.params).toEqual([
       "0",
       1000,
@@ -321,6 +321,100 @@ describe("collectSnapshot", () => {
         expect(error).not.toBeInstanceOf(StatementFailure);
         expect((error as Error).message).toBe(refused);
       }
+    });
+  });
+
+  describe("a lock timeout", () => {
+    const lock = "55P03";
+
+    test("on the relation check is a lock-timeout gap for that relation; the scan goes on", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "relation-check": () => new StatementFailure(lock),
+        schemas: () => [],
+      });
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
+        query: "cron-jobs",
+        status: "lock-timeout",
+        rows: 0,
+        detail: null,
+      });
+      expect(sent.find((s) => s.sql === "cron-jobs")).toBeUndefined();
+      expect(sent.find((s) => s.sql === "schemas")).toBeDefined();
+      expect(sent.map((s) => s.sql)).toContain(statements.ROLLBACK_TO_SAVEPOINT);
+    });
+
+    test("on a configuration relation's read is a lock-timeout gap for that relation", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "cron-jobs": () => new StatementFailure(lock),
+      });
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")?.status).toBe("lock-timeout");
+      expect(snapshot.coverage.find((c) => c.query === "schemas")?.status).toBe("complete");
+    });
+
+    test.each([
+      ["the server query", "server"],
+      ["the posture query", "connecting-role"],
+      ["the preamble", statements.PREAMBLE[0]],
+    ])("on %s stops the scan with a message that names the lock", async (_name, statement) => {
+      const fake = fakeSession(
+        { ...server(170012), [statement]: () => new StatementFailure(lock) },
+        sent,
+      );
+      opened.open.mockResolvedValue(fake.session);
+      const error: unknown = await collectSnapshot(options).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(RuntimeError);
+      expect(error).not.toBeInstanceOf(StatementFailure);
+      expect((error as Error).message).toContain(`${statements.LOCK_TIMEOUT} lock timeout`);
+      expect(fake.close).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("limits", () => {
+    test("a query that reaches the row cap stops paging and is limit-exceeded", async () => {
+      let calls = 0;
+      const { snapshot } = await collect({
+        ...server(170012),
+        schemas: () =>
+          Array.from({ length: statements.PAGE_SIZE }, (_, i) => ({
+            page_key: String(calls++ * statements.PAGE_SIZE + i + 1),
+            name: "s",
+            owner: "o",
+            extension: null,
+          })),
+      });
+      expect(calls).toBe(statements.MAX_ROWS_PER_QUERY);
+      expect(snapshot.coverage.find((c) => c.query === "schemas")).toEqual({
+        query: "schemas",
+        status: "limit-exceeded",
+        rows: statements.MAX_ROWS_PER_QUERY,
+        detail: "row limit",
+      });
+    });
+
+    test("a snapshot over the document cap stops the scan with a runtime error", async () => {
+      let page = 0;
+      const fake = fakeSession(
+        {
+          ...server(170012),
+          schemas: () =>
+            page++ === 0
+              ? Array.from({ length: 70 }, (_, i) => ({
+                  page_key: String(i + 1),
+                  name: "x".repeat(1024 * 1024),
+                  owner: "o",
+                  extension: null,
+                }))
+              : [],
+        },
+        sent,
+      );
+      opened.open.mockResolvedValue(fake.session);
+      const error: unknown = await collectSnapshot(options).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(RuntimeError);
+      expect((error as Error).message).toContain("larger than 64 MiB");
+      expect(fake.close).toHaveBeenCalledTimes(1);
     });
   });
 

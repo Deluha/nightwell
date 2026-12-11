@@ -356,6 +356,37 @@ describe("the checker", () => {
     expect(check(GOOD, roles)).toMatch(/must use parameter \$3/);
   });
 
+  test("a field-cap keyset query takes the cap as $3 and no other parameter", () => {
+    const cap = [...HEADER, "-- params: field-cap"];
+    const withCap = GOOD.replace(
+      "c.relname as name",
+      "case when pg_catalog.octet_length(c.relname) <= $3::pg_catalog.int4 then c.relname end as name",
+    );
+    expect(check(withCap, cap)).toBe("");
+    // The cap is required where the header declares it, and only at $3.
+    expect(check(GOOD, cap)).toMatch(/must use parameter \$3/);
+    expect(check(withCap)).toMatch(/parameter \$3, which this query does not take/);
+    expect(check(withCap.replace("$3", "$4"), cap)).toMatch(
+      /parameter \$4, which this query does not take/,
+    );
+    const skipsSize = withCap.replace(" limit $2::pg_catalog.int4", "").replace("$3", "$2");
+    expect(check(skipsSize, cap)).toMatch(/must use parameter \$3/);
+  });
+
+  test("a single-page field-cap query takes the cap as $1 only", () => {
+    const cap = [
+      ...HEADER.slice(0, 3),
+      "-- page: single",
+      "-- deparse: false",
+      "-- params: field-cap",
+    ];
+    const statement = (position: number) =>
+      `select c.relname as name from pg_catalog.pg_class c where pg_catalog.octet_length(c.relname) <= $${String(position)}::pg_catalog.int4`;
+    expect(check(statement(1), cap)).toBe("");
+    expect(check(statement(2), cap)).toMatch(/parameter \$2, which this query does not take/);
+    expect(check(statement(3), cap)).toMatch(/must use parameter \$1/);
+  });
+
   test("rejects a class or wildcard entry in the allow-list", () => {
     const wild: AllowList = {
       ...allow,

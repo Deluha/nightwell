@@ -3,6 +3,7 @@
 -- min-server-version: 150000
 -- page: keyset
 -- deparse: true
+-- params: field-cap
 
 select t.oid::pg_catalog.int8 as page_key,
   t.nspname as schema_name,
@@ -11,8 +12,9 @@ select t.oid::pg_catalog.int8 as page_key,
   fn.nspname as function_schema_name,
   fp.proname as function_name,
   pg_catalog.pg_get_function_identity_arguments(fp.oid) as function_arguments,
-  pg_catalog.pg_get_triggerdef(t.oid) as definition,
-  t.tgenabled as enabled
+  case when pg_catalog.octet_length(d.definition) <= $3::pg_catalog.int4 then d.definition end as definition,
+  t.tgenabled as enabled,
+  coalesce(pg_catalog.octet_length(d.definition) > $3::pg_catalog.int4, false) as over_cap
 from (
   select t0.oid, n0.nspname, c0.relname, t0.tgname, t0.tgfoid, t0.tgenabled
   from pg_catalog.pg_trigger t0
@@ -27,4 +29,5 @@ from (
 ) t
 join pg_catalog.pg_proc fp on fp.oid = t.tgfoid
 join pg_catalog.pg_namespace fn on fn.oid = fp.pronamespace
+cross join lateral (select pg_catalog.pg_get_triggerdef(t.oid) as definition) d
 order by page_key;

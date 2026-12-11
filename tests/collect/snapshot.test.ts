@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { Redactor } from "../../src/collect/redact.ts";
-import { buildSnapshot, compareSnapshots, type RowsByQuery } from "../../src/collect/snapshot.ts";
+import {
+  buildSnapshot,
+  compareSnapshots,
+  shedToLimit,
+  type RowsByQuery,
+} from "../../src/collect/snapshot.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import type { CoverageEntry } from "../../src/model/snapshot.ts";
 
@@ -775,6 +780,86 @@ describe("the canonical snapshot", () => {
     expect(snapshot.coverage.find((c) => c.query === "relations")?.status).toBe("complete");
   });
 
+  describe("a field that passed the wire cap", () => {
+    const gap = (snapshot: ReturnType<typeof build>, query: string, rows: number) => {
+      expect(snapshot.coverage.find((c) => c.query === query)).toEqual({
+        query,
+        status: "limit-exceeded",
+        rows,
+        detail: "1 over the size limit",
+      });
+    };
+
+    test("a routine with over_cap carries no body or search path and its query is limit-exceeded", () => {
+      const snapshot = build(
+        {
+          routines: [
+            {
+              page_key: "1",
+              schema_name: "s",
+              name: "f",
+              arguments: "",
+              kind: "f",
+              language: "sql",
+              security_definer: true,
+              owner: "o",
+              settings: null,
+              result: "void",
+              body: null,
+              sql_body: null,
+              extension: null,
+              over_cap: true,
+            },
+          ],
+        },
+        [complete("routines", 1)],
+      );
+      expect(snapshot.routines[0]).toMatchObject({ body: null, search_path: null });
+      gap(snapshot, "routines", 1);
+    });
+
+    test("a policy with over_cap carries no expression and its query is limit-exceeded", () => {
+      const snapshot = build(
+        {
+          policies: [
+            {
+              page_key: "1",
+              schema_name: "s",
+              table_name: "t",
+              name: "p",
+              command: "r",
+              permissive: true,
+              roles: [],
+              using_expression: null,
+              check_expression: null,
+              over_cap: true,
+            },
+          ],
+        },
+        [complete("policies", 1)],
+      );
+      expect(snapshot.policies[0]).toMatchObject({ using: null, with_check: null });
+      gap(snapshot, "policies", 1);
+    });
+
+    test("a single-page row with over_cap is dropped and its query is limit-exceeded", () => {
+      const snapshot = build(
+        {
+          buckets: [
+            { id: null, name: null, public: true, over_cap: true },
+            { id: "b", name: "b", public: false, over_cap: false },
+          ],
+          "vault-secrets": [{ name: null, over_cap: true }],
+        },
+        [complete("buckets", 2), complete("vault-secrets", 1)],
+      );
+      expect(snapshot.buckets).toEqual([{ id: "b", name: "b", public: false }]);
+      expect(snapshot.vault_secrets).toEqual([]);
+      gap(snapshot, "buckets", 2);
+      gap(snapshot, "vault-secrets", 1);
+    });
+  });
+
   test("canonical JSON: sorted keys, two-space indent, trailing newline; created_at is not compared", () => {
     const a = build({ schemas: [{ page_key: "1", name: "s", owner: "o", extension: null }] });
     const text = canonicalJson(a);
@@ -881,5 +966,57 @@ describe("the canonical snapshot", () => {
         ["pol", "a"],
       ]);
     });
+  });
+});
+
+describe("the snapshot size limit", () => {
+  const size = (snapshot: object): number => Buffer.byteLength(canonicalJson(snapshot), "utf8");
+  const sample = () =>
+    build(
+      {
+        comments: Array.from({ length: 200 }, (_, i) => ({
+          page_key: String(i + 1),
+          object_type: "table",
+          object_identity: `s.t${String(i).padStart(3, "0")}`,
+          comment_length: 5,
+        })),
+        schemas: [{ name: "s", owner: "o", extension: null }],
+      },
+      [
+        { query: "comments", status: "limit-exceeded", rows: 200, detail: "row limit" },
+        complete("schemas", 1),
+      ],
+    );
+
+  test("a snapshot under the limit is returned as it is", () => {
+    const snapshot = sample();
+    expect(shedToLimit(snapshot, size(snapshot))).toBe(snapshot);
+  });
+
+  test("a snapshot over it loses entries from the end of its largest list and names the gap", () => {
+    const snapshot = sample();
+    const limit = Math.floor(size(snapshot) * 0.6);
+    const cut = shedToLimit(snapshot, limit);
+    expect(size(cut)).toBeLessThanOrEqual(limit);
+    expect(cut.comments.length).toBeGreaterThan(0);
+    expect(cut.comments.length).toBeLessThan(200);
+    expect(cut.comments).toEqual(snapshot.comments.slice(0, cut.comments.length));
+    expect(cut.schemas).toEqual(snapshot.schemas);
+    const left = 200 - cut.comments.length;
+    expect(cut.coverage.find((entry) => entry.query === "comments")).toEqual({
+      query: "comments",
+      status: "limit-exceeded",
+      rows: 200,
+      detail: `row limit; ${String(left)} left out at the snapshot size limit`,
+    });
+    expect(cut.coverage.find((entry) => entry.query === "schemas")).toEqual(complete("schemas", 1));
+    expect(canonicalJson(shedToLimit(sample(), limit))).toBe(canonicalJson(cut));
+    expect(snapshot.comments).toHaveLength(200);
+  });
+
+  test("a snapshot that cannot be cut to the limit is returned with every sheddable list empty", () => {
+    const cut = shedToLimit(sample(), 10);
+    expect(cut.comments).toEqual([]);
+    expect(size(cut)).toBeGreaterThan(10);
   });
 });

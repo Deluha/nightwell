@@ -217,15 +217,16 @@ export interface CatalogSnapshot {
     length_bucket: LengthBucket;
   }[];
   /**
-   * Scheduled jobs; `command` is the command as redacted tokens, null when it passed the field cap
-   * or the redactor's token cap tripped (`over_cap` is false then).
+   * Scheduled jobs; `command` is the command as redacted tokens, null when the row is over the field cap
+   * or the redactor's token cap tripped (`over_cap` is false then). A name over the cap reads `job <id>`;
+   * a schedule over it reads empty.
    */
   cron_jobs: {
     name: string;
     schedule: string;
     active: boolean;
     command: Expression | null;
-    /** The command passed the field cap and was not read. */
+    /** The name, schedule or command passed the field cap; the command was not read. */
     over_cap: boolean;
   }[];
   /** The name of each Vault secret; never the secret. */

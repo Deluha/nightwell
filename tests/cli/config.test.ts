@@ -6,7 +6,7 @@ import { configWarnings } from "../../src/cli/config.ts";
 import { EXIT_OK, EXIT_USAGE } from "../../src/cli/exit.ts";
 import { analyze, loadRulePack, parseReport, type AuditReport } from "../../src/index.ts";
 import { MAX_CONFIG_BYTES, type Config } from "../../src/model/config.ts";
-import type { Finding } from "../../src/model/finding.ts";
+import { findingId, type Finding, type Subject } from "../../src/model/finding.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { routine } from "../engine/build.ts";
 import { capture, completeSnapshot, fakeCollector, tempDir, type Captured } from "./harness.ts";
@@ -228,6 +228,14 @@ describe("a file that is wrong", () => {
       "has a reason with a scheme and a user name in prose",
       file({ rules_off: [{ rule: RULE, reason: "see postgresql:u@h/d" }] }),
     ],
+    [
+      "has a reason with a scheme and a user name in brackets",
+      file({ rules_off: [{ rule: RULE, reason: "(postgresql:u@h/d)" }] }),
+    ],
+    [
+      "has a reason with a scheme and a user name after a key",
+      file({ rules_off: [{ rule: RULE, reason: "db=postgresql:u@h/d" }] }),
+    ],
     ["has an empty reason", file({ rules_off: [{ rule: RULE, reason: "" }] })],
     [
       "has an impossible date",
@@ -236,7 +244,7 @@ describe("a file that is wrong", () => {
     ["is over the size cap", file({ label: "x".repeat(MAX_CONFIG_BYTES) })],
   ];
 
-  test.each(cases)("a file that %s ends with exit 2 and no scan", async (_name, text) => {
+  test.each(cases)("a file that %s ends with exit 2 and no scan", async (name, text) => {
     const root = tree({ "nightwell.config.json": text });
     const calls = fakeCollector();
     const result = await capture(["audit"], {
@@ -248,7 +256,7 @@ describe("a file that is wrong", () => {
     expect(result.out).toBe("");
     expect(result.err).toMatch(/^nightwell: /);
     expect(result.err).not.toContain("u@h");
-    if (/"(label|reason)":"[^"]*u@h/.test(text))
+    if (name.startsWith("has a label") || (name.includes("reason") && !name.includes("empty")))
       expect(result.err).toMatch(/does not take a connection string/);
     expect(result.err).not.toContain("make a new snapshot");
     expect(calls.calls).toEqual([]);
@@ -285,13 +293,17 @@ describe("a file that is wrong", () => {
       signature: null,
       parent: null,
     });
-    const first = { id: "shared", rule_id: RULE, subject: subject('"a', 'b".c') };
-    const second = { id: "shared", rule_id: RULE, subject: subject("a", '"b.c"') };
+    // Different tables whose unquoted qualified names are both "a.b.c".
+    const firstSubject = subject("a.b", "c") as Subject;
+    const secondSubject = subject("a", "b.c") as Subject;
+    const first = { id: findingId(RULE, firstSubject), rule_id: RULE, subject: firstSubject };
+    const second = { id: findingId(RULE, secondSubject), rule_id: RULE, subject: secondSubject };
+    expect(first.id).toBe(second.id);
     const findings = [first, second] as unknown as Finding[];
     const config = {
       schema_version: 1,
       suppressions: [
-        { id: "shared", reason: "old", expires: "2026-12-10" },
+        { id: first.id, reason: "old", expires: "2026-12-10" },
         { rule: RULE, object: first.subject, reason: "current" },
       ],
     } as unknown as Config;
@@ -302,6 +314,7 @@ describe("a file that is wrong", () => {
 
   test.each([
     "Postgres: handled by our own role setup",
+    "Upgraded to Postgres:15",
     "see https://example.org?by=a@b.c",
     "mail a@b.c about it",
   ])("a reason that only looks like a connection string is accepted: %s", async (reason) => {

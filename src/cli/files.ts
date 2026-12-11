@@ -21,6 +21,8 @@ const SCHEME_PREFIX = /^postgres(ql)?:/i;
 const KEYWORD_PASSWORD = /\bpassword\s*=/i;
 // In free prose: a PostgreSQL URL, or any URL with a user name before the host.
 const POSTGRES_SCHEME = /\bpostgres(ql)?:\/\//i;
+// A PostgreSQL scheme followed by a user name anywhere, as in "(postgresql:u@h/d)" or "db=postgresql:u@h".
+const POSTGRES_USER = /\bpostgres(ql)?:\S*@/i;
 const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/?#@]+@/i;
 const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
 
@@ -47,11 +49,13 @@ export function isConnectionString(text: string): boolean {
  */
 export function containsConnectionString(text: string): boolean {
   return (
-    // A bare scheme word such as "Postgres:" in prose is not one; "postgresql:u@h/d" is.
+    // A word that is a connection string, such as "https:/u@h"; PostgreSQL schemes are left to the
+    // patterns below, so prose such as "Postgres: ok" or "Postgres:15" stays accepted.
     text
       .trim()
       .split(/\s+/)
-      .some((token) => !/^postgres(ql)?:$/i.test(token) && isConnectionString(token)) ||
+      .some((token) => !SCHEME_PREFIX.test(token) && isConnectionString(token)) ||
+    POSTGRES_USER.test(text) ||
     POSTGRES_SCHEME.test(text) ||
     KEYWORD_PASSWORD.test(text) ||
     CREDENTIAL_URL.test(text)

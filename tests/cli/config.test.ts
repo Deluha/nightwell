@@ -208,9 +208,15 @@ describe("a file that is wrong", () => {
       "has a reason with a URL that holds a user name",
       file({ rules_off: [{ rule: RULE, reason: "see https://u@h/x" }] }),
     ],
+    ["has a label that is a URL with a user name", file({ label: "https:/u@h" })],
+    ["has a label that is a scheme with a user name", file({ label: "postgresql:u@h/d" })],
     [
-      "has a label with a connection string in prose",
-      file({ label: "prod via postgresql://u@h/d" }),
+      "has a reason that is a URL with a user name",
+      file({ rules_off: [{ rule: RULE, reason: "https:/u@h" }] }),
+    ],
+    [
+      "has a reason that is a scheme with a user name",
+      file({ rules_off: [{ rule: RULE, reason: "postgresql:u@h/d" }] }),
     ],
     ["has an empty reason", file({ rules_off: [{ rule: RULE, reason: "" }] })],
     [
@@ -240,6 +246,7 @@ describe("a file that is wrong", () => {
     const root = tree({ "nightwell.config.json": file({ label: "prod via postgresql://u@h/d" }) });
     const fromFile = await audit(root, root);
     expect(fromFile.code).toBe(EXIT_USAGE);
+    expect(fromFile.err).toContain("nightwell.config.json");
     expect(fromFile.err).toContain(
       "The configuration key label does not take a connection string.",
     );
@@ -334,7 +341,7 @@ describe("suppressions through the command", () => {
     expect(result.code).toBe(EXIT_OK);
     expect(result.err).toBe(
       "nightwell: warning: suppression 0 (id " +
-        `${finding.id}) expired on 2026-12-10; its findings count again.\n`,
+        `${finding.id}) expired on 2026-12-10; its finding counts again.\n`,
     );
     expect(reportOf(result).findings[0]?.suppression?.expired).toBe(true);
     const today = await audit(root, root, ["--quiet"]);

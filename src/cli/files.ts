@@ -40,9 +40,19 @@ export function isConnectionString(text: string): boolean {
   }
 }
 
-/** True when free text, such as a label or a reason, holds a connection string anywhere in it. */
+/**
+ * True when free text, such as a label or a reason, is a single-word connection string
+ * (`isConnectionString`) or holds one anywhere in it: a PostgreSQL URL, a `password=` pair, or a URL
+ * with a user name.
+ */
 export function containsConnectionString(text: string): boolean {
-  return POSTGRES_SCHEME.test(text) || KEYWORD_PASSWORD.test(text) || CREDENTIAL_URL.test(text);
+  return (
+    // A whole value with no space, such as "postgresql:u@h/d"; prose such as "Postgres: ok" is not one.
+    (!/\s/.test(text.trim()) && isConnectionString(text)) ||
+    POSTGRES_SCHEME.test(text) ||
+    KEYWORD_PASSWORD.test(text) ||
+    CREDENTIAL_URL.test(text)
+  );
 }
 
 /**

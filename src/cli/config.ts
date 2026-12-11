@@ -110,10 +110,8 @@ export function withConfig(args: Arguments, config: Config): Arguments {
 export const today = (io: Io): string => (io.now?.() ?? new Date()).toISOString().slice(0, 10);
 
 /**
- * One line for each suppression that matches no finding. For an expired suppression that matches a
- * finding no unexpired suppression covers, one line saying its findings count again (all of them, or
- * N of them when another suppression covers the rest). An unexpired one, or one whose findings are
- * all covered, gets no line.
+ * One line for each suppression that matches no finding, and one for each expired suppression whose
+ * finding no unexpired suppression covers, saying that finding counts again.
  */
 export function configWarnings(
   config: Config,
@@ -127,15 +125,15 @@ export function configWarnings(
       return [`nightwell: warning: ${encodeForTerminal(name)} matches no finding.\n`];
     }
     if (!isExpired(suppression, day)) return [];
-    const matched = findings.filter((finding) => suppressionMatches(suppression, finding));
-    const uncovered = matched.filter(
+    // A finding id is unique, so a suppression matches one finding at most.
+    const covered = findings.some(
       (finding) =>
-        !suppressions.some((other) => !isExpired(other, day) && suppressionMatches(other, finding)),
-    ).length;
-    if (uncovered === 0) return [];
-    const count = uncovered === matched.length ? "its" : `${uncovered} of its`;
+        suppressionMatches(suppression, finding) &&
+        suppressions.some((other) => !isExpired(other, day) && suppressionMatches(other, finding)),
+    );
+    if (covered) return [];
     return [
-      `nightwell: warning: ${encodeForTerminal(name)} expired on ${encodeForTerminal(suppression.expires ?? "")}; ${count} findings count again.\n`,
+      `nightwell: warning: ${encodeForTerminal(name)} expired on ${encodeForTerminal(suppression.expires ?? "")}; its finding counts again.\n`,
     ];
   });
 }

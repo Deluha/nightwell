@@ -84,7 +84,7 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   value is not echoed.
 - When several suppressions match a finding, the first unexpired one applies, else the first match, marked
   expired. The expired note is given only when a finding is not covered by another suppression, and says
-  "its findings" or "N of its findings" count again.
+  "its finding counts again".
 - The terminal summary leaves out a finding with an unexpired suppression and says how many it left out;
   the JSON report is canonical and holds all of them.
 - The report carries `config`: `null` when no file applied, else `path` (relative to the working directory,

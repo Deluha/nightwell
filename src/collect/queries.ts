@@ -131,7 +131,7 @@ export interface AllowList {
   relations: Record<string, string[]>;
   /** Each function, schema-qualified, with its argument types; the count is what is checked. */
   functions: { name: string; args: string[] }[];
-  /** The SQL value functions a query may use, written by their SQL names; `VALUE_FUNCTIONS` maps the parser's names to them. */
+  /** The SQL value functions a query may use, written by their SQL names; the query checker (`scripts/checkers/queries.ts`) maps the parser's names to them. */
   value_functions: string[];
   /** The settings `current_setting` may read. */
   settings: string[];
@@ -145,7 +145,7 @@ export interface DenyList {
   relations: string[];
   functions: string[];
   /** A denied relation a query may read, only through the columns listed here. */
-  exceptions?: { relation: string; columns: string[] }[];
+  exceptions: { relation: string; columns: string[] }[];
 }
 
 const isStrings = (value: unknown): value is string[] =>
@@ -178,14 +178,18 @@ export function loadReadList(): ReadList {
       (fn) => isRecord(fn) && typeof fn["name"] === "string" && isStrings(fn["args"]),
     ) ||
     !isStrings(valueFunctions) ||
-    !isStrings(settings) ||
-    !Array.isArray(exceptions) ||
-    !exceptions.every((entry) => isRecord(entry) && typeof entry["relation"] === "string")
+    !isStrings(settings)
   ) {
     return malformed("allow-list.json", "shape");
   }
+  if (
+    !Array.isArray(exceptions) ||
+    !exceptions.every((entry) => isRecord(entry) && typeof entry["relation"] === "string")
+  ) {
+    return malformed("deny-list.json", "shape");
+  }
   const excepted = new Set(
-    exceptions.map((entry) => (entry as NonNullable<DenyList["exceptions"]>[number]).relation),
+    exceptions.map((entry) => (entry as DenyList["exceptions"][number]).relation),
   );
   return {
     relations: Object.keys(relations)

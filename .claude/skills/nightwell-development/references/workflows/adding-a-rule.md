@@ -42,7 +42,7 @@ format and the matcher vocabulary are in `../domain/rule-files.md`; read it firs
 
 - `npm run verify` passes, including the rule tests and `check-rules`, which holds every rule to R3 and
   R11 and to the fixture: it fires on the primary snapshot, and the findings on each manifest entry
-  equal its `expected_rules`; ids are unique.
+  equal its `expected_rules`; the finding ids of the primary snapshot are unique.
 - The goldens (`tests/golden/`) change only when the findings do; regenerate them with
   `NIGHTWELL_UPDATE_GOLDEN=1` and read the diff.
 

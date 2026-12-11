@@ -64,7 +64,7 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`) and `suppressions`. A suppression is
   `{ id, reason, expires? }` for one finding id, or `{ rule, object, reason, expires? }` for a rule and an
   `object` in the report's subject shape (`kind`, `schema`, `name`, `signature`, `parent`). `reason` is
-  required, one line of 1 to 500 characters. `expires` is `YYYY-MM-DD`.
+  required, one line of 1 to 500 characters. `expires` is `YYYY-MM-DD`. An id suppression covers every finding with that id; two subjects whose qualified names differ only in where a dot falls share one, so use the `{ rule, object }` form to name exactly one.
 - The file is strict: a key that is not listed is a schema error (exit 2). No key sets the rules directory,
   the connection, an output path or a severity. `paths` and `ignore` are not keys.
 - Discovery: from the working directory upward, stopping at and including the first directory that holds

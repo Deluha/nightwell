@@ -232,7 +232,7 @@ export function checkQuery(
   const subOutputs = new Map<string, Set<string>>(); // subquery or function alias -> its output names
   const outside = new Set<string>(); // relations read outside pg_catalog
   const exception = (relation: string): string[] | undefined =>
-    deny.exceptions?.find((entry) => entry.relation === relation)?.columns;
+    deny.exceptions.find((entry) => entry.relation === relation)?.columns;
   const parameters = new Set<number>();
   const declare = (alias: string, relation: string | null, what: string) => {
     if (alias === "") {

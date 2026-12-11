@@ -238,7 +238,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   const functionsByName = new Map<string, Fact[][]>();
 
   // One subject per identity: a second source of the same subject (a grant from another grantor, say)
-  // adds its facts to the first, so a finding id is unique.
+  // adds its facts to the first.
   function add(subject: Subject, facts: Fact[], exposed = false): void {
     const key = subjectKey(subject);
     const held = drafts.get(key);

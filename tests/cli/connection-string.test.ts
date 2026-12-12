@@ -13,14 +13,12 @@ const url = urlFor("nw_canary_user", `pw${randomBytes(9).toString("hex")}`);
 test.each(urlSlots(url).map(({ slot }) => slot))(
   "a connection string in %s reaches neither standard output nor standard error",
   async (name) => {
-    const { argv, reaches } = urlSlots(url).find(({ slot }) => slot === name) ?? {
-      argv: [],
-      reaches: undefined,
-    };
-    expect(argv, "the slot exists").not.toEqual([]);
+    const found = urlSlots(url).find(({ slot }) => slot === name);
+    if (found === undefined) throw new Error(`no slot named ${name}`);
+    const { argv, reaches } = found;
     const { out, err } = await capture(argv, { api: fakeCollector().api });
     // The flag under test was reached, not an earlier failure such as an unreadable file.
-    if (reaches !== undefined) expect(err).toContain(reaches);
+    if (reaches !== null) expect(err).toContain(reaches);
     for (const form of urlForms(url)) {
       expect(out.includes(form), "standard output holds a form of the string").toBe(false);
       expect(err.includes(form), "standard error holds a form of the string").toBe(false);

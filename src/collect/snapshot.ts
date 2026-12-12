@@ -662,10 +662,15 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
 
   // A row whose identifying text passed the field cap has nothing to name it by: it is left out and counted.
   const keptRows = new Map(
-    ["extensions", "vault-secrets", "queues", "buckets", "security-labels"].map((query) => [
-      query,
-      of(query).filter((row) => !capped(query, row)),
-    ]),
+    [
+      "extensions",
+      "vault-secrets",
+      "queues",
+      "buckets",
+      "security-labels",
+      "auth-migration",
+      "storage-migration",
+    ].map((query) => [query, of(query).filter((row) => !capped(query, row))]),
   );
   const kept = (query: string): readonly Row[] => keptRows.get(query) ?? [];
 
@@ -819,8 +824,8 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       (b) => [b.id, b.name],
     ),
     platform_migrations: {
-      auth: migrationId(of("auth-migration")[0], "version"),
-      storage: migrationId(of("storage-migration")[0], "name"),
+      auth: migrationId(kept("auth-migration")[0], "version"),
+      storage: migrationId(kept("storage-migration")[0], "name"),
     },
     foreign_servers: sorted(
       of("foreign-servers").map((row) => ({

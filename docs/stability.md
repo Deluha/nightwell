@@ -56,20 +56,22 @@ may change in any release.
   it.
 - `snapshot --pseudonymize` replaces the names of your own objects (schemas, relations, columns,
   routines, roles, settings, signatures) with `p_` and 12 hex digits of an HMAC-SHA256 under a
-  random 32-byte key, one pseudonym per name. A name that a built-in rule or the platform data uses
-  stays; every other name, PostgreSQL's own setting and function names included, is replaced. The
-  platform's own objects stay by position: a relation, routine or grant keeps its name where an
-  inventory lists it or the schema is a platform schema, and so do its columns. Every policy,
-  trigger and constraint name is replaced, the platform's own included, as the inventory lists none.
-  A user name equal to a kept name (a value a rule matches, a built-in name such as a column `name`
-  or `role`) stays readable, and so does a column a person adds on a platform table, a keyword-named
-  variable or alias found only in a routine body (`declare location text`), and a keyword called
-  bare, unless it names a routine that was renamed. When a routine with a keyword name is renamed,
-  every bare call of that word is renamed, the built-in's included. A keyword-named relation after a
-  word that introduces a relation (`into`, `references`, `table`) is renamed. The key is made for
-  the run and discarded, so a pseudonym cannot be reversed. Names that only a pack given with
-  `--rules` matches may be pseudonymized, so such rules can miss on a shared snapshot. The snapshot
-  format is unchanged. `audit` does not accept the flag.
+  random 32-byte key, one pseudonym per name. A name that a built-in rule or the platform data
+  uses stays; every other name, PostgreSQL's own setting and function names included, is replaced.
+  The platform's own objects stay by position: a relation, routine or grant keeps its name where
+  an inventory lists it or the schema is a platform schema, and so do its columns. Every policy,
+  trigger and constraint name is replaced, the platform's own included, as the inventory lists
+  none. A user name equal to a kept name (a value a rule matches, a built-in name such as a column
+  `name` or `role`) stays readable, and so does a column a person adds on a platform table, a
+  keyword-named variable or alias found only in a routine body (`declare location text`), and a
+  keyword called bare, unless it names a routine that was renamed. When a routine with a keyword
+  name is renamed, every bare call of that word is renamed, the built-in's included. A
+  keyword-named relation after a word that introduces a relation (`into`, `references`, `table`)
+  is renamed. A user name equal to a keyword (a column `create`, say) renames that keyword
+  wherever it stands in a routine body or expression. The key is made for the run and discarded,
+  so a pseudonym cannot be reversed. Names that only a pack given with `--rules` matches may be
+  pseudonymized, so such rules can miss on a shared snapshot. The snapshot format is unchanged.
+  `audit` does not accept the flag.
 
 ## Configuration file
 

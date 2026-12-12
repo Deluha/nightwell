@@ -63,6 +63,49 @@ describe("rules list", () => {
     expect(result.out).toContain("built-in");
   });
 
+  test("terminal: an external pack's control sequences are encoded in list and explain (R10)", async () => {
+    const hostile = (word: string) => `${word} \u001b[31m \u009b2J \u001b]8;;https://x.test\u0007`;
+    const root = tree({
+      "pack/team.yaml": JSON.stringify({
+        schema_version: 1,
+        family: "auth",
+        rules: [
+          {
+            ...teamRule,
+            title: hostile("title"),
+            component: { name: hostile("component"), licence: "l" },
+            rationale: hostile("rationale"),
+            message: hostile("message"),
+            sources: [
+              {
+                url: "https://supabase.com/docs/x?\u001b[31m\u009b2J\u001b]8;;h\u0007",
+                read: "2026-12-02",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    for (const argv of [
+      ["rules", "list"],
+      ["rules", "explain", "db.team.one"],
+    ]) {
+      const result = await capture([...argv, "--rules", join(root, "pack")], { cwd: root });
+      expect(result.code, result.err).toBe(EXIT_OK);
+      expect(result.out).toContain("db.team.one");
+      expect(result.out).not.toContain("\u001b");
+      expect(result.out).not.toContain("\u009b");
+      expect(result.out).not.toContain("\u0007");
+    }
+    const explained = await capture(
+      ["rules", "explain", "db.team.one", "--rules", join(root, "pack")],
+      {
+        cwd: root,
+      },
+    );
+    expect(explained.out).toContain("rationale");
+  });
+
   test("json: a versioned list; --rules adds the external pack's rules", async () => {
     const plain = json(await capture(["rules", "list", "--format", "json"]));
     expect(plain["schema_version"]).toBe(1);

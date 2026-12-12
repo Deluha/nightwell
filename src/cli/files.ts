@@ -28,7 +28,7 @@ const KEYWORD_PASSWORD = /password\s*=/i;
 // URL with a user name before the host.
 const POSTGRES_IN_TEXT = new RegExp(`\\b${SCHEME}(?://|\\S*@)`, "i");
 const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/?#@]+@/i;
-const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
+export const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
 
 /**
  * True for text that starts like a PostgreSQL URL, carries a password in the keyword/value form, or is

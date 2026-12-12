@@ -434,6 +434,8 @@ describe("collectSnapshot", () => {
           detail: "row limit",
         });
       },
+      // The cron-jobs case builds 200,001 rows and takes seconds under load.
+      30_000,
     );
 
     test("a single-page query of exactly the row cap is complete", async () => {

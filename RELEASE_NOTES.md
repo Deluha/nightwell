@@ -198,3 +198,10 @@ Nothing is released yet. Entries are added phase by phase and become the release
   unchanged. `check-rules` now holds the PostgreSQL 15 variant snapshot to its manifest entries and each
   `self_hosted` override to the source and wording checks; no fixture entry is pending. A weekly,
   non-blocking mutation-testing job (Stryker, a development dependency) runs on the engine.
+- `--config` no longer echoes a connection string typed in its place; it is refused and shown as
+  `<a connection string>`, as in the other file arguments.
+- The two platform-migration queries now measure the version and the name with `octet_length` against the
+  field cap on the wire, like every other free-text column; an over-cap value is dropped and the query reads
+  `limit-exceeded`.
+- The inventory script's seed pattern is fixed (a CodeQL finding), and the pooler-error source in the pack
+  manifest is pinned to a commit.

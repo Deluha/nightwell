@@ -79,6 +79,19 @@ describe("the canonical snapshot", () => {
     });
     expect(hostile.platform_migrations).toEqual({ auth: null, storage: null });
     expect(build({}).platform_migrations).toEqual({ auth: null, storage: null });
+    // A name that passed the field cap arrives as null with over_cap set: it is dropped and counted.
+    const over = build(
+      {
+        "auth-migration": [{ version: null, over_cap: true }],
+        "storage-migration": [{ name: null, over_cap: true }],
+      },
+      [complete("auth-migration", 1), complete("storage-migration", 1)],
+    );
+    expect(over.platform_migrations).toEqual({ auth: null, storage: null });
+    expect(over.coverage.map((c) => [c.query, c.status])).toEqual([
+      ["auth-migration", "limit-exceeded"],
+      ["storage-migration", "limit-exceeded"],
+    ]);
     expect(kept.header.platform_host).toBe(false);
   });
 

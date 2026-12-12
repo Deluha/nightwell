@@ -11,12 +11,7 @@ import type {
   TieKind,
 } from "../model/enumerations.ts";
 import type { SourceRef } from "../model/finding.ts";
-import {
-  BUILT_IN_PACK_NAME,
-  type Rule,
-  type RulePack,
-  type SelfHostedOverride,
-} from "../model/rule.ts";
+import { packNameOf, type Rule, type RulePack, type SelfHostedOverride } from "../model/rule.ts";
 import { encodeForTerminal as encode, encodeWithin } from "./encode.ts";
 import { wrap } from "./terminal.ts";
 
@@ -59,9 +54,6 @@ export interface ReadsListing extends ReadList {
   schema_version: 1;
 }
 
-const packOf = (pack: RulePack, id: string): string =>
-  pack.external.find((entry) => entry.rule_ids.includes(id))?.name ?? BUILT_IN_PACK_NAME;
-
 function entry(pack: RulePack, rule: Rule): RuleListEntry {
   return {
     id: rule.id,
@@ -71,7 +63,7 @@ function entry(pack: RulePack, rule: Rule): RuleListEntry {
     severity: rule.severity,
     tie_kind: rule.tie_kind,
     status: rule.status,
-    pack: packOf(pack, rule.id),
+    pack: packNameOf(pack, rule.id),
   };
 }
 

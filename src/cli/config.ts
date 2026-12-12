@@ -13,7 +13,12 @@ import { ConfigurationError, InputFormatError } from "../model/errors.ts";
 import type { Finding } from "../model/finding.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 import type { Arguments } from "./args.ts";
-import { containsConnectionString, quote, readRegularBytes } from "./files.ts";
+import {
+  CONNECTION_STRING_PLACEHOLDER,
+  containsConnectionString,
+  quote,
+  readRegularBytes,
+} from "./files.ts";
 import type { Io } from "./io.ts";
 
 /** A configuration file or an external pack that fails its checks; the CLI words its hint apart from a snapshot's. */
@@ -62,6 +67,12 @@ export function loadConfig(
   io: Io,
   parse: (text: string) => Config,
 ): LoadedConfig | null {
+  // Before `resolve` puts the working directory in front of it, where it no longer looks like one (R9).
+  if (args.config !== undefined && containsConnectionString(args.config)) {
+    throw new ConfigurationError(
+      `The file ${CONNECTION_STRING_PLACEHOLDER} cannot be read. Check the path and its permissions.`,
+    );
+  }
   const cwd = resolve(io.cwd ?? process.cwd());
   const file = args.config === undefined ? discover(cwd) : resolve(cwd, args.config);
   if (file === null) return null;

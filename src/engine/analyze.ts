@@ -1,7 +1,7 @@
 import type { Deployment, ExposedSchemaSource, RuleWording } from "../model/enumerations.ts";
 import { assertKnownRules, type AnalysisConfig } from "../model/config.ts";
 import { NOT_ASSESSED, type AuditReport, type RuleSummary } from "../model/report.ts";
-import { BUILT_IN_PACK_NAME, type Rule, type RulePack } from "../model/rule.ts";
+import { packNameOf, type Rule, type RulePack } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
 import { toolVersion } from "../tool-version.ts";
 import { extractFacts } from "./facts.ts";
@@ -143,9 +143,7 @@ export function analyze(
         rationale: rule.rationale,
         resolution: rule.resolution,
         component: rule.component,
-        pack:
-          pack.external.find((entry) => entry.rule_ids.includes(rule.id))?.name ??
-          BUILT_IN_PACK_NAME,
+        pack: packNameOf(pack, rule.id),
         ...(kept === undefined ? {} : { wording: kept }),
       };
     });

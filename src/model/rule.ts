@@ -177,3 +177,7 @@ export interface RulePack {
   /** The platform inventories of the pack; a pack without any reads every managed schema as platform. */
   inventories?: PlatformInventory[];
 }
+
+/** The name of the pack that holds the rule: the external pack that lists its id, else the built-in one. */
+export const packNameOf = (pack: Pick<RulePack, "external">, id: string): string =>
+  pack.external.find((entry) => entry.rule_ids.includes(id))?.name ?? BUILT_IN_PACK_NAME;

@@ -305,6 +305,22 @@ describe("keywords and the platform's own objects", () => {
     expect(body[0]).toBe("select");
   });
 
+  test("a user column named like a relation introducer leaves that keyword unrenamed", () => {
+    const snapshot = injected();
+    const table = snapshot.relations.find((relation) => relation.name === "location");
+    const routine = snapshot.routines.find((row) => row.name === "acme_lookup");
+    if (table === undefined || routine === undefined) throw new Error("fixture changed");
+    table.columns.push({ name: "table", type: "text", default: null, generated: null });
+    routine.body = {
+      tokens: ["create", "table", "location"].map((v) => ({ t: "keyword" as const, v })),
+    };
+    const shared = pseudonymize(snapshot, keep, KEY);
+    const made = shared.routines.find((row) => row.body?.tokens.length === 3);
+    const columns = shared.relations.flatMap((relation) => relation.columns.map((c) => c.name));
+    expect(columns).not.toContain("table");
+    expect(made?.body?.tokens.map((token) => token.v)[1]).toBe("table");
+  });
+
   test("renaming a keyword leaves the analysis as it was", () => {
     const snapshot = load(17);
     const base = snapshot.relations.find((relation) => relation.schema === "public");

@@ -434,7 +434,7 @@ describe("collectSnapshot", () => {
           detail: "row limit",
         });
       },
-      // The cron-jobs case builds 200,001 rows and takes seconds under load.
+      // Each case builds 200,001 rows (the row cap plus one), which is slow on CI runners.
       30_000,
     );
 

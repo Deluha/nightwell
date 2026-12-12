@@ -93,17 +93,11 @@ describe("rules list", () => {
       const result = await capture([...argv, "--rules", join(root, "pack")], { cwd: root });
       expect(result.code, result.err).toBe(EXIT_OK);
       expect(result.out).toContain("db.team.one");
+      if (argv[1] === "explain") expect(result.out).toContain("rationale");
       expect(result.out).not.toContain("\u001b");
       expect(result.out).not.toContain("\u009b");
       expect(result.out).not.toContain("\u0007");
     }
-    const explained = await capture(
-      ["rules", "explain", "db.team.one", "--rules", join(root, "pack")],
-      {
-        cwd: root,
-      },
-    );
-    expect(explained.out).toContain("rationale");
   });
 
   test("json: a versioned list; --rules adds the external pack's rules", async () => {

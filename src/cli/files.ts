@@ -67,10 +67,11 @@ export function containsConnectionString(text: string): boolean {
 
 /**
  * A value from outside the process, quoted and encoded for the terminal (R10). A connection string,
- * which a person may have typed in the wrong place, is never echoed (R9).
+ * which a person may have typed in the wrong place, is never echoed (R9), at the start of the value
+ * or behind a prefix such as `./`.
  */
 export const quote = (text: string): string =>
-  isConnectionString(text)
+  containsConnectionString(text)
     ? CONNECTION_STRING_PLACEHOLDER
     : `"${encodeForTerminal(text).replaceAll('"', '\\"')}"`;
 

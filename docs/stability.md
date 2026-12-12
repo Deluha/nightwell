@@ -68,10 +68,10 @@ may change in any release.
   name is renamed, every bare call of that word is renamed, the built-in's included. A
   keyword-named relation after a word that introduces a relation (`into`, `references`, `table`)
   is renamed. A user name equal to a keyword (a column `create`, say) renames that keyword
-  wherever it stands in a routine body or expression. The key is made for the run and discarded,
-  so a pseudonym cannot be reversed. Names that only a pack given with `--rules` matches may be
-  pseudonymized, so such rules can miss on a shared snapshot. The snapshot format is unchanged.
-  `audit` does not accept the flag.
+  wherever it stands in a routine body or expression, except `into`, `references` and `table`.
+  The key is made for the run and discarded, so a pseudonym cannot be reversed. Names that only a
+  pack given with `--rules` matches may be pseudonymized, so such rules can miss on a shared
+  snapshot. The snapshot format is unchanged. `audit` does not accept the flag.
 
 ## Configuration file
 

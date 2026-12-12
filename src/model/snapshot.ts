@@ -250,7 +250,10 @@ export interface CatalogSnapshot {
   vault_secrets: { name: string }[];
   queues: { name: string; unlogged: boolean; partitioned: boolean }[];
   buckets: { id: string; name: string; public: boolean }[];
-  /** The newest migration each platform service recorded; null when its schema or table is absent. */
+  /**
+   * The newest migration each platform service recorded; null when its schema or table is absent,
+   * or when the value is over the field cap or not plain.
+   */
   platform_migrations: { auth: string | null; storage: string | null };
   /** `handler_extension` is the extension that owns the wrapper's handler function. */
   foreign_servers: { name: string; wrapper: string; handler_extension: string | null }[];

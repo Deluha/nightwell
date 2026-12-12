@@ -4,6 +4,7 @@ import { compareText } from "../model/canonical.ts";
 import { splitParent, TABLE_SCOPED_KINDS, type Subject } from "../model/finding.ts";
 import type { Matcher, RulePack, ValueSpec } from "../model/rule.ts";
 import type { CatalogSnapshot, Expression, Token } from "../model/snapshot.ts";
+import { RELATION_INTRODUCERS } from "./facts.ts";
 import { globMatches } from "./match.ts";
 import { leaves, listOf } from "./pack.ts";
 
@@ -213,22 +214,28 @@ export function pseudonymize(
   key: Uint8Array,
 ): CatalogSnapshot {
   // A keyword is a name only where the snapshot says so: the first pass collects what it replaced.
-  const first = mapSnapshot(snapshot, keep, key, new Set());
-  return mapSnapshot(snapshot, keep, key, first.replaced).mapped;
+  const first = mapSnapshot(snapshot, keep, key, { names: new Set(), routines: new Set() });
+  return mapSnapshot(snapshot, keep, key, first.found).mapped;
+}
+
+/** What the first pass replaced: every name, and the names of routines among them. */
+interface Found {
+  names: Set<string>;
+  routines: Set<string>;
 }
 
 function mapSnapshot(
   snapshot: CatalogSnapshot,
   keep: Keep,
   key: Uint8Array,
-  userNames: ReadonlySet<string>,
-): { mapped: CatalogSnapshot; replaced: Set<string> } {
+  user: Found,
+): { mapped: CatalogSnapshot; found: Found } {
   const kept = new Set<string>(snapshot.extensions.map((extension) => extension.name));
-  const replaced = new Set<string>();
+  const found: Found = { names: new Set(), routines: new Set() };
   const cache = new Map<string, string>();
   const name = (value: string): string => {
     if (value === "" || keep.has(value) || kept.has(value)) return value;
-    replaced.add(value);
+    found.names.add(value);
     let made = cache.get(value);
     if (made === undefined) {
       made = PREFIX + createHmac("sha256", key).update(value).digest("hex").slice(0, HEX_LENGTH);
@@ -263,9 +270,12 @@ function mapSnapshot(
     return made === raw ? piece : made;
   };
   /** A keyword the snapshot uses as the name of an object or an argument. */
-  const keywordName = (piece: string): string => {
+  const keywordName = (piece: string, call: boolean): string => {
     const word = piece.toLowerCase();
-    if (!userNames.has(word)) return piece;
+    // The words that introduce a relation steer the analysis, so they are never renamed.
+    if (RELATION_INTRODUCERS.has(word)) return piece;
+    // A keyword called bare is a function of the language, unless a routine of that name was replaced.
+    if (!(call ? user.routines : user.names).has(word)) return piece;
     const made = name(word);
     return made === word ? piece : made;
   };
@@ -295,8 +305,8 @@ function mapSnapshot(
       if (own) out += piece;
       else if (token.kind === "identifier") out += renamed(piece, false);
       else if (token.kind === "keyword") {
-        const call = tokens[index + 1] !== undefined && pieceAt(tokens[index + 1]) === "(";
-        out += dotted ? renamed(piece, false) : call ? piece : keywordName(piece);
+        const call = pieceAt(tokens[index + 1]) === "(";
+        out += dotted ? renamed(piece, false) : keywordName(piece, call);
       } else if (token.kind === "quoted-identifier") out += renamed(piece, true);
       else if (token.kind === "string") out += "''";
       else out += piece;
@@ -304,7 +314,7 @@ function mapSnapshot(
     return out + value.slice(at);
   };
 
-  /** A keyword followed by `(` is a call of the language, never renamed. */
+  /** Whether a token opens an argument list. */
   const called = (next: Token | undefined): boolean => next?.t === "punctuation" && next.v === "(";
 
   const tokens = (stream: Token[]): Token[] =>
@@ -325,9 +335,10 @@ function mapSnapshot(
         )
       )
         return token;
-      if (token.t === "keyword" && !dotted && called(stream[index + 1])) return token;
       const made =
-        token.t === "keyword" && !dotted ? keywordName(token.v) : renamed(token.v, quoted);
+        token.t === "keyword" && !dotted
+          ? keywordName(token.v, called(stream[index + 1]))
+          : renamed(token.v, quoted);
       if (made === token.v) return token;
       return { ...token, t: token.t === "keyword" ? "keyword" : "identifier", v: made };
     });
@@ -510,7 +521,11 @@ function mapSnapshot(
     routines: list((row) =>
       mapRow(row, {
         schema: name,
-        name: (v, row) => nameIn(row.schema, v),
+        name: (v, row) => {
+          const made = nameIn(row.schema, v);
+          if (made !== v) found.routines.add(v.toLowerCase());
+          return made;
+        },
         signature: (v, row) => {
           if (platformOwn(row.schema, row.name)) return v;
           for (const word of argumentNames(v)) name(word);
@@ -608,5 +623,5 @@ function mapSnapshot(
       }),
     ),
   });
-  return { mapped, replaced };
+  return { mapped, found };
 }

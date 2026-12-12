@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
 import { analyze } from "../../src/engine/analyze.ts";
@@ -10,11 +11,14 @@ import {
 } from "../../src/engine/pseudonymize.ts";
 import { parseSnapshot } from "../../src/model/parse.ts";
 import type { RulePack } from "../../src/model/rule.ts";
-import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
+import type { CatalogSnapshot, Token } from "../../src/model/snapshot.ts";
 import { SNAPSHOT_VARIANTS } from "../snapshots/paths.ts";
 
 const KEY = Buffer.alloc(32, 7);
 const OTHER_KEY = Buffer.alloc(32, 9);
+/** The pseudonym of a name under KEY. */
+const pseudonym = (name: string): string =>
+  `p_${createHmac("sha256", KEY).update(name).digest("hex").slice(0, 12)}`;
 /** The keys whose values name a kind, a command or a setting of PostgreSQL, never an object. */
 const KIND_KEYS: ReadonlySet<string> = new Set([
   "kind",
@@ -36,6 +40,22 @@ const KIND_KEYS: ReadonlySet<string> = new Set([
   "redaction",
 ]);
 
+/** A token list without its keywords before `(`, which are calls of the language and stay. */
+function dropCalls(value: unknown[]): unknown[] {
+  return value.filter((item, at) => {
+    const next = value[at + 1];
+    const isKeyword =
+      typeof item === "object" && item !== null && "t" in item && item.t === "keyword";
+    return !(
+      isKeyword &&
+      typeof next === "object" &&
+      next !== null &&
+      "v" in next &&
+      next.v === "("
+    );
+  });
+}
+
 /** The strings and token values of a snapshot that can hold a name, with the words in each. */
 function valuesOf(snapshot: unknown): { whole: string[]; words: Set<string> } {
   const whole: string[] = [];
@@ -45,7 +65,7 @@ function valuesOf(snapshot: unknown): { whole: string[]; words: Set<string> } {
       whole.push(value);
       words.add(value);
       for (const word of value.match(/[A-Za-z0-9_-]+/g) ?? []) words.add(word);
-    } else if (Array.isArray(value)) value.forEach(walk);
+    } else if (Array.isArray(value)) dropCalls(value).forEach(walk);
     else if (typeof value === "object" && value !== null) {
       for (const [key, item] of Object.entries(value)) if (!KIND_KEYS.has(key)) walk(item);
     }
@@ -74,7 +94,7 @@ const load = (major: 17 | 15): CatalogSnapshot =>
 /**
  * The names a person chose in a snapshot: those of objects that no inventory lists and no platform
  * schema holds, and the argument names of such routines, less the names that stay by design (the
- * pack's, an extension's, a keyword a body calls, and those of the platform's own objects and their columns and arguments).
+ * pack's, an extension's, and those of the platform's own objects and their columns and arguments).
  */
 function chosenNames(snapshot: CatalogSnapshot): string[] {
   const own = (schema: string | null, name: string): boolean =>
@@ -96,10 +116,6 @@ function chosenNames(snapshot: CatalogSnapshot): string[] {
     const into = own(routine.schema, routine.name) ? stays : chosen;
     into.add(routine.name);
     argumentNames(routine.signature).forEach((name) => into.add(name));
-    // A keyword the language calls (`filter (where ...)`) is never renamed, whoever else chose it.
-    routine.body?.tokens.forEach((token, at, all) => {
-      if (token.t === "keyword" && all[at + 1]?.v === "(") stays.add(token.v);
-    });
     if (into === stays) routine.result_type.match(/[A-Za-z0-9_]+/g)?.forEach((n) => stays.add(n));
   }
   for (const row of [
@@ -310,6 +326,84 @@ describe("keywords and the platform's own objects", () => {
       },
     });
     const shared = pseudonymize(snapshot, keep, KEY);
+    expect(summary(shared, pack)).toEqual(summary(snapshot, pack));
+  });
+
+  /** A snapshot with a table whose columns are the given words, and a body of a routine. */
+  function withBody(columns: string[], body: [Token["t"], string][], extra = "acme_fn") {
+    const snapshot = load(17);
+    const base = snapshot.relations.find((relation) => relation.schema === "public");
+    const routine = snapshot.routines.find((row) => row.schema === "public");
+    if (base === undefined || routine === undefined) throw new Error("fixture changed");
+    const column = (name: string) => ({ name, type: "text", default: null, generated: null });
+    snapshot.relations.push({ ...base, name: "acme_items", columns: columns.map(column) });
+    snapshot.routines.push({
+      ...routine,
+      name: extra,
+      signature: "",
+      search_path: ["public", "extensions"],
+      body: { tokens: body.map(([t, v]) => ({ t, v })) },
+    });
+    return snapshot;
+  }
+
+  test("a column named like a relation introducer leaves the analysis as it was", () => {
+    const body: [Token["t"], string][] = [
+      ["keyword", "insert"],
+      ["keyword", "into"],
+      ["identifier", "extensions"],
+      ["punctuation", "."],
+      ["identifier", "acme_log"],
+      ["punctuation", "("],
+      ["identifier", "a"],
+      ["punctuation", ")"],
+      ["keyword", "values"],
+      ["punctuation", "("],
+      ["identifier", "b"],
+      ["punctuation", ")"],
+    ];
+    const snapshot = withBody(["into", "references"], body);
+    const shared = pseudonymize(snapshot, keep, KEY);
+    const routine = shared.routines.find((row) => row.name === pseudonym("acme_fn"));
+    expect(routine?.body?.tokens.map((token) => token.v)).toContain("into");
+    expect(summary(shared, pack)).toEqual(summary(snapshot, pack));
+    const fk = withBody(
+      ["references"],
+      [
+        ["keyword", "references"],
+        ["identifier", "extensions"],
+        ["punctuation", "."],
+        ["identifier", "acme_log"],
+        ["punctuation", "("],
+        ["identifier", "a"],
+        ["punctuation", ")"],
+      ],
+    );
+    const sharedFk = pseudonymize(fk, keep, KEY);
+    expect(summary(sharedFk, pack)).toEqual(summary(fk, pack));
+  });
+
+  test("a bare call of a keyword that names a replaced routine is renamed with it", () => {
+    const snapshot = withBody(
+      ["acme_a"],
+      [
+        ["keyword", "select"],
+        ["keyword", "label"],
+        ["punctuation", "("],
+        ["redacted-string", "''"],
+        ["punctuation", ")"],
+      ],
+      "acme_caller",
+    );
+    const label = snapshot.routines.find((row) => row.schema === "public");
+    if (label === undefined) throw new Error("fixture changed");
+    snapshot.routines.push({ ...label, name: "label", signature: "x text", body: null });
+    const shared = pseudonymize(snapshot, keep, KEY);
+    const caller = shared.routines.find((r) => r.name === pseudonym("acme_caller"));
+    const call = caller?.body?.tokens[1];
+    expect(shared.routines.map((r) => r.name)).toContain(pseudonym("label"));
+    expect(call).toEqual({ t: "keyword", v: pseudonym("label") });
+    expect(occurs("label", valuesOf(shared))).toBe(false);
     expect(summary(shared, pack)).toEqual(summary(snapshot, pack));
   });
 

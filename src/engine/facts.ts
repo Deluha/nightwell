@@ -35,7 +35,7 @@ export interface ExtractOptions {
 
 const SYSTEM_SCHEMAS: ReadonlySet<string> = new Set(["pg_catalog", "information_schema"]);
 /** A name followed by `(` after one of these words is a relation with a column list, not a call. */
-const RELATION_INTRODUCERS: ReadonlySet<string> = new Set(["into", "references", "table"]);
+export const RELATION_INTRODUCERS: ReadonlySet<string> = new Set(["into", "references", "table"]);
 const CALLER_KINDS: ReadonlySet<string> = new Set([
   "function",
   "trigger",

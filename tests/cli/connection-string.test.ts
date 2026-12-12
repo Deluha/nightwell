@@ -17,8 +17,8 @@ test.each(urlSlots(url).map(({ slot }) => slot))(
     if (found === undefined) throw new Error(`no slot named ${name}`);
     const { argv, reaches } = found;
     const { out, err } = await capture(argv, { api: fakeCollector().api });
-    // The flag under test was reached, not an earlier failure such as an unreadable file.
-    if (reaches !== null) expect(err).toContain(reaches);
+    // Standard error shows the message for the argument under test, not an earlier failure.
+    expect(err).toContain(reaches);
     for (const form of urlForms(url)) {
       expect(out.includes(form), "standard output holds a form of the string").toBe(false);
       expect(err.includes(form), "standard error holds a form of the string").toBe(false);

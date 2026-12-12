@@ -6,17 +6,16 @@ import { completeSnapshot, tempDir } from "./harness.ts";
 
 const SHOWN = CONNECTION_STRING_PLACEHOLDER;
 const OUT_FAILS = `The output file ${SHOWN} cannot be created.`;
-
 const READ_FAILS = `The file ${SHOWN} cannot be read.`;
+const PACK_FAILS = `Correct the pack in ${SHOWN}.`;
+const RULE_MISSING = `The rule ${SHOWN} is not in the pack.`;
+const LABEL_REFUSED = "The flag --label does not take a connection string.";
 
 export interface UrlSlot {
   slot: string;
   argv: string[];
-  /**
-   * A fragment of standard error that proves the flag under test was reached; null where no message
-   * names the flag.
-   */
-  reaches: string | null;
+  /** A fragment of standard error that proves the argument under test was reached. */
+  reaches: string;
 }
 
 /**
@@ -46,7 +45,7 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "--label (keyword/value form)",
       argv: ["audit", "--snapshot", snapshotFile, "--label", keyword],
-      reaches: "The flag --label does not take a connection string.",
+      reaches: LABEL_REFUSED,
     },
     {
       slot: "--config (keyword/value form)",
@@ -56,12 +55,12 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "--rules of audit (keyword/value form)",
       argv: ["audit", "--snapshot", snapshotFile, "--rules", keyword],
-      reaches: `Correct the pack in ${SHOWN}.`,
+      reaches: PACK_FAILS,
     },
     {
       slot: "--rules of rules list (keyword/value form)",
       argv: ["rules", "list", "--rules", keyword],
-      reaches: `Correct the pack in ${SHOWN}.`,
+      reaches: PACK_FAILS,
     },
     {
       slot: "--ssl-ca (keyword/value form)",
@@ -71,7 +70,7 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "rules explain <id> (keyword/value form)",
       argv: ["rules", "explain", keyword],
-      reaches: `The rule ${SHOWN} is not in the pack.`,
+      reaches: RULE_MISSING,
     },
     {
       slot: "--db file: (keyword/value form)",
@@ -104,7 +103,7 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "--label",
       argv: ["audit", "--snapshot", snapshotFile, "--label", url],
-      reaches: "The flag --label does not take a connection string.",
+      reaches: LABEL_REFUSED,
     },
     {
       slot: "--exposed-schemas",
@@ -119,12 +118,12 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "--rules of audit",
       argv: ["audit", "--snapshot", snapshotFile, "--rules", url],
-      reaches: `Correct the pack in ${SHOWN}.`,
+      reaches: PACK_FAILS,
     },
     {
       slot: "--rules of rules list",
       argv: ["rules", "list", "--rules", url],
-      reaches: `Correct the pack in ${SHOWN}.`,
+      reaches: PACK_FAILS,
     },
     {
       slot: "--ssl-ca",
@@ -134,7 +133,7 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "rules explain <id>",
       argv: ["rules", "explain", url],
-      reaches: `The rule ${SHOWN} is not in the pack.`,
+      reaches: RULE_MISSING,
     },
     { slot: "--db file:", argv: ["audit", "--db", `file:${url}`], reaches: READ_FAILS },
     {
@@ -162,12 +161,12 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "--rules of audit behind a prefix",
       argv: ["audit", "--snapshot", snapshotFile, "--rules", `./${url}`],
-      reaches: `Correct the pack in ${SHOWN}.`,
+      reaches: PACK_FAILS,
     },
     {
       slot: "--rules of rules list behind a prefix",
       argv: ["rules", "list", "--rules", `./${url}`],
-      reaches: `Correct the pack in ${SHOWN}.`,
+      reaches: PACK_FAILS,
     },
     {
       slot: "--ssl-ca behind a prefix",
@@ -177,7 +176,7 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "rules explain <id> behind a prefix",
       argv: ["rules", "explain", `./${url}`],
-      reaches: `The rule ${SHOWN} is not in the pack.`,
+      reaches: RULE_MISSING,
     },
     {
       slot: "--out of snapshot behind a prefix",

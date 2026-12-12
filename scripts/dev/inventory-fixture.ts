@@ -54,7 +54,7 @@ const replace = (from: string | RegExp, to: string): void => {
 replace('"project_id": "cellarbook"', `"project_id": "${PROJECT_ID}"`);
 replace(/"port": 54322,/, `"port": ${String(DB_PORT)},`);
 replace(/"shadow_port": 54320,/, `"shadow_port": ${String(SHADOW_PORT)},`);
-replace(/("seed": \{(?:\s|\/\/[^\n]*)*)"enabled": true/, '$1"enabled": false');
+replace(/("seed": \{(?:\s|\/\/[^\n]*\n)*)"enabled": true/, '$1"enabled": false');
 
 const workdir = mkdtempSync(join(tmpdir(), "nightwell-inventory-"));
 const cli = "node_modules/.bin/supabase";

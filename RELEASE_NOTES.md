@@ -208,3 +208,5 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - A connection string anywhere in a file argument is no longer echoed in a message, not only at the
   start of it. The pseudonymize docs now name the keywords that are never renamed (`into`,
   `references` and `table`).
+- A connection string glued to a word before it (an `x_` prefix, say) is now hidden in a message
+  too.

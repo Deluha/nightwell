@@ -25,8 +25,8 @@ const SCHEME_IN_PROSE = new RegExp(`^${SCHEME}(?:\\d+(?:\\.\\d+){0,2}[.,;:)]?)?$
 // The keyword/value form of a connection string: `host=h user=u password=p`, `sslpassword=p` too.
 const KEYWORD_PASSWORD = /password\s*=/i;
 // In free prose: a PostgreSQL URL, a PostgreSQL scheme with a user name ("(postgresql:u@h/d)"), or any
-// URL with a user name before the host.
-const POSTGRES_IN_TEXT = new RegExp(`\\b${SCHEME}(?://|\\S*@)`, "i");
+// URL with a user name before the host. No word boundary in front: one glued to a word still counts.
+const POSTGRES_IN_TEXT = new RegExp(`${SCHEME}(?://|\\S*@)`, "i");
 const CREDENTIAL_URL = /[a-z][a-z0-9+.-]*:\/\/[^\s/?#@]+@/i;
 export const CONNECTION_STRING_PLACEHOLDER = "<a connection string>";
 

@@ -1,13 +1,37 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CONNECTION_STRING_PLACEHOLDER } from "../../src/cli/files.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { completeSnapshot, tempDir } from "./harness.ts";
+
+const SHOWN = CONNECTION_STRING_PLACEHOLDER;
+const OUT_FAILS = `The output file ${SHOWN} cannot be created.`;
+
+// What standard error shows when the flag under test is reached, by slot name. Slots that are not
+// listed have no stable fragment.
+const REACHES: [RegExp, string][] = [
+  [/^--out /, OUT_FAILS],
+  [
+    /^(render's file|--snapshot|--config|--ssl-ca|--db file:)( |$)/,
+    `The file ${SHOWN} cannot be read.`,
+  ],
+  [/^--rules /, `Correct the pack in ${SHOWN}.`],
+  [/^rules explain /, `The rule ${SHOWN} is not in the pack.`],
+  [/^--label /, "The flag --label does not take a connection string."],
+];
+
+export interface UrlSlot {
+  slot: string;
+  argv: string[];
+  /** A fragment of standard error that proves the flag under test was reached. */
+  reaches?: string;
+}
 
 /**
  * Every place on the command line where a connection string could be typed by mistake, each as a
  * complete argument vector. A report file exists for the commands that read one.
  */
-export function urlSlots(url: string): { slot: string; argv: string[] }[] {
+export function urlSlots(url: string): UrlSlot[] {
   const dir = tempDir();
   const snapshotFile = join(dir, "snapshot.json");
   writeFileSync(snapshotFile, canonicalJson(completeSnapshot()), { mode: 0o600 });
@@ -19,7 +43,7 @@ export function urlSlots(url: string): { slot: string; argv: string[] }[] {
   const dbFile = join(dir, "db.url");
   writeFileSync(dbFile, "postgresql://x@127.0.0.1:1/db", { mode: 0o600 });
   const keyword = `host=${hostname} user=${username} password=${password}`;
-  return [
+  const slots: UrlSlot[] = [
     { slot: "the command (keyword/value form)", argv: [keyword] },
     { slot: "render's file (keyword/value form)", argv: ["render", keyword] },
     { slot: "--snapshot (keyword/value form)", argv: ["audit", "--snapshot", keyword] },
@@ -50,8 +74,7 @@ export function urlSlots(url: string): { slot: string; argv: string[] }[] {
     { slot: "render's file", argv: ["render", url] },
     { slot: "--snapshot", argv: ["audit", "--snapshot", url] },
     { slot: "--out of audit", argv: ["audit", "--snapshot", snapshotFile, "--out", url] },
-    // The output path is checked before the scan but a URL passes as a name, so `--db` must fail first.
-    { slot: "--out of snapshot", argv: ["snapshot", "--db", "env:NOPE", "--out", url] },
+    { slot: "--out of snapshot", argv: ["snapshot", "--db", `file:${dbFile}`, "--out", url] },
     {
       slot: "--out with --force",
       argv: ["audit", "--snapshot", snapshotFile, "--out", url, "--force"],
@@ -89,6 +112,10 @@ export function urlSlots(url: string): { slot: string; argv: string[] }[] {
       argv: ["audit", "--db", `file:${dbFile}`, "--ssl-ca", `./${url}`],
     },
     { slot: "rules explain <id> behind a prefix", argv: ["rules", "explain", `./${url}`] },
+    {
+      slot: "--out of snapshot behind a prefix",
+      argv: ["snapshot", "--db", `file:${dbFile}`, "--out", `./${url}`],
+    },
     { slot: "--db file: behind a prefix", argv: ["audit", "--db", `file:./${url}`] },
     {
       slot: "--config behind a prefix",
@@ -98,6 +125,10 @@ export function urlSlots(url: string): { slot: string; argv: string[] }[] {
     { slot: "an unknown flag with a value", argv: ["audit", `--other=${url}`] },
     { slot: "a flag the command does not take", argv: ["render", snapshotFile, `--db=${url}`] },
   ];
+  return slots.map((entry) => {
+    const reaches = REACHES.find(([pattern]) => pattern.test(entry.slot))?.[1];
+    return reaches === undefined ? entry : { ...entry, reaches };
+  });
 }
 
 /** Every form a connection string, its user and its password could take in an output. */

@@ -28,7 +28,8 @@ platform:
         user_not_matching: "*.*"
         message: "The shared pooler expects the user name postgres.<project-ref> (or <role>.<project-ref>), not the bare role name."
       # Sources: the connecting-to-postgres.mdx file above, and
-      # https://github.com/supabase/supavisor/blob/main/test/integration/proxy_test.exs, read 2026-12-09:
+      # https://github.com/supabase/supavisor/blob/edeeeab43b658b120e37619ca30874c792513bf1/test/integration/proxy_test.exs,
+      # read 2026-12-12:
       # the pooler reports an unknown tenant or user as SQLSTATE XX000, which is class other.
       - failure: other
         hosts:

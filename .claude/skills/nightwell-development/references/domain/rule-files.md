@@ -64,6 +64,8 @@ name. `collectorInputs` (`src/engine/pack.ts`) derives what the collector needs 
 prefix values of every `reads-setting` matcher (the strings it keeps), the roles of every `privilege`
 matcher, and the exposed-schema setting, whose value it keeps when it holds only identifier characters,
 commas and spaces.
+`leaves` and `listOf` (`src/engine/pack.ts`) walk a matcher's leaves and read a value or a list as a list; the
+pseudonymizer reads the pack's values through them.
 
 ## Loading a pack
 

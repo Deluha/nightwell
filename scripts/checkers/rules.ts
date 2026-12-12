@@ -2,9 +2,13 @@
 // id and cites accepted sources read on a plausible date; no rule text uses a loaded word; every rule
 // fires on the committed primary snapshot and on at least one manifest entry; finding ids are unique
 // in each snapshot; every self-hosted override is held to the same source and loaded-word checks; the
-// findings on each manifest entry (over its `postgres_major` variant, else the primary) equal the rule ids it lists; no control yields a tie other than
-// the REST-exposure ties. The lists are data in `scripts/data/`; a change to a list is reviewed like
-// the rules themselves.
+// findings on each manifest entry (over its `postgres_major` variant, else the primary) equal the
+// rule ids it lists; no control yields a tie other than the REST-exposure ties. The lists are data in
+// `scripts/data/`; a change to a list is reviewed like the rules themselves.
+import { readFileSync } from "node:fs";
+import { analyze } from "../../src/engine/analyze.ts";
+import { parseSnapshot } from "../../src/model/parse.ts";
+import { PRIMARY_MAJOR, SNAPSHOT_VARIANTS } from "../../tests/snapshots/paths.ts";
 import type { Finding, SourceRef } from "../../src/model/finding.ts";
 import type { Rule, RulePack } from "../../src/model/rule.ts";
 import {
@@ -21,19 +25,39 @@ export interface LoadedWords {
 
 export type ManifestEntry = Record<string, unknown>;
 
+export interface SnapshotFindings {
+  major: number;
+  file: string;
+  findings: Finding[];
+}
+
 export interface RulesInput {
   pack: RulePack;
   /** The rule file each rule id is defined in, for naming it in a problem. */
   files: Record<string, string>;
   loaded: LoadedWords;
-  /** The findings of the built-in pack over the committed primary snapshot. */
-  findings: Finding[];
-  /** The findings over each committed snapshot variant (the primary's is the array above); an entry with `postgres_major` is held to its variant. */
-  variants: { major: number; file: string; findings: Finding[] }[];
+  /** The findings over each committed snapshot variant; an entry with `postgres_major` is held to its variant, else to the primary's. */
+  variants: SnapshotFindings[];
   entries: ManifestEntry[];
   manifestFile: string;
   /** Today, YYYY-MM-DD: a source cannot have been read later. */
   today: string;
+}
+
+/** The findings of the pack over each committed snapshot variant: the one builder of `RulesInput.variants`. */
+export function loadVariants(pack: RulePack): SnapshotFindings[] {
+  return Object.values(SNAPSHOT_VARIANTS).map((variant) => ({
+    major: variant.major,
+    file: variant.snapshot,
+    findings: analyze(parseSnapshot(readFileSync(variant.snapshot, "utf8")), pack).findings,
+  }));
+}
+
+/** The variant of the primary snapshot. */
+export function primaryVariant(input: Pick<RulesInput, "variants">): SnapshotFindings {
+  const primary = input.variants.find((variant) => variant.major === PRIMARY_MAJOR);
+  if (primary === undefined) throw new Error(`no snapshot variant for postgres ${PRIMARY_MAJOR}`);
+  return primary;
 }
 
 const RULE = "rules";
@@ -164,7 +188,7 @@ function checkEntries(
       );
       continue;
     }
-    const found = findingsOn(entry, variant?.findings ?? input.findings);
+    const found = findingsOn(entry, (variant ?? primaryVariant(input)).findings);
     if (found === null) continue; // a code entry: the code scan checks it
     const expected = strings(entry["expected_rules"]);
     const fired = new Set(found.map((finding) => finding.rule_id));
@@ -230,7 +254,8 @@ export function checkRules(input: RulesInput): Problem[] {
   }
   checkRuleText(input.pack.rules, input, add);
 
-  const fired = new Set(input.findings.map((finding) => finding.rule_id));
+  const primary = primaryVariant(input);
+  const fired = new Set(primary.findings.map((finding) => finding.rule_id));
   for (const rule of input.pack.rules) {
     if (!fired.has(rule.id)) {
       add(`rule ${rule.id} fires on no finding of the primary snapshot (R4)`, input.files[rule.id]);
@@ -238,7 +263,7 @@ export function checkRules(input: RulesInput): Problem[] {
   }
   // A finding on a kind the manifest mapping leaves out could never be held to an entry.
   const unplaced = new Set<string>();
-  for (const finding of input.findings) {
+  for (const finding of primary.findings) {
     if (MANIFEST_OBJECT[finding.subject.kind] !== null) continue;
     const key = `${finding.rule_id} ${finding.subject.kind}`;
     if (unplaced.has(key)) continue;
@@ -249,9 +274,9 @@ export function checkRules(input: RulesInput): Problem[] {
     );
   }
 
-  checkIds("the primary snapshot", input.findings, add);
+  checkIds("the primary snapshot", primary.findings, add);
   for (const variant of input.variants) {
-    if (variant.findings !== input.findings) checkIds(variant.file, variant.findings, add);
+    if (variant !== primary) checkIds(variant.file, variant.findings, add);
   }
 
   const firedOnEntries = checkEntries(input, add);

@@ -23,6 +23,7 @@ import {
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { FIXTURE_DATABASE_URL } from "../collect/fixture-url.ts";
 import { snapshot as sampleSnapshot } from "../model/samples.ts";
+import { SNAPSHOT_PATH } from "../snapshots/paths.ts";
 import { capture, completeSnapshot, fakeCollector, partialSnapshot, tempDir } from "./harness.ts";
 
 const ENV = { env: { NIGHTWELL_DATABASE_URL: "postgresql://stand-in/db" } };
@@ -261,13 +262,18 @@ describe("snapshot", () => {
 
   test("--pseudonymize is accepted, and the written file still parses", async () => {
     const path = join(tempDir(), "catalog.json");
-    const collector = fakeCollector(parseSnapshot(JSON.stringify(sampleSnapshot)));
+    const fixture = readFileSync(SNAPSHOT_PATH, "utf8");
+    const collector = fakeCollector(parseSnapshot(fixture));
     const result = await capture(["snapshot", "--pseudonymize", "--out", path], {
       ...ENV,
       api: collector.api,
     });
     expect(result).toMatchObject({ code: EXIT_OK, out: "" });
-    expect(parseSnapshot(readFileSync(path, "utf8")).header.label).toBeNull();
+    const written = readFileSync(path, "utf8");
+    expect(parseSnapshot(written).header.label).toBeNull();
+    expect(fixture).toContain('"cellars"');
+    expect(written).not.toContain("cellars");
+    expect(written).not.toBe(fixture);
   });
 
   test("--pseudonymize is refused by audit as a usage error", async () => {

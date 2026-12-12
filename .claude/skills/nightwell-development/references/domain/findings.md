@@ -107,6 +107,9 @@ all schemas> on <object type> to <grantee> (<privilege>)`; an extension as its n
 renderer encodes it. The grantor of default privileges may hold a colon; the grantee of default privileges
 is taken to hold none, because the parent `<grantor>:<grantee>:<privilege>` is read from the right.
 
+`TABLE_SCOPED_KINDS` and `splitParent` (`src/model/finding.ts`) are the one definition of which subject kinds hang on
+a table and of how a grant's parent splits; the pseudonymizer shares them.
+
 ## The report
 
 `AuditReport` records the tool version, `pack` (`version`, `format_version`, `digest`, which is `sha256:`

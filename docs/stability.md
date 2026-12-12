@@ -54,18 +54,20 @@ may change in any release.
   (`YYYY-MM-DD`) of the hosted-project snapshot the rules were checked against. The report's
   `platform` carries it as `hosted_reference`, and `PlatformReport` and `PackManifest.platform` gain
   it.
+- `snapshot --pseudonymize` replaces the names of your own objects (schemas, relations, columns, routines,
+  roles, settings, signatures) with `p_` and 12 hex digits of an HMAC-SHA256 under a random 32-byte key,
+  one pseudonym per name. A name that a built-in rule or the platform data uses stays; every other name,
+  PostgreSQL's own setting and function names included, is replaced. The platform's own objects stay by
+  position: a relation, routine or grant keeps its name where an inventory lists it or the schema is a
+  platform schema. A user name equal to a kept name stays readable. The key is made for the run and
+  discarded, so a pseudonym cannot be reversed. Names that only a pack given with `--rules` matches may be
+  pseudonymized, so such rules can miss on a shared snapshot. The snapshot format is unchanged. `audit`
+  does not accept the flag.
 
 ## Configuration file
 
 `nightwell.config.json` is read by `audit` only; `snapshot` does not analyse, and `render` re-renders a saved
 report without analysis. Its format is `schema/config.schema.json`, `schema_version` 1.
-
-`snapshot --pseudonymize` replaces the names of your own objects (schemas, relations, columns, routines,
-roles, settings, signatures) with `p_` and 12 hex digits of an HMAC-SHA256 under a random 32-byte key,
-one pseudonym per name. Names the built-in rule pack or the platform inventory uses stay readable. The
-key is made for the run and discarded, so a pseudonym cannot be reversed. Names that only a pack given
-with `--rules` matches may be pseudonymized, so such rules can miss on a shared snapshot. The snapshot
-format is unchanged. `audit` does not accept the flag.
 
 - Keys: `label` and `exposed_schemas` (checked as `--label` and `--exposed-schemas` are), `format`
   (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`) and `suppressions`. A suppression is

@@ -143,3 +143,6 @@ treated as data.
   build.
 - Development dependencies are pinned exactly; updates come grouped through the dependency-update
   configuration after a minimum release age.
+- `package.json` `overrides` pin `minimatch` 11.0.12 (under `@stryker-mutator/core`) and `qs` 6.17.2 (under
+  `typed-rest-client`) past moderate advisories that `dependency-review` fails on; remove them when
+  Stryker's own ranges move past the advisories (run `npm audit` on each bump).

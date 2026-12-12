@@ -3,17 +3,17 @@ import { beforeAll, describe, expect, test } from "vitest";
 import {
   checkRules,
   loadedWordPatterns,
+  loadVariants,
+  primaryVariant,
   type LoadedWords,
   type RulesInput,
 } from "../../scripts/checkers/rules.ts";
 import { MANIFEST_OBJECT, subjectMatchesObject } from "../../scripts/lib/fixture-subjects.ts";
-import { analyze } from "../../src/engine/analyze.ts";
 import { loadRulePack } from "../../src/engine/pack.ts";
 import { SUBJECT_KINDS } from "../../src/model/enumerations.ts";
 import type { Finding, Subject } from "../../src/model/finding.ts";
-import { parseSnapshot } from "../../src/model/parse.ts";
 import { MANIFEST_PATH, manifestEntries } from "../fixture/manifest.ts";
-import { PRIMARY_MAJOR, SNAPSHOT_VARIANTS } from "../snapshots/paths.ts";
+import { PRIMARY_MAJOR } from "../snapshots/paths.ts";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const only = <T>(item: T | undefined): T => {
@@ -25,23 +25,11 @@ const TODAY = "2026-12-11";
 let base: RulesInput;
 beforeAll(() => {
   const pack = loadRulePack();
-  const findings = analyze(
-    parseSnapshot(readFileSync(SNAPSHOT_VARIANTS[PRIMARY_MAJOR].snapshot, "utf8")),
-    pack,
-  ).findings;
   base = {
     pack,
     files: Object.fromEntries(pack.rules.map((rule) => [rule.id, "packs/database/x.yaml"])),
     loaded: json("scripts/data/loaded-words.json") as LoadedWords,
-    findings,
-    variants: Object.values(SNAPSHOT_VARIANTS).map((variant) => ({
-      major: variant.major,
-      file: variant.snapshot,
-      findings:
-        variant.major === PRIMARY_MAJOR
-          ? findings
-          : analyze(parseSnapshot(readFileSync(variant.snapshot, "utf8")), pack).findings,
-    })),
+    variants: loadVariants(pack),
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
     today: TODAY,
@@ -160,7 +148,9 @@ describe("the primary snapshot (R4)", () => {
     expect(
       run((i) => {
         i.pack.rules.push({ ...structuredClone(only(i.pack.rules[0])), id: "db.test.never-fires" });
-        i.findings = i.findings.filter((f) => f.rule_id !== "db.test.never-fires");
+        primaryVariant(i).findings = primaryVariant(i).findings.filter(
+          (f) => f.rule_id !== "db.test.never-fires",
+        );
       }),
     ).toEqual([expect.stringContaining("db.test.never-fires fires on no finding")]);
   });
@@ -169,8 +159,8 @@ describe("the primary snapshot (R4)", () => {
     const messages = run((i) => {
       const rule = { ...structuredClone(only(i.pack.rules[0])), id: "db.test.off-manifest" };
       i.pack.rules.push(rule);
-      i.findings.push({
-        ...structuredClone(only(i.findings[0])),
+      primaryVariant(i).findings.push({
+        ...structuredClone(only(primaryVariant(i).findings[0])),
         id: "ffffffffffffffff",
         rule_id: rule.id,
         subject: { kind: "table", schema: "nowhere", name: "none", signature: null, parent: null },
@@ -183,7 +173,10 @@ describe("the primary snapshot (R4)", () => {
 
   test("two findings with one id", () => {
     const messages = run((i) => {
-      i.findings.push({ ...structuredClone(only(i.findings[0])), rule_id: "db.test.other" });
+      primaryVariant(i).findings.push({
+        ...structuredClone(only(primaryVariant(i).findings[0])),
+        rule_id: "db.test.other",
+      });
     });
     expect(messages).toEqual(expect.arrayContaining([expect.stringContaining("share the id")]));
   });
@@ -267,7 +260,9 @@ describe("the manifest entries", () => {
     const messages = run((i) => {
       const e = entry(i, "db.members-auth-users-fk");
       e["expected_rules"] = [];
-      i.findings = i.findings.filter((f) => f.subject.name !== "members_user_id_fkey");
+      primaryVariant(i).findings = primaryVariant(i).findings.filter(
+        (f) => f.subject.name !== "members_user_id_fkey",
+      );
     });
     expect(messages).toEqual([expect.stringContaining("a tie lists no rule")]);
   });
@@ -275,7 +270,11 @@ describe("the manifest entries", () => {
     const messages = run((i) => {
       const control = entry(i, "db.bottles-quantity-check");
       const finding = structuredClone(
-        only(i.findings.find((f) => f.severity !== "portable" && f.category !== "api-exposure")),
+        only(
+          primaryVariant(i).findings.find(
+            (f) => f.severity !== "portable" && f.category !== "api-exposure",
+          ),
+        ),
       );
       finding.id = "eeeeeeeeeeeeeeee";
       finding.subject = {
@@ -285,7 +284,7 @@ describe("the manifest entries", () => {
         signature: null,
         parent: "public.bottles",
       };
-      i.findings.push(finding);
+      primaryVariant(i).findings.push(finding);
       control["expected_rules"] = [finding.rule_id];
     });
     expect(messages).toEqual([expect.stringMatching(/a control has a tie from rule db\./)]);
@@ -422,8 +421,8 @@ describe("the mapping of location objects to subjects", () => {
   test("a finding on a kind the mapping leaves out is a problem naming the rule and the kind", () => {
     expect(MANIFEST_OBJECT["index"]).toBeNull();
     const messages = run((i) => {
-      i.findings.push({
-        ...structuredClone(only(i.findings[0])),
+      primaryVariant(i).findings.push({
+        ...structuredClone(only(primaryVariant(i).findings[0])),
         id: "dddddddddddddddd",
         subject: { kind: "index", schema: "public", name: "i", signature: null, parent: null },
       });
@@ -437,7 +436,7 @@ describe("the mapping of location objects to subjects", () => {
 
   test("the committed manifest maps onto findings", () => {
     const on = (id: string): Finding[] =>
-      base.findings.filter((f) =>
+      primaryVariant(base).findings.filter((f) =>
         (entry(base, id)["location"] as { database: Record<string, unknown>[] }).database.some(
           (object) => subjectMatchesObject(f.subject, object),
         ),

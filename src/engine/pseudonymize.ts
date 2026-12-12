@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { lex } from "../collect/lexer.ts";
+import { lex, type LexToken } from "../collect/lexer.ts";
 import { compareText } from "../model/canonical.ts";
 import { splitParent, TABLE_SCOPED_KINDS, type Subject } from "../model/finding.ts";
 import type { Matcher, RulePack, ValueSpec } from "../model/rule.ts";
@@ -9,10 +9,15 @@ import { leaves, listOf } from "./pack.ts";
 
 // Replaces every name a person chose in a snapshot by a pseudonym, so that the snapshot can leave the
 // team while an analysis of it still finds the same rules the same number of times. A name the pack
-// knows (a value a rule matches, the platform's own data) stays, because a rule could no longer match
-// its pseudonym. One map takes each name to its pseudonym, so every reference stays consistent. The
-// pseudonym is a prefix and the first 12 hex digits of HMAC-SHA256(key, name); the key is the caller's
-// and is never stored here, so a pseudonym cannot be reversed without it.
+// knows stays, because a rule could no longer match its pseudonym: a value a rule matches, the
+// platform's own data, and the names of the extensions. What an inventory lists stays by position
+// only: a relation, a routine or a grant keeps its own name when (schema, name) is an inventory pair
+// or its schema is a platform schema, and so do the columns of such a relation, the signature of such a
+// routine, and a name after `schema .` in SQL text. The same word elsewhere is a person's name. One map
+// takes each name to its pseudonym, so every reference stays consistent. The pseudonym is a prefix and
+// the first 12 hex digits of HMAC-SHA256(key, name); the key is the caller's and is never stored here,
+// so a pseudonym cannot be reversed without it. A keyword is renamed where it is the name of an object
+// or of an argument that the snapshot holds, which a first pass collects.
 
 /** What stays as it is. */
 export interface Keep {
@@ -23,6 +28,8 @@ export interface Keep {
    * schema when the pack ships no inventory. Elsewhere only the names an inventory lists stay.
    */
   platformSchemas: ReadonlySet<string>;
+  /** Whether an inventory lists an object of this name in this schema. */
+  listed(schema: string, name: string): boolean;
   /** The setting whose kept value is a list of schema names. */
   schemaListSetting: string;
 }
@@ -46,17 +53,6 @@ const BUILT_IN_NAMES: ReadonlySet<string> = new Set([
 /** A reserved prefix of PostgreSQL's own roles and catalogs, and the `$user` of a search path. */
 const isBuiltIn = (name: string): boolean =>
   BUILT_IN_NAMES.has(name) || name.startsWith("pg_") || name.startsWith("$");
-
-/** The identifier words of a piece of SQL text, unquoted. */
-function wordsIn(text: string): string[] {
-  const words: string[] = [];
-  for (const token of lex(text).tokens) {
-    const piece = text.slice(token.start, token.end);
-    if (token.kind === "identifier" || token.kind === "keyword") words.push(piece);
-    else if (token.kind === "quoted-identifier") words.push(unquote(piece));
-  }
-  return words;
-}
 
 function unquote(text: string): string {
   const inner = text.endsWith('"') && text.length > 1 ? text.slice(1, -1) : text.slice(1);
@@ -112,14 +108,19 @@ export function keepFromPack(pack: RulePack): Keep {
   ]) {
     exact.add(name);
   }
+  const pairs = new Set<string>();
   for (const inventory of pack.inventories ?? []) {
     for (const subject of inventory.objects) {
-      for (const text of [subject.schema, subject.name, subject.signature]) {
-        if (text === null) continue;
-        exact.add(text);
-        wordsIn(text).forEach((word) => exact.add(word));
+      if (subject.schema !== null) {
+        exact.add(subject.schema);
+        pairs.add(JSON.stringify([subject.schema, subject.name]));
       }
-      for (const part of subject.parent?.split(/[.:]/) ?? []) exact.add(part);
+      const parts =
+        subject.parent === null ||
+        (subject.kind !== "grant" && subject.kind !== "default-privilege")
+          ? null
+          : splitParent(subject.parent, subject.kind);
+      if (parts !== null) exact.add(parts[1]);
     }
     for (const grant of inventory.database_grants) exact.add(grant.grantee);
   }
@@ -130,33 +131,58 @@ export function keepFromPack(pack: RulePack): Keep {
       exact.has(name) ||
       prefixes.some((prefix) => name.startsWith(prefix)) ||
       globs.some((glob) => globMatches(glob, name)),
+    listed: (schema, name) => pairs.has(JSON.stringify([schema, name])),
     platformSchemas: new Set(hasInventory ? platform.tooling_schemas : platform.managed_schemas),
     schemaListSetting: platform.exposed_schemas_setting,
   };
 }
 
-/** Every string of a value, and the identifier words in it, leaving out token streams. */
-function addStrings(value: unknown, out: Set<string>): void {
-  if (typeof value === "string") {
-    out.add(value);
-    wordsIn(value).forEach((word) => out.add(word));
-  } else if (Array.isArray(value)) {
-    for (const item of value) addStrings(item, out);
-  } else if (typeof value === "object" && value !== null) {
-    for (const [key, item] of Object.entries(value)) if (key !== "tokens") addStrings(item, out);
-  }
-}
+/** Multi-word built-in types, which start with a word that could also be an argument name. */
+const MULTI_WORD_TYPE: Readonly<Record<string, ReadonlySet<string>>> = {
+  double: new Set(["precision"]),
+  character: new Set(["varying"]),
+  bit: new Set(["varying"]),
+  timestamp: new Set(["with", "without"]),
+  time: new Set(["with", "without"]),
+  interval: new Set(["year", "month", "day", "hour", "minute", "second", "to"]),
+};
 
-/** Every string of each object that sits in one of the schemas, wherever it nests. */
-function namesInSchemas(value: unknown, schemas: ReadonlySet<string>, out: Set<string>): void {
-  if (Array.isArray(value)) {
-    for (const item of value) namesInSchemas(item, schemas, out);
-  } else if (typeof value === "object" && value !== null) {
-    const schema = (value as { schema?: unknown }).schema;
-    if (typeof schema === "string" && schemas.has(schema)) addStrings(value, out);
-    for (const item of Object.values(value)) namesInSchemas(item, schemas, out);
-  }
+/**
+ * The argument names of a routine signature: the first word of each top-level comma segment, after an
+ * optional mode, when more words follow and the segment is not a multi-word built-in type.
+ */
+export function argumentNames(signature: string): string[] {
+  const { tokens, exceeded } = lex(signature);
+  if (exceeded) return [];
+  const names: string[] = [];
+  let segment: string[] = [];
+  let depth = 0;
+  const finish = (): void => {
+    const words = segment;
+    segment = [];
+    while (words.length > 0 && MODES.has((words[0] ?? "").toLowerCase())) words.shift();
+    const [first, second] = words;
+    if (first === undefined || second === undefined) return;
+    if (MULTI_WORD_TYPE[first.toLowerCase()]?.has(second.toLowerCase())) return;
+    names.push(first);
+  };
+  tokens.forEach((token, index) => {
+    const piece = signature.slice(token.start, token.end);
+    if (token.kind === "punctuation" && (piece === "(" || piece === "[")) depth++;
+    else if (token.kind === "punctuation" && (piece === ")" || piece === "]")) depth--;
+    else if (token.kind === "punctuation" && piece === "," && depth === 0) finish();
+    else if (depth === 0 && token.kind === "quoted-identifier") segment.push(unquote(piece));
+    else if (depth === 0 && (token.kind === "identifier" || token.kind === "keyword")) {
+      const around = [tokens[index - 1], tokens[index + 1]].some(
+        (next) => next !== undefined && signature.slice(next.start, next.end) === ".",
+      );
+      segment.push(around ? "" : piece);
+    }
+  });
+  finish();
+  return names.filter((word) => word !== "");
 }
+const MODES: ReadonlySet<string> = new Set(["in", "out", "inout", "variadic"]);
 
 /**
  * One function per field of a row: a field added to the snapshot model without a function here does
@@ -186,11 +212,23 @@ export function pseudonymize(
   keep: Keep,
   key: Uint8Array,
 ): CatalogSnapshot {
+  // A keyword is a name only where the snapshot says so: the first pass collects what it replaced.
+  const first = mapSnapshot(snapshot, keep, key, new Set());
+  return mapSnapshot(snapshot, keep, key, first.replaced).mapped;
+}
+
+function mapSnapshot(
+  snapshot: CatalogSnapshot,
+  keep: Keep,
+  key: Uint8Array,
+  userNames: ReadonlySet<string>,
+): { mapped: CatalogSnapshot; replaced: Set<string> } {
   const kept = new Set<string>(snapshot.extensions.map((extension) => extension.name));
-  namesInSchemas(snapshot, keep.platformSchemas, kept);
+  const replaced = new Set<string>();
   const cache = new Map<string, string>();
   const name = (value: string): string => {
     if (value === "" || keep.has(value) || kept.has(value)) return value;
+    replaced.add(value);
     let made = cache.get(value);
     if (made === undefined) {
       made = PREFIX + createHmac("sha256", key).update(value).digest("hex").slice(0, HEX_LENGTH);
@@ -212,10 +250,24 @@ export function pseudonymize(
         .sort((a, b) => compareText(a[0], b[0]))
         .map(([, value]) => value);
 
+  /** Whether the platform's own object is `name` in `schema`, so that it stays as it is. */
+  const platformOwn = (schema: string | null, value: string): boolean =>
+    schema !== null && (keep.platformSchemas.has(schema) || keep.listed(schema, value));
+  /** A name in a schema: it stays where it is the platform's own. */
+  const nameIn = (schema: string | null, value: string): string =>
+    platformOwn(schema, value) ? value : name(value);
+
   const renamed = (piece: string, quoted: boolean): string => {
     const raw = quoted ? unquote(piece) : piece;
     const made = name(raw);
     return made === raw ? piece : made;
+  };
+  /** A keyword the snapshot uses as the name of an object or an argument. */
+  const keywordName = (piece: string): string => {
+    const word = piece.toLowerCase();
+    if (!userNames.has(word)) return piece;
+    const made = name(word);
+    return made === word ? piece : made;
   };
 
   /** SQL text such as a type or an argument list: names rewritten, literals dropped. */
@@ -228,12 +280,22 @@ export function pseudonymize(
       out += value.slice(at, token.start);
       at = token.end;
       const piece = value.slice(token.start, token.end);
-      const dotted = [tokens[index - 1], tokens[index + 1]].some(
-        (next) => next !== undefined && value.slice(next.start, next.end) === ".",
-      );
-      if (token.kind === "identifier" || (token.kind === "keyword" && dotted)) {
-        out += renamed(piece, false);
-      } else if (token.kind === "quoted-identifier") out += renamed(piece, true);
+      const pieceAt = (at: LexToken | undefined): string | undefined =>
+        at === undefined ? undefined : value.slice(at.start, at.end);
+      const dotted = [pieceAt(tokens[index - 1]), pieceAt(tokens[index + 1])].includes(".");
+      const word = token.kind === "quoted-identifier" ? unquote(piece) : piece;
+      const owner = pieceAt(tokens[index - 2]);
+      const own =
+        (token.kind === "identifier" ||
+          token.kind === "keyword" ||
+          token.kind === "quoted-identifier") &&
+        pieceAt(tokens[index - 1]) === "." &&
+        owner !== undefined &&
+        platformOwn(tokens[index - 2]?.kind === "quoted-identifier" ? unquote(owner) : owner, word);
+      if (own) out += piece;
+      else if (token.kind === "identifier") out += renamed(piece, false);
+      else if (token.kind === "keyword") out += dotted ? renamed(piece, false) : keywordName(piece);
+      else if (token.kind === "quoted-identifier") out += renamed(piece, true);
       else if (token.kind === "string") out += "''";
       else out += piece;
     });
@@ -245,9 +307,21 @@ export function pseudonymize(
       const dotted = [stream[index - 1], stream[index + 1]].some(
         (next) => next?.t === "punctuation" && next.v === ".",
       );
-      if (token.t !== "identifier" && !(token.t === "keyword" && dotted)) return token;
+      if (token.t !== "identifier" && token.t !== "keyword") return token;
       const quoted = token.t === "identifier" && token.v.length >= 2 && token.v.startsWith('"');
-      const made = renamed(token.v, quoted);
+      const before = stream[index - 2];
+      if (
+        stream[index - 1]?.t === "punctuation" &&
+        stream[index - 1]?.v === "." &&
+        before !== undefined &&
+        platformOwn(
+          before.v.startsWith('"') ? unquote(before.v) : before.v,
+          quoted ? unquote(token.v) : token.v,
+        )
+      )
+        return token;
+      const made =
+        token.t === "keyword" && !dotted ? keywordName(token.v) : renamed(token.v, quoted);
       return made === token.v ? token : { ...token, t: "identifier", v: made };
     });
   const expression = (value: Expression): Expression => ({ tokens: tokens(value.tokens) });
@@ -271,13 +345,38 @@ export function pseudonymize(
   /** A table's qualified name, as the `parent` of what hangs on it. */
   const qualified = (schema: string | null, value: string): string =>
     schema !== null && value.startsWith(`${schema}.`)
-      ? `${name(schema)}.${name(value.slice(schema.length + 1))}`
+      ? `${name(schema)}.${nameIn(schema, value.slice(schema.length + 1))}`
       : name(value);
-  /** A grant's object name: `table.column` for a column. */
-  const grantName = (on: string, value: string): string => {
+  /** The table of a column grant's `table.column` name, else the whole name. */
+  const tableOfGrant = (on: string, value: string): string =>
+    on === "column" && value.includes(".") ? value.slice(0, value.indexOf(".")) : value;
+  /** Whether a grant or privilege is on an object that stays: a schema or a database never does. */
+  const grantOwn = (on: string, schema: string | null, value: string): boolean =>
+    on !== "schema" && on !== "database" && platformOwn(schema, tableOfGrant(on, value));
+  /** A grant's object name: `table.column` for a column; a column of a kept table stays. */
+  const grantName = (on: string, schema: string | null, value: string): string => {
+    if (grantOwn(on, schema, value)) return value;
     if (on !== "column") return name(value);
     const dot = value.indexOf(".");
     return dot < 0 ? name(value) : `${name(value.slice(0, dot))}.${name(value.slice(dot + 1))}`;
+  };
+  const grantSignature = (on: string, row: { schema: string | null; name: string }, v: string) =>
+    grantOwn(on, row.schema, row.name) ? v : text(v);
+
+  /** Whether a subject's own name is the platform's, so that its name and signature stay. */
+  const subjectOwn = (row: Subject): boolean => {
+    const { kind, schema, parent } = row;
+    if (schema === null || kind === "extension" || kind === "default-privilege") return false;
+    if (kind === "role-setting" || kind === "user-mapping") return false;
+    if (TABLE_SCOPED_KINDS.includes(kind)) {
+      return (
+        parent !== null &&
+        parent.startsWith(`${schema}.`) &&
+        platformOwn(schema, parent.slice(schema.length + 1))
+      );
+    }
+    if (kind === "grant") return grantOwn((parent ?? "").split(":")[0] ?? "", schema, row.name);
+    return platformOwn(schema, row.name);
   };
 
   const parentOf = (row: Subject, parent: string): string => {
@@ -297,20 +396,27 @@ export function pseudonymize(
       schema: nullable(name),
       name: (v, row) => {
         if (row.kind === "extension" || row.kind === "default-privilege") return v;
-        const on = row.kind === "grant" ? (row.parent?.split(":")[0] ?? "") : "";
-        return grantName(on, v);
+        if (row.kind === "grant") {
+          return grantName((row.parent ?? "").split(":")[0] ?? "", row.schema, v);
+        }
+        return subjectOwn(row) ? v : name(v);
       },
-      signature: nullable(text),
+      signature: (v, row) => (v === null ? null : subjectOwn(row) ? v : text(v)),
       parent: (v, row) => (v === null ? null : parentOf(row, v)),
     });
+  /** A routine as a trigger names it: its signature stays with a routine that is the platform's. */
   const routineRef = (value: { schema: string; name: string; signature: string }) =>
-    mapRow(value, { schema: name, name, signature: text });
+    mapRow(value, {
+      schema: name,
+      name: (v, row) => nameIn(row.schema, v),
+      signature: (v, row) => (platformOwn(row.schema, row.name) ? v : text(v)),
+    });
   /** A setting's name, part by part: the pack's own parts stay, a custom setting's do not. */
   const settingName = (value: string): string => value.split(".").map(name).join(".");
   const setting = (value: Item<"database_settings">) =>
     mapRow(value, { name: settingName, database: nullable(name), value: settingValue });
   const tableRef = (value: { schema: string; table: string }) =>
-    mapRow(value, { schema: name, table: name });
+    mapRow(value, { schema: name, table: (v, row) => nameIn(row.schema, v) });
 
   const labelName = (value: string, row: Item<"security_labels">): string => {
     const schema = row.schema;
@@ -351,7 +457,7 @@ export function pseudonymize(
     relations: list((row) =>
       mapRow(row, {
         schema: name,
-        name,
+        name: (v, row) => nameIn(row.schema, v),
         kind: same,
         owner: name,
         rls_enabled: same,
@@ -360,21 +466,22 @@ export function pseudonymize(
         extension: same,
         partitions: same,
         definition: nullable(expression),
-        columns: list((column) =>
-          mapRow(column, {
-            name,
-            type: text,
-            default: nullable(expression),
-            generated: nullable(expression),
-          }),
-        ),
+        columns: (columns, relation) =>
+          list((column: Item<"relations">["columns"][number]) =>
+            mapRow(column, {
+              name: (v) => (platformOwn(relation.schema, relation.name) ? v : name(v)),
+              type: text,
+              default: nullable(expression),
+              generated: nullable(expression),
+            }),
+          )(columns),
       }),
     ),
     constraints: list((row) =>
       mapRow(row, {
         schema: name,
-        table: name,
-        name,
+        table: (v, row) => nameIn(row.schema, v),
+        name: (v, row) => (platformOwn(row.schema, row.table) ? v : name(v)),
         kind: same,
         definition: expression,
         references: nullable(tableRef),
@@ -383,8 +490,8 @@ export function pseudonymize(
     policies: list((row) =>
       mapRow(row, {
         schema: name,
-        table: name,
-        name,
+        table: (v, row) => nameIn(row.schema, v),
+        name: (v, row) => (platformOwn(row.schema, row.table) ? v : name(v)),
         command: same,
         permissive: same,
         roles: list(name),
@@ -395,14 +502,18 @@ export function pseudonymize(
     routines: list((row) =>
       mapRow(row, {
         schema: name,
-        name,
-        signature: text,
+        name: (v, row) => nameIn(row.schema, v),
+        signature: (v, row) => {
+          if (platformOwn(row.schema, row.name)) return v;
+          for (const word of argumentNames(v)) name(word);
+          return text(v);
+        },
         kind: same,
         language: same,
         security_definer: same,
         owner: name,
         search_path: (path) => (path === null ? null : path.map(name)),
-        result_type: text,
+        result_type: (v, row) => (platformOwn(row.schema, row.name) ? v : text(v)),
         body: nullable(expression),
         extension: same,
       }),
@@ -410,8 +521,8 @@ export function pseudonymize(
     triggers: list((row) =>
       mapRow(row, {
         schema: name,
-        table: name,
-        name,
+        table: (v, row) => nameIn(row.schema, v),
+        name: (v, row) => (platformOwn(row.schema, row.table) ? v : name(v)),
         routine: routineRef,
         definition: expression,
         enabled: same,
@@ -424,8 +535,8 @@ export function pseudonymize(
       mapRow(row, {
         on: same,
         schema: nullable(name),
-        name: (v, grant) => grantName(grant.on, v),
-        signature: nullable(text),
+        name: (v, grant) => grantName(grant.on, grant.schema, v),
+        signature: (v, grant) => (v === null ? null : grantSignature(grant.on, grant, v)),
         grantor: name,
         grantee: name,
         privilege: same,
@@ -457,8 +568,8 @@ export function pseudonymize(
         role: name,
         on: same,
         schema: name,
-        name,
-        signature: nullable(text),
+        name: (v, row) => grantName(row.on, row.schema, v),
+        signature: (v, row) => (v === null ? null : grantSignature(row.on, row, v)),
         granted: same,
       }),
     ),
@@ -489,5 +600,5 @@ export function pseudonymize(
       }),
     ),
   });
-  return mapped;
+  return { mapped, replaced };
 }

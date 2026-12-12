@@ -10,6 +10,7 @@ import {
 import type { Fact, FactBase, FactKind } from "../../src/model/facts.ts";
 import { findingId, type Subject } from "../../src/model/finding.ts";
 import type { Matcher, Rule, RulePack } from "../../src/model/rule.ts";
+import { NO_DIGEST } from "./build.ts";
 
 const rule = (id: string, match: Matcher, extra: Partial<Rule> = {}): Rule => ({
   id,
@@ -36,14 +37,20 @@ const pack = (...rules: Rule[]): RulePack => ({
     pack_format_version: 1,
     verified_against: { cli: "1", images: [], sdk: [] },
     platform: {
+      connection: { password_placeholders: [], platform_hosts: [], hints: [] },
       managed_schemas: [],
+      tooling_schemas: [],
+      signature: { schemas: [], roles: [] },
       exposed_schemas_default: ["public"],
       exposed_schemas_setting: "s.schemas",
+      hosted_reference: "none",
     },
     files: [],
     changelog: [],
   },
   rules,
+  digest: NO_DIGEST,
+  external: [],
 });
 const fact = (
   kind: FactKind,
@@ -102,6 +109,30 @@ describe("runRules", () => {
         sources: helper.sources,
       },
     ]);
+  });
+
+  describe("a rule's own confidence", () => {
+    const capRule = (confidence: Confidence) =>
+      rule("db.auth.capped", { "calls-routine": { prefix: "auth." } }, { confidence });
+    const run = (rule: Rule, value: Confidence) =>
+      runRules(pack(rule), {
+        subjects: [subjectFacts(fn("owner"), [fact("calls-routine", "auth.uid", value)])],
+        database: [],
+        calls: [],
+      }).findings[0]?.confidence;
+
+    test("caps a certain match", () => {
+      expect(run(capRule("probable"), "certain")).toBe("probable");
+    });
+
+    test("never raises a weaker match", () => {
+      expect(run(capRule("probable"), "possible")).toBe("possible");
+      expect(run(capRule("certain"), "probable")).toBe("probable");
+    });
+
+    test("leaves the match alone when the rule has none", () => {
+      expect(run(helper, "certain")).toBe("certain");
+    });
   });
 
   test("the closure adds a finding for each caller, with the path and the origin's match", () => {

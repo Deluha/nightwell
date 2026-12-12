@@ -1,4 +1,4 @@
-import type { CoverageStatus } from "./enumerations.ts";
+import type { CoverageStatus, TlsState } from "./enumerations.ts";
 import type { Subject } from "./finding.ts";
 
 // A catalog snapshot holds redacted text only: literals and long numbers are placeholders, and
@@ -72,12 +72,34 @@ export interface Expression {
 
 export type ObjectRef = Subject;
 
+/** What the connecting role may do, as four facts; the role's name is never kept. */
+export interface RolePosture {
+  superuser: boolean;
+  bypass_rls: boolean;
+  /** The role owns a relation outside the system schemas. */
+  owns_user_tables: boolean;
+  /**
+   * The role may insert into or update a column, or delete from or truncate a table, outside the
+   * system schemas, by a privilege PUBLIC does not also hold: for insert and update, PUBLIC must hold
+   * it neither on the table nor on that column; for delete and truncate, not on the table.
+   */
+  can_write: boolean;
+}
+
 export interface SnapshotHeader {
   tool_version: string;
   server_version_num: number;
   /** Volatile: never compared. */
   created_at: string;
   label: string | null;
+  /** What the connection negotiated: no host or certificate detail, only the state. */
+  tls: TlsState;
+  connecting_role: RolePosture;
+  /**
+   * The connection host matched one of the pack's platform host shapes; the host itself is never kept.
+   * A snapshot read from a file keeps what the file says.
+   */
+  platform_host: boolean;
   confidential: true;
 }
 
@@ -211,4 +233,37 @@ export interface CatalogSnapshot {
   database_settings: { name: string; database: string | null; value: Expression }[];
   dependencies: { from: ObjectRef; to: ObjectRef }[];
   comments: { on: ObjectRef; length_bucket: LengthBucket }[];
+  /**
+   * Scheduled jobs; `command` is the command as redacted tokens, null when the row is over the field cap
+   * or the redactor's token cap tripped (`over_cap` is false then). A name over the cap reads `job <id>`;
+   * a schedule over it reads empty.
+   */
+  cron_jobs: {
+    name: string;
+    schedule: string;
+    active: boolean;
+    command: Expression | null;
+    /** The name, schedule or command passed the field cap; the command was not read. */
+    over_cap: boolean;
+  }[];
+  /** The name of each Vault secret; never the secret. */
+  vault_secrets: { name: string }[];
+  queues: { name: string; unlogged: boolean; partitioned: boolean }[];
+  buckets: { id: string; name: string; public: boolean }[];
+  /**
+   * The newest migration each platform service recorded; null when its schema or table is absent,
+   * or when the value is over the field cap or not plain.
+   */
+  platform_migrations: { auth: string | null; storage: string | null };
+  /** `handler_extension` is the extension that owns the wrapper's handler function. */
+  foreign_servers: { name: string; wrapper: string; handler_extension: string | null }[];
+  /** The server and role of each user mapping; never its options. */
+  user_mappings: { server: string; role: string }[];
+  /** Where a security label sits; never the label. */
+  security_labels: {
+    provider: string;
+    object_type: string;
+    schema: string | null;
+    name: string;
+  }[];
 }

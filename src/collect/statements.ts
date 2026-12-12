@@ -13,6 +13,8 @@ export const DEADLINE_DEFAULT_MS = 120_000;
 export const QUERY_TIMEOUT_MS = 20_000;
 export const DEPARSE_PAGE_SIZE = 200;
 export const PAGE_SIZE = 1000;
+/** The rows one query may return across its keyset pages; a query that reaches it stops and is limit-exceeded. */
+export const MAX_ROWS_PER_QUERY = 200_000;
 
 export const BEGIN = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY";
 export const SET_STATEMENT_TIMEOUT = `SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT}'`;

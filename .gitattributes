@@ -1,1 +1,4 @@
 * text=auto eol=lf
+# Generated files (npm run inventory:fixture, npm run snapshot:fixture): collapsed in diffs.
+packs/inventory/*.json linguist-generated=true
+tests/snapshots/fixture-pg[0-9][0-9].json linguist-generated=true

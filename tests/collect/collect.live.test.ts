@@ -10,7 +10,12 @@ import { loadQueries } from "../../src/collect/queries.ts";
 import { compareSnapshots } from "../../src/collect/snapshot.ts";
 import * as statements from "../../src/collect/statements.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
-import { ConnectionError, DeadlineError, RuntimeError } from "../../src/model/errors.ts";
+import {
+  ConnectionError,
+  DeadlineError,
+  RuntimeError,
+  StatementFailure,
+} from "../../src/model/errors.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 
 const URL_TEXT = FIXTURE_DATABASE_URL;
@@ -37,7 +42,9 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("collecting the fixture",
 
     expect(first.coverage.filter((entry) => entry.status !== "complete")).toEqual([]);
     expect(first.coverage.map((entry) => entry.query)).toEqual(
-      loadQueries().map((query) => query.name),
+      loadQueries()
+        .map((query) => query.name)
+        .filter((name) => name !== "relation-check"),
     );
     expect(compareSnapshots(first, second)).toBe(true);
 
@@ -101,6 +108,36 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("collecting the fixture",
       await session.close();
     }
     await session.close();
+  });
+
+  test("a bounded read returns no more than its row limit and leaves the session usable", async () => {
+    const queries = loadQueries();
+    const find = (name: string) => queries.find((query) => query.name === name);
+    const schemas = find("schemas");
+    const server = find("server");
+    if (schemas === undefined || server === undefined) throw new Error("no such query");
+    const session = await openSession(URL_TEXT);
+    try {
+      for (const statement of statements.PREAMBLE) await session.run(statement);
+      const all = await session.run(schemas, ["0", statements.PAGE_SIZE]);
+      expect(all.length).toBeGreaterThan(2);
+      await session.run(statements.SAVEPOINT);
+      const bounded = await session.run(schemas, ["0", statements.PAGE_SIZE], 2);
+      await session.run(statements.RELEASE_SAVEPOINT);
+      expect(bounded).toEqual(all.slice(0, 2));
+      const exact = await session.run(schemas, ["0", statements.PAGE_SIZE], all.length);
+      expect(exact).toEqual(all);
+      await session.run(statements.SAVEPOINT);
+      await expect(session.run(schemas, ["x", statements.PAGE_SIZE], 2)).rejects.toBeInstanceOf(
+        StatementFailure,
+      );
+      await session.run(statements.ROLLBACK_TO_SAVEPOINT);
+      const [row] = await session.run(server);
+      expect(Number(row?.["server_version_num"])).toBeGreaterThan(0);
+      await session.run(statements.ROLLBACK);
+    } finally {
+      await session.close();
+    }
   });
 
   test("an aborted signal and a spent deadline close the connection", async () => {

@@ -1,11 +1,27 @@
+import { randomBytes } from "node:crypto";
+import { resolve } from "node:path";
+import process from "node:process";
+import { loadReadList } from "../collect/queries.ts";
 import * as publicApi from "../index.ts";
 import { canonicalJson } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
-import { InputFormatError, NightwellError, UsageError } from "../model/errors.ts";
+import {
+  ConfigurationError,
+  InputFormatError,
+  NightwellError,
+  UsageError,
+} from "../model/errors.ts";
+import { keepFromPack, pseudonymize } from "../engine/pseudonymize.ts";
+import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
+import type { RulePack } from "../model/rule.ts";
+import type { RolePosture } from "../model/snapshot.ts";
 import { encodeForTerminal } from "../report/encode.ts";
+import { explainRule, listReads, listRules, renderListing } from "../report/listings.ts";
 import { toolVersion } from "../tool-version.ts";
 import { parseArguments, type Arguments } from "./args.ts";
+import { assertKnownRules } from "../model/config.ts";
+import { configWarnings, ConfigFileError, loadConfig, today, withConfig } from "./config.ts";
 import { DEFAULT_DB_SOURCE, resolveDatabase } from "./db-source.ts";
 import { exitCodeFor, exitCodeForCoverage, EXIT_OK } from "./exit.ts";
 import { checkOutput, quote, readRegularFile, writeOutput } from "./files.ts";
@@ -15,31 +31,72 @@ import { chooseFormat, renderOptions } from "./output.ts";
 
 export type Api = Pick<
   typeof publicApi,
-  "analyze" | "collectSnapshot" | "loadRulePack" | "parseReport" | "parseSnapshot" | "render"
+  | "analyze"
+  | "collectSnapshot"
+  | "loadRulePack"
+  | "parseConfig"
+  | "parseReport"
+  | "parseSnapshot"
+  | "render"
 >;
 
 const FORMAT_HINT = "Check the file, or make a new snapshot with 'nightwell snapshot'.";
 const UNEXPECTED =
   "An unexpected error stopped the run. Run it again; if it repeats, report it without attaching a snapshot or a report.";
+const MAX_CA_BYTES = 1024 * 1024;
+const TLS_OFF_WARNING =
+  "nightwell: warning: TLS certificate verification is off; the connection can be intercepted.\n";
+const NOT_A_CERTIFICATE =
+  "The file given to --ssl-ca holds no PEM certificate; give the certificate authority's certificate file.";
+const PEM_CERTIFICATE = "-----BEGIN CERTIFICATE-----";
 const HELP_HINT = "Run 'nightwell --help' for usage.";
+
+type Warn = (posture?: RolePosture) => void;
 
 /** The lines of an error's report: the first is the message, any others are its problems. */
 function lines(error: unknown): string[] {
   if (error instanceof InputFormatError) {
-    return [`${error.message} ${FORMAT_HINT}`, ...error.problems.map((problem) => `  ${problem}`)];
+    const hint = error instanceof ConfigFileError ? "" : ` ${FORMAT_HINT}`;
+    return [`${error.message}${hint}`, ...error.problems.map((problem) => `  ${problem}`)];
   }
   // Library errors carry fixed wording; anything else is replaced by one.
   return [error instanceof NightwellError ? error.message : UNEXPECTED];
 }
 
-async function collect(args: Arguments, io: Io, api: Api) {
+/**
+ * `warn` prints the weaker-scan warnings; it is called once the scan is known to have been tried, with
+ * the connecting role's posture when the scan produced a snapshot.
+ */
+async function collect(args: Arguments, io: Io, api: Api, warn: Warn) {
   const connectionString = await resolveDatabase(args.db ?? DEFAULT_DB_SOURCE, io);
+  const ca =
+    args.sslCa === undefined
+      ? undefined
+      : readRegularFile(args.sslCa, { maxBytes: MAX_CA_BYTES, ownerOnly: false });
+  if (ca !== undefined && !ca.includes(PEM_CERTIFICATE))
+    throw new ConfigurationError(NOT_A_CERTIFICATE);
   if (args.verbose) io.err("nightwell: opening the database connection\n");
-  const snapshot = await api.collectSnapshot({
-    connectionString,
-    ...(args.timeoutMs === undefined ? {} : { deadlineMs: args.timeoutMs }),
-    ...(io.signal === undefined ? {} : { signal: io.signal }),
-  });
+  let snapshot;
+  try {
+    snapshot = await api.collectSnapshot({
+      connectionString,
+      ...(args.timeoutMs === undefined ? {} : { deadlineMs: args.timeoutMs }),
+      ...(io.signal === undefined ? {} : { signal: io.signal }),
+      ...(ca === undefined && !args.tlsNoVerify
+        ? {}
+        : {
+            tls: {
+              ...(ca === undefined ? {} : { ca }),
+              ...(args.tlsNoVerify ? { verify: false } : {}),
+            },
+          }),
+    });
+  } catch (error) {
+    // A configuration error is a refusal made before any connection: there is nothing to warn about.
+    if (!(error instanceof ConfigurationError)) warn();
+    throw error;
+  }
+  warn(snapshot.header.connecting_role);
   if (args.verbose) {
     io.err(`nightwell: ran ${snapshot.coverage.length} queries\n`);
     for (const entry of snapshot.coverage) {
@@ -71,30 +128,67 @@ function present(report: AuditReport, args: Arguments, io: Io, api: Api): number
   return exitCodeForCoverage(incomplete, args.allowGaps);
 }
 
-async function auditCommand(args: Arguments, io: Io, api: Api): Promise<number> {
-  if (args.out !== undefined) checkOutput(args.out, args.force);
+/** The built-in pack, with the external pack `--rules` names when it is given. */
+function loadPack(args: Arguments, io: Io, api: Api): RulePack {
+  if (args.rules === undefined) return api.loadRulePack();
+  try {
+    return api.loadRulePack({ external: resolve(io.cwd ?? process.cwd(), args.rules) });
+  } catch (error) {
+    if (!(error instanceof InputFormatError)) throw error;
+    throw new ConfigFileError(
+      `${error.message} Correct the pack in ${quote(args.rules)}.`,
+      error.file,
+      error.problems,
+    );
+  }
+}
+
+async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
+  if (given.out !== undefined) checkOutput(given.out, given.force);
+  // The file is read and checked before any scan, so a mistake in it costs no connection.
+  const pack = loadPack(given, io, api);
+  const loaded = loadConfig(given, io, api.parseConfig);
+  if (loaded !== null)
+    assertKnownRules(
+      loaded.config,
+      pack.rules.map((rule) => rule.id),
+    );
+  const args = loaded === null ? given : withConfig(given, loaded.config);
+  const day = today(io);
   let snapshot;
   if (args.snapshot === undefined) {
-    snapshot = await collect(args, io, api);
+    snapshot = await collect(args, io, api, warn);
   } else {
     const text = readRegularFile(args.snapshot, { maxBytes: MAX_DOCUMENT_BYTES, ownerOnly: false });
     snapshot = api.parseSnapshot(text);
+    warn(snapshot.header.connecting_role);
   }
-  const analysis = api.analyze(
-    snapshot,
-    api.loadRulePack(),
-    args.exposedSchemas === undefined ? {} : { exposedSchemas: args.exposedSchemas },
-  );
+  const analysis = api.analyze(snapshot, pack, {
+    ...(args.exposedSchemas === undefined
+      ? {}
+      : {
+          exposedSchemas: args.exposedSchemas,
+          exposedSchemasSource: given.exposedSchemas === undefined ? "config" : "flag",
+        }),
+    ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
+  });
   if (args.verbose) {
     io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
+  }
+  if (loaded !== null) {
+    for (const line of configWarnings(loaded.config, analysis.findings, day)) io.err(line);
   }
   return present({ ...analysis, label: args.label }, args, io, api);
 }
 
-async function snapshotCommand(args: Arguments, io: Io, api: Api): Promise<number> {
+async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   const out = args.out ?? "";
   checkOutput(out, args.force);
-  const taken = await collect(args, io, api);
+  const collected = await collect(args, io, api, warn);
+  // The key lives only for this call: nothing stores it, so no pseudonym can be reversed afterwards.
+  const taken = args.pseudonymize
+    ? pseudonymize(collected, keepFromPack(api.loadRulePack()), randomBytes(32))
+    : collected;
   emit(canonicalJson(taken), args, io);
   const incomplete = taken.coverage.some((entry) => entry.status !== "complete");
   if (incomplete) {
@@ -105,13 +199,33 @@ async function snapshotCommand(args: Arguments, io: Io, api: Api): Promise<numbe
   return exitCodeForCoverage(incomplete, args.allowGaps);
 }
 
-function renderCommand(args: Arguments, io: Io, api: Api): number {
+function renderCommand(args: Arguments, io: Io, api: Api, warn: Warn): number {
   if (args.out !== undefined) checkOutput(args.out, args.force);
   const text = readRegularFile(args.input ?? "", {
     maxBytes: MAX_DOCUMENT_BYTES,
     ownerOnly: false,
   });
-  return present(api.parseReport(text), args, io, api);
+  const report = api.parseReport(text);
+  warn(report.connecting_role);
+  return present(report, args, io, api);
+}
+
+function rulesCommand(args: Arguments, io: Io, api: Api): number {
+  const pack = loadPack(args, io, api);
+  const listing =
+    args.action === "explain" ? explainRule(pack, args.ruleId ?? "") : listRules(pack);
+  if (listing === null) {
+    throw new UsageError(
+      `The rule ${quote(args.ruleId ?? "")} is not in the pack. Run 'nightwell rules list' to see every rule id.`,
+    );
+  }
+  io.out(renderListing(listing, chooseFormat(args, io)));
+  return EXIT_OK;
+}
+
+function readsCommand(args: Arguments, io: Io): number {
+  io.out(renderListing(listReads(loadReadList()), chooseFormat(args, io)));
+  return EXIT_OK;
 }
 
 /** Runs the CLI on the given arguments and returns the exit code. */
@@ -126,15 +240,25 @@ export async function run(argv: readonly string[], io: Io, api: Api = publicApi)
       io.out(helpFor(args.command));
       return EXIT_OK;
     }
-    // Everything on standard error except an error is a note; --quiet drops them all.
+    // A warning about a weaker scan is not a note: --quiet does not drop it.
+    const warn: Warn = (posture) => {
+      if (args.tlsNoVerify) io.err(TLS_OFF_WARNING);
+      const sentence = posture === undefined ? null : postureWarning(posture);
+      if (sentence !== null) io.err(`nightwell: warning: ${sentence}\n`);
+    };
+    // Everything else on standard error except an error is a note; --quiet drops them all.
     const notes: Io = args.quiet ? { ...io, err: () => undefined } : io;
     switch (args.command) {
       case "audit":
-        return await auditCommand(args, notes, api);
+        return await auditCommand(args, notes, api, warn);
       case "snapshot":
-        return await snapshotCommand(args, notes, api);
+        return await snapshotCommand(args, notes, api, warn);
       case "render":
-        return renderCommand(args, notes, api);
+        return renderCommand(args, notes, api, warn);
+      case "rules":
+        return rulesCommand(args, notes, api);
+      case "reads":
+        return readsCommand(args, notes);
     }
   } catch (error) {
     // A message is encoded where it is made; the problems quote the input and are encoded here.

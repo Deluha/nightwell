@@ -1,0 +1,56 @@
+schema_version: 1
+family: cron
+rules:
+  - id: db.cron.job
+    title: Scheduled job in pg_cron
+    area: database
+    category: extension
+    severity: needs-replacement
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Cron (pg_cron)", licence: "PostgreSQL (by text)" }
+    rationale: "Supabase Cron uses the pg_cron extension. The Cron guide describes its jobs as rows of the cron schema (cron.job)."
+    resolution: "The destination has to offer pg_cron or another scheduler, and the job has to be created there with the same schedule and command."
+    message: "{subject} is a pg_cron job."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron.mdx",
+          read: 2026-12-09,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron/quickstart.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [cron-job] }
+  - id: db.cron.outbound-request
+    title: Scheduled job sending an HTTP request
+    area: edge-functions
+    category: outbound-request
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "pg_net", licence: Apache-2.0 }
+    rationale: "The Cron quickstart shows a job that calls net.http_post, which needs the pg_net extension. The scheduling guide invokes an Edge Function from a job with net.http_post, to the path /functions/v1/<name>."
+    resolution: "The destination needs a way to send HTTP requests from the database or from a service that runs on a schedule, and a service that answers at the URL the job calls."
+    message: "{subject} is a pg_cron job that calls {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron/quickstart.mdx",
+          read: 2026-12-09,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/functions/schedule-functions.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [cron-job] }
+        - any:
+            - { calls-routine: { prefix: "net.http_" } }
+            - { calls-routine: { exact: supabase_functions.http_request } }

@@ -18,8 +18,32 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     ],
   },
   snapshot: { usage: "--snapshot <file>", text: ["Read a snapshot instead of connecting"] },
+  "ssl-ca": {
+    usage: "--ssl-ca <file>",
+    text: [
+      "A PEM file with the certificate authority to trust for the database, instead of the default roots",
+    ],
+  },
+  "tls-no-verify": {
+    usage: "--tls-no-verify",
+    text: ["Do not verify the database's TLS certificate; refused for hosted platform hosts"],
+  },
   "exposed-schemas": { usage: "--exposed-schemas <a,b>", text: ["The schemas the API exposes"] },
   label: { usage: "--label <text>", text: ["A label for the report"] },
+  config: {
+    usage: "--config <file>",
+    text: [
+      "Read this configuration file; the default is nightwell.config.json, searched",
+      "upward from the working directory to the repository root",
+    ],
+  },
+  rules: {
+    usage: "--rules <dir>",
+    text: [
+      "Add the detection rules of an external pack: a directory with a manifest.yaml and",
+      "the rule files it lists",
+    ],
+  },
   timeout: {
     usage: "--timeout <seconds>",
     text: [`Whole-scan deadline (default ${DEADLINE_DEFAULT_MS / 1000})`],
@@ -27,6 +51,13 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
   "allow-gaps": {
     usage: "--allow-gaps",
     text: [`Exit ${EXIT_OK} although coverage is incomplete`],
+  },
+  pseudonymize: {
+    usage: "--pseudonymize",
+    text: [
+      "Replace every name you chose (schemas, tables, roles, functions) by a pseudonym, so",
+      "the snapshot can be shared; names a rule or the platform uses stay",
+    ],
   },
   format: {
     usage: "--format <form>",
@@ -71,12 +102,16 @@ const SUMMARY: Readonly<Record<Command, string>> = {
   audit: "Scan a database, or read a snapshot, and write the report",
   snapshot: "Scan a database and write the redacted catalog snapshot",
   render: "Write a saved JSON report in another form, without scanning",
+  rules: "List the rules, or explain one",
+  reads: "List every relation, column and function a scan may read",
 };
 
 const USAGE: Readonly<Record<Command, string>> = {
   audit: "nightwell audit [options]",
   snapshot: "nightwell snapshot --out <file> [options]",
   render: "nightwell render <report.json> [options]",
+  rules: "nightwell rules list [options]\n       nightwell rules explain <id> [options]",
+  reads: "nightwell reads [options]",
 };
 
 const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>> = {
@@ -105,6 +140,12 @@ const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>
       "Write the saved report as JSON to a new file",
     ],
   ],
+  rules: [
+    ["nightwell rules list", "List every rule with its severity and tie kind"],
+    ["nightwell rules explain db.vault.secret", "Print one rule's text and sources"],
+    ["nightwell rules list --rules ./my-pack --format json", "Include an external pack"],
+  ],
+  reads: [["nightwell reads --format json", "List what the collector may read, as JSON"]],
 };
 
 function flagLines(flags: readonly string[], scoped: boolean): string[] {

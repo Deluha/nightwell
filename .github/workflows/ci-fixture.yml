@@ -1,6 +1,6 @@
 # Boots the demo fixture on PostgreSQL 17 and runs every live test (the file filter `.live.test.ts`
 # matches exactly the live files; the offline harness test must not run with NIGHTWELL_LIVE=1), then
-# boots it on PostgreSQL 15 and runs the manifest and collector live tests.
+# boots it on PostgreSQL 15 and runs the manifest, collector and snapshot live tests.
 name: ci-fixture
 
 on:
@@ -32,8 +32,8 @@ jobs:
         run: npm run fixture:stop
       - name: Start the fixture on PostgreSQL 15
         run: npm run fixture:start -- --pg 15
-      - name: Manifest and collector live tests on PostgreSQL 15
-        run: NIGHTWELL_LIVE=1 npx vitest run tests/fixture/manifest.live.test.ts tests/collect/collect.live.test.ts
+      - name: Manifest, collector and snapshot live tests on PostgreSQL 15
+        run: NIGHTWELL_LIVE=1 npx vitest run tests/fixture/manifest.live.test.ts tests/collect/collect.live.test.ts tests/snapshots/fixture-pg15.live.test.ts
       - name: Stop the fixture
         if: always()
         run: npm run fixture:stop

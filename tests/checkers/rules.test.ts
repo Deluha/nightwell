@@ -3,24 +3,24 @@ import { beforeAll, describe, expect, test } from "vitest";
 import {
   checkRules,
   loadedWordPatterns,
+  primaryVariant,
   type LoadedWords,
   type RulesInput,
 } from "../../scripts/checkers/rules.ts";
+import { loadVariants } from "../../scripts/lib/variants.ts";
 import { MANIFEST_OBJECT, subjectMatchesObject } from "../../scripts/lib/fixture-subjects.ts";
-import { analyze } from "../../src/engine/analyze.ts";
 import { loadRulePack } from "../../src/engine/pack.ts";
 import { SUBJECT_KINDS } from "../../src/model/enumerations.ts";
 import type { Finding, Subject } from "../../src/model/finding.ts";
-import { parseSnapshot } from "../../src/model/parse.ts";
 import { MANIFEST_PATH, manifestEntries } from "../fixture/manifest.ts";
-import { SNAPSHOT_PATH } from "../snapshots/paths.ts";
+import { PRIMARY_MAJOR } from "../snapshots/paths.ts";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const only = <T>(item: T | undefined): T => {
   if (item === undefined) throw new Error("the test input lacks an item");
   return item;
 };
-const TODAY = "2026-12-02";
+const TODAY = "2026-12-11";
 
 let base: RulesInput;
 beforeAll(() => {
@@ -29,7 +29,7 @@ beforeAll(() => {
     pack,
     files: Object.fromEntries(pack.rules.map((rule) => [rule.id, "packs/database/x.yaml"])),
     loaded: json("scripts/data/loaded-words.json") as LoadedWords,
-    findings: analyze(parseSnapshot(readFileSync(SNAPSHOT_PATH, "utf8")), pack).findings,
+    variants: loadVariants(pack),
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
     today: TODAY,
@@ -83,7 +83,7 @@ describe("sources (R3)", () => {
     expect(run((i) => (first(i).url = "http://supabase.com/docs/a")).length).toBe(1);
   });
   test("a date in the future, before the floor, or malformed", () => {
-    expect(run((i) => (first(i).read = "2026-12-03"))).toEqual([
+    expect(run((i) => (first(i).read = "2026-12-12"))).toEqual([
       expect.stringContaining("in the future"),
     ]);
     expect(run((i) => (first(i).read = "2026-11-24"))).toEqual([
@@ -97,6 +97,31 @@ describe("sources (R3)", () => {
     expect(run((i) => (only(i.pack.rules[0]).sources = []))).toEqual([
       expect.stringContaining("cites no source"),
     ]);
+  });
+});
+
+describe("self-hosted overrides (R3, R11)", () => {
+  const override = (input: RulesInput) => {
+    const found = input.pack.rules.find((rule) => rule.self_hosted !== undefined)?.self_hosted;
+    return only(found);
+  };
+  test("a source on a host that is not accepted, a future date, or no source", () => {
+    expect(run((i) => (only(override(i).sources[0]).url = "https://example.com/a"))).toEqual([
+      expect.stringMatching(/self_hosted: source 'https:\/\/example.com\/a' is not on an accepted/),
+    ]);
+    expect(run((i) => (only(override(i).sources[0]).read = "2026-12-12"))).toEqual([
+      expect.stringContaining("self_hosted: source read date 2026-12-12 is in the future"),
+    ]);
+    expect(run((i) => (override(i).sources = []))).toEqual([
+      expect.stringContaining("self_hosted: cites no source"),
+    ]);
+  });
+  test("a loaded word in the message, the rationale or the resolution", () => {
+    for (const field of ["message", "rationale", "resolution"] as const) {
+      expect(run((i) => (override(i)[field] = "A risky choice."))).toEqual([
+        expect.stringContaining(`self_hosted: the ${field} uses the loaded word 'risky'`),
+      ]);
+    }
   });
 });
 
@@ -123,7 +148,9 @@ describe("the primary snapshot (R4)", () => {
     expect(
       run((i) => {
         i.pack.rules.push({ ...structuredClone(only(i.pack.rules[0])), id: "db.test.never-fires" });
-        i.findings = i.findings.filter((f) => f.rule_id !== "db.test.never-fires");
+        primaryVariant(i).findings = primaryVariant(i).findings.filter(
+          (f) => f.rule_id !== "db.test.never-fires",
+        );
       }),
     ).toEqual([expect.stringContaining("db.test.never-fires fires on no finding")]);
   });
@@ -132,8 +159,8 @@ describe("the primary snapshot (R4)", () => {
     const messages = run((i) => {
       const rule = { ...structuredClone(only(i.pack.rules[0])), id: "db.test.off-manifest" };
       i.pack.rules.push(rule);
-      i.findings.push({
-        ...structuredClone(only(i.findings[0])),
+      primaryVariant(i).findings.push({
+        ...structuredClone(only(primaryVariant(i).findings[0])),
         id: "ffffffffffffffff",
         rule_id: rule.id,
         subject: { kind: "table", schema: "nowhere", name: "none", signature: null, parent: null },
@@ -146,9 +173,46 @@ describe("the primary snapshot (R4)", () => {
 
   test("two findings with one id", () => {
     const messages = run((i) => {
-      i.findings.push({ ...structuredClone(only(i.findings[0])), rule_id: "db.test.other" });
+      primaryVariant(i).findings.push({
+        ...structuredClone(only(primaryVariant(i).findings[0])),
+        rule_id: "db.test.other",
+      });
     });
     expect(messages).toEqual(expect.arrayContaining([expect.stringContaining("share the id")]));
+  });
+});
+
+describe("the snapshot variants", () => {
+  const PG15 = "db.pg15-only-pgjwt-plv8";
+  test("an entry with postgres_major is held to the variant's findings", () => {
+    expect(entry(base, PG15)["postgres_major"]).toBe(15);
+    expect(run((i) => (entry(i, PG15)["expected_rules"] as string[]).splice(0, 1))).toEqual([
+      expect.stringMatching(
+        new RegExp(`^entry ${PG15}: finding of rule db\\.\\S+ is not in expected_rules$`),
+      ),
+    ]);
+  });
+  test("the same entry without postgres_major finds nothing on the primary snapshot", () => {
+    const messages = run((i) => delete entry(i, PG15)["postgres_major"]);
+    expect(messages.length).toBe(3);
+    expect(messages.every((m) => m.includes("has no finding on the entry's objects"))).toBe(true);
+  });
+  test("a postgres_major with no variant is a problem", () => {
+    expect(run((i) => (entry(i, PG15)["postgres_major"] = 14))).toEqual([
+      `entry ${PG15}: postgres_major 14 has no snapshot variant`,
+    ]);
+  });
+  test("finding ids are unique in each variant", () => {
+    const messages = run((i) => {
+      const variant = only(i.variants.find((v) => v.major !== PRIMARY_MAJOR));
+      variant.findings.push({
+        ...structuredClone(only(variant.findings[0])),
+        rule_id: "db.test.other",
+      });
+    });
+    expect(messages).toEqual([
+      expect.stringMatching(/share the id \w+ in tests\/snapshots\/fixture-pg15\.json/),
+    ]);
   });
 });
 
@@ -196,7 +260,9 @@ describe("the manifest entries", () => {
     const messages = run((i) => {
       const e = entry(i, "db.members-auth-users-fk");
       e["expected_rules"] = [];
-      i.findings = i.findings.filter((f) => f.subject.name !== "members_user_id_fkey");
+      primaryVariant(i).findings = primaryVariant(i).findings.filter(
+        (f) => f.subject.name !== "members_user_id_fkey",
+      );
     });
     expect(messages).toEqual([expect.stringContaining("a tie lists no rule")]);
   });
@@ -204,7 +270,11 @@ describe("the manifest entries", () => {
     const messages = run((i) => {
       const control = entry(i, "db.bottles-quantity-check");
       const finding = structuredClone(
-        only(i.findings.find((f) => f.severity !== "portable" && f.category !== "api-exposure")),
+        only(
+          primaryVariant(i).findings.find(
+            (f) => f.severity !== "portable" && f.category !== "api-exposure",
+          ),
+        ),
       );
       finding.id = "eeeeeeeeeeeeeeee";
       finding.subject = {
@@ -214,7 +284,7 @@ describe("the manifest entries", () => {
         signature: null,
         parent: "public.bottles",
       };
-      i.findings.push(finding);
+      primaryVariant(i).findings.push(finding);
       control["expected_rules"] = [finding.rule_id];
     });
     expect(messages).toEqual([expect.stringMatching(/a control has a tie from rule db\./)]);
@@ -223,7 +293,7 @@ describe("the manifest entries", () => {
     const messages = run((i) => {
       const control = entry(i, "db.foreign-server-postgres-fdw");
       control["pending"] = true;
-      control["expected_rules"] = [];
+      control["expected_rules"] = ["db.fdw.server"];
     });
     expect(messages).toEqual([expect.stringContaining("db.rest.exposed-relation is not in")]);
   });
@@ -351,8 +421,8 @@ describe("the mapping of location objects to subjects", () => {
   test("a finding on a kind the mapping leaves out is a problem naming the rule and the kind", () => {
     expect(MANIFEST_OBJECT["index"]).toBeNull();
     const messages = run((i) => {
-      i.findings.push({
-        ...structuredClone(only(i.findings[0])),
+      primaryVariant(i).findings.push({
+        ...structuredClone(only(primaryVariant(i).findings[0])),
         id: "dddddddddddddddd",
         subject: { kind: "index", schema: "public", name: "i", signature: null, parent: null },
       });
@@ -366,7 +436,7 @@ describe("the mapping of location objects to subjects", () => {
 
   test("the committed manifest maps onto findings", () => {
     const on = (id: string): Finding[] =>
-      base.findings.filter((f) =>
+      primaryVariant(base).findings.filter((f) =>
         (entry(base, id)["location"] as { database: Record<string, unknown>[] }).database.some(
           (object) => subjectMatchesObject(f.subject, object),
         ),

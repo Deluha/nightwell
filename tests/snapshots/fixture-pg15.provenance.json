@@ -1,0 +1,16 @@
+{
+  "cli_version": "3.4.0",
+  "command": "npm run snapshot:fixture -- --pg 15",
+  "date": "2026-12-10",
+  "images": {
+    "AUTH": "supabase/gotrue:v2.198.0@sha256:ba8c0c82c574756c835c696df2a2c698020cc408a42034013d3712e34de7964d",
+    "PG15_DB": "supabase/postgres:15.20.0.004@sha256:49653bf383f8e932839ae2b4723c5d7b367b00b5f507a24267eee39352030e58",
+    "PG17_DB": "supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92",
+    "POOLER": "supabase/supavisor:2.10.1@sha256:b3bc49a23daa3556084a03bda62cb211cd5f62250f70f0295be12930a65073b6",
+    "REALTIME": "supabase/realtime:v2.177.1@sha256:d7592d8b5dc9dff915ffe4494b32b55cd3e3453f8a60a36ca24e0a97d46b600d",
+    "STOCK_PG17": "postgres:17.12@sha256:87c8b42f423b45d5247e6aa8fdb2e7762fec164c68a50fe3eb07e7bfcaf4dbcf",
+    "STORAGE": "supabase/storage-api:v1.98.8@sha256:67aa2fc7c589be6aa7d6508d700c654581691f11ac8f0e501994d58d56b33fbe"
+  },
+  "server_version_num": 150020,
+  "tool_version": "0.1.0-dev.0"
+}

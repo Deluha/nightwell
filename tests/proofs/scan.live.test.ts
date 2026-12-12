@@ -58,7 +58,9 @@ describe.skipIf(!LIVE)("a scan of the fixture", () => {
         env: { NIGHTWELL_PROOF_DATABASE_URL: urlFor(role.name, role.password) },
       },
     );
-    expect(audited).toMatchObject({ code: 0, err: "" });
+    expect(audited.code).toBe(0);
+    // The only thing on standard error is the posture warning, when the role holds more than a scan needs.
+    expect(audited.err).toMatch(/^(nightwell: warning: The connecting role [^\n]*\n)?$/);
     report = parseReport(audited.out);
 
     after = await catalogFingerprint();
@@ -102,8 +104,10 @@ describe.skipIf(!LIVE)("a scan of the fixture", () => {
       if (statement !== ROLLBACK_TO_SAVEPOINT) expect(seen.has(statement), statement).toBe(true);
     }
     const ran = report.coverage
-      .filter((entry) => entry.status !== "relation-absent")
+      .filter((entry) => entry.status === "complete" || entry.status === "limit-exceeded")
       .map((entry) => entry.query);
+    // The pre-check is sent for the queries that need it and has no coverage entry of its own.
+    ran.push("relation-check");
     const queriesSeen = loadQueries()
       .map((query) => query.name)
       .filter((name) => seen.has(name));

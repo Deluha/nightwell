@@ -28,6 +28,7 @@ export const MANAGED_SCHEMAS: readonly string[] = [
   "auth",
   "etl",
   "extensions",
+  "pgsodium",
   "pgbouncer",
   "realtime",
   "storage",
@@ -68,6 +69,7 @@ export const PLATFORM_SCHEMAS: readonly string[] = [
   "net",
   "supabase_functions",
   "extensions",
+  "pgsodium",
   "graphql",
 ];
 const PLATFORM_PREFIX = "supabase_";
@@ -497,6 +499,11 @@ export function targetsOf(statement: Statement): Target[] {
       if (objtype in RELATION_KIND) return [target("comment", { schema: names[0], table: names[1] })];
       return [];
     }
+    case "SecLabelStmt": {
+      if (str(tree["objtype"]) !== "OBJECT_COLUMN") return [];
+      const names = strings(inner(row(tree["object"]), "List")?.["items"]);
+      return [target("security-label", { schema: names[0], table: names[1], name: names[2] })];
+    }
     case "CreateFunctionStmt": {
       const { schema, rest } = qualified(strings(tree["funcname"]));
       return [target("function", { schema, name: rest[0], args: signature(tree["parameters"]) })];
@@ -611,6 +618,7 @@ const IDENTITY: Partial<Record<ObjectKind, readonly TargetField[]>> = {
   "default-privilege": ["schema", "name", "role"],
   "replica-identity": ["schema", "table", "setting"],
   comment: ["schema", "table", "column"],
+  "security-label": ["schema", "table", "name"],
   "foreign-table": ["schema", "name"],
   operator: ["schema", "name", "args"],
 };

@@ -33,5 +33,11 @@
     "pg_catalog.currval",
     "pg_catalog.nextval",
     "pg_catalog.setval"
+  ],
+  "exceptions": [
+    {
+      "relation": "pg_catalog.pg_user_mappings",
+      "columns": ["srvname", "usename"]
+    }
   ]
 }

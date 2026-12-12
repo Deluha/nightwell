@@ -1,12 +1,13 @@
-import type { SubjectKind } from "../model/enumerations.ts";
+import type { SubjectKind, TlsState } from "../model/enumerations.ts";
 import type {
   CatalogSnapshot,
   CoverageEntry,
   Expression,
   ObjectRef,
+  RolePosture,
   RoutineRef,
 } from "../model/snapshot.ts";
-import { canonicalJson, compareText } from "../model/canonical.ts";
+import { canonicalBytes, canonicalJson, compareText } from "../model/canonical.ts";
 import { foldIdentifier, lex } from "./lexer.ts";
 import { lengthBucket, type Redactor } from "./redact.ts";
 import type { Row } from "./connection.ts";
@@ -22,6 +23,9 @@ export interface SnapshotOptions {
   serverVersionNum: number;
   /** ISO time; the only volatile field. */
   createdAt: string;
+  tls: TlsState;
+  platformHost: boolean;
+  connectingRole: RolePosture;
   coverage: readonly CoverageEntry[];
   redactor: Redactor;
 }
@@ -64,6 +68,12 @@ const text = (row: Row, key: string): string => {
 const textOrNull = (row: Row, key: string): string | null => {
   const value = row[key];
   return typeof value === "string" ? value : null;
+};
+/** A migration identifier is kept only when it is short and plain; anything else reads as none (R9, R10). */
+const MIGRATION_ID = /^[A-Za-z0-9_.-]{1,128}$/;
+const migrationId = (row: Row | undefined, key: string): string | null => {
+  const value = row === undefined ? null : textOrNull(row, key);
+  return value !== null && MIGRATION_ID.test(value) ? value : null;
 };
 const flag = (row: Row, key: string): boolean => row[key] === true;
 const list = (row: Row, key: string): string[] => {
@@ -271,6 +281,13 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   };
   const required = (query: string, source: string | null): Expression =>
     expression(query, source) ?? { tokens: [] };
+  // A field the query did not send because it passed the field cap: counted for the query's coverage entry, which
+  // then reads limit-exceeded; the field itself arrives as null and is never read as real data.
+  const capped = (query: string, row: Row): boolean => {
+    const over = flag(row, "over_cap");
+    if (over) limited.set(query, (limited.get(query) ?? 0) + 1);
+    return over;
+  };
 
   // Partitions: every relation row, its parent, and the root each partition rolls up to.
   const relationRows = of("relations");
@@ -323,14 +340,18 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
 
   // Relations and their columns.
   const definitions = new Map(
-    of("view-definitions").map((row) => [
-      relationKey(text(row, "schema_name"), text(row, "name")),
-      textOrNull(row, "definition"),
-    ]),
+    of("view-definitions").map((row): [string, string | null] => {
+      capped("view-definitions", row);
+      return [
+        relationKey(text(row, "schema_name"), text(row, "name")),
+        textOrNull(row, "definition"),
+      ];
+    }),
   );
   const columnRows = new Map<string, Column[]>();
   const allColumns = of("columns").map((row) => {
     const table = tableOf(row, "schema_name", "table_name");
+    capped("columns", row);
     const source = expression("columns", textOrNull(row, "expression"));
     const generated = text(row, "generated") !== "";
     const item = {
@@ -379,6 +400,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       const kind = lookup(CONSTRAINT_KINDS, text(row, "kind"));
       if (kind === undefined) return [];
       const table = tableOf(row, "schema_name", "table_name");
+      capped("constraints", row);
       const refSchema = textOrNull(row, "ref_schema_name");
       const refTable = textOrNull(row, "ref_table_name");
       const item = {
@@ -400,6 +422,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       const command = lookup(POLICY_COMMANDS, text(row, "command"));
       if (command === undefined) return [];
       const table = tableOf(row, "schema_name", "table_name");
+      capped("policies", row);
       const item = {
         schema: table.schema,
         table: table.name,
@@ -418,6 +441,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   const triggers = rollUpByTable(
     of("triggers").map((row) => {
       const table = tableOf(row, "schema_name", "table_name");
+      capped("triggers", row);
       const item = {
         schema: table.schema,
         table: table.name,
@@ -436,6 +460,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
     const kind = lookup(ROUTINE_KINDS, text(row, "kind"));
     if (kind === undefined) return [];
     const language = text(row, "language");
+    capped("routines", row);
     return [
       {
         schema: text(row, "schema_name"),
@@ -472,6 +497,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   const settings = new Map<string, CatalogSnapshot["roles"][number]["settings"]>();
   const databaseSettings: CatalogSnapshot["database_settings"] = [];
   for (const row of of("role-settings")) {
+    capped("role-settings", row);
     const role = textOrNull(row, "role_name");
     if (role === null) {
       databaseSettings.push(
@@ -622,6 +648,32 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       : [{ on, length_bucket: lengthBucket(typeof length === "number" ? length : 0) }];
   });
 
+  const cronJobs = of("cron-jobs").map((row) => {
+    const overCap = capped("cron-jobs", row);
+    const command = textOrNull(row, "command");
+    return {
+      name: textOrNull(row, "job_name") ?? `job ${text(row, "job_id")}`,
+      schedule: text(row, "schedule"),
+      active: flag(row, "active"),
+      command: overCap ? null : expression("cron-jobs", command),
+      over_cap: overCap,
+    };
+  });
+
+  // A row whose identifying text passed the field cap has nothing to name it by: it is left out and counted.
+  const keptRows = new Map(
+    [
+      "extensions",
+      "vault-secrets",
+      "queues",
+      "buckets",
+      "security-labels",
+      "auth-migration",
+      "storage-migration",
+    ].map((query) => [query, of(query).filter((row) => !capped(query, row))]),
+  );
+  const kept = (query: string): readonly Row[] => keptRows.get(query) ?? [];
+
   const coverage = options.coverage.map((entry): CoverageEntry => {
     const count = limited.get(entry.query);
     if (count === undefined || entry.status !== "complete") return { ...entry };
@@ -639,6 +691,9 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       server_version_num: options.serverVersionNum,
       created_at: options.createdAt,
       label: options.label,
+      tls: options.tls,
+      connecting_role: { ...options.connectingRole },
+      platform_host: options.platformHost,
       confidential: true,
     },
     coverage: sorted(coverage, (entry) => [entry.query]),
@@ -719,7 +774,7 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       (p) => [p.name],
     ),
     extensions: sorted(
-      of("extensions").map((row) => ({
+      kept("extensions").map((row) => ({
         name: text(row, "name"),
         version: text(row, "version"),
         schema: text(row, "schema_name"),
@@ -747,6 +802,52 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
       c.on.signature,
       c.on.parent,
     ]),
+    cron_jobs: sorted(cronJobs, (j) => [j.name, j.schedule]),
+    vault_secrets: sorted(
+      kept("vault-secrets").map((row) => ({ name: text(row, "name") })),
+      (v) => [v.name],
+    ),
+    queues: sorted(
+      kept("queues").map((row) => ({
+        name: text(row, "name"),
+        unlogged: flag(row, "unlogged"),
+        partitioned: flag(row, "partitioned"),
+      })),
+      (q) => [q.name],
+    ),
+    buckets: sorted(
+      kept("buckets").map((row) => ({
+        id: text(row, "id"),
+        name: text(row, "name"),
+        public: flag(row, "public"),
+      })),
+      (b) => [b.id, b.name],
+    ),
+    platform_migrations: {
+      auth: migrationId(kept("auth-migration")[0], "version"),
+      storage: migrationId(kept("storage-migration")[0], "name"),
+    },
+    foreign_servers: sorted(
+      of("foreign-servers").map((row) => ({
+        name: text(row, "name"),
+        wrapper: text(row, "wrapper"),
+        handler_extension: textOrNull(row, "handler_extension"),
+      })),
+      (f) => [f.name, f.wrapper],
+    ),
+    user_mappings: sorted(
+      of("user-mappings").map((row) => ({ server: text(row, "server"), role: text(row, "role") })),
+      (m) => [m.server, m.role],
+    ),
+    security_labels: sorted(
+      kept("security-labels").map((row) => ({
+        provider: text(row, "provider"),
+        object_type: text(row, "object_type"),
+        schema: textOrNull(row, "schema_name"),
+        name: text(row, "name"),
+      })),
+      (l) => [l.provider, l.object_type, l.schema, l.name],
+    ),
   };
 }
 
@@ -816,4 +917,104 @@ export function compareSnapshots(a: CatalogSnapshot, b: CatalogSnapshot): boolea
     header: { ...s.header, created_at: "" },
   });
   return canonicalJson(withoutTime(a)) === canonicalJson(withoutTime(b));
+}
+
+/**
+ * The snapshot lists whose rows one collector query alone supplies, and so may be cut at the size limit.
+ * Routines are not among them: a routine is the owner a grant is read against, so only its body is cut.
+ */
+const SHEDDABLE: readonly (readonly [keyof CatalogSnapshot, string])[] = [
+  ["comments", "comments"],
+  ["constraints", "constraints"],
+  ["dependencies", "dependencies"],
+  ["policies", "policies"],
+  ["triggers", "triggers"],
+];
+
+const SHED_DETAIL = "left out at the snapshot size limit";
+/** Room for the status and the note a coverage entry gains when its list loses rows. */
+const SHED_NOTE_RESERVE = 160;
+const bytesOf = (text: string): number => Buffer.byteLength(text, "utf8");
+/** An entry inside a list sits four columns deeper than it is sized alone, and is followed by a comma. */
+const sizeInList = (entry: unknown): number => {
+  const text = canonicalJson(entry);
+  return bytesOf(text) + 4 * (text.split("\n").length - 1) + 1;
+};
+
+interface Sheddable {
+  key: keyof CatalogSnapshot;
+  query: string;
+  sizes: number[];
+  total: number;
+  /** The list with every entry from `count` on cut, and how many entries that changed. */
+  cut: (count: number) => { list: unknown[]; changed: number };
+}
+
+/**
+ * Cuts a snapshot to fit a size limit, measured on its canonical form: the largest sheddable list
+ * loses entries from its end, then the next largest if the excess remains, and the coverage entry of
+ * each query that lost rows reads limit-exceeded with the count. Routines keep their place and lose
+ * their bodies, from the end, as a list of their own sizes. A snapshot within the limit is returned as
+ * it is. The result may still be over the limit when nothing is left to cut; the caller checks.
+ */
+export function shedToLimit(snapshot: CatalogSnapshot, limit: number): CatalogSnapshot {
+  let excess = canonicalBytes(snapshot) - limit;
+  if (excess <= 0) return snapshot;
+  excess += Math.max(16, Math.ceil(limit / 1000));
+  const lists: Sheddable[] = SHEDDABLE.map(([key, query]) => {
+    const list = snapshot[key] as readonly unknown[];
+    const sizes = list.map(sizeInList);
+    return {
+      key,
+      query,
+      sizes,
+      total: sizes.reduce((sum, size) => sum + size, 0),
+      cut: (count) => ({ list: list.slice(0, count), changed: list.length - count }),
+    };
+  });
+  // A body that is already absent saves nothing and is not counted as left out.
+  const bodySizes = snapshot.routines.map((routine) =>
+    routine.body === null ? 0 : sizeInList(routine.body) - 4,
+  );
+  lists.push({
+    key: "routines",
+    query: "routines",
+    sizes: bodySizes,
+    total: bodySizes.reduce((sum, size) => sum + size, 0),
+    cut: (count) => ({
+      list: snapshot.routines.map((routine, index) =>
+        index >= count ? { ...routine, body: null } : routine,
+      ),
+      changed: snapshot.routines.filter((routine, index) => index >= count && routine.body !== null)
+        .length,
+    }),
+  });
+  lists.sort((a, b) => b.total - a.total || compareText(a.key, b.key));
+
+  const cut: Record<string, unknown> = {};
+  const left = new Map<string, number>();
+  for (const { key, query, sizes, cut: apply } of lists) {
+    if (excess <= 0) break;
+    // The coverage entry grows by its status and a note naming the count.
+    excess += SHED_NOTE_RESERVE;
+    let count = sizes.length;
+    while (count > 0 && excess > 0) excess -= sizes[--count] ?? 0;
+    const result = apply(count);
+    cut[key] = result.list;
+    left.set(query, result.changed);
+  }
+  return {
+    ...snapshot,
+    ...cut,
+    coverage: snapshot.coverage.map((entry): CoverageEntry => {
+      const dropped = left.get(entry.query);
+      if (dropped === undefined || dropped === 0) return entry;
+      const note = `${String(dropped)} ${SHED_DETAIL}`;
+      return {
+        ...entry,
+        status: entry.status === "complete" ? "limit-exceeded" : entry.status,
+        detail: entry.detail === null ? note : `${entry.detail}; ${note}`,
+      };
+    }),
+  };
 }

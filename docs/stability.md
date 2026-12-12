@@ -5,7 +5,8 @@
 - The command-line interface: commands, flags and exit codes.
 - The file formats: report, catalog snapshot, rule pack, gate baseline and configuration file. Each
   carries its own schema version.
-- Finding ids and rule ids.
+- Finding ids and rule ids. A finding id is not guaranteed unique: subjects whose qualified names
+  differ only in where a dot falls share one.
 - The exported API. It is pinned by `docs/api-report.d.ts`, and a change to that report is reviewed as an
   API change.
 
@@ -14,11 +15,14 @@ may change in any release.
 
 ## Commands and flags
 
-| Command                 | Does                                                    | Flags                                                                                                                                                              |
-| ----------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `audit`                 | Scans a database or reads a snapshot; writes the report | `--db`, `--snapshot`, `--exposed-schemas`, `--label`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
-| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot  | `--db`, `--timeout`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                    |
-| `render <report.json>`  | Writes a saved report in another form, without scanning | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                    |
+| Command                 | Does                                                          | Flags                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audit`                 | Scans a database or reads a snapshot; writes the report       | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--config`, `--rules`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
+| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--pseudonymize`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                         |
+| `rules list`            | Lists every rule in the pack, with its pack                   | `--rules`, `--format`                                                                                                                                                                                                    |
+| `rules explain <id>`    | Shows one rule's full text, including its self-hosted wording | `--rules`, `--format`                                                                                                                                                                                                    |
+| `reads`                 | Lists every relation, column and function a scan may read     | `--format`                                                                                                                                                                                                               |
+| `render <report.json>`  | Writes a saved report in another form, without scanning       | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                                                                          |
 
 - `--format` is `terminal` or `json`. The default is `terminal` when standard output is a terminal and
   `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
@@ -29,6 +33,114 @@ may change in any release.
 - Colour is on when standard output is a terminal and neither `NO_COLOR` (non-empty) nor `TERM=dumb` is
   set; `FORCE_COLOR` (non-empty, not `0`) turns it on. `--color` and `--no-color` override all of that, the
   last one given wins, and colour never goes into a file.
+- `--ssl-ca <file>` names a PEM file with the certificate authority to trust; a file with no PEM
+  certificate is a configuration error (exit 2). `--tls-no-verify` turns certificate verification off,
+  prints a warning on standard error that `--quiet` keeps (not printed when the scan is refused before
+  connecting), and is refused for a hosted platform host. Neither is accepted with `--snapshot` or by
+  `render`, and either is refused (exit 2) for a connection that does not use TLS. The snapshot header
+  and the report carry `tls` (`verified`, `unverified` or `none`).
+- The snapshot header and the report carry `connecting_role`, four booleans (`superuser`, `bypass_rls`,
+  `owns_user_tables`, `can_write`) and no role name. When any is true the terminal summary warns and one
+  line on standard error does too, which `--quiet` keeps. The exported API gains `RolePosture` and
+  `AuditReport.connecting_role`. `sql/scanner-role.sql` ships with the package.
+- The report carries `platform` (`deployment`, `basis`, `inventory`); the snapshot carries its inputs
+  (`header.platform_host`, `platform_migrations`), not the derived value. The pack gains the platform
+  inventory (`inventory_format_version: 1`). The exported API gains `DEPLOYMENTS`, `INVENTORY_STATES`,
+  `DEPLOYMENT_BASES`, the types `Deployment`, `DeploymentBasis`, `InventoryState`, `PlatformReport`,
+  `PlatformInventory` and `PlatformFingerprint`, `AuditReport.platform` and `RulePack.inventories`.
+  `PackManifest.platform.signature` and `PackManifest.platform.tooling_schemas` are required fields
+  of the pack manifest format.
+- The pack manifest's `platform.hosted_reference` is a required field: `none`, or the date
+  (`YYYY-MM-DD`) of the hosted-project snapshot the rules were checked against. The report's
+  `platform` carries it as `hosted_reference`, and `PlatformReport` and `PackManifest.platform` gain
+  it.
+- `snapshot --pseudonymize` replaces the names of your own objects (schemas, relations, columns,
+  routines, roles, settings, signatures) with `p_` and 12 hex digits of an HMAC-SHA256 under a
+  random 32-byte key, one pseudonym per name. A name that a built-in rule or the platform data
+  uses stays; every other name, PostgreSQL's own setting and function names included, is replaced.
+  The platform's own objects stay by position: a relation, routine or grant keeps its name where
+  an inventory lists it or the schema is a platform schema, and so do its columns. Every policy,
+  trigger and constraint name is replaced, the platform's own included, as the inventory lists
+  none. A user name equal to a kept name (a value a rule matches, a built-in name such as a column
+  `name` or `role`) stays readable, and so does a column a person adds on a platform table, a
+  keyword-named variable or alias found only in a routine body (`declare location text`), and a
+  keyword called bare, unless it names a routine that was renamed. When a routine with a keyword
+  name is renamed, every bare call of that word is renamed, the built-in's included. A
+  keyword-named relation after a word that introduces a relation (`into`, `references`, `table`)
+  is renamed. A user name equal to a keyword (a column `create`, say) renames that keyword
+  wherever it stands in a routine body or expression, except `into`, `references` and `table`.
+  The key is made for the run and discarded, so a pseudonym cannot be reversed. Names that only a
+  pack given with `--rules` matches may be pseudonymized, so such rules can miss on a shared
+  snapshot. The snapshot format is unchanged. `audit` does not accept the flag.
+
+## Configuration file
+
+`nightwell.config.json` is read by `audit` only; `snapshot` does not analyse, and `render` re-renders a saved
+report without analysis. Its format is `schema/config.schema.json`, `schema_version` 1.
+
+- Keys: `label` and `exposed_schemas` (checked as `--label` and `--exposed-schemas` are), `format`
+  (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`) and `suppressions`. A suppression is
+  `{ id, reason, expires? }` for one finding id, or `{ rule, object, reason, expires? }` for a rule and an
+  `object` in the report's subject shape (`kind`, `schema`, `name`, `signature`, `parent`). `reason` is
+  required, one line of 1 to 500 characters. `expires` is `YYYY-MM-DD`. An id suppression covers every
+  finding with that id; two subjects whose qualified names differ only in where a dot falls share one, so
+  use the `{ rule, object }` form to name exactly one.
+- The file is strict: a key that is not listed is a schema error (exit 2). No key sets the rules directory,
+  the connection, an output path or a severity. `paths` and `ignore` are not keys.
+- Discovery: from the working directory upward, stopping at and including the first directory that holds
+  `.git`, never above it. With no `.git` in any ancestor only the working directory is looked in. The
+  nearest file wins. `--config <file>` names a file and turns discovery off. A link is not followed, and a
+  file over 64 KiB, that is not JSON, that nests deeper than 64 levels or that fails its schema is a
+  configuration error (exit 2), found before any scan.
+- Precedence: a flag wins over the file for `label`, `exposed_schemas` and `format`. The report's
+  `exposed_schemas.source` is `config` for a list that came from the file alone and `flag` when the flag was given.
+- A rule named in `rules_off`, or in a rule-and-object suppression, that is not in the rule pack is a
+  configuration error (exit 2). A rule switched off produces no findings.
+- A suppression never removes a finding: the report keeps it with `suppression` (`reason`, `expires`,
+  `expired`). A suppression applies through its `expires` day, compared with the current UTC day; after it the
+  finding is marked `expired: true`, counts as unsuppressed and one line on standard error says so. A
+  suppression that matches no finding gets one line on standard error naming its index and rule or id. Both
+  lines are notes, which `--quiet` drops. No exit code changes.
+- `label` and any `reason` may not hold a connection string: that is a configuration error (exit 2), and the
+  value is not echoed.
+- When several suppressions match a finding, the first unexpired one applies, else the first match, marked
+  expired. The expired note is given only when a finding is not covered by another suppression, and says
+  "its finding counts again".
+- The terminal summary leaves out a finding with an unexpired suppression and says how many it left out;
+  the JSON report is canonical and holds all of them.
+- The report carries `config`: `null` when no file applied, else `path` (relative to the working directory,
+  POSIX separators), `digest` (`sha256:` and the hex digest of the file's bytes) and `rules_off` (`id` and
+  `reason`).
+- The exported API gains `parseConfig`, the types `Config`, `RuleSwitch`, `Suppression`, `IdSuppression`,
+  `ObjectSuppression`, `AnalysisConfig`, `ConfigReport` and `FindingSuppression`, `AuditReport.config`,
+  `Finding.suppression` and the `config` option of `analyze`, which takes the parsed file, its path and
+  digest, and the analysis day.
+
+## Rule packs: digest, external packs and listings
+
+- The report's `pack` carries `digest` (`sha256:` and the hex digest over the manifest, each listed rule
+  file and each inventory file, sorted by name, each part framed by its path and byte lengths) and
+  `external`, a list of `{ name, version, digest }` (empty when none is loaded). Each `rules[]` entry carries
+  `pack` (`built-in` or the external pack's name) and, for a rule with a self-hosted wording, `wording`
+  (`hosted`, `self-hosted` or `hosted-deployment-unknown`). The terminal summary names an external pack and
+  its digest.
+- `--rules <dir>` (on `audit`, `rules list` and `rules explain`) loads one external pack: a directory with a
+  `manifest.yaml` (`schema/external-pack-manifest.schema.json`, `schema_version` 1: `name`, `pack_version`,
+  `pack_format_version` equal to the built-in pack's, and `files`) and rule files in the built-in format. It
+  holds detection rules only: no platform data, inventories or changelog, and a rule needs no changelog
+  entry. A rule id that is built-in, retired in the built-in changelog or defined twice, the name `built-in`,
+  more than 64 files, a link, or a file over the size cap is a configuration error (exit 2). The external
+  rules do not widen what a scan collects. `rules_off` and suppressions may name an external rule when the
+  pack is loaded.
+- A rule may carry `self_hosted` (`tie_kind`, `message`, `sources`, optional `rationale` and `resolution`):
+  its wording when the report's deployment is `self-hosted-or-local`. It never changes severity, category or
+  area. With deployment `unknown` the hosted wording stays and `wording` says so.
+- `rules list`, `rules explain` and `reads` write `schema_version` 1 documents with `--format json`: `rules`
+  (id, title, area, category, severity, tie_kind, status, pack), `rule` (that, with the full text) and
+  `relations`, `functions`, `value_functions` and `settings` for `reads`.
+- The exported API: `loadRulePack` takes `{ external?: string }`; `RulePack` gains `digest` and `external`;
+  `EXPOSED_SCHEMA_SOURCES` gains `config`; `RULE_WORDINGS` and the types `RuleWording`, `ExternalPackInfo`,
+  `ExternalPackManifest` and `SelfHostedOverride` are new.
 
 ## Exit codes
 

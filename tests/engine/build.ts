@@ -35,6 +35,14 @@ export function emptySnapshot(): CatalogSnapshot {
       server_version_num: 170000,
       created_at: "",
       label: null,
+      tls: "none",
+      connecting_role: {
+        superuser: false,
+        bypass_rls: false,
+        owns_user_tables: false,
+        can_write: false,
+      },
+      platform_host: false,
       confidential: true,
     },
     coverage: [],
@@ -55,6 +63,14 @@ export function emptySnapshot(): CatalogSnapshot {
     database_settings: [],
     dependencies: [],
     comments: [],
+    cron_jobs: [],
+    vault_secrets: [],
+    queues: [],
+    buckets: [],
+    platform_migrations: { auth: null, storage: null },
+    foreign_servers: [],
+    user_mappings: [],
+    security_labels: [],
   };
 }
 
@@ -120,3 +136,6 @@ export function policy(
     ...extra,
   };
 }
+
+/** A well-formed pack digest for a pack built by hand. */
+export const NO_DIGEST = `sha256:${"0".repeat(64)}`;

@@ -3,6 +3,7 @@
 -- min-server-version: 150000
 -- page: keyset
 -- deparse: true
+-- params: field-cap
 
 select p.oid::pg_catalog.int8 as page_key,
   p.nspname as schema_name,
@@ -13,8 +14,13 @@ select p.oid::pg_catalog.int8 as page_key,
   (select pg_catalog.array_agg(coalesce(ro.rolname, 'public')::pg_catalog.text order by coalesce(ro.rolname, 'public')::pg_catalog.text)
    from pg_catalog.unnest(p.polroles) as u(role_oid)
    left join pg_catalog.pg_roles ro on ro.oid = u.role_oid) as roles,
-  pg_catalog.pg_get_expr(p.polqual, p.polrelid) as using_expression,
-  pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid) as check_expression
+  case when pg_catalog.octet_length(e.using_expression) <= $3::pg_catalog.int4 then e.using_expression end as using_expression,
+  case when pg_catalog.octet_length(e.check_expression) <= $3::pg_catalog.int4 then e.check_expression end as check_expression,
+  coalesce(
+    pg_catalog.octet_length(e.using_expression) > $3::pg_catalog.int4
+    or pg_catalog.octet_length(e.check_expression) > $3::pg_catalog.int4,
+    false
+  ) as over_cap
 from (
   select p0.oid, n0.nspname, c0.relname, p0.polname, p0.polcmd, p0.polpermissive, p0.polroles,
     p0.polqual, p0.polwithcheck, p0.polrelid
@@ -27,4 +33,9 @@ from (
   order by p0.oid
   limit $2::pg_catalog.int4
 ) p
+cross join lateral (
+  select pg_catalog.pg_get_expr(p.polqual, p.polrelid) as using_expression,
+    pg_catalog.pg_get_expr(p.polwithcheck, p.polrelid) as check_expression
+  offset 0
+) e
 order by page_key;

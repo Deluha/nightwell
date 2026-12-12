@@ -5,8 +5,58 @@ verified_against:
   cli: "3.4.0"
   images:
     - supabase/postgres:17.12.0.002@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
+    - supabase/postgres:15.20.0.004@sha256:49653bf383f8e932839ae2b4723c5d7b367b00b5f507a24267eee39352030e58
   sdk: []
 platform:
+  connection:
+    # Source: https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/connecting-to-postgres.mdx,
+    # read 2026-12-09: the connection-string template shows the placeholder [YOUR-DATABASE-PASSWORD].
+    password_placeholders:
+      - "[YOUR-DATABASE-PASSWORD]"
+    # Source: https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/connecting-to-postgres.mdx,
+    # read 2026-12-09: direct hosts are db.[PROJECT-REF].supabase.co and shared pooler hosts are
+    # aws-[INDEX]-[REGION].pooler.supabase.com.
+    platform_hosts:
+      - "*.supabase.co"
+      - "*.supabase.com"
+    hints:
+      # Source: https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/connecting-to-postgres.mdx,
+      # read 2026-12-09: the shared pooler's user name is postgres.[PROJECT-REF].
+      - failure: unauthorised
+        hosts:
+          - "*.pooler.supabase.com"
+        user_not_matching: "*.*"
+        message: "The shared pooler expects the user name postgres.<project-ref> (or <role>.<project-ref>), not the bare role name."
+      # Sources: the connecting-to-postgres.mdx file above, and
+      # https://github.com/supabase/supavisor/blob/edeeeab43b658b120e37619ca30874c792513bf1/test/integration/proxy_test.exs,
+      # read 2026-12-12:
+      # the pooler reports an unknown tenant or user as SQLSTATE XX000, which is class other.
+      - failure: other
+        hosts:
+          - "*.pooler.supabase.com"
+        user_not_matching: "*.*"
+        message: "The shared pooler expects the user name postgres.<project-ref> (or <role>.<project-ref>), not the bare role name."
+      # Source: https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/connecting-to-postgres.mdx,
+      # read 2026-12-09: direct connections use IPv6 unless the IPv4 add-on is on; the shared pooler
+      # serves IPv4 networks.
+      - failure: unreachable
+        hosts:
+          - "db.*.supabase.co"
+        message: "Direct connections are IPv6 unless the project has the IPv4 add-on; on an IPv4-only network use the shared pooler's session mode (port 5432 on the pooler host)."
+      # Source: https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/connecting-to-postgres.mdx,
+      # read 2026-12-09: direct connections are IPv6 unless the IPv4 add-on is on; Node resolves only
+      # the address families the machine has, so an IPv6-only host is reported as not found there.
+      - failure: unresolved
+        hosts:
+          - "db.*.supabase.co"
+        message: "Direct connections are IPv6 unless the project has the IPv4 add-on; on an IPv4-only network use the shared pooler's session mode (port 5432 on the pooler host)."
+      # Source: https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/platform/ssl-enforcement.mdx,
+      # read 2026-12-09: the dashboard's SSL Configuration page offers the project's certificate.
+      - failure: certificate-chain
+        hosts:
+          - "*.supabase.co"
+          - "*.supabase.com"
+        message: "Download the Supabase CA certificate from the dashboard's SSL Configuration and pass it with --ssl-ca <file>."
   # Source: the "Managed schemas" row of the evidence base in ROADMAP.md, read from the CLI's internal
   # schema list, plus pgbouncer, which assumption U8 observed.
   managed_schemas:
@@ -27,6 +77,30 @@ platform:
     - pgmq
     - pgsodium
     - pgbouncer
+  # Managed schemas that the CLI, not the image, creates: their objects are the platform's even when
+  # the inventory lacks them. Source:
+  # https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/apps/cli/src/command-internal/migration-history.ts,
+  # read 2026-12-10: the CLI creates the schema, creates schema_migrations (version text NOT NULL
+  # PRIMARY KEY) and adds statements text[] and name text with ALTER TABLE ... ADD COLUMN IF NOT
+  # EXISTS, and creates seed_files (path text NOT NULL PRIMARY KEY, hash text NOT NULL).
+  tooling_schemas:
+    - supabase_migrations
+  # The schemas and roles whose presence marks a Supabase database. Sources: the "Managed schemas" row
+  # of the evidence base in ROADMAP.md for auth and storage; for the roles anon, authenticated and
+  # service_role, https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql,
+  # and for authenticator and supabase_admin the supautils configuration
+  # https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2,
+  # both read 2026-12-02 (the sources of packs/database/roles.yaml).
+  signature:
+    schemas:
+      - auth
+      - storage
+    roles:
+      - authenticator
+      - anon
+      - authenticated
+      - service_role
+      - supabase_admin
   # Source: https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts,
   # read 2026-12-02.
   exposed_schemas_default:
@@ -35,6 +109,9 @@ platform:
   # Source: https://github.com/supabase/splinter (the "Prior art" row of the evidence base in ROADMAP.md),
   # whose API lints read the exposed-schema list from this setting; read 2026-12-02.
   exposed_schemas_setting: pgrst.db_schemas
+  # No rule in this pack has been checked against a snapshot of a hosted project; rules are proven
+  # on local boots only. A date (YYYY-MM-DD) replaces `none` when such a snapshot is made.
+  hosted_reference: none
 files:
   - database/auth.yaml
   - database/roles.yaml
@@ -43,6 +120,10 @@ files:
   - database/realtime.yaml
   - database/webhooks.yaml
   - database/extensions.yaml
+  - database/cron.yaml
+  - database/vault.yaml
+  - database/queues.yaml
+  - database/fdw.yaml
 changelog:
   - version: "0.1.0"
     added:
@@ -65,4 +146,16 @@ changelog:
       - db.roles.policy-to-api-role
       - db.storage.policy
       - db.webhook.http-request-trigger
+      - db.cron.job
+      - db.cron.outbound-request
+      - db.vault.secret
+      - db.vault.decrypted-read
+      - db.queue.queue
+      - db.queue.call
+      - db.fdw.wrappers-server
+      - db.fdw.server
+      - db.fdw.user-mapping-api-role
+      - db.auth.hook-function
+      - db.storage.bucket
+      - db.seclabel.pgsodium
     retired: []

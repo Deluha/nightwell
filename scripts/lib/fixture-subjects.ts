@@ -29,18 +29,19 @@ export const MANIFEST_OBJECT: Record<SubjectKind, string | null> = {
   "publication-table": "publication-table",
   "replica-identity": null,
   "role-setting": "role-setting",
-  "cron-job": null,
-  "vault-secret": null,
-  queue: null,
-  "foreign-server": null,
-  "user-mapping": null,
+  "cron-job": "cron-job",
+  "vault-secret": "vault-secret",
+  queue: "queue",
+  "foreign-server": "foreign-server",
+  "user-mapping": "user-mapping",
   "foreign-table": "foreign-table",
-  bucket: null,
+  bucket: "bucket",
   comment: null,
   operator: null,
   role: null,
   "event-trigger": null,
   type: null,
+  "security-label": "security-label",
 };
 
 // The object type a default privilege's subject carries, by the plural the manifest writes.
@@ -105,6 +106,16 @@ export function subjectMatchesObject(subject: Subject, object: LocationObject): 
       );
     case "role-setting":
       return subject.name === text(object, "role") && subject.parent === text(object, "setting");
+    case "cron-job":
+    case "vault-secret":
+    case "queue":
+    case "foreign-server":
+    case "bucket":
+      return subject.name === name;
+    case "user-mapping":
+      return subject.name === name && subject.parent === text(object, "role");
+    case "security-label":
+      return subject.schema === schema && subject.name === `${text(object, "table")}.${name}`;
     default:
       return false;
   }

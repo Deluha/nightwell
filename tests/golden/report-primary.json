@@ -1,5 +1,24 @@
 {
+  "config": null,
+  "connecting_role": {
+    "bypass_rls": true,
+    "can_write": true,
+    "owns_user_tables": true,
+    "superuser": false
+  },
   "coverage": [
+    {
+      "detail": null,
+      "query": "auth-migration",
+      "rows": 1,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "buckets",
+      "rows": 2,
+      "status": "complete"
+    },
     {
       "detail": null,
       "query": "column-grants",
@@ -9,19 +28,31 @@
     {
       "detail": null,
       "query": "columns",
-      "rows": 723,
+      "rows": 788,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "comments",
-      "rows": 71,
+      "rows": 77,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "connecting-role",
+      "rows": 1,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "constraints",
-      "rows": 210,
+      "rows": 217,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "cron-jobs",
+      "rows": 2,
       "status": "complete"
     },
     {
@@ -33,31 +64,37 @@
     {
       "detail": null,
       "query": "default-privileges",
-      "rows": 362,
+      "rows": 385,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "dependencies",
-      "rows": 861,
+      "rows": 942,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "event-triggers",
-      "rows": 8,
+      "rows": 9,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "extensions",
-      "rows": 15,
+      "rows": 16,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "foreign-servers",
+      "rows": 2,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "function-grants",
-      "rows": 1281,
+      "rows": 1566,
       "status": "complete"
     },
     {
@@ -86,20 +123,26 @@
     },
     {
       "detail": null,
+      "query": "queues",
+      "rows": 1,
+      "status": "complete"
+    },
+    {
+      "detail": null,
       "query": "relation-privileges",
-      "rows": 264,
+      "rows": 380,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "relations",
-      "rows": 101,
+      "rows": 110,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "role-memberships",
-      "rows": 25,
+      "rows": 28,
       "status": "complete"
     },
     {
@@ -111,31 +154,37 @@
     {
       "detail": null,
       "query": "roles",
-      "rows": 31,
+      "rows": 34,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "routine-privileges",
-      "rows": 1215,
+      "rows": 2176,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "routines",
-      "rows": 405,
+      "rows": 544,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "schema-grants",
-      "rows": 92,
+      "rows": 100,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "schemas",
-      "rows": 17,
+      "rows": 20,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "security-labels",
+      "rows": 2,
       "status": "complete"
     },
     {
@@ -146,20 +195,38 @@
     },
     {
       "detail": null,
+      "query": "storage-migration",
+      "rows": 1,
+      "status": "complete"
+    },
+    {
+      "detail": null,
       "query": "table-grants",
-      "rows": 1804,
+      "rows": 1910,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "triggers",
-      "rows": 18,
+      "rows": 20,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "user-mappings",
+      "rows": 2,
+      "status": "complete"
+    },
+    {
+      "detail": null,
+      "query": "vault-secrets",
+      "rows": 1,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "view-definitions",
-      "rows": 9,
+      "rows": 14,
       "status": "complete"
     }
   ],
@@ -1200,6 +1267,38 @@
     },
     {
       "area": "auth",
+      "category": "role-reference",
+      "confidence": "probable",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "supabase_auth_admin:EXECUTE",
+        "path": []
+      },
+      "id": "6edf9c4784d1c852",
+      "location": {
+        "input": "database"
+      },
+      "message": "function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE) grants EXECUTE to the role supabase_auth_admin.",
+      "rule_id": "db.auth.hook-function",
+      "severity": "needs-redesign",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/auth/auth-hooks.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "grant",
+        "name": "custom_access_token_hook",
+        "parent": "function:supabase_auth_admin:EXECUTE",
+        "schema": "public",
+        "signature": "event jsonb"
+      },
+      "target": "static",
+      "tie_kind": "open-source-service"
+    },
+    {
+      "area": "auth",
       "category": "function-call",
       "confidence": "certain",
       "evidence": {
@@ -1393,6 +1492,78 @@
       },
       "target": "static",
       "tie_kind": "open-source-service"
+    },
+    {
+      "area": "database",
+      "category": "extension",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "weekly-grape-sync",
+        "path": []
+      },
+      "id": "69e87879104b3e37",
+      "location": {
+        "input": "database"
+      },
+      "message": "weekly-grape-sync is a pg_cron job.",
+      "rule_id": "db.cron.job",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron/quickstart.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "cron-job",
+        "name": "weekly-grape-sync",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
+    },
+    {
+      "area": "database",
+      "category": "extension",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "nightly-restock",
+        "path": []
+      },
+      "id": "b845d6b1fd3b6e4c",
+      "location": {
+        "input": "database"
+      },
+      "message": "nightly-restock is a pg_cron job.",
+      "rule_id": "db.cron.job",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron/quickstart.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "cron-job",
+        "name": "nightly-restock",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
     },
     {
       "area": "database",
@@ -1996,35 +2167,139 @@
     },
     {
       "area": "database",
-      "category": "role-reference",
+      "category": "extension",
       "confidence": "certain",
       "evidence": {
         "fact_source": "catalog-dependency",
-        "matched": "dashboard_user",
+        "matched": "postgres_fdw",
         "path": []
       },
-      "id": "075f878fc697b443",
+      "id": "8873bb0173d70e68",
       "location": {
         "input": "database"
       },
-      "message": "database postgres to dashboard_user (TEMPORARY) grants a privilege to the role dashboard_user.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
+      "message": "cellar_archive is a foreign server whose handler belongs to the extension postgres_fdw.",
+      "rule_id": "db.fdw.server",
+      "severity": "portable",
       "sources": [
         {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/postgres_fdw.mdx"
         }
       ],
       "subject": {
-        "kind": "grant",
-        "name": "postgres",
-        "parent": "database:dashboard_user:TEMPORARY",
+        "kind": "foreign-server",
+        "name": "cellar_archive",
+        "parent": null,
         "schema": null,
         "signature": null
       },
       "target": "static",
-      "tie_kind": "open-source-service"
+      "tie_kind": null
+    },
+    {
+      "area": "database",
+      "category": "extension",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "wrappers",
+        "path": []
+      },
+      "id": "7b77f32c29dade8e",
+      "location": {
+        "input": "database"
+      },
+      "message": "cellar_hello_server is a foreign server whose handler belongs to the extension wrappers.",
+      "rule_id": "db.fdw.wrappers-server",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/wrappers/overview.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "foreign-server",
+        "name": "cellar_hello_server",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
+    },
+    {
+      "area": "database",
+      "category": "function-call",
+      "confidence": "probable",
+      "evidence": {
+        "fact_source": "token-stream",
+        "matched": "pgmq.send",
+        "path": []
+      },
+      "id": "2d26ff100d57b937",
+      "location": {
+        "input": "database"
+      },
+      "message": "public.request_restock(bottle bigint) calls pgmq.send.",
+      "rule_id": "db.queue.call",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/pgmq.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/api.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "function",
+        "name": "request_restock",
+        "parent": null,
+        "schema": "public",
+        "signature": "bottle bigint"
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
+    },
+    {
+      "area": "database",
+      "category": "extension",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "restock_requests",
+        "path": []
+      },
+      "id": "9b743fd374adab3d",
+      "location": {
+        "input": "database"
+      },
+      "message": "restock_requests is a pgmq queue.",
+      "rule_id": "db.queue.queue",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/pgmq.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/quickstart.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "queue",
+        "name": "restock_requests",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
     },
     {
       "area": "database",
@@ -2064,46 +2339,14 @@
       "confidence": "certain",
       "evidence": {
         "fact_source": "catalog-dependency",
-        "matched": "dashboard_user",
-        "path": []
-      },
-      "id": "2d2f6c8ac943998d",
-      "location": {
-        "input": "database"
-      },
-      "message": "database postgres to dashboard_user (CONNECT) grants a privilege to the role dashboard_user.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "postgres",
-        "parent": "database:dashboard_user:CONNECT",
-        "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
         "matched": "supabase_storage_admin",
         "path": []
       },
-      "id": "39776afe3a155216",
+      "id": "71a380dc8824c1b8",
       "location": {
         "input": "database"
       },
-      "message": "database postgres to supabase_storage_admin (CREATE) grants a privilege to the role supabase_storage_admin.",
+      "message": "function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE) grants a privilege to the role supabase_storage_admin.",
       "rule_id": "db.roles.grant-to-platform-role",
       "severity": "needs-replacement",
       "sources": [
@@ -2114,74 +2357,10 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "postgres",
-        "parent": "database:supabase_storage_admin:CREATE",
-        "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "dashboard_user",
-        "path": []
-      },
-      "id": "42ab89f587f27a9c",
-      "location": {
-        "input": "database"
-      },
-      "message": "database postgres to dashboard_user (CREATE) grants a privilege to the role dashboard_user.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "postgres",
-        "parent": "database:dashboard_user:CREATE",
-        "schema": null,
-        "signature": null
-      },
-      "target": "static",
-      "tie_kind": "open-source-service"
-    },
-    {
-      "area": "database",
-      "category": "role-reference",
-      "confidence": "certain",
-      "evidence": {
-        "fact_source": "catalog-dependency",
-        "matched": "supabase_etl_admin",
-        "path": []
-      },
-      "id": "949a413b81bcf7de",
-      "location": {
-        "input": "database"
-      },
-      "message": "database postgres to supabase_etl_admin (CREATE) grants a privilege to the role supabase_etl_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
-      "sources": [
-        {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
-        }
-      ],
-      "subject": {
-        "kind": "grant",
-        "name": "postgres",
-        "parent": "database:supabase_etl_admin:CREATE",
-        "schema": null,
-        "signature": null
+        "name": "cellar_label_checksum",
+        "parent": "function:supabase_storage_admin:EXECUTE",
+        "schema": "extensions",
+        "signature": "label text"
       },
       "target": "static",
       "tie_kind": "open-source-service"
@@ -2220,32 +2399,176 @@
     },
     {
       "area": "database",
-      "category": "role-reference",
+      "category": "extension",
       "confidence": "certain",
       "evidence": {
         "fact_source": "catalog-dependency",
-        "matched": "supabase_auth_admin",
+        "matched": "pgsodium",
         "path": []
       },
-      "id": "f304210300e9fea1",
+      "id": "f8785012481c74a9",
       "location": {
         "input": "database"
       },
-      "message": "function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE) grants a privilege to the role supabase_auth_admin.",
-      "rule_id": "db.roles.grant-to-platform-role",
-      "severity": "needs-replacement",
+      "message": "private.sealed_notes.note is a security label of the provider pgsodium.",
+      "rule_id": "db.seclabel.pgsodium",
+      "severity": "needs-redesign",
       "sources": [
         {
-          "read": "2026-12-02",
-          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx"
         }
       ],
       "subject": {
-        "kind": "grant",
-        "name": "custom_access_token_hook",
-        "parent": "function:supabase_auth_admin:EXECUTE",
-        "schema": "public",
-        "signature": "event jsonb"
+        "kind": "security-label",
+        "name": "sealed_notes.note",
+        "parent": null,
+        "schema": "private",
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
+    },
+    {
+      "area": "database",
+      "category": "object-reference",
+      "confidence": "probable",
+      "evidence": {
+        "fact_source": "token-stream",
+        "matched": "vault.decrypted_secrets",
+        "path": []
+      },
+      "id": "3011bd94b9e11f2a",
+      "location": {
+        "input": "database"
+      },
+      "message": "nightly-restock reads vault.decrypted_secrets.",
+      "rule_id": "db.vault.decrypted-read",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/functions/schedule-functions.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "cron-job",
+        "name": "nightly-restock",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
+    },
+    {
+      "area": "database",
+      "category": "extension",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "restock_token",
+        "path": []
+      },
+      "id": "38326a29e68d0000",
+      "location": {
+        "input": "database"
+      },
+      "message": "restock_token is a Vault secret.",
+      "rule_id": "db.vault.secret",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-11",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/docker/docker-compose.yml"
+        },
+        {
+          "read": "2026-12-11",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "vault-secret",
+        "name": "restock_token",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
+    },
+    {
+      "area": "edge-functions",
+      "category": "outbound-request",
+      "confidence": "probable",
+      "evidence": {
+        "fact_source": "token-stream",
+        "matched": "net.http_post",
+        "path": []
+      },
+      "id": "0af4001ef2cd3d5c",
+      "location": {
+        "input": "database"
+      },
+      "message": "nightly-restock is a pg_cron job that calls net.http_post.",
+      "rule_id": "db.cron.outbound-request",
+      "severity": "needs-redesign",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron/quickstart.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/functions/schedule-functions.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "cron-job",
+        "name": "nightly-restock",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "open-source-service"
+    },
+    {
+      "area": "edge-functions",
+      "category": "outbound-request",
+      "confidence": "probable",
+      "evidence": {
+        "fact_source": "token-stream",
+        "matched": "net.http_post",
+        "path": []
+      },
+      "id": "3baf201a38adf529",
+      "location": {
+        "input": "database"
+      },
+      "message": "weekly-grape-sync is a pg_cron job that calls net.http_post.",
+      "rule_id": "db.cron.outbound-request",
+      "severity": "needs-redesign",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron/quickstart.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/functions/schedule-functions.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "cron-job",
+        "name": "weekly-grape-sync",
+        "parent": null,
+        "schema": null,
+        "signature": null
       },
       "target": "static",
       "tie_kind": "open-source-service"
@@ -2553,6 +2876,46 @@
         "name": "tasting_notes",
         "parent": "supabase_realtime",
         "schema": "public",
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "open-source-service"
+    },
+    {
+      "area": "rest",
+      "category": "role-reference",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "authenticated",
+        "path": []
+      },
+      "id": "76545f5fd8e33ae9",
+      "location": {
+        "input": "database"
+      },
+      "message": "cellar_archive (authenticated) maps the role authenticated.",
+      "rule_id": "db.fdw.user-mapping-api-role",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/postgres_fdw.mdx"
+        },
+        {
+          "read": "2026-12-02",
+          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql"
+        },
+        {
+          "read": "2026-12-02",
+          "url": "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "user-mapping",
+        "name": "cellar_archive",
+        "parent": "authenticated",
+        "schema": null,
         "signature": null
       },
       "target": "static",
@@ -16256,6 +16619,78 @@
     },
     {
       "area": "storage",
+      "category": "object-reference",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "labels",
+        "path": []
+      },
+      "id": "11ce75df7d3a625a",
+      "location": {
+        "input": "database"
+      },
+      "message": "labels is a storage bucket.",
+      "rule_id": "db.storage.bucket",
+      "severity": "needs-redesign",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/storage/buckets/fundamentals.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/storage/buckets/creating-buckets.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "bucket",
+        "name": "labels",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "open-source-service"
+    },
+    {
+      "area": "storage",
+      "category": "object-reference",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "cellar-photos",
+        "path": []
+      },
+      "id": "c89318eb4fd1e6b6",
+      "location": {
+        "input": "database"
+      },
+      "message": "cellar-photos is a storage bucket.",
+      "rule_id": "db.storage.bucket",
+      "severity": "needs-redesign",
+      "sources": [
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/storage/buckets/fundamentals.mdx"
+        },
+        {
+          "read": "2026-12-09",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/storage/buckets/creating-buckets.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "bucket",
+        "name": "cellar-photos",
+        "parent": null,
+        "schema": null,
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "open-source-service"
+    },
+    {
+      "area": "storage",
       "category": "policy-on-platform-table",
       "confidence": "certain",
       "evidence": {
@@ -16559,8 +16994,16 @@
     "The hosted platform's own operations"
   ],
   "pack": {
+    "digest": "sha256:925b5dccce40ab502e0deb175c5f656b0a4a16fab7e68097f9ec33f7ba39dbd6",
+    "external": [],
     "format_version": 1,
     "version": "0.1.0"
+  },
+  "platform": {
+    "basis": ["signature-schemas", "signature-roles"],
+    "deployment": "self-hosted-or-local",
+    "hosted_reference": "none",
+    "inventory": "matched"
   },
   "rules": [
     {
@@ -16569,6 +17012,7 @@
         "name": "Supabase Auth"
       },
       "id": "db.auth.helper-call",
+      "pack": "built-in",
       "rationale": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.",
       "resolution": "A function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects.",
       "since": "0.1.0",
@@ -16580,7 +17024,21 @@
         "licence": "MIT",
         "name": "Supabase Auth"
       },
+      "id": "db.auth.hook-function",
+      "pack": "built-in",
+      "rationale": "The Auth hooks guide grants EXECUTE on a hook function to supabase_auth_admin and revokes it from authenticated, anon and public. The hook is turned on in the dashboard or in config.toml under [auth.hook.<name>], so the database alone does not show whether it is enabled.",
+      "resolution": "The destination needs an auth service that calls the function, and the role it connects as has to be able to run it.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Function granted to the Auth hook role"
+    },
+    {
+      "component": {
+        "licence": "MIT",
+        "name": "Supabase Auth"
+      },
       "id": "db.auth.jwt-claim-setting",
+      "pack": "built-in",
       "rationale": "The settings request.jwt.claims and request.jwt.claim.<name> hold the claims of the current request. The Supabase Auth migrations read them in the auth helper functions.",
       "resolution": "Whatever connects to the destination has to set these session settings for each request, or the code reading them has to take the claims from another source.",
       "since": "0.1.0",
@@ -16593,6 +17051,7 @@
         "name": "Supabase Auth"
       },
       "id": "db.auth.users-foreign-key",
+      "pack": "built-in",
       "rationale": "The table auth.users is created and populated by Supabase Auth. The user-data guide shows a foreign key from a public table to it.",
       "resolution": "A table with the referenced key has to exist in the auth schema of the destination, or the constraint has to reference a table the destination provides for users.",
       "since": "0.1.0",
@@ -16605,6 +17064,7 @@
         "name": "Supabase Auth"
       },
       "id": "db.auth.users-trigger",
+      "pack": "built-in",
       "rationale": "Supabase Auth inserts rows into auth.users when a user signs up. The user-data guide shows a trigger on that table that copies a new row into a public table.",
       "resolution": "Rows have to be created in the destination by a service that fills a users table, and the trigger fires only if that service writes to the table the trigger is on.",
       "since": "0.1.0",
@@ -16613,10 +17073,37 @@
     },
     {
       "component": {
+        "licence": "PostgreSQL (by text)",
+        "name": "Supabase Cron (pg_cron)"
+      },
+      "id": "db.cron.job",
+      "pack": "built-in",
+      "rationale": "Supabase Cron uses the pg_cron extension. The Cron guide describes its jobs as rows of the cron schema (cron.job).",
+      "resolution": "The destination has to offer pg_cron or another scheduler, and the job has to be created there with the same schedule and command.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Scheduled job in pg_cron"
+    },
+    {
+      "component": {
+        "licence": "Apache-2.0",
+        "name": "pg_net"
+      },
+      "id": "db.cron.outbound-request",
+      "pack": "built-in",
+      "rationale": "The Cron quickstart shows a job that calls net.http_post, which needs the pg_net extension. The scheduling guide invokes an Edge Function from a job with net.http_post, to the path /functions/v1/<name>.",
+      "resolution": "The destination needs a way to send HTTP requests from the database or from a service that runs on a schedule, and a service that answers at the URL the job calls.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Scheduled job sending an HTTP request"
+    },
+    {
+      "component": {
         "licence": "PostgreSQL",
         "name": "Supabase Postgres image"
       },
       "id": "db.ext.schema-qualified-call",
+      "pack": "built-in",
       "rationale": "The Supabase Postgres image installs extensions in a schema named extensions. The extensions guide describes this.",
       "resolution": "The destination needs a schema of this name holding the same extension objects, or the references have to name the schema where they are installed.",
       "since": "0.1.0",
@@ -16629,6 +17116,7 @@
         "name": "PostgreSQL supplied modules"
       },
       "id": "db.ext.ships-with-postgres",
+      "pack": "built-in",
       "rationale": "The modules pgcrypto, uuid-ossp, pg_stat_statements and postgres_fdw are listed in the supplied modules appendix of the PostgreSQL 17 documentation.",
       "resolution": "The module is part of the PostgreSQL distribution; the destination has to have it installed and enabled.",
       "since": "0.1.0",
@@ -16641,6 +17129,7 @@
         "name": "Supabase-maintained PostgreSQL extensions"
       },
       "id": "db.ext.supabase-maintained",
+      "pack": "built-in",
       "rationale": "The extensions pg_graphql, pg_net, supabase_vault, pg_jsonschema, wrappers and index_advisor are in the extension list of the Supabase Postgres image and are maintained in Supabase repositories.",
       "resolution": "The destination has to offer the extension, or the objects that use it have to be replaced.",
       "since": "0.1.0",
@@ -16653,6 +17142,7 @@
         "name": "Third-party open source PostgreSQL extensions"
       },
       "id": "db.ext.third-party",
+      "pack": "built-in",
       "rationale": "The extensions vector, pg_cron, pgmq, hypopg, pgjwt and plv8 are in the extension list of the Supabase Postgres image and are maintained outside Supabase.",
       "resolution": "The extension is portable where the destination offers it; where it does not, the objects that use it have to be replaced.",
       "since": "0.1.0",
@@ -16661,10 +17151,76 @@
     },
     {
       "component": {
+        "licence": "PostgreSQL",
+        "name": "postgres_fdw"
+      },
+      "id": "db.fdw.server",
+      "pack": "built-in",
+      "rationale": "The postgres_fdw guide sets up a foreign server with create server, create user mapping and import foreign schema.",
+      "resolution": "The destination has to offer postgres_fdw, and the server and its user mappings have to be created again.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Foreign server on postgres_fdw"
+    },
+    {
+      "component": {
+        "licence": "PostgreSQL",
+        "name": "Supabase Postgres image"
+      },
+      "id": "db.fdw.user-mapping-api-role",
+      "pack": "built-in",
+      "rationale": "The roles anon and authenticated are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request. This mapping names one of them.",
+      "resolution": "Roles with these names have to exist in the destination before the user mapping can be created.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "User mapping for an API role"
+    },
+    {
+      "component": {
+        "licence": "Apache-2.0",
+        "name": "Supabase Wrappers"
+      },
+      "id": "db.fdw.wrappers-server",
+      "pack": "built-in",
+      "rationale": "Wrappers is a foreign data wrapper framework maintained by Supabase. The Wrappers guide notes that foreign tables have no row-level security.",
+      "resolution": "The destination has to offer the wrappers extension, or the data has to be reached another way; the server, its user mappings and its foreign tables have to be created again.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Foreign server on a Wrappers wrapper"
+    },
+    {
+      "component": {
+        "licence": "PostgreSQL",
+        "name": "Supabase Queues (pgmq)"
+      },
+      "id": "db.queue.call",
+      "pack": "built-in",
+      "rationale": "The functions of the pgmq schema, such as pgmq.send and pgmq.read, are described in the pgmq guide. The Queues API guide exposes functions of the pgmq_public schema through the Data API.",
+      "resolution": "The destination has to offer pgmq, or the call has to be replaced with the destination's own queue.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Call to a pgmq function"
+    },
+    {
+      "component": {
+        "licence": "PostgreSQL",
+        "name": "Supabase Queues (pgmq)"
+      },
+      "id": "db.queue.queue",
+      "pack": "built-in",
+      "rationale": "Supabase Queues is built on the pgmq extension. The Queues quickstart shows each queue as the tables q_<name> and a_<name>.",
+      "resolution": "The destination has to offer pgmq, or the queue and the code that sends to it and reads from it have to be replaced.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Message queue"
+    },
+    {
+      "component": {
         "licence": "Apache-2.0",
         "name": "Supabase Realtime"
       },
       "id": "db.realtime.broadcast-call",
+      "pack": "built-in",
       "rationale": "The functions realtime.send and realtime.broadcast_changes are defined by Supabase Realtime. The broadcast and database-changes guides show them called from SQL.",
       "resolution": "The destination needs a service that accepts these calls and delivers the messages to subscribed clients.",
       "since": "0.1.0",
@@ -16677,6 +17233,7 @@
         "name": "Supabase Realtime"
       },
       "id": "db.realtime.policy",
+      "pack": "built-in",
       "rationale": "Supabase Realtime authorises channel access through policies on realtime.messages, which can call realtime.topic. The authorization guide describes this.",
       "resolution": "The destination needs a service that delivers messages to clients and applies its own access rules; the policy applies only if that service reads the same table.",
       "since": "0.1.0",
@@ -16689,6 +17246,7 @@
         "name": "Supabase Realtime"
       },
       "id": "db.realtime.publication-member",
+      "pack": "built-in",
       "rationale": "The publication supabase_realtime is created by the Supabase Postgres image. Supabase Realtime reads changes to the tables in it, and the Postgres Changes guide adds tables with alter publication.",
       "resolution": "The destination needs a service that reads the logical replication stream of the publication and delivers changes to clients.",
       "since": "0.1.0",
@@ -16701,6 +17259,7 @@
         "name": "Supabase Data API"
       },
       "id": "db.rest.exposed-relation",
+      "pack": "built-in",
       "rationale": "A relation in an exposed schema on which an API role holds a privilege is reachable through the Data API. The exposed schemas are public and graphql_public unless the setting says otherwise.",
       "resolution": "The destination needs a service that serves these relations over HTTP, or callers have to connect to the database directly.",
       "since": "0.1.0",
@@ -16713,6 +17272,7 @@
         "name": "Supabase Data API"
       },
       "id": "db.rest.exposed-routine",
+      "pack": "built-in",
       "rationale": "A function in an exposed schema that an API role may execute is callable through the Data API rpc path. The exposed schemas are public and graphql_public unless the setting says otherwise.",
       "resolution": "The destination needs a service that serves these functions over HTTP, or callers have to connect to the database directly.",
       "since": "0.1.0",
@@ -16725,6 +17285,7 @@
         "name": "Supabase Data API"
       },
       "id": "db.rest.pgrst-role-setting",
+      "pack": "built-in",
       "rationale": "Settings that begin with pgrst. on a role configure the Data API. The securing guide describes pgrst.db_pre_request on the authenticator role.",
       "resolution": "The destination needs a service that reads the same settings, or the behaviour they configure has to be set in that service's own configuration.",
       "since": "0.1.0",
@@ -16737,6 +17298,7 @@
         "name": "Supabase Postgres image"
       },
       "id": "db.roles.grant-to-api-role",
+      "pack": "built-in",
       "rationale": "The roles anon, authenticated and service_role are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request.",
       "resolution": "Roles with these names have to exist in the destination, with the same memberships, before the grant can be applied.",
       "since": "0.1.0",
@@ -16749,6 +17311,7 @@
         "name": "Supabase Postgres image"
       },
       "id": "db.roles.grant-to-platform-role",
+      "pack": "built-in",
       "rationale": "The roles named here are on the reserved-role list of the supautils configuration in the Supabase Postgres image. Platform services connect as them.",
       "resolution": "Roles with these names have to exist in the destination, or the grant has to name a role the destination uses for the same service.",
       "since": "0.1.0",
@@ -16761,6 +17324,7 @@
         "name": "Supabase Postgres image"
       },
       "id": "db.roles.policy-to-api-role",
+      "pack": "built-in",
       "rationale": "The roles anon, authenticated and service_role are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request.",
       "resolution": "Roles with these names have to exist in the destination, with the same memberships, before the policy can be created.",
       "since": "0.1.0",
@@ -16769,10 +17333,37 @@
     },
     {
       "component": {
+        "licence": "PostgreSQL (by text)",
+        "name": "pgsodium"
+      },
+      "id": "db.seclabel.pgsodium",
+      "pack": "built-in",
+      "rationale": "The pgsodium guide says the extension is pending deprecation. Its root key is shared with Vault and is held outside the database.",
+      "resolution": "The destination has to offer pgsodium and the key the label refers to, or the labelled column has to be handled another way.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "pgsodium security label"
+    },
+    {
+      "component": {
+        "licence": "Apache-2.0",
+        "name": "Supabase Storage"
+      },
+      "id": "db.storage.bucket",
+      "pack": "built-in",
+      "rationale": "The Storage guides keep buckets in storage.buckets. A bucket is public or private.",
+      "resolution": "The destination needs a storage service with buckets of the same names and the same public or private setting.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Storage bucket"
+    },
+    {
+      "component": {
         "licence": "Apache-2.0",
         "name": "Supabase Storage"
       },
       "id": "db.storage.policy",
+      "pack": "built-in",
       "rationale": "Supabase Storage keeps object metadata in tables of the storage schema and decides access through policies on them. The helper functions storage.filename, storage.foldername and storage.extension are defined there.",
       "resolution": "The destination needs a storage service with its own access rules; the policy applies only if that service keeps its metadata in the same tables.",
       "since": "0.1.0",
@@ -16781,10 +17372,38 @@
     },
     {
       "component": {
+        "licence": "Apache-2.0",
+        "name": "Supabase Vault"
+      },
+      "id": "db.vault.decrypted-read",
+      "pack": "built-in",
+      "rationale": "The Vault guide decrypts secrets through the view vault.decrypted_secrets. The scheduling guide keeps the URL and key of a scheduled call in Vault and reads them from that view.",
+      "resolution": "The destination has to offer a view of the same name that returns decrypted secrets, or the code has to read its secrets another way.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Read of vault.decrypted_secrets"
+    },
+    {
+      "component": {
+        "licence": "Apache-2.0",
+        "name": "Supabase Vault"
+      },
+      "id": "db.vault.secret",
+      "pack": "built-in",
+      "rationale": "In the Docker deployment, the compose file mounts the named volume db-config at /etc/postgresql-custom, and its comment says the volume persists the pgsodium decryption key between restarts.",
+      "resolution": "The Docker deployment keeps the pgsodium decryption key in the db-config volume mounted at /etc/postgresql-custom.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Secret stored in Vault",
+      "wording": "self-hosted"
+    },
+    {
+      "component": {
         "licence": "PostgreSQL",
         "name": "Supabase Postgres image (database webhooks, built on pg_net)"
       },
       "id": "db.webhook.http-request-trigger",
+      "pack": "built-in",
       "rationale": "Database webhooks are triggers that run supabase_functions.http_request, which sends an HTTP request through pg_net. The webhooks guide describes this.",
       "resolution": "The destination needs a function of the same name that sends the request, and a way to send HTTP requests from the database or from a service that listens for changes.",
       "since": "0.1.0",
@@ -16793,6 +17412,7 @@
     }
   ],
   "schema_version": 1,
+  "tls": "none",
   "tool": {
     "name": "nightwell",
     "version": "0.1.0-dev.0"

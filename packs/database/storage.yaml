@@ -27,3 +27,28 @@ rules:
       all:
         - { subject-kind: [policy] }
         - { in-schema: { exact: storage } }
+  - id: db.storage.bucket
+    title: Storage bucket
+    area: storage
+    category: object-reference
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Storage", licence: Apache-2.0 }
+    rationale: "The Storage guides keep buckets in storage.buckets. A bucket is public or private."
+    resolution: "The destination needs a storage service with buckets of the same names and the same public or private setting."
+    message: "{subject} is a storage bucket."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/storage/buckets/fundamentals.mdx",
+          read: 2026-12-09,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/storage/buckets/creating-buckets.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [bucket] }

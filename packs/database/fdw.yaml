@@ -1,0 +1,77 @@
+schema_version: 1
+family: fdw
+rules:
+  - id: db.fdw.wrappers-server
+    title: Foreign server on a Wrappers wrapper
+    area: database
+    category: extension
+    severity: needs-replacement
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Wrappers", licence: Apache-2.0 }
+    rationale: "Wrappers is a foreign data wrapper framework maintained by Supabase. The Wrappers guide notes that foreign tables have no row-level security."
+    resolution: "The destination has to offer the wrappers extension, or the data has to be reached another way; the server, its user mappings and its foreign tables have to be created again."
+    message: "{subject} is a foreign server whose handler belongs to the extension {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/wrappers/overview.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [foreign-server] }
+        - { extension: { exact: wrappers } }
+  - id: db.fdw.server
+    title: Foreign server on postgres_fdw
+    area: database
+    category: extension
+    severity: portable
+    tie_kind: null
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "postgres_fdw", licence: PostgreSQL }
+    rationale: "The postgres_fdw guide sets up a foreign server with create server, create user mapping and import foreign schema."
+    resolution: "The destination has to offer postgres_fdw, and the server and its user mappings have to be created again."
+    message: "{subject} is a foreign server whose handler belongs to the extension {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/postgres_fdw.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [foreign-server] }
+        - { extension: { exact: postgres_fdw } }
+  - id: db.fdw.user-mapping-api-role
+    title: User mapping for an API role
+    area: rest
+    category: role-reference
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Postgres image", licence: PostgreSQL }
+    rationale: "The roles anon and authenticated are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request. This mapping names one of them."
+    resolution: "Roles with these names have to exist in the destination before the user mapping can be created."
+    message: "{subject} maps the role {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/postgres_fdw.mdx",
+          read: 2026-12-09,
+        }
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql",
+          read: 2026-12-02,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx",
+          read: 2026-12-02,
+        }
+    match:
+      all:
+        - { subject-kind: [user-mapping] }
+        - { names-role: { exact: [anon, authenticated] } }

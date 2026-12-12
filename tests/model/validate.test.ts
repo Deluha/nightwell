@@ -2,7 +2,13 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, test } from "vitest";
 import {
   buildSchemas,
+  DIGEST_PATTERN,
+  EXTERNAL_FILE_PATTERN,
+  HOSTED_REFERENCE_PATTERN,
+  PACK_NAME_PATTERN,
+  REASON_PATTERN,
   RULE_ID_PATTERN,
+  SCHEMA_NAME_PATTERN,
   SCHEMA_NAMES,
   validate,
   validateDocument,
@@ -19,9 +25,15 @@ const schemas = buildSchemas("v0.0.0");
 const STRINGS: Record<string, string[]> = {
   [RULE_ID_PATTERN]: ["db.auth.helper-call", "db.x-1.y2", "db.rest.exposed-routine"],
   [VERSION_PATTERN]: ["0.1.0", "1.20.300"],
+  [HOSTED_REFERENCE_PATTERN]: ["none", "2026-12-10"],
   "^\\d{4}-\\d{2}-\\d{2}$": ["2026-12-02", "1999-01-31"],
   "^[0-9a-f]{16}$": ["0123456789abcdef", "fedcba9876543210"],
   "^[a-z0-9-]+$": ["auth", "rest-2"],
+  [DIGEST_PATTERN]: [`sha256:${"ab".repeat(32)}`],
+  [REASON_PATTERN]: ["accepted for now", "x"],
+  [SCHEMA_NAME_PATTERN]: ["public", "app_1"],
+  [PACK_NAME_PATTERN]: ["team-rules", "acme"],
+  [EXTERNAL_FILE_PATTERN]: ["team.yaml", "sub/rules_1.yaml"],
 };
 const WORDS = ["a", "", "x y", "public", "select", "ünï", "a/b", "~0", "__proto__", "q\u0000z"];
 
@@ -87,7 +99,15 @@ function generator(schema: Json, random: () => number) {
         string,
         Json
       >;
-      for (const [key, sub] of Object.entries(overrides)) out[key] = make(sub, depth + 1);
+      for (const [key, sub] of Object.entries(overrides)) {
+        // A branch that states only some members of an optional object adjusts it when present.
+        const partial = sub["type"] === "object" && sub["required"] === undefined;
+        const present = out[key];
+        if (partial && isObject(present)) {
+          for (const [inner, innerSub] of Object.entries(sub["properties"] as Record<string, Json>))
+            present[inner] = make(innerSub, depth + 2);
+        } else if (!partial) out[key] = make(sub, depth + 1);
+      }
     }
     return out;
   }
@@ -247,5 +267,57 @@ describe("validate", () => {
 
   test("validateDocument uses the model's schemas", () => {
     expect(validateDocument("pack-manifest", {})).not.toEqual([]);
+  });
+});
+
+describe("the connection fields", () => {
+  const closed = (
+    name: "report" | "snapshot",
+    mutate: (document: Record<string, unknown>) => void,
+  ) => {
+    const document = structuredClone(samples[name]) as Record<string, unknown>;
+    mutate(document);
+    return validateDocument(name, document);
+  };
+
+  test("a report needs a known tls state", () => {
+    expect(closed("report", (d) => delete d["tls"])).not.toEqual([]);
+    expect(closed("report", (d) => (d["tls"] = "maybe"))).not.toEqual([]);
+    expect(closed("report", (d) => (d["tls"] = "unverified"))).toEqual([]);
+  });
+
+  test("a snapshot header needs a known tls state", () => {
+    const header = (d: Record<string, unknown>) => d["header"] as Record<string, unknown>;
+    expect(closed("snapshot", (d) => delete header(d)["tls"])).not.toEqual([]);
+    expect(closed("snapshot", (d) => (header(d)["tls"] = "maybe"))).not.toEqual([]);
+    expect(closed("snapshot", (d) => (header(d)["tls"] = "none"))).toEqual([]);
+  });
+
+  test("a report and a snapshot header need the four posture booleans", () => {
+    const header = (d: Record<string, unknown>) => d["header"] as Record<string, unknown>;
+    const role = (value: unknown) => value as Record<string, unknown>;
+    expect(closed("report", (d) => delete d["connecting_role"])).not.toEqual([]);
+    expect(closed("snapshot", (d) => delete header(d)["connecting_role"])).not.toEqual([]);
+    expect(closed("report", (d) => delete role(d["connecting_role"])["can_write"])).not.toEqual([]);
+    expect(closed("report", (d) => (role(d["connecting_role"])["superuser"] = "yes"))).not.toEqual(
+      [],
+    );
+    expect(closed("report", (d) => (role(d["connecting_role"])["name"] = "x"))).not.toEqual([]);
+    expect(closed("report", (d) => (role(d["connecting_role"])["superuser"] = true))).toEqual([]);
+  });
+
+  test("a manifest's connection section is closed and its hints name a known failure", () => {
+    const connection = (d: Record<string, unknown>) =>
+      (d["platform"] as Record<string, Record<string, unknown>>)["connection"] as Record<
+        string,
+        unknown
+      >;
+    const bad = structuredClone(samples["pack-manifest"]) as Record<string, unknown>;
+    connection(bad)["hints"] = [{ failure: "nope", hosts: ["*"], message: "m" }];
+    expect(validateDocument("pack-manifest", bad)).not.toEqual([]);
+    connection(bad)["hints"] = [{ failure: "refused", hosts: ["*"], message: "m", extra: 1 }];
+    expect(validateDocument("pack-manifest", bad)).not.toEqual([]);
+    connection(bad)["hints"] = [{ failure: "refused", hosts: ["*"], message: "m" }];
+    expect(validateDocument("pack-manifest", bad)).toEqual([]);
   });
 });

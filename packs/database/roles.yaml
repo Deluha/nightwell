@@ -88,3 +88,4 @@ rules:
               - authenticator
               - supabase_privileged_role
               - multigres_probe
+        - not: { privilege: { role: { exact: supabase_auth_admin }, privilege: [EXECUTE] } }

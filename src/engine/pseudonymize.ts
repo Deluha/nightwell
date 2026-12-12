@@ -270,12 +270,14 @@ function mapSnapshot(
     return made === raw ? piece : made;
   };
   /** A keyword the snapshot uses as the name of an object or an argument. */
-  const keywordName = (piece: string, call: boolean): string => {
+  const keywordName = (piece: string, call: boolean, after: string | undefined): string => {
     const word = piece.toLowerCase();
     // The words that introduce a relation steer the analysis, so they are never renamed.
     if (RELATION_INTRODUCERS.has(word)) return piece;
-    // A keyword called bare is a function of the language, unless a routine of that name was replaced.
-    if (!(call ? user.routines : user.names).has(word)) return piece;
+    // A keyword called bare is a function of the language, unless a routine of that name was
+    // replaced; after an introducer it is a relation, so a call is not meant.
+    const isCall = call && !RELATION_INTRODUCERS.has(after?.toLowerCase() ?? "");
+    if (!(isCall ? user.routines : user.names).has(word)) return piece;
     const made = name(word);
     return made === word ? piece : made;
   };
@@ -306,7 +308,9 @@ function mapSnapshot(
       else if (token.kind === "identifier") out += renamed(piece, false);
       else if (token.kind === "keyword") {
         const call = pieceAt(tokens[index + 1]) === "(";
-        out += dotted ? renamed(piece, false) : keywordName(piece, call);
+        out += dotted
+          ? renamed(piece, false)
+          : keywordName(piece, call, pieceAt(tokens[index - 1]));
       } else if (token.kind === "quoted-identifier") out += renamed(piece, true);
       else if (token.kind === "string") out += "''";
       else out += piece;
@@ -337,7 +341,7 @@ function mapSnapshot(
         return token;
       const made =
         token.t === "keyword" && !dotted
-          ? keywordName(token.v, called(stream[index + 1]))
+          ? keywordName(token.v, called(stream[index + 1]), stream[index - 1]?.v)
           : renamed(token.v, quoted);
       if (made === token.v) return token;
       return { ...token, t: token.t === "keyword" ? "keyword" : "identifier", v: made };

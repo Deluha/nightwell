@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
 import { analyze } from "../../src/engine/analyze.ts";
 import { loadRulePack } from "../../src/engine/pack.ts";
+import { RELATION_INTRODUCERS } from "../../src/engine/facts.ts";
 import {
   argumentNames,
   keepFromPack,
@@ -40,10 +41,20 @@ const KIND_KEYS: ReadonlySet<string> = new Set([
   "redaction",
 ]);
 
-/** A token list without its keywords before `(`, which are calls of the language and stay. */
+/** A token list without calls of the language (a keyword before `(`), but with any relation. */
 function dropCalls(value: unknown[]): unknown[] {
   return value.filter((item, at) => {
     const next = value[at + 1];
+    const before = value[at - 1];
+    // After an introducer such a keyword is a relation, so it is kept for the check.
+    if (
+      typeof before === "object" &&
+      before !== null &&
+      "v" in before &&
+      typeof before.v === "string" &&
+      RELATION_INTRODUCERS.has(before.v)
+    )
+      return true;
     const isKeyword =
       typeof item === "object" && item !== null && "t" in item && item.t === "keyword";
     return !(
@@ -403,8 +414,52 @@ describe("keywords and the platform's own objects", () => {
     const call = caller?.body?.tokens[1];
     expect(shared.routines.map((r) => r.name)).toContain(pseudonym("label"));
     expect(call).toEqual({ t: "keyword", v: pseudonym("label") });
+    expect(JSON.stringify(caller?.body)).not.toContain("label");
+    expect(summary(shared, pack)).toEqual(summary(snapshot, pack));
+  });
+
+  test("a keyword-named relation after an introducer is renamed, not read as a call", () => {
+    const snapshot = withBody(
+      ["acme_a"],
+      [
+        ["keyword", "insert"],
+        ["keyword", "into"],
+        ["keyword", "label"],
+        ["punctuation", "("],
+        ["identifier", "acme_a"],
+        ["punctuation", ")"],
+        ["keyword", "values"],
+        ["punctuation", "("],
+        ["identifier", "acme_b"],
+        ["punctuation", ")"],
+      ],
+      "acme_writer",
+    );
+    const base = snapshot.relations.find((relation) => relation.schema === "public");
+    if (base === undefined) throw new Error("fixture changed");
+    snapshot.relations.push({ ...base, name: "label" });
+    const shared = pseudonymize(snapshot, keep, KEY);
+    const writer = shared.routines.find((r) => r.name === pseudonym("acme_writer"));
+    expect(writer?.body?.tokens[2]).toEqual({ t: "keyword", v: pseudonym("label") });
     expect(occurs("label", valuesOf(shared))).toBe(false);
     expect(summary(shared, pack)).toEqual(summary(snapshot, pack));
+  });
+
+  test("a keyword call stays when a column, not a routine, has the name", () => {
+    const snapshot = withBody(
+      ["filter"],
+      [
+        ["keyword", "select"],
+        ["keyword", "filter"],
+        ["punctuation", "("],
+        ["identifier", "acme_b"],
+        ["punctuation", ")"],
+      ],
+      "acme_caller",
+    );
+    const shared = pseudonymize(snapshot, keep, KEY);
+    const caller = shared.routines.find((r) => r.name === pseudonym("acme_caller"));
+    expect(caller?.body?.tokens[1]).toEqual({ t: "keyword", v: "filter" });
   });
 
   test("a platform schema's own objects stay, the grantee on them does not", () => {

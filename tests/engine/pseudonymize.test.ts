@@ -74,7 +74,7 @@ const load = (major: 17 | 15): CatalogSnapshot =>
 /**
  * The names a person chose in a snapshot: those of objects that no inventory lists and no platform
  * schema holds, and the argument names of such routines, less the names that stay by design (the
- * pack's, an extension's, and those of the platform's own objects and their columns and arguments).
+ * pack's, an extension's, a keyword a body calls, and those of the platform's own objects and their columns and arguments).
  */
 function chosenNames(snapshot: CatalogSnapshot): string[] {
   const own = (schema: string | null, name: string): boolean =>
@@ -89,13 +89,17 @@ function chosenNames(snapshot: CatalogSnapshot): string[] {
     relation.columns.forEach((column) => into.add(column.name));
   }
   for (const row of [...snapshot.constraints, ...snapshot.policies, ...snapshot.triggers]) {
-    const into = own(row.schema, row.table) ? stays : chosen;
-    [row.name, row.table].forEach((name) => into.add(name));
+    chosen.add(row.name);
+    (own(row.schema, row.table) ? stays : chosen).add(row.table);
   }
   for (const routine of snapshot.routines) {
     const into = own(routine.schema, routine.name) ? stays : chosen;
     into.add(routine.name);
     argumentNames(routine.signature).forEach((name) => into.add(name));
+    // A keyword the language calls (`filter (where ...)`) is never renamed, whoever else chose it.
+    routine.body?.tokens.forEach((token, at, all) => {
+      if (token.t === "keyword" && all[at + 1]?.v === "(") stays.add(token.v);
+    });
     if (into === stays) routine.result_type.match(/[A-Za-z0-9_]+/g)?.forEach((n) => stays.add(n));
   }
   for (const row of [
@@ -142,6 +146,9 @@ describe.each([17, 15] as const)("a pseudonymized PostgreSQL %i snapshot", (majo
     expect(names).toEqual(expect.arrayContaining(["cellars"]));
     const values = valuesOf(pseudonymize(original, keep, KEY));
     expect(names.filter((name) => occurs(name, values))).toEqual([]);
+    for (const name of ["on_auth_user_created", "cellar_photos_public_read"]) {
+      expect(occurs(name, values)).toBe(false);
+    }
   });
 
   test("a user schema and a user table named like a platform one are replaced", () => {
@@ -269,6 +276,41 @@ describe("keywords and the platform's own objects", () => {
     const columns = table?.columns.map((column) => column.name) ?? [];
     expect(columns).toEqual(expect.arrayContaining([body[1], body[5]]));
     expect(body[0]).toBe("select");
+  });
+
+  test("renaming a keyword leaves the analysis as it was", () => {
+    const snapshot = load(17);
+    const base = snapshot.relations.find((relation) => relation.schema === "public");
+    const routine = snapshot.routines.find((row) => row.schema === "public");
+    if (base === undefined || routine === undefined) throw new Error("fixture changed");
+    const column = (name: string) => ({ name, type: "text", default: null, generated: null });
+    const word = (t: "keyword" | "identifier" | "punctuation", v: string) => ({ t, v });
+    snapshot.relations.push({
+      ...base,
+      name: "acme_items",
+      columns: [column("position"), column("into")],
+    });
+    snapshot.routines.push({
+      ...routine,
+      name: "acme_fn",
+      search_path: ["public", "extensions"],
+      body: {
+        tokens: [
+          word("keyword", "select"),
+          word("keyword", "position"),
+          word("punctuation", "("),
+          word("identifier", "a"),
+          word("keyword", "in"),
+          word("identifier", "b"),
+          word("punctuation", ")"),
+          word("keyword", "insert"),
+          word("keyword", "into"),
+          word("identifier", "acme_items"),
+        ],
+      },
+    });
+    const shared = pseudonymize(snapshot, keep, KEY);
+    expect(summary(shared, pack)).toEqual(summary(snapshot, pack));
   });
 
   test("a platform schema's own objects stay, the grantee on them does not", () => {

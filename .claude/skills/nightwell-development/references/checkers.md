@@ -30,7 +30,8 @@ offline suite.
 | `scripts/data/forbidden-identifiers.json`   | The R2 test list used until the rule pack exists (Phase 2)                                                                                            |
 
 `check-rules` and the fixture manifest test share the accepted sources and the earliest `read` date in
-`scripts/lib/accepted-sources.ts` (host and path rules; adding one is ask-first, R3).
+`scripts/lib/accepted-sources.ts` (host and path rules; adding one is ask-first, R3). The findings over
+each snapshot variant are read, with the file read, in `scripts/lib/variants.ts`, so the checker stays pure.
 
 The allow-list's two relations for the platform fingerprint are `auth.schema_migrations` (`version`) and
 `storage.migrations` (`id`, `name`); the scanner role is granted neither, so a scan as that role names a gap for each.

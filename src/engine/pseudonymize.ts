@@ -294,13 +294,18 @@ function mapSnapshot(
         platformOwn(tokens[index - 2]?.kind === "quoted-identifier" ? unquote(owner) : owner, word);
       if (own) out += piece;
       else if (token.kind === "identifier") out += renamed(piece, false);
-      else if (token.kind === "keyword") out += dotted ? renamed(piece, false) : keywordName(piece);
-      else if (token.kind === "quoted-identifier") out += renamed(piece, true);
+      else if (token.kind === "keyword") {
+        const call = tokens[index + 1] !== undefined && pieceAt(tokens[index + 1]) === "(";
+        out += dotted ? renamed(piece, false) : call ? piece : keywordName(piece);
+      } else if (token.kind === "quoted-identifier") out += renamed(piece, true);
       else if (token.kind === "string") out += "''";
       else out += piece;
     });
     return out + value.slice(at);
   };
+
+  /** A keyword followed by `(` is a call of the language, never renamed. */
+  const called = (next: Token | undefined): boolean => next?.t === "punctuation" && next.v === "(";
 
   const tokens = (stream: Token[]): Token[] =>
     stream.map((token, index) => {
@@ -320,9 +325,11 @@ function mapSnapshot(
         )
       )
         return token;
+      if (token.t === "keyword" && !dotted && called(stream[index + 1])) return token;
       const made =
         token.t === "keyword" && !dotted ? keywordName(token.v) : renamed(token.v, quoted);
-      return made === token.v ? token : { ...token, t: "identifier", v: made };
+      if (made === token.v) return token;
+      return { ...token, t: token.t === "keyword" ? "keyword" : "identifier", v: made };
     });
   const expression = (value: Expression): Expression => ({ tokens: tokens(value.tokens) });
   const settingValue = (value: Expression, row: { name: string }): Expression => {
@@ -368,6 +375,7 @@ function mapSnapshot(
     const { kind, schema, parent } = row;
     if (schema === null || kind === "extension" || kind === "default-privilege") return false;
     if (kind === "role-setting" || kind === "user-mapping") return false;
+    if (kind === "constraint" || kind === "policy" || kind === "trigger") return false;
     if (TABLE_SCOPED_KINDS.includes(kind)) {
       return (
         parent !== null &&
@@ -481,7 +489,7 @@ function mapSnapshot(
       mapRow(row, {
         schema: name,
         table: (v, row) => nameIn(row.schema, v),
-        name: (v, row) => (platformOwn(row.schema, row.table) ? v : name(v)),
+        name,
         kind: same,
         definition: expression,
         references: nullable(tableRef),
@@ -491,7 +499,7 @@ function mapSnapshot(
       mapRow(row, {
         schema: name,
         table: (v, row) => nameIn(row.schema, v),
-        name: (v, row) => (platformOwn(row.schema, row.table) ? v : name(v)),
+        name,
         command: same,
         permissive: same,
         roles: list(name),
@@ -522,7 +530,7 @@ function mapSnapshot(
       mapRow(row, {
         schema: name,
         table: (v, row) => nameIn(row.schema, v),
-        name: (v, row) => (platformOwn(row.schema, row.table) ? v : name(v)),
+        name,
         routine: routineRef,
         definition: expression,
         enabled: same,

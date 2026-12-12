@@ -3,11 +3,11 @@ import { beforeAll, describe, expect, test } from "vitest";
 import {
   checkRules,
   loadedWordPatterns,
-  loadVariants,
   primaryVariant,
   type LoadedWords,
   type RulesInput,
 } from "../../scripts/checkers/rules.ts";
+import { loadVariants } from "../../scripts/lib/variants.ts";
 import { MANIFEST_OBJECT, subjectMatchesObject } from "../../scripts/lib/fixture-subjects.ts";
 import { loadRulePack } from "../../src/engine/pack.ts";
 import { SUBJECT_KINDS } from "../../src/model/enumerations.ts";

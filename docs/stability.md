@@ -59,7 +59,10 @@ may change in any release.
   one pseudonym per name. A name that a built-in rule or the platform data uses stays; every other name,
   PostgreSQL's own setting and function names included, is replaced. The platform's own objects stay by
   position: a relation, routine or grant keeps its name where an inventory lists it or the schema is a
-  platform schema. A user name equal to a kept name stays readable. The key is made for the run and
+  platform schema, and so do its columns. What a person adds on a platform table (a policy, a trigger,
+  a constraint) is replaced, as the inventory lists none. A user name equal to a kept name (a value a
+  rule matches, a built-in name such as a column `name` or `role`) stays readable, and so does a
+  keyword-named variable or alias found only in a routine body (`declare location text`). The key is made for the run and
   discarded, so a pseudonym cannot be reversed. Names that only a pack given with `--rules` matches may be
   pseudonymized, so such rules can miss on a shared snapshot. The snapshot format is unchanged. `audit`
   does not accept the flag.

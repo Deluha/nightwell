@@ -5,10 +5,7 @@
 // findings on each manifest entry (over its `postgres_major` variant, else the primary) equal the
 // rule ids it lists; no control yields a tie other than the REST-exposure ties. The lists are data in
 // `scripts/data/`; a change to a list is reviewed like the rules themselves.
-import { readFileSync } from "node:fs";
-import { analyze } from "../../src/engine/analyze.ts";
-import { parseSnapshot } from "../../src/model/parse.ts";
-import { PRIMARY_MAJOR, SNAPSHOT_VARIANTS } from "../../tests/snapshots/paths.ts";
+import { PRIMARY_MAJOR } from "../../tests/snapshots/paths.ts";
 import type { Finding, SourceRef } from "../../src/model/finding.ts";
 import type { Rule, RulePack } from "../../src/model/rule.ts";
 import {
@@ -18,18 +15,13 @@ import {
 } from "../lib/fixture-subjects.ts";
 import { acceptedSource, READ_NOT_BEFORE } from "../lib/accepted-sources.ts";
 import type { Problem } from "../lib/problem.ts";
+import type { SnapshotFindings } from "../lib/variants.ts";
 
 export interface LoadedWords {
   words: string[];
 }
 
 export type ManifestEntry = Record<string, unknown>;
-
-export interface SnapshotFindings {
-  major: number;
-  file: string;
-  findings: Finding[];
-}
 
 export interface RulesInput {
   pack: RulePack;
@@ -42,15 +34,6 @@ export interface RulesInput {
   manifestFile: string;
   /** Today, YYYY-MM-DD: a source cannot have been read later. */
   today: string;
-}
-
-/** The findings of the pack over each committed snapshot variant: the one builder of `RulesInput.variants`. */
-export function loadVariants(pack: RulePack): SnapshotFindings[] {
-  return Object.values(SNAPSHOT_VARIANTS).map((variant) => ({
-    major: variant.major,
-    file: variant.snapshot,
-    findings: analyze(parseSnapshot(readFileSync(variant.snapshot, "utf8")), pack).findings,
-  }));
 }
 
 /** The variant of the primary snapshot. */
@@ -276,7 +259,7 @@ export function checkRules(input: RulesInput): Problem[] {
 
   checkIds("the primary snapshot", primary.findings, add);
   for (const variant of input.variants) {
-    if (variant !== primary) checkIds(variant.file, variant.findings, add);
+    if (variant.major !== PRIMARY_MAJOR) checkIds(variant.file, variant.findings, add);
   }
 
   const firedOnEntries = checkEntries(input, add);

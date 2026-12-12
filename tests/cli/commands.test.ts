@@ -259,6 +259,23 @@ describe("snapshot", () => {
     if (posix) expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 
+  test("--pseudonymize is accepted, and the written file still parses", async () => {
+    const path = join(tempDir(), "catalog.json");
+    const collector = fakeCollector(parseSnapshot(JSON.stringify(sampleSnapshot)));
+    const result = await capture(["snapshot", "--pseudonymize", "--out", path], {
+      ...ENV,
+      api: collector.api,
+    });
+    expect(result).toMatchObject({ code: EXIT_OK, out: "" });
+    expect(parseSnapshot(readFileSync(path, "utf8")).header.label).toBeNull();
+  });
+
+  test("--pseudonymize is refused by audit as a usage error", async () => {
+    const result = await capture(["audit", "--pseudonymize"], ENV);
+    expect(result).toMatchObject({ code: EXIT_USAGE, out: "" });
+    expect(result.err).toContain("--pseudonymize is not accepted by 'audit'");
+  });
+
   test("never overwrites a file", async () => {
     const path = join(tempDir(), "catalog.json");
     writeFileSync(path, "keep");

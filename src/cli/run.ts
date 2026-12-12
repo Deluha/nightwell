@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import process from "node:process";
 import { loadReadList } from "../collect/queries.ts";
@@ -10,6 +11,7 @@ import {
   NightwellError,
   UsageError,
 } from "../model/errors.ts";
+import { keepFromPack, pseudonymize } from "../engine/pseudonymize.ts";
 import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
 import type { RulePack } from "../model/rule.ts";
@@ -182,7 +184,11 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
 async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   const out = args.out ?? "";
   checkOutput(out, args.force);
-  const taken = await collect(args, io, api, warn);
+  const collected = await collect(args, io, api, warn);
+  // The key lives only for this call: nothing stores it, so no pseudonym can be reversed afterwards.
+  const taken = args.pseudonymize
+    ? pseudonymize(collected, keepFromPack(api.loadRulePack()), randomBytes(32))
+    : collected;
   emit(canonicalJson(taken), args, io);
   const incomplete = taken.coverage.some((entry) => entry.status !== "complete");
   if (incomplete) {

@@ -48,6 +48,7 @@
     "fixture:start": "bash scripts/fixture/start.sh",
     "fixture:reset": "bash scripts/fixture/reset.sh",
     "fixture:stop": "bash scripts/fixture/stop.sh",
+    "mutation": "stryker run",
     "lint:package": "npm run build && publint --strict && attw --pack . --profile esm-only"
   },
   "devDependencies": {
@@ -55,6 +56,8 @@
     "@babel/parser": "8.1.3",
     "@babel/types": "8.1.3",
     "@eslint/js": "10.0.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "26.6.6",
     "@types/pg": "8.23.1",
     "@vitest/coverage-v8": "5.1.2",
@@ -76,5 +79,13 @@
   "bundleDependencies": [
     "pg",
     "yaml"
-  ]
+  ],
+  "overrides": {
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.12"
+    },
+    "typed-rest-client": {
+      "qs": "6.17.2"
+    }
+  }
 }

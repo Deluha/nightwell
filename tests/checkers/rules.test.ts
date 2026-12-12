@@ -13,7 +13,7 @@ import { SUBJECT_KINDS } from "../../src/model/enumerations.ts";
 import type { Finding, Subject } from "../../src/model/finding.ts";
 import { parseSnapshot } from "../../src/model/parse.ts";
 import { MANIFEST_PATH, manifestEntries } from "../fixture/manifest.ts";
-import { SNAPSHOT_PATH } from "../snapshots/paths.ts";
+import { PRIMARY_MAJOR, SNAPSHOT_VARIANTS } from "../snapshots/paths.ts";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 const only = <T>(item: T | undefined): T => {
@@ -25,11 +25,23 @@ const TODAY = "2026-12-11";
 let base: RulesInput;
 beforeAll(() => {
   const pack = loadRulePack();
+  const findings = analyze(
+    parseSnapshot(readFileSync(SNAPSHOT_VARIANTS[PRIMARY_MAJOR].snapshot, "utf8")),
+    pack,
+  ).findings;
   base = {
     pack,
     files: Object.fromEntries(pack.rules.map((rule) => [rule.id, "packs/database/x.yaml"])),
     loaded: json("scripts/data/loaded-words.json") as LoadedWords,
-    findings: analyze(parseSnapshot(readFileSync(SNAPSHOT_PATH, "utf8")), pack).findings,
+    findings,
+    variants: Object.values(SNAPSHOT_VARIANTS).map((variant) => ({
+      major: variant.major,
+      file: variant.snapshot,
+      findings:
+        variant.major === PRIMARY_MAJOR
+          ? findings
+          : analyze(parseSnapshot(readFileSync(variant.snapshot, "utf8")), pack).findings,
+    })),
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
     today: TODAY,
@@ -100,6 +112,31 @@ describe("sources (R3)", () => {
   });
 });
 
+describe("self-hosted overrides (R3, R11)", () => {
+  const override = (input: RulesInput) => {
+    const found = input.pack.rules.find((rule) => rule.self_hosted !== undefined)?.self_hosted;
+    return only(found);
+  };
+  test("a source on a host that is not accepted, a future date, or no source", () => {
+    expect(run((i) => (only(override(i).sources[0]).url = "https://example.com/a"))).toEqual([
+      expect.stringMatching(/self_hosted: source 'https:\/\/example.com\/a' is not on an accepted/),
+    ]);
+    expect(run((i) => (only(override(i).sources[0]).read = "2026-12-12"))).toEqual([
+      expect.stringContaining("self_hosted: source read date 2026-12-12 is in the future"),
+    ]);
+    expect(run((i) => (override(i).sources = []))).toEqual([
+      expect.stringContaining("self_hosted: cites no source"),
+    ]);
+  });
+  test("a loaded word in the message, the rationale or the resolution", () => {
+    for (const field of ["message", "rationale", "resolution"] as const) {
+      expect(run((i) => (override(i)[field] = "A risky choice."))).toEqual([
+        expect.stringContaining(`self_hosted: the ${field} uses the loaded word 'risky'`),
+      ]);
+    }
+  });
+});
+
 describe("loaded words (R11)", () => {
   test("each text field of a rule is checked", () => {
     for (const field of ["title", "rationale", "resolution", "message"] as const) {
@@ -149,6 +186,40 @@ describe("the primary snapshot (R4)", () => {
       i.findings.push({ ...structuredClone(only(i.findings[0])), rule_id: "db.test.other" });
     });
     expect(messages).toEqual(expect.arrayContaining([expect.stringContaining("share the id")]));
+  });
+});
+
+describe("the snapshot variants", () => {
+  const PG15 = "db.pg15-only-pgjwt-plv8";
+  test("an entry with postgres_major is held to the variant's findings", () => {
+    expect(entry(base, PG15)["postgres_major"]).toBe(15);
+    expect(run((i) => (entry(i, PG15)["expected_rules"] as string[]).splice(0, 1))).toEqual([
+      expect.stringMatching(
+        new RegExp(`^entry ${PG15}: finding of rule db\\.\\S+ is not in expected_rules$`),
+      ),
+    ]);
+  });
+  test("the same entry without postgres_major finds nothing on the primary snapshot", () => {
+    const messages = run((i) => delete entry(i, PG15)["postgres_major"]);
+    expect(messages.length).toBe(3);
+    expect(messages.every((m) => m.includes("has no finding on the entry's objects"))).toBe(true);
+  });
+  test("a postgres_major with no variant is a problem", () => {
+    expect(run((i) => (entry(i, PG15)["postgres_major"] = 14))).toEqual([
+      `entry ${PG15}: postgres_major 14 has no snapshot variant`,
+    ]);
+  });
+  test("finding ids are unique in each variant", () => {
+    const messages = run((i) => {
+      const variant = only(i.variants.find((v) => v.major !== PRIMARY_MAJOR));
+      variant.findings.push({
+        ...structuredClone(only(variant.findings[0])),
+        rule_id: "db.test.other",
+      });
+    });
+    expect(messages).toEqual([
+      expect.stringMatching(/share the id \w+ in tests\/snapshots\/fixture-pg15\.json/),
+    ]);
   });
 });
 

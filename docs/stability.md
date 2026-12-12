@@ -18,7 +18,7 @@ may change in any release.
 | Command                 | Does                                                          | Flags                                                                                                                                                                                                                    |
 | ----------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `audit`                 | Scans a database or reads a snapshot; writes the report       | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--config`, `--rules`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
-| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                                           |
+| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--pseudonymize`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                         |
 | `rules list`            | Lists every rule in the pack, with its pack                   | `--rules`, `--format`                                                                                                                                                                                                    |
 | `rules explain <id>`    | Shows one rule's full text, including its self-hosted wording | `--rules`, `--format`                                                                                                                                                                                                    |
 | `reads`                 | Lists every relation, column and function a scan may read     | `--format`                                                                                                                                                                                                               |
@@ -59,6 +59,13 @@ may change in any release.
 
 `nightwell.config.json` is read by `audit` only; `snapshot` does not analyse, and `render` re-renders a saved
 report without analysis. Its format is `schema/config.schema.json`, `schema_version` 1.
+
+`snapshot --pseudonymize` replaces the names of your own objects (schemas, relations, columns, routines,
+roles, settings, signatures) with `p_` and 12 hex digits of an HMAC-SHA256 under a random 32-byte key,
+one pseudonym per name. Names the built-in rule pack or the platform inventory uses stay readable. The
+key is made for the run and discarded, so a pseudonym cannot be reversed. Names that only a pack given
+with `--rules` matches may be pseudonymized, so such rules can miss on a shared snapshot. The snapshot
+format is unchanged. `audit` does not accept the flag.
 
 - Keys: `label` and `exposed_schemas` (checked as `--label` and `--exposed-schemas` are), `format`
   (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`) and `suppressions`. A suppression is

@@ -32,7 +32,8 @@ not see, and a plan for moving to plain PostgreSQL.
 - No telemetry. Nightwell never checks for updates and never downloads rules.
 - No network access other than the database connection you give it.
 - Reports and catalog snapshots describe your project's structure. They are redacted by default, but
-  treat them as confidential and do not attach them to a public issue.
+  treat them as confidential and do not attach them to a public issue. `nightwell snapshot --pseudonymize` also replaces the names of your
+  own objects with irreversible pseudonyms (see `docs/stability.md`).
 
 ## Cost on the scanned database
 

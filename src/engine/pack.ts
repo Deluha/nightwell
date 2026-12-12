@@ -148,7 +148,7 @@ function matcherDepth(matcher: Matcher): number {
 }
 
 /** The matchers that test one fact, under every `all`, `any` and `not`. */
-function leaves(matcher: Matcher): Matcher[] {
+export function leaves(matcher: Matcher): Matcher[] {
   if ("all" in matcher) return matcher.all.flatMap(leaves);
   if ("any" in matcher) return matcher.any.flatMap(leaves);
   if ("not" in matcher) return leaves(matcher.not);
@@ -158,7 +158,8 @@ function leaves(matcher: Matcher): Matcher[] {
 const kindsIn = (matcher: Matcher): string[] =>
   leaves(matcher).flatMap((leaf) => Object.keys(leaf));
 
-const listOf = (value: string | string[]): string[] => (Array.isArray(value) ? value : [value]);
+export const listOf = (value: string | string[]): string[] =>
+  Array.isArray(value) ? value : [value];
 
 /** What the collector needs from a pack: the values to keep, the roles to ask about, the settings to read. */
 export function collectorInputs(pack: RulePack): {

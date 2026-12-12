@@ -192,3 +192,9 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - The generated platform inventories and catalog snapshots are marked generated in `.gitattributes`, so
   diffs collapse them. Finding ids are not guaranteed unique: two subjects whose qualified names differ
   only in where a dot falls share an id.
+- `nightwell snapshot --pseudonymize` replaces every name a person chose by a keyed pseudonym (the key is
+  random per run and never stored), so a snapshot can be shared outside a team; names a built-in rule or
+  the platform data uses stay, so analysis yields the same rules and counts. The snapshot format is
+  unchanged. `check-rules` now holds the PostgreSQL 15 variant snapshot to its manifest entries and each
+  `self_hosted` override to the source and wording checks; no fixture entry is pending. A weekly,
+  non-blocking mutation-testing job (Stryker, a development dependency) runs on the engine.

@@ -55,6 +55,7 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 | `ci-package`                               | Packs the tarball, installs it into an empty directory with scripts off, runs the binary, lints the export map and types                                                                           |
 | `ci-fixture`                               | Boots the fixture on PostgreSQL 17 and runs every live test (`vitest run .live.test.ts`), then on PostgreSQL 15 runs the manifest, collector and snapshot live tests; part of `CI gate`            |
 | `fixture-artifacts`                        | Started by hand: uploads schema-only dumps of the fixture and the results of the platform-object queries                                                                                           |
+| `mutation`                                 | Weekly and by hand, never on a pull request and never a required check: mutation testing of `src/engine/` (`npm run mutation`, locally the same), failures tolerated; the HTML report is uploaded  |
 | `path-guard`                               | The second required check, `Path guard`: fails an outside pull request that touches protected paths until a maintainer labels it. It runs from the base branch, so a pull request cannot change it |
 | `pr-text-scan`                             | The secret scan of a pull request's title and description when they are edited                                                                                                                     |
 | `codeql`, `dependency-review`, `scorecard` | Static analysis of code and workflows; dependency and licence review; supply-chain posture                                                                                                         |
@@ -90,7 +91,7 @@ The demo project lives in `fixture/`; the CLI project directory is `fixture/supa
   (owner, 2026-12-02; the fixture pooler's string and the pooler host added 2026-12-09).
 - Live tests run with `NIGHTWELL_LIVE=1` against a started fixture.
 - The primary snapshot `tests/snapshots/fixture-pg17.json` (with its provenance file) is the committed
-  collection of the PostgreSQL 17 fixture; `check-rules` analyses it offline, and
+  collection of the PostgreSQL 17 fixture; `check-rules` analyses it and the PostgreSQL 15 variant offline (manifest entries with `postgres_major` are checked against that variant; every rule must fire on the primary), and
   `tests/snapshots/fixture-pg17.live.test.ts` requires a fresh collection to equal it. Regenerate it
   only for an intended fixture change, with `npm run snapshot:fixture` against a started fixture.
 - The PostgreSQL 15 variant, `tests/snapshots/fixture-pg15.json` with its provenance file, is taken

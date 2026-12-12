@@ -1,10 +1,11 @@
 // Holds the rule pack to R3, R4 and R11, and the fixture manifest to the rules: every rule has a unique
 // id and cites accepted sources read on a plausible date; no rule text uses a loaded word; every rule
-// fires on the committed primary snapshot and on at least one manifest entry; finding ids are unique;
-// the findings on each manifest entry equal the rule ids it lists; no control yields a tie other than
+// fires on the committed primary snapshot and on at least one manifest entry; finding ids are unique
+// in each snapshot; every self-hosted override is held to the same source and loaded-word checks; the
+// findings on each manifest entry (over its `postgres_major` variant, else the primary) equal the rule ids it lists; no control yields a tie other than
 // the REST-exposure ties. The lists are data in `scripts/data/`; a change to a list is reviewed like
 // the rules themselves.
-import type { Finding } from "../../src/model/finding.ts";
+import type { Finding, SourceRef } from "../../src/model/finding.ts";
 import type { Rule, RulePack } from "../../src/model/rule.ts";
 import {
   MANIFEST_OBJECT,
@@ -27,6 +28,8 @@ export interface RulesInput {
   loaded: LoadedWords;
   /** The findings of the built-in pack over the committed primary snapshot. */
   findings: Finding[];
+  /** The findings over each committed snapshot variant (the primary's is the array above); an entry with `postgres_major` is held to its variant. */
+  variants: { major: number; file: string; findings: Finding[] }[];
   entries: ManifestEntry[];
   manifestFile: string;
   /** Today, YYYY-MM-DD: a source cannot have been read later. */
@@ -64,6 +67,39 @@ export function loadedWordPatterns(words: readonly string[]): Map<string, RegExp
   );
 }
 
+/** The R11 and R3 checks of one text-bearing item: a rule, or a rule's self-hosted override. */
+function checkItem(
+  label: string,
+  item: { sources: SourceRef[] },
+  texts: Readonly<Record<string, string | undefined>>,
+  patterns: Map<string, RegExp>,
+  today: string,
+  add: (message: string, file: string | undefined) => void,
+  file: string | undefined,
+): void {
+  for (const [field, text] of Object.entries(texts)) {
+    if (text === undefined) continue;
+    for (const [word, pattern] of patterns) {
+      if (pattern.test(text)) {
+        add(`${label}: the ${field} uses the loaded word '${word}' (R11)`, file);
+      }
+    }
+  }
+  for (const source of item.sources) {
+    if (!acceptedSource(source.url)) {
+      add(`${label}: source '${source.url}' is not on an accepted host and path (R3)`, file);
+    }
+    if (!validDate(source.read)) {
+      add(`${label}: source read date '${source.read}' is not YYYY-MM-DD (R3)`, file);
+    } else if (source.read > today) {
+      add(`${label}: source read date ${source.read} is in the future (R3)`, file);
+    } else if (source.read < READ_NOT_BEFORE) {
+      add(`${label}: source read date ${source.read} is before ${READ_NOT_BEFORE} (R3)`, file);
+    }
+  }
+  if (item.sources.length === 0) add(`${label}: cites no source (R3)`, file);
+}
+
 function checkRuleText(
   rules: readonly Rule[],
   input: RulesInput,
@@ -72,32 +108,26 @@ function checkRuleText(
   const patterns = loadedWordPatterns(input.loaded.words);
   for (const rule of rules) {
     const file = input.files[rule.id];
-    for (const field of ["title", "rationale", "resolution", "message"] as const) {
-      for (const [word, pattern] of patterns) {
-        if (pattern.test(rule[field])) {
-          add(`rule ${rule.id}: the ${field} uses the loaded word '${word}' (R11)`, file);
-        }
-      }
+    const { title, rationale, resolution, message } = rule;
+    checkItem(
+      `rule ${rule.id}`,
+      rule,
+      { title, rationale, resolution, message },
+      patterns,
+      input.today,
+      add,
+      file,
+    );
+    const override = rule.self_hosted;
+    if (override !== undefined) {
+      const label = `rule ${rule.id} self_hosted`;
+      const texts = {
+        rationale: override.rationale,
+        resolution: override.resolution,
+        message: override.message,
+      };
+      checkItem(label, override, texts, patterns, input.today, add, file);
     }
-    for (const source of rule.sources) {
-      if (!acceptedSource(source.url)) {
-        add(
-          `rule ${rule.id}: source '${source.url}' is not on an accepted host and path (R3)`,
-          file,
-        );
-      }
-      if (!validDate(source.read)) {
-        add(`rule ${rule.id}: source read date '${source.read}' is not YYYY-MM-DD (R3)`, file);
-      } else if (source.read > input.today) {
-        add(`rule ${rule.id}: source read date ${source.read} is in the future (R3)`, file);
-      } else if (source.read < READ_NOT_BEFORE) {
-        add(
-          `rule ${rule.id}: source read date ${source.read} is before ${READ_NOT_BEFORE} (R3)`,
-          file,
-        );
-      }
-    }
-    if (rule.sources.length === 0) add(`rule ${rule.id}: cites no source (R3)`, file);
   }
 }
 
@@ -120,9 +150,22 @@ function checkEntries(
   const firedOnEntries = new Set<string>();
   const known = new Set(input.pack.rules.map((rule) => rule.id));
   for (const entry of input.entries) {
-    const found = findingsOn(entry, input.findings);
-    if (found === null) continue; // a code entry: the code scan checks it
     const id = String(entry["id"]);
+    const raw = entry["postgres_major"];
+    const major = typeof raw === "number" ? raw : undefined;
+    const variant =
+      major === undefined
+        ? undefined
+        : input.variants.find((candidate) => candidate.major === major);
+    if (major !== undefined && variant === undefined) {
+      add(
+        `entry ${id}: postgres_major ${String(major)} has no snapshot variant`,
+        input.manifestFile,
+      );
+      continue;
+    }
+    const found = findingsOn(entry, variant?.findings ?? input.findings);
+    if (found === null) continue; // a code entry: the code scan checks it
     const expected = strings(entry["expected_rules"]);
     const fired = new Set(found.map((finding) => finding.rule_id));
     for (const ruleId of fired) firedOnEntries.add(ruleId);
@@ -153,6 +196,25 @@ function checkEntries(
     }
   }
   return firedOnEntries;
+}
+
+/** Finding ids are unique within one snapshot. */
+function checkIds(
+  snapshot: string,
+  findings: readonly Finding[],
+  add: (message: string, file: string | undefined) => void,
+): void {
+  const ids = new Map<string, string>();
+  for (const finding of findings) {
+    const held = ids.get(finding.id);
+    if (held !== undefined) {
+      add(
+        `findings of rules ${held} and ${finding.rule_id} share the id ${finding.id} in ${snapshot}`,
+        undefined,
+      );
+    }
+    ids.set(finding.id, finding.rule_id);
+  }
 }
 
 /** Every check; the caller supplies the loaded pack and the findings, and prints the problems. */
@@ -187,13 +249,9 @@ export function checkRules(input: RulesInput): Problem[] {
     );
   }
 
-  const ids = new Map<string, string>();
-  for (const finding of input.findings) {
-    const held = ids.get(finding.id);
-    if (held !== undefined) {
-      add(`findings of rules ${held} and ${finding.rule_id} share the id ${finding.id}`, undefined);
-    }
-    ids.set(finding.id, finding.rule_id);
+  checkIds("the primary snapshot", input.findings, add);
+  for (const variant of input.variants) {
+    if (variant.findings !== input.findings) checkIds(variant.file, variant.findings, add);
   }
 
   const firedOnEntries = checkEntries(input, add);

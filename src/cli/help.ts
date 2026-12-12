@@ -52,6 +52,13 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     usage: "--allow-gaps",
     text: [`Exit ${EXIT_OK} although coverage is incomplete`],
   },
+  pseudonymize: {
+    usage: "--pseudonymize",
+    text: [
+      "Replace every name you chose (schemas, tables, roles, functions) by a pseudonym, so",
+      "the snapshot can be shared; names a rule or the platform uses stay",
+    ],
+  },
   format: {
     usage: "--format <form>",
     text: [

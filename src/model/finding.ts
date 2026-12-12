@@ -68,7 +68,7 @@ export function qualifiedName(subject: Pick<Subject, "schema" | "name">): string
 }
 
 /** The kinds whose `parent` is the table's qualified name (references/domain/findings.md). */
-const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
+export const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
   "column",
   "column-default",
   "constraint",
@@ -83,7 +83,7 @@ const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
  * may. Default privileges' parent is `<grantor>:<grantee>:<privilege>`: the privilege holds none and
  * the grantee is taken to hold none, so the grantor, which may, is the rest.
  */
-function splitParent(
+export function splitParent(
   parent: string,
   kind: "grant" | "default-privilege",
 ): [string, string, string] | null {

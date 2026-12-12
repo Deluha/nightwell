@@ -874,8 +874,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/pgjwt.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/extensions/plv8.mdx", read: 2026-11-26 }
-    expected_rules: []
-    pending: true
+    expected_rules: [db.ext.schema-qualified-call, db.ext.third-party, db.rest.exposed-routine]
+    pending: false
     postgres_major: 15
     oracle: { mode: not-in-dump }
   - id: db.control-portable-table

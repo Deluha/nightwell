@@ -35,6 +35,7 @@ export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
     "tls-no-verify",
     "timeout",
     "allow-gaps",
+    "pseudonymize",
     "out",
     "force",
     "quiet",
@@ -66,6 +67,8 @@ export interface Arguments {
   rules: string | undefined;
   timeoutMs: number | undefined;
   allowGaps: boolean;
+  /** `snapshot` replaces every name a person chose by a pseudonym before it writes. */
+  pseudonymize: boolean;
   format: OutputFormat | undefined;
   out: string | undefined;
   force: boolean;
@@ -101,6 +104,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
         rules: { type: "string" },
         timeout: { type: "string" },
         "allow-gaps": { type: "boolean" },
+        pseudonymize: { type: "boolean" },
         format: { type: "string" },
         out: { type: "string" },
         force: { type: "boolean" },
@@ -184,6 +188,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
     rules: values.rules,
     timeoutMs: timeout(values.timeout),
     allowGaps: values["allow-gaps"] ?? false,
+    pseudonymize: values.pseudonymize ?? false,
     format: format(values.format),
     out: values.out,
     force: values.force ?? false,

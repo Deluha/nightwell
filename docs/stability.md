@@ -65,8 +65,8 @@ may change in any release.
   or `role`) stays readable, and so does a column a person adds on a platform table, a keyword-named
   variable or alias found only in a routine body (`declare location text`), and a keyword called
   bare, unless it names a routine that was renamed. When a routine with a keyword name is renamed,
-  every bare call of that word is renamed, the built-in's included. A keyword-named relation after
-  `into` or `references` is renamed. The key is made for the run and discarded, so a pseudonym
+  every bare call of that word is renamed, the built-in's included. A keyword-named relation after a
+  word that introduces a relation (`into`, `references`, `table`) is renamed. The key is made for the run and discarded, so a pseudonym
   cannot be reversed. Names that only a pack given with `--rules` matches may be pseudonymized, so
   such rules can miss on a shared snapshot. The snapshot format is unchanged. `audit` does not
   accept the flag.

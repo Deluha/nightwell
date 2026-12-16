@@ -4,6 +4,7 @@ import type { Row, Session } from "../../src/collect/connection.ts";
 import { loadQueries, type ShippedQuery } from "../../src/collect/queries.ts";
 import { ConnectionError, RuntimeError, StatementFailure } from "../../src/model/errors.ts";
 import * as statements from "../../src/collect/statements.ts";
+import { canonicalBytes } from "../../src/model/canonical.ts";
 
 const opened = vi.hoisted(() => ({ open: vi.fn() }));
 vi.mock("../../src/collect/connection.ts", async (importActual) => ({
@@ -399,6 +400,173 @@ describe("collectSnapshot", () => {
         detail: "row limit",
       });
     });
+
+    // Rows are sized by an unused `pad` field, so the budget is spent without growing the snapshot.
+    // One shared string serves every pad; a slice of it costs no memory of its own.
+    const PAD = "x".repeat(1_100_000);
+    const FILLERS = 270;
+    type Make = (i: number, pad: string) => Row;
+    const schemaRow: Make = (i, pad) => ({
+      page_key: String(i + 1),
+      name: `s${String(i)}`,
+      owner: "o",
+      extension: null,
+      pad,
+    });
+    const queueRow: Make = (i, pad) => ({
+      name: `q${String(i)}`,
+      unlogged: false,
+      partitioned: false,
+      pad,
+    });
+    const sizedRow = (make: Make, i: number, size: number): Row =>
+      make(i, PAD.slice(0, size - canonicalBytes(make(i, ""))));
+    const bytesOf = (rows: readonly Row[]): number =>
+      rows.reduce((sum, row) => sum + canonicalBytes(row), 0);
+    // `total` rows, of which the first `at` hold exactly `spent` bytes of canonical JSON (the 270
+    // just before `at` carry nearly all of it), so the row at `at` is the one that crosses a budget
+    // of `spent`.
+    const crossingRows = (make: Make, total: number, at: number, spent: number): Row[] => {
+      const rows = Array.from({ length: total }, (_, i) => make(i, ""));
+      const first = at - FILLERS;
+      const left = spent - bytesOf(rows.slice(0, first));
+      const each = Math.floor(left / FILLERS);
+      for (let k = 0; k < FILLERS; k++) {
+        const size = k === FILLERS - 1 ? left - each * (FILLERS - 1) : each;
+        rows[first + k] = sizedRow(make, first + k, size);
+      }
+      return rows;
+    };
+    // A keyset answer that serves `rows` in pages and counts its calls.
+    const pagesOf = (rows: readonly Row[], perPage: number): Answer & { calls: () => number } => {
+      let sentRows = 0;
+      let calls = 0;
+      const answer = () => {
+        calls++;
+        const page = rows.slice(sentRows, sentRows + perPage);
+        sentRows += page.length;
+        return page;
+      };
+      return Object.assign(answer, { calls: () => calls });
+    };
+    const coverageOf = (snapshot: { coverage: readonly { query: string }[] }, name: string) =>
+      snapshot.coverage.find((c) => c.query === name);
+
+    test("routines whose bodies are redacted stay complete although their rows as read are large", async () => {
+      const body = `select '${"x".repeat(1_000_000)}'`;
+      const rows = Array.from({ length: 70 }, (_, i) => ({
+        page_key: String(i + 1),
+        schema_name: "s",
+        name: `f${String(i)}`,
+        arguments: "",
+        kind: "f",
+        language: "sql",
+        security_definer: false,
+        owner: "o",
+        settings: null,
+        result: "void",
+        body,
+        sql_body: null,
+        extension: null,
+      }));
+      const { snapshot } = await collect({ ...server(170012), routines: pagesOf(rows, 10) });
+      expect(coverageOf(snapshot, "routines")).toMatchObject({ status: "complete", rows: 70 });
+      expect(snapshot.routines).toHaveLength(70);
+    }, 30_000);
+
+    test("a query whose rows cross the byte budget stops paging, keeps the rows within it and is limit-exceeded", async () => {
+      const rowsWithin = Math.floor(statements.MAX_BYTES_PER_QUERY / 1_000_000);
+      const answer = pagesOf(
+        Array.from({ length: rowsWithin + 50 }, (_, i) => sizedRow(schemaRow, i, 1_000_000)),
+        10,
+      );
+      const { snapshot } = await collect({ ...server(170012), schemas: answer });
+      expect(coverageOf(snapshot, "schemas")).toEqual({
+        query: "schemas",
+        status: "limit-exceeded",
+        rows: rowsWithin,
+        detail: "byte limit",
+      });
+      // The page that holds the crossing row is the last one asked for.
+      expect(answer.calls()).toBe(Math.ceil((rowsWithin + 1) / 10));
+    });
+
+    test.each([
+      [0, "complete", FILLERS, null],
+      [1, "limit-exceeded", FILLERS - 1, "byte limit"],
+    ])("rows of the byte budget plus %i byte(s) are %s", async (extra, status, rows, detail) => {
+      const all = crossingRows(schemaRow, FILLERS, FILLERS, statements.MAX_BYTES_PER_QUERY + extra);
+      const { snapshot } = await collect({ ...server(170012), schemas: pagesOf(all, 10) });
+      expect(coverageOf(snapshot, "schemas")).toEqual({ query: "schemas", status, rows, detail });
+    });
+
+    // One page holds the row past the row cap and the row that crosses the budget; the first limit
+    // reached in row order is reported.
+    test.each([
+      [statements.MAX_ROWS_PER_QUERY, statements.MAX_ROWS_PER_QUERY, "row limit"],
+      [statements.MAX_ROWS_PER_QUERY - 1, statements.MAX_ROWS_PER_QUERY - 1, "byte limit"],
+    ])(
+      "a keyset page crossing the budget at row %i keeps %i rows and reports the %s",
+      async (at, rows, detail) => {
+        const all = crossingRows(
+          schemaRow,
+          statements.MAX_ROWS_PER_QUERY + 100,
+          at,
+          statements.MAX_BYTES_PER_QUERY,
+        );
+        const { snapshot } = await collect({ ...server(170012), schemas: pagesOf(all, 300) });
+        expect(coverageOf(snapshot, "schemas")).toEqual({
+          query: "schemas",
+          status: "limit-exceeded",
+          rows,
+          detail,
+        });
+      },
+      30_000,
+    );
+
+    test("a single-page query whose rows cross the byte budget keeps the rows within it", async () => {
+      const all = crossingRows(queueRow, FILLERS + 5, FILLERS, statements.MAX_BYTES_PER_QUERY);
+      const { snapshot } = await collect({ ...server(170012), queues: () => all });
+      expect(coverageOf(snapshot, "queues")).toEqual({
+        query: "queues",
+        status: "limit-exceeded",
+        rows: FILLERS,
+        detail: "byte limit",
+      });
+    });
+
+    test("a single-page read crossing the budget before the row cap reports the byte limit", async () => {
+      const all = crossingRows(
+        queueRow,
+        statements.MAX_ROWS_PER_QUERY + 1,
+        statements.MAX_ROWS_PER_QUERY - 1,
+        statements.MAX_BYTES_PER_QUERY,
+      );
+      const { snapshot } = await collect({ ...server(170012), queues: () => all });
+      expect(coverageOf(snapshot, "queues")).toEqual({
+        query: "queues",
+        status: "limit-exceeded",
+        rows: statements.MAX_ROWS_PER_QUERY - 1,
+        detail: "byte limit",
+      });
+    }, 30_000);
+
+    test("a single-page query over the row cap reports the row limit, not rows read past it", async () => {
+      const all = crossingRows(
+        queueRow,
+        statements.MAX_ROWS_PER_QUERY + 1,
+        statements.MAX_ROWS_PER_QUERY,
+        statements.MAX_BYTES_PER_QUERY,
+      );
+      const { snapshot } = await collect({ ...server(170012), queues: () => all });
+      expect(coverageOf(snapshot, "queues")).toEqual({
+        query: "queues",
+        status: "limit-exceeded",
+        rows: statements.MAX_ROWS_PER_QUERY,
+        detail: "row limit",
+      });
+    }, 30_000);
 
     test("a query of exactly the row cap is complete", async () => {
       const { snapshot } = await collect({

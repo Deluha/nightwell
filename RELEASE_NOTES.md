@@ -216,3 +216,6 @@ Nothing is released yet. Entries are added phase by phase and become the release
   the splinter source there is pinned to a commit.
 - `check-queries` requires `params: field-cap` on every query with a `requires` header; every such
   query already declares it.
+- A query stops at 256 MiB of the rows it keeps, as read and measured as canonical JSON, and is
+  recorded `limit-exceeded` with the detail `byte limit`; this bounds the rows kept, not total
+  memory. Before, only the row count and the whole snapshot were bounded.

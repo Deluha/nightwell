@@ -42,13 +42,22 @@ What the database scan does with a scanned project, in `src/collect/`.
   around each page; the query files of the package; and `ROLLBACK`. Deparse queries run last, in pages
   of 200 objects; the others in pages of 1000. A page is keyed on the last row's key and the read ends
   only at a page with no rows, because the rows of a key may be none (an empty ACL, a table without
-  columns); the queries that page over such keys leave them out of the page. A query stops at 200,000 rows across its pages and is recorded `limit-exceeded` when a row past the cap exists, keeping the rows up to the cap; a single-page query is bounded on the wire at one row past the cap (an Execute row limit), so the server sends no more. A snapshot larger than
-  64 MiB (the size a reader accepts) is cut to fit: entries leave the end of its largest lists, except routines, which keep their place and lose their bodies from the end (a grant is read against its object's owner, so a dropped object would add findings), and the
-  coverage entry of each query that lost rows reads `limit-exceeded` with the count left out; only a
-  snapshot that cannot be cut to fit ends the scan with an error. A lock timeout on one relation's read or
-  check is a `lock-timeout` gap for that relation; on the server, role-posture or preamble statements, which
-  belong to no one relation, it ends the scan with an error that names the lock. One deadline (120 s by default) bounds the whole scan and
-  closes the socket. The transaction is rolled back and the connection closed on every path.
+  columns); the queries that page over such keys leave them out of the page. A query stops at
+  200,000 rows across its pages and is recorded `limit-exceeded` when a row past the cap exists,
+  keeping the rows up to the cap; a single-page query is bounded on the wire at one row past the cap
+  (an Execute row limit), so the server sends no more. A query also stops when the rows it keeps, as
+  read and measured as canonical JSON, would pass 256 MiB. This bounds the rows kept, not total
+  memory: a single-page read or one page is held whole before it is measured. It is not the snapshot
+  size, which drops page keys and redacts routine bodies. The query keeps the rows within the bound,
+  reads no further page and is recorded `limit-exceeded` with the detail `byte limit`. A snapshot
+  larger than 64 MiB (the size a reader accepts) is cut to fit: entries leave the end of its largest
+  lists, except routines, which keep their place and lose their bodies from the end (a grant is read
+  against its object's owner, so a dropped object would add findings), and the coverage entry of
+  each query that lost rows reads `limit-exceeded` with the count left out; only a snapshot that
+  cannot be cut to fit ends the scan with an error. A lock timeout on one relation's read or check
+  is a `lock-timeout` gap for that relation; on the server, role-posture or preamble statements,
+  which belong to no one relation, it ends the scan with an error that names the lock. One deadline
+  (120 s by default) bounds the whole scan and closes the socket. The transaction is rolled back and the connection closed on every path.
 - **Configuration relations.** A relation outside the system catalogs (cron jobs, Vault secret names,
   queue metadata, storage buckets) is read only after a catalog check shows it is a table with the
   columns the query reads, that the role may read them and that row security would not run for the

@@ -331,6 +331,9 @@ export function checkQuery(
   const requires = parseRequires(header.values.get("requires") ?? "");
   const requiredName = requires === null ? null : `${requires.schema}.${requires.relation}`;
   const requiredColumns = requires?.columns ?? null;
+  if (requires !== null && params !== "field-cap") {
+    add("its 'requires' header needs params: field-cap");
+  }
   if (outside.size > 1) add("reads more than one relation outside pg_catalog");
   for (const relation of outside) {
     if (relation !== requiredName)

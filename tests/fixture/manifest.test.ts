@@ -159,6 +159,8 @@ function entryProblems(entry: Row): string[] {
     problems.push("expected_rules is not a list of strings");
   }
   if (typeof entry["pending"] !== "boolean") problems.push("pending is not a boolean");
+  const major = entry["postgres_major"];
+  if (major !== undefined && !Number.isInteger(major)) problems.push("postgres_major is not an integer");
   const location = entry["location"];
   if (!isRow(location)) return [...problems, "location is not a mapping"];
   if (id.startsWith("db.")) problems.push(...databaseProblems(entry, location));

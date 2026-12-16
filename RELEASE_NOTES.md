@@ -214,5 +214,5 @@ Nothing is released yet. Entries are added phase by phase and become the release
   against the primary snapshot before.
 - `check-rules` holds every URL in the pack manifest, comments included, to the accepted sources;
   the splinter source there is pinned to a commit.
-- `check-queries` requires `params: field-cap` on every query with a `requires` header; the six such
-  queries already declare it.
+- `check-queries` requires `params: field-cap` on every query with a `requires` header; every such
+  query already declares it.

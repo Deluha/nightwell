@@ -327,7 +327,8 @@ export function checkQuery(
     }
   });
 
-  // A relation outside pg_catalog is read only after the collector's pre-check, so the header declares it.
+  // A relation outside pg_catalog is read only after the collector's pre-check, so the header declares it;
+  // it holds project data, which is hostile, so its fields are capped (R10).
   const requires = parseRequires(header.values.get("requires") ?? "");
   const requiredName = requires === null ? null : `${requires.schema}.${requires.relation}`;
   const requiredColumns = requires?.columns ?? null;

@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { loadModule, parseSync } from "libpg-query";
-import { checkAllowList, checkQuery, type AllowList, type DenyList } from "./checkers/queries.ts";
+import { checkAllowList, checkQuery } from "./checkers/queries.ts";
+import type { AllowList, DenyList } from "../src/collect/queries.ts";
 import type { Problem } from "./lib/problem.ts";
 import { readJson, readText, report } from "./lib/repo.ts";
 

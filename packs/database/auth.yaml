@@ -95,3 +95,28 @@ rules:
       all:
         - { subject-kind: [trigger] }
         - { references-relation: { exact: auth.users } }
+  - id: db.auth.hook-function
+    title: Function granted to the Auth hook role
+    area: auth
+    category: role-reference
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Auth", licence: MIT }
+    confidence: probable
+    rationale: "The Auth hooks guide grants EXECUTE on a hook function to supabase_auth_admin and revokes it from authenticated, anon and public. The hook is turned on in the dashboard or in config.toml under [auth.hook.<name>], so the database alone does not show whether it is enabled."
+    resolution: "The destination needs an auth service that calls the function, and the role it connects as has to be able to run it."
+    message: "{subject} grants EXECUTE to the role {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/auth/auth-hooks.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [grant] }
+        - privilege:
+            role: { exact: supabase_auth_admin }
+            privilege: [EXECUTE]

@@ -54,8 +54,13 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("auditing the fixture", (
 
     const replayed = await capture(["audit", "--snapshot", snapshotFile]);
     const live = await capture(["audit", "--db", db]);
-    expect(replayed).toMatchObject({ code: 0, err: "" });
-    expect(live).toMatchObject({ code: 0, err: "" });
+    expect(replayed.code).toBe(0);
+    expect(live.code).toBe(0);
+    // The fixture's owner role holds more than a scan needs: the live scan and the replay warn of it.
+    for (const result of [live, replayed]) {
+      expect(result.err).toMatch(/^nightwell: warning: The connecting role [^\n]*\n$/);
+    }
+    expect(replayed.err).toBe(live.err);
     expectSchemaValid(replayed.out);
     expectSchemaValid(live.out);
     expect(withoutTime(parseReport(replayed.out))).toEqual(withoutTime(parseReport(live.out)));

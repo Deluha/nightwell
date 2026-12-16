@@ -4,6 +4,7 @@
 // lists below, with built-in operators. A change to a list is
 // reviewed like the queries themselves.
 import type { Problem } from "../lib/problem.ts";
+import { VALUE_FUNCTIONS } from "./queries.ts";
 import {
   forbiddenKeyProblem,
   forbiddenNodeProblem,
@@ -42,7 +43,8 @@ const SETTINGS = new Set([
   "default_transaction_read_only",
 ]);
 const TYPES = new Set(["text", "int4", "bool"]);
-const VALUE_FUNCTIONS = new Set(["SVFOP_CURRENT_USER"]);
+// Hosted queries may use fewer value functions than the collector vocabulary allows.
+const VALUE_FUNCTIONS_ALLOWED = new Set(["current_user"]);
 
 /** Checks the parse result of one query file (the parser's output for its whole text). */
 export function checkHostedQuery(file: string, parsed: unknown): Problem[] {
@@ -69,7 +71,11 @@ export function checkHostedQuery(file: string, parsed: unknown): Problem[] {
         add(`uses type '${type.join(".")}', which is not on the type list`);
       }
     }
-    if (key === "SQLValueFunction" && isTree(value) && !VALUE_FUNCTIONS.has(text(value["op"]))) {
+    if (
+      key === "SQLValueFunction" &&
+      isTree(value) &&
+      !VALUE_FUNCTIONS_ALLOWED.has(VALUE_FUNCTIONS[text(value["op"])] ?? "")
+    ) {
       add(`uses ${text(value["op"])}, which is not on the value-function list`);
     }
     const locking = forbiddenKeyProblem(key);

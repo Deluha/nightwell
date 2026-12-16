@@ -16,9 +16,9 @@ One direction of dependency: `cli` → everything; `model` ← everything; nothi
 | `src/score/`    | Dependency score per feature area                                                                                         | Phase 5                          |
 | `src/shims/`    | Selection and emission of shim SQL                                                                                        | Phase 6                          |
 | `src/plan/`     | The migration planner                                                                                                     | Phase 7                          |
-| `packs/`        | The built-in rule pack                                                                                                    | Phase 2                          |
+| `packs/`        | The built-in rule pack and the platform inventory (`packs/inventory/`)                                                    | Phase 2, 3                       |
 | `queries/`      | Catalog queries, the allow-lists and the deny-list                                                                        | Phase 2                          |
-| `data/`         | Shim templates, score, plan steps, options, platform inventory                                                            | Phases 3–7                       |
+| `data/`         | Shim templates, score, plan steps, options                                                                                | Phases 3–7                       |
 | `schema/`       | JSON Schemas shipped in the package                                                                                       | Phase 2                          |
 | `fixture/`      | The demo Supabase project                                                                                                 | Phase 1                          |
 | `scripts/`      | Checkers, the verify command, development tools, hosted verification queries                                              | Phase 0                          |

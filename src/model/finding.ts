@@ -32,6 +32,14 @@ export interface Evidence {
   path: string[];
 }
 
+/** A suppression that matched the finding; the finding is kept, never removed. */
+export interface FindingSuppression {
+  reason: string;
+  expires: string | null;
+  /** True when `expires` is before the analysis day; the finding then counts as unsuppressed. */
+  expired: boolean;
+}
+
 export interface DatabaseLocation {
   input: "database";
 }
@@ -51,6 +59,7 @@ export interface Finding {
   evidence: Evidence;
   message: string;
   sources: SourceRef[];
+  suppression?: FindingSuppression;
 }
 
 /** `schema.name`, or the name when the schema is null. */
@@ -59,7 +68,7 @@ export function qualifiedName(subject: Pick<Subject, "schema" | "name">): string
 }
 
 /** The kinds whose `parent` is the table's qualified name (references/domain/findings.md). */
-const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
+export const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
   "column",
   "column-default",
   "constraint",
@@ -74,7 +83,7 @@ const TABLE_SCOPED_KINDS: readonly SubjectKind[] = [
  * may. Default privileges' parent is `<grantor>:<grantee>:<privilege>`: the privilege holds none and
  * the grantee is taken to hold none, so the grantor, which may, is the rest.
  */
-function splitParent(
+export function splitParent(
   parent: string,
   kind: "grant" | "default-privilege",
 ): [string, string, string] | null {
@@ -89,7 +98,7 @@ function splitParent(
  * The name a person reads: a table-scoped subject as `<table>.<name>` (the table's qualified name
  * is its parent), a grant as `<on> <object> to <grantee> (<privilege>)`, default privileges as
  * their grantor, scope, object type, grantee and privilege, an extension as its name, a role setting as
- * `role (setting)`, a routine with its identity arguments, and anything else as its qualified
+ * `role (setting)`, a user mapping as `server (role)`, a routine with its identity arguments, and anything else as its qualified
  * name. Unencoded: each renderer encodes.
  */
 export function subjectDisplay(subject: Subject): string {
@@ -98,6 +107,7 @@ export function subjectDisplay(subject: Subject): string {
   if (kind === "extension") return subject.name;
   if (kind === "role-setting")
     return parent === null ? subject.name : `${subject.name} (${parent})`;
+  if (kind === "user-mapping" && parent !== null) return `${subject.name} (${parent})`;
   const name = qualifiedName(subject);
   const parts =
     parent === null || (kind !== "grant" && kind !== "default-privilege")
@@ -116,6 +126,55 @@ export function subjectDisplay(subject: Subject): string {
     return `${on} ${object} to ${grantee} (${privilege})`;
   }
   return object;
+}
+
+/** The subject kind of a snapshot relation kind; a sequence is no subject. */
+export const RELATION_SUBJECT_KINDS = {
+  table: "table",
+  "partitioned-table": "table",
+  view: "view",
+  "materialized-view": "materialized-view",
+  "foreign-table": "foreign-table",
+} as const;
+
+/** The subject of one grant row; the engine and the platform inventory name a grant the same way. */
+export function grantSubject(grant: {
+  on: string;
+  schema: string | null;
+  name: string;
+  signature: string | null;
+  grantee: string;
+  privilege: string;
+}): Subject {
+  return {
+    kind: "grant",
+    schema: grant.schema,
+    name: grant.name,
+    signature: grant.signature,
+    parent: `${grant.on}:${grant.grantee}:${grant.privilege}`,
+  };
+}
+
+/** One string per database-level grant (grantee and privilege), for maps and sets. */
+export function databaseGrantKey(grant: { grantee: string; privilege: string }): string {
+  return JSON.stringify([grant.grantee, grant.privilege]);
+}
+
+/** The subject of one default-privilege row, named the way `grantSubject` names a grant. */
+export function defaultPrivilegeSubject(entry: {
+  role: string;
+  schema: string | null;
+  object_type: string;
+  grantee: string;
+  privilege: string;
+}): Subject {
+  return {
+    kind: "default-privilege",
+    schema: entry.schema,
+    name: entry.object_type,
+    signature: null,
+    parent: `${entry.role}:${entry.grantee}:${entry.privilege}`,
+  };
 }
 
 /** One string per subject identity, for maps and sets. */

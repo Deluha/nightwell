@@ -103,3 +103,26 @@ rules:
       any:
         - { calls-routine: { prefix: "extensions." } }
         - { references-type: { prefix: "extensions." } }
+  - id: db.seclabel.pgsodium
+    title: pgsodium security label
+    area: database
+    category: extension
+    severity: needs-redesign
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "pgsodium", licence: "PostgreSQL (by text)" }
+    rationale: "The pgsodium guide says the extension is pending deprecation. Its root key is shared with Vault and is held outside the database."
+    resolution: "The destination has to offer pgsodium and the key the label refers to, or the labelled column has to be handled another way."
+    message: "{subject} is a security label of the provider {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [security-label] }
+        - { extension: { exact: pgsodium } }
+        - not: { in-schema: { exact: pgsodium } }

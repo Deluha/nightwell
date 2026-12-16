@@ -33,7 +33,7 @@ format and the matcher vocabulary are in `../domain/rule-files.md`; read it firs
 6. Add the rule id to the `expected_rules` of the fixture manifest entries it must fire on, and to no
    other entry: audit the live fixture and map each finding to the entry's location objects by the
    subject conventions in `../domain/findings.md`. An entry whose tie needs a rule that is not written
-   yet is `pending: true`. A control that gets a finding with a severity other than portable is a false
+   yet is a manifest entry with `pending: true` (none remains today). A control that gets a finding with a severity other than portable is a false
    positive to report.
 7. Run `node scripts/check-rules.ts`, then `npm run verify`. `loadRulePack()` names the file and rule id
    of any failed check.
@@ -42,7 +42,7 @@ format and the matcher vocabulary are in `../domain/rule-files.md`; read it firs
 
 - `npm run verify` passes, including the rule tests and `check-rules`, which holds every rule to R3 and
   R11 and to the fixture: it fires on the primary snapshot, and the findings on each manifest entry
-  equal its `expected_rules`; ids are unique.
+  equal its `expected_rules`; the finding ids of the primary snapshot are unique.
 - The goldens (`tests/golden/`) change only when the findings do; regenerate them with
   `NIGHTWELL_UPDATE_GOLDEN=1` and read the diff.
 

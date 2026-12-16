@@ -2,18 +2,33 @@ import { FEATURE_AREAS } from "./areas.ts";
 import {
   CATEGORIES,
   CONFIDENCES,
+  CONNECTION_FAILURES,
   COVERAGE_STATUSES,
+  DEPLOYMENT_BASES,
+  DEPLOYMENTS,
   EXPOSED_SCHEMA_SOURCES,
   FACT_SOURCES,
   INPUT_STATUSES,
   INPUTS,
+  INVENTORY_STATES,
+  OUTPUT_FORMATS,
   RULE_STATUSES,
+  RULE_WORDINGS,
   SEVERITIES,
   SUBJECT_KINDS,
   TARGETS,
   TIE_KINDS,
+  TLS_STATES,
 } from "./enumerations.ts";
-import { RULE_ID_PATTERN, VERSION_PATTERN } from "./rule.ts";
+import { DIGEST_PATTERN, REASON_PATTERN, SCHEMA_NAME_PATTERN } from "./config.ts";
+import {
+  DATE_PATTERN,
+  EXTERNAL_FILE_PATTERN,
+  HOSTED_REFERENCE_PATTERN,
+  PACK_NAME_PATTERN,
+  RULE_ID_PATTERN,
+  VERSION_PATTERN,
+} from "./rule.ts";
 import {
   CONSTRAINT_KINDS,
   DEFAULT_PRIVILEGE_OBJECT_TYPES,
@@ -29,10 +44,17 @@ import {
 
 type Schema = Record<string, unknown>;
 
-export const SCHEMA_NAMES = ["report", "snapshot", "rule-file", "pack-manifest"] as const;
+export const SCHEMA_NAMES = [
+  "report",
+  "snapshot",
+  "rule-file",
+  "pack-manifest",
+  "external-pack-manifest",
+  "inventory",
+  "config",
+] as const;
 export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
-const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 const FINDING_ID_PATTERN = "^[0-9a-f]{16}$";
 
 const str: Schema = { type: "string" };
@@ -44,6 +66,7 @@ const list = (items: Schema): Schema => ({ type: "array", items });
 const ref = (name: string): Schema => ({ $ref: `#/$defs/${name}` });
 const oneOf = (values: readonly string[]): Schema => ({ enum: [...values] });
 const date: Schema = { type: "string", pattern: DATE_PATTERN };
+const hostedReference: Schema = { type: "string", pattern: HOSTED_REFERENCE_PATTERN };
 
 // Every object is closed: a key the model does not know is a failure.
 function object(properties: Record<string, Schema>, optional: readonly string[] = []): Schema {
@@ -76,6 +99,13 @@ const token: Schema = {
 
 const expression: Schema = object({ tokens: list(ref("Token")) });
 
+const rolePosture: Schema = object({
+  superuser: bool,
+  bypass_rls: bool,
+  owns_user_tables: bool,
+  can_write: bool,
+});
+
 const coverageEntry: Schema = object({
   query: str,
   status: oneOf(COVERAGE_STATUSES),
@@ -85,25 +115,31 @@ const coverageEntry: Schema = object({
 
 const sourceRef: Schema = object({ url: str, read: date });
 
-const finding: Schema = object({
-  id: { type: "string", pattern: FINDING_ID_PATTERN },
-  rule_id: { type: "string", pattern: RULE_ID_PATTERN },
-  area: oneOf(FEATURE_AREAS),
-  category: oneOf(CATEGORIES),
-  severity: oneOf(SEVERITIES),
-  confidence: oneOf(CONFIDENCES),
-  tie_kind: { enum: [...TIE_KINDS, null] },
-  target: oneOf(TARGETS),
-  subject: ref("Subject"),
-  location: object({ input: { const: "database" } }),
-  evidence: object({
-    fact_source: oneOf(FACT_SOURCES),
-    matched: str,
-    path: list(str),
-  }),
-  message: str,
-  sources: list(ref("SourceRef")),
-});
+const findingSuppression = object({ reason: str, expires: nullable(date), expired: bool });
+
+const finding: Schema = object(
+  {
+    id: { type: "string", pattern: FINDING_ID_PATTERN },
+    rule_id: { type: "string", pattern: RULE_ID_PATTERN },
+    area: oneOf(FEATURE_AREAS),
+    category: oneOf(CATEGORIES),
+    severity: oneOf(SEVERITIES),
+    confidence: oneOf(CONFIDENCES),
+    tie_kind: { enum: [...TIE_KINDS, null] },
+    target: oneOf(TARGETS),
+    subject: ref("Subject"),
+    location: object({ input: { const: "database" } }),
+    evidence: object({
+      fact_source: oneOf(FACT_SOURCES),
+      matched: str,
+      path: list(str),
+    }),
+    message: str,
+    sources: list(ref("SourceRef")),
+    suppression: findingSuppression,
+  },
+  ["suppression"],
+);
 
 const stringOrList: Schema = {
   anyOf: [str, { type: "array", items: str, minItems: 1 }],
@@ -145,6 +181,7 @@ const definitions: Record<string, Schema> = {
   Expression: expression,
   Token: token,
   CoverageEntry: coverageEntry,
+  RolePosture: rolePosture,
   SourceRef: sourceRef,
   Finding: finding,
   ValueSpec: valueSpec,
@@ -153,15 +190,31 @@ const definitions: Record<string, Schema> = {
 
 const component = object({ name: str, licence: str });
 
-const ruleSummary = object({
-  id: { type: "string", pattern: RULE_ID_PATTERN },
-  title: str,
-  status: oneOf(RULE_STATUSES),
-  since: version,
-  rationale: str,
-  resolution: str,
-  component,
-});
+const ruleSummary = object(
+  {
+    id: { type: "string", pattern: RULE_ID_PATTERN },
+    title: str,
+    status: oneOf(RULE_STATUSES),
+    since: version,
+    rationale: str,
+    resolution: str,
+    component,
+    pack: { type: "string", pattern: PACK_NAME_PATTERN },
+    wording: oneOf(RULE_WORDINGS),
+  },
+  ["wording"],
+);
+
+const selfHosted: Schema = object(
+  {
+    tie_kind: { enum: [...TIE_KINDS, null] },
+    message: str,
+    rationale: str,
+    resolution: str,
+    sources: { type: "array", items: ref("SourceRef"), minItems: 1 },
+  },
+  ["rationale", "resolution"],
+);
 
 const rule: Schema = {
   ...object(
@@ -180,15 +233,30 @@ const rule: Schema = {
       resolution: str,
       message: str,
       sources: { type: "array", items: ref("SourceRef"), minItems: 1 },
+      confidence: oneOf(CONFIDENCES),
       applies_when: ref("Matcher"),
       match: ref("Matcher"),
+      self_hosted: selfHosted,
     },
-    ["applies_when"],
+    ["confidence", "applies_when", "self_hosted"],
   ),
-  // A portable rule carries no tie kind; every other rule carries one.
+  // A portable rule carries no tie kind, and neither does its self-hosted override; every other
+  // rule and override carries one.
   if: { type: "object", properties: { severity: { const: "portable" } }, required: ["severity"] },
-  then: { type: "object", properties: { tie_kind: { type: "null" } } },
-  else: { type: "object", properties: { tie_kind: oneOf(TIE_KINDS) } },
+  then: {
+    type: "object",
+    properties: {
+      tie_kind: { type: "null" },
+      self_hosted: { type: "object", properties: { tie_kind: { type: "null" } } },
+    },
+  },
+  else: {
+    type: "object",
+    properties: {
+      tie_kind: oneOf(TIE_KINDS),
+      self_hosted: { type: "object", properties: { tie_kind: oneOf(TIE_KINDS) } },
+    },
+  },
 };
 
 const snapshotBody = object({
@@ -198,6 +266,9 @@ const snapshotBody = object({
     server_version_num: int,
     created_at: str,
     label: nullable(str),
+    tls: oneOf(TLS_STATES),
+    connecting_role: ref("RolePosture"),
+    platform_host: bool,
     confidential: { const: true },
   }),
   coverage: list(ref("CoverageEntry")),
@@ -335,14 +406,58 @@ const snapshotBody = object({
   database_settings: list(object({ name: str, database: nullable(str), value: ref("Expression") })),
   dependencies: list(object({ from: ref("Subject"), to: ref("Subject") })),
   comments: list(object({ on: ref("Subject"), length_bucket: oneOf(LENGTH_BUCKETS) })),
+  cron_jobs: list(
+    object({
+      name: str,
+      schedule: str,
+      active: bool,
+      command: nullable(ref("Expression")),
+      over_cap: bool,
+    }),
+  ),
+  vault_secrets: list(object({ name: str })),
+  queues: list(object({ name: str, unlogged: bool, partitioned: bool })),
+  buckets: list(object({ id: str, name: str, public: bool })),
+  platform_migrations: object({ auth: nullable(str), storage: nullable(str) }),
+  foreign_servers: list(object({ name: str, wrapper: str, handler_extension: nullable(str) })),
+  user_mappings: list(object({ server: str, role: str })),
+  security_labels: list(
+    object({ provider: str, object_type: str, schema: nullable(str), name: str }),
+  ),
 });
 
 const reportBody = object({
   schema_version: { const: 1 },
   tool: object({ name: { const: "nightwell" }, version: str }),
-  pack: object({ version: str, format_version: int }),
+  pack: object({
+    version: str,
+    format_version: int,
+    digest: { type: "string", pattern: DIGEST_PATTERN },
+    external: list(
+      object({
+        name: { type: "string", pattern: PACK_NAME_PATTERN },
+        version: str,
+        digest: { type: "string", pattern: DIGEST_PATTERN },
+      }),
+    ),
+  }),
   label: nullable(str),
+  config: nullable(
+    object({
+      path: str,
+      digest: { type: "string", pattern: DIGEST_PATTERN },
+      rules_off: list(object({ id: { type: "string", pattern: RULE_ID_PATTERN }, reason: str })),
+    }),
+  ),
   created_at: str,
+  tls: oneOf(TLS_STATES),
+  connecting_role: ref("RolePosture"),
+  platform: object({
+    deployment: oneOf(DEPLOYMENTS),
+    basis: list(oneOf(DEPLOYMENT_BASES)),
+    inventory: oneOf(INVENTORY_STATES),
+    hosted_reference: hostedReference,
+  }),
   inputs: object(Object.fromEntries(INPUTS.map((input) => [input, oneOf(INPUT_STATUSES)]))),
   exposed_schemas: object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) }),
   coverage: list(ref("CoverageEntry")),
@@ -363,9 +478,27 @@ const packManifestBody = object({
   pack_format_version: { const: 1 },
   verified_against: object({ cli: str, images: list(str), sdk: list(str) }),
   platform: object({
+    connection: object({
+      password_placeholders: list(str),
+      platform_hosts: list(str),
+      hints: list(
+        object(
+          {
+            failure: oneOf(CONNECTION_FAILURES),
+            hosts: list(str),
+            user_not_matching: str,
+            message: str,
+          },
+          ["user_not_matching"],
+        ),
+      ),
+    }),
     managed_schemas: list(str),
+    tooling_schemas: list(str),
+    signature: object({ schemas: list(str), roles: list(str) }),
     exposed_schemas_default: list(str),
     exposed_schemas_setting: str,
+    hosted_reference: hostedReference,
   }),
   files: list(str),
   changelog: list(
@@ -382,12 +515,62 @@ const packManifestBody = object({
   ),
 });
 
+const externalPackManifestBody = object({
+  schema_version: { const: 1 },
+  name: { type: "string", pattern: PACK_NAME_PATTERN },
+  pack_version: version,
+  pack_format_version: { const: 1 },
+  files: list({ type: "string", pattern: EXTERNAL_FILE_PATTERN }),
+});
+
+const inventoryBody = object({
+  inventory_format_version: { const: 1 },
+  image: str,
+  fingerprint: object({
+    server_version_num: int,
+    extensions: list(object({ name: str, version: str })),
+    auth_migration: nullable(str),
+    storage_migration: nullable(str),
+  }),
+  objects: list(ref("Subject")),
+  database_grants: list(object({ grantee: str, privilege: str })),
+});
+
+const reason: Schema = { type: "string", pattern: REASON_PATTERN };
+const ruleId: Schema = { type: "string", pattern: RULE_ID_PATTERN };
+
+const configBody = object(
+  {
+    schema_version: { const: 1 },
+    label: str,
+    exposed_schemas: {
+      type: "array",
+      items: { type: "string", pattern: SCHEMA_NAME_PATTERN },
+      minItems: 1,
+    },
+    format: oneOf(OUTPUT_FORMATS),
+    rules_off: list(object({ rule: ruleId, reason })),
+    suppressions: list({
+      oneOf: [
+        object({ id: { type: "string", pattern: FINDING_ID_PATTERN }, reason, expires: date }, [
+          "expires",
+        ]),
+        object({ rule: ruleId, object: ref("Subject"), reason, expires: date }, ["expires"]),
+      ],
+    }),
+  },
+  ["label", "exposed_schemas", "format", "rules_off", "suppressions"],
+);
+
 // The definitions each schema reaches, directly or through another definition.
 const NEEDS: Record<SchemaName, readonly string[]> = {
-  report: ["Subject", "CoverageEntry", "SourceRef", "Finding"],
-  snapshot: ["Subject", "Expression", "Token", "CoverageEntry"],
+  report: ["Subject", "CoverageEntry", "RolePosture", "SourceRef", "Finding"],
+  snapshot: ["Subject", "Expression", "Token", "CoverageEntry", "RolePosture"],
   "rule-file": ["SourceRef", "ValueSpec", "Matcher"],
   "pack-manifest": [],
+  "external-pack-manifest": [],
+  inventory: ["Subject"],
+  config: ["Subject"],
 };
 
 const BODIES: Record<SchemaName, Schema> = {
@@ -395,6 +578,9 @@ const BODIES: Record<SchemaName, Schema> = {
   snapshot: snapshotBody,
   "rule-file": ruleFileBody,
   "pack-manifest": packManifestBody,
+  "external-pack-manifest": externalPackManifestBody,
+  inventory: inventoryBody,
+  config: configBody,
 };
 
 // The release tag a package version belongs to: the version without any prerelease suffix.
@@ -421,5 +607,8 @@ export function buildSchemas(tag: string): Record<SchemaName, object> {
     snapshot: build("snapshot"),
     "rule-file": build("rule-file"),
     "pack-manifest": build("pack-manifest"),
+    "external-pack-manifest": build("external-pack-manifest"),
+    inventory: build("inventory"),
+    config: build("config"),
   };
 }

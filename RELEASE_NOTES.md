@@ -62,6 +62,26 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `table public.shelves to anon (SELECT)`; an extension prints as its name and default privileges as
   `default privileges of <grantor> in <schema> on <type> to <grantee> (<privilege>)`. Colour follows the terminal, `NO_COLOR`, `TERM=dumb`,
   `FORCE_COLOR` and the flags, and never goes into a file.
+- Connections that work on hosted projects and fail clearly: no named statements (so a transaction-mode
+  pooler serves the scan), `--ssl-ca <file>` and a warned, recorded `--tls-no-verify` (refused for platform
+  hosts), a refused placeholder password, distinct connection failure classes with platform hints held in
+  the rule pack (including the pooler user-name hint for an `other` failure and the IPv6 hint for an
+  unresolved direct host), host names compared in lower case without a final dot, `--ssl-ca` refusing a
+  file with no PEM certificate, and `tls` in the snapshot header and the report. The TLS-off warning is
+  not printed when the scan is refused before connecting. `TlsOptions` is exported. A certificate authority or
+  `--tls-no-verify` with a connection that does not use TLS is refused. `--ssl-ca` replaces the default
+  trusted roots for the connection. Snapshots and reports taken before this release lack `tls` and must be
+  retaken.
+- The scanner role: `sql/scanner-role.sql` creates `nightwell_scanner` (login, no inheritance, no
+  superuser, no row-security bypass, two connections, an expiry the owner chooses, read-only by default,
+  statement 15 s, lock 1 s, idle in transaction 30 s) with column-level grants on cron (without
+  username), Vault (name only) and buckets (id, name, public only) where those schemas exist, usage on
+  the queue schema and a column grant on `pgmq.meta (queue_name, is_partitioned, is_unlogged)`, and
+  prints a notice per grant.
+  The snapshot header and the report carry `connecting_role` (`superuser`, `bypass_rls`,
+  `owns_user_tables`, `can_write`; no role name), the terminal summary and one standard-error line that
+  `--quiet` keeps warn when any is true, and `RolePosture` is exported. Snapshots and reports taken before
+  this entry lack `connecting_role` and must be retaken.
 - The scan uses the `pg` driver, bundled with its dependencies. The pack manifest names the default exposed
   schemas and the setting that holds the list; the collector keeps that setting's value when it is a plain
   schema list.
@@ -79,3 +99,114 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `parseReport`, with the model types, the enumerations and the typed errors. A committed report,
   `docs/api-report.d.ts`, pins it. The JSON schemas for the report, the snapshot and the rule files ship
   in `schema/`; a committed report and snapshot are validated against them.
+
+### Database scan hardening (Phase 3)
+
+- The scanner role's SQL is described under the Phase 2 entry above.
+- Collector limits: a query stops at 200,000 rows across its pages and its coverage entry is
+  `limit-exceeded` only when a row past the cap exists, the rows up to the cap being kept; a single-page
+  query (storage buckets, cron jobs, queues, Vault secret names, security labels) is bounded on the wire
+  at one row past the cap, so the server sends no more; a snapshot larger than the 64 MiB document limit
+  is cut to fit, entries leaving the end of its largest lists (a routine keeps its place and loses its
+  body, from the end, so no grant is read against a missing owner), and each query that lost rows is
+  `limit-exceeded` with the count left out
+  (only a snapshot that cannot be cut to fit ends the scan with a runtime error, exit code 3); a lock timeout on a relation's check or read is a `lock-timeout` gap for that relation,
+  and on the server, posture or preamble statements it ends the scan with an error that names the lock.
+- Wire bound: every free-text column a query reads (definitions, expressions, bodies, settings, names,
+  schedules, versions) is measured on the server against the 1 MiB field cap and sent as NULL with an
+  `over_cap` flag when over it; the query's coverage entry is then `limit-exceeded`. A role's settings
+  are bounded one setting at a time, so one large setting does not hide the others, the exposed-schema
+  list included. A role's settings are also bounded in total per settings row (at most two per role): the
+  kept ones (smallest first) stay within one cap together and the rest are dropped with `over_cap` set.
+- The scan holds less memory on a very large catalog: the snapshot is sized and written without a copy of
+  the whole document or of the rows it was built from, and the output is byte for byte what it was.
+- A grant on a relation or routine that is missing from a `relations` or `routines` read that is not
+  complete is dropped, as its owner is unknown. An `extensions` read that is not complete gives inventory
+  state `none`.
+- Live budget proofs (`tests/proofs/budgets.live.test.ts`): a held exclusive lock, a concurrent schema
+  change, a killed client, a generated catalog of 5,000 tables and 10,000 policies and a hostile catalog
+  (a 100 MB function body, a million comments, a 10,000-node call cycle) stay within the deadline and
+  the memory budget. The README gains a "Cost on the scanned database" section.
+- A catalog pre-check (`relation-check`) runs before the configuration queries; a relation that is absent
+  or not readable by the scanning role is a named gap in `coverage`, not a failed scan.
+- Configuration relations are collected by name, never by value, except that a scheduled job's command is
+  kept as its token stream with literals redacted: scheduled jobs, Vault secrets (name only), message
+  queues, storage buckets, foreign servers (with the
+  extension that owns the wrapper's handler), user mappings (server and role) and security labels (provider
+  and place). They are new snapshot sections and engine subjects.
+- Twelve rules over them, each held to the fixture: `db.cron.job`, `db.cron.outbound-request`,
+  `db.vault.secret`, `db.vault.decrypted-read`, `db.queue.queue`, `db.queue.call`,
+  `db.fdw.wrappers-server`, `db.fdw.server` (portable), `db.fdw.user-mapping-api-role`,
+  `db.auth.hook-function`, `db.storage.bucket` and `db.seclabel.pgsodium`. A grant of `EXECUTE` to the
+  Auth hook role is now reported by `db.auth.hook-function` and no longer by
+  `db.roles.grant-to-platform-role`. Grants carry a `privilege` fact.
+- A rule may carry an optional `confidence`, the most a finding of that rule may have: the finding keeps
+  the lower of the match's confidence and the rule's. Additive within rule-file schema version 1.
+- The query checker (`check-queries`) is stricter: a one-part column reference is accepted only as an
+  output name in the top-level `ORDER BY`; whole-row references and join aliases are rejected; and a
+  column read through a subquery or function alias must be one of its outputs, a function's outputs
+  coming only from its column alias or column definition list.
+- The snapshot gains `platform_migrations` (the newest auth and storage migration, from two new queries
+  `auth-migration` and `storage-migration`) and a header flag `platform_host` (whether the connection host
+  matched the pack's platform host shapes; no host is stored), within `schema_version` 1. The scanner
+  role is granted nothing on `auth.schema_migrations` or `storage.migrations`, so a scan as that role
+  names a gap for each and compares the rest; an owner-role scan reads them. The pack manifest gains
+  `platform.signature` and `platform.tooling_schemas` (managed schemas a tool creates, such as
+  `supabase_migrations`, whose objects stay the platform's even when the inventory lacks them), and
+  the pack gains the platform inventory, `packs/inventory/<image tag>.json`, with its own format
+  version and schema, generated by `npm run inventory:fixture`, and read only from the built-in
+  pack, never from a pack directory a caller supplies. The report gains
+  `platform` (`deployment`, `basis`, `inventory`), and the exported API gains `DEPLOYMENTS`,
+  `INVENTORY_STATES`, `DEPLOYMENT_BASES`, the types `Deployment`, `DeploymentBasis`,
+  `InventoryState`, `PlatformReport`, `PlatformInventory` and `PlatformFingerprint`, and
+  `RulePack.inventories`. The engine reads the inventory: an object in a managed schema that the
+  inventory does not list, and a database-level grant it does not list, is an ordinary subject, so a
+  function a project added to `extensions` is reported; when the inventory differs from the scan, the
+  findings that rest on that absence are capped at probable, and the terminal summary says so.
+- Variant snapshots: the PostgreSQL 15 fixture's snapshot is committed with its provenance
+  (`npm run snapshot:fixture -- --pg 15`), and its image has its own platform inventory,
+  `packs/inventory/supabase-postgres-15.20.0.004.json` (`npm run inventory:fixture -- --pg 15`),
+  listed in `verified_against.images`. No hosted-project snapshot was taken in this phase: the pack
+  manifest gains the required field `platform.hosted_reference`, `none` here (no rule has been
+  checked against a hosted project; rules are proven on local boots only), or the date of such a
+  snapshot. The report's `platform` gains `hosted_reference`, the terminal summary states it once,
+  and the exported API's `PackManifest.platform` and `PlatformReport` gain it.
+- Configuration file: `nightwell.config.json` (`schema_version` 1, published as
+  `schema/config.schema.json`), read by `audit`, found upward from the working directory to the first
+  directory holding `.git` and never above it, or named by the new `--config <file>`. Keys: `label`,
+  `exposed_schemas`, `format` (a flag wins), `rules_off` and `suppressions` (a finding id, or a rule and an
+  object), each with a required reason and an optional `expires` day. A suppressed finding stays in the
+  JSON report with a `suppression`; the terminal summary counts it instead of listing it; an expired one
+  returns with a warning; a suppression that matches nothing warns; the exit code never changes. An unknown
+  key, or a rule the pack lacks, is a configuration error (exit 2). The report gains a required `config`
+  (`null`, or the file's relative path, digest and the rules switched off) and a finding an optional
+  `suppression`, within `schema_version` 1. The exported API gains `parseConfig`, the configuration types,
+  `AuditReport.config`, `Finding.suppression` and the `config` option of `analyze`.
+- Rule packs: the report's `pack` gains `digest` and `external`, a rule summary gains `pack` and an
+  optional `wording`, and `--rules <dir>` loads an external pack of detection rules (its manifest is
+  `schema/external-pack-manifest.schema.json`). The new commands `rules list`, `rules explain <id>` and
+  `reads` list the rules and what a scan may read. A rule may carry `self_hosted`, its tie kind and wording
+  on a self-hosted or local deployment; `db.vault.secret` now reads as a Postgres extension tie there. The
+  report's `exposed_schemas.source` gains `config`. The exported API changes as `docs/stability.md` lists.
+  A label or reason that contains a connection string anywhere is refused, from the file or `--label`.
+- The generated platform inventories and catalog snapshots are marked generated in `.gitattributes`, so
+  diffs collapse them. Finding ids are not guaranteed unique: two subjects whose qualified names differ
+  only in where a dot falls share an id.
+- `nightwell snapshot --pseudonymize` replaces every name a person chose by a keyed pseudonym (the key is
+  random per run and never stored), so a snapshot can be shared outside a team; names a built-in rule or
+  the platform data uses stay, so analysis yields the same rules and counts. The snapshot format is
+  unchanged. `check-rules` now holds the PostgreSQL 15 variant snapshot to its manifest entries and each
+  `self_hosted` override to the source and wording checks; no fixture entry is pending. A weekly,
+  non-blocking mutation-testing job (Stryker, a development dependency) runs on the engine.
+- `--config` no longer echoes a connection string typed in its place; it is refused and shown as
+  `<a connection string>`, as in the other file arguments.
+- The two platform-migration queries now measure the version and the name with `octet_length`
+  against the field cap on the wire, like every other free-text column; an over-cap value is dropped
+  and the query reads `limit-exceeded`.
+- The inventory script's seed pattern is fixed (a CodeQL finding), and the pooler-error source in
+  the pack manifest is pinned to a commit.
+- A connection string anywhere in a file argument is no longer echoed in a message, not only at the
+  start of it. The pseudonymize docs now name the keywords that are never renamed (`into`,
+  `references` and `table`).
+- A connection string glued to a word before it (an `x_` prefix, say) is now hidden in a message
+  too.

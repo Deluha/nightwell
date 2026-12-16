@@ -1,7 +1,7 @@
 # Rule files
 
 Contents (read the section the task needs): `#format`, `#loading-a-pack`, `#matching`, `#running`,
-`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`.
+`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`, `#platform-inventory`.
 
 The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
 the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
@@ -29,7 +29,13 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
 - A rule file has `schema_version: 1`, a `family` and `rules`. A rule has `id`, `title`, `area`,
   `category`, `severity`, `tie_kind`, `status` (`experimental`, `stable`, `deprecated`), `since` (the
   pack version the rule arrived in, three numbers, a version of the changelog), `verified`, `component` (`name`, `licence`), `rationale`, `resolution`, `message`, `sources` (url and
-  date read), an optional `applies_when` and `match`.
+  date read), an optional `confidence`, an optional `applies_when` and `match`.
+- An optional `self_hosted` (`tie_kind`, `message`, `sources`, optional `rationale`, `resolution`) replaces the
+  tie kind and wording when the report's deployment is `self-hosted-or-local`; never severity, category or
+  area. `tie_kind` is null exactly when the severity is `portable`; the sources and wording follow the
+  rule's own checks. An `unknown` deployment keeps the hosted wording.
+- A component's `licence` is read from the project's LICENSE file: its SPDX id, or `PostgreSQL (by text)`
+  when the file holds the PostgreSQL licence text and names no id.
 - A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). The family part is a short
   family name and need not equal the file's family: the `extensions` family holds `db.ext.*` rules and the
   `webhooks` family `db.webhook.*` rules. `tie_kind` is null exactly when
@@ -39,17 +45,32 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `role-setting`, `extension`, `publication-member`, `privilege` and `exposed-schema`. `applies_when`
   uses the same kinds over database-wide facts.
 - A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
+- `confidence` (`certain`, `probable`, `possible`) is the most a finding of the rule may have; it is
+  additive within `schema_version` 1. See `#confidence-ladder`.
 - The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version: 1`,
-  `verified_against` (`cli`, `images`, `sdk`), `platform` (`managed_schemas`, `exposed_schemas_default`, `exposed_schemas_setting`), `files` and a `changelog` of versions, each with the rule
-  ids added and the rules retired with what replaces them.
+  `verified_against` (`cli`, `images`, `sdk`), `platform` (`connection`, `managed_schemas`,
+  `tooling_schemas`, `signature`, `exposed_schemas_default`, `exposed_schemas_setting`,
+  `hosted_reference`), `files` and a `changelog` of versions, each with the rule ids added and the
+  rules retired with what replaces them.
+- `platform.hosted_reference` (`HOSTED_REFERENCE_PATTERN`, defined once in `src/model/rule.ts`) is
+  required: the literal `none` when no rule of the pack has been checked against a snapshot of a
+  hosted project (rules are proven on local boots only), else the date (`YYYY-MM-DD`) such a
+  snapshot was taken. It was added without a `pack_format_version` bump, as `signature` and
+  `tooling_schemas` were: the format is unreleased. The report's `platform.hosted_reference` copies
+  it and the terminal summary states it once.
 
 The role spec of every `privilege` matcher is `exact`, because the collector asks about those roles by
 name. `collectorInputs` (`src/engine/pack.ts`) derives what the collector needs from a pack: the exact and
 prefix values of every `reads-setting` matcher (the strings it keeps), the roles of every `privilege`
 matcher, and the exposed-schema setting, whose value it keeps when it holds only identifier characters,
 commas and spaces.
+`leaves` and `listOf` (`src/engine/pack.ts`) walk a matcher's leaves and read a value or a list as a list; the
+pseudonymizer reads the pack's values through them.
 
 ## Loading a pack
+
+`platform.signature` (`schemas`, `roles`) names the schemas and roles whose presence marks a Supabase
+database; each entry cites a source in the manifest like its neighbours.
 
 `loadRulePack(dir?)` reads the manifest of the pack directory (the built-in one is `packs/manifest.yaml`), validates it against `pack-manifest`, then reads each listed
 file and validates it against `rule-file`; a document is checked by `validate` (`src/model/validate.ts`),
@@ -70,6 +91,14 @@ Checks beyond the schemas, each naming the file and the rule id:
   in `src/engine/pack.ts`).
 
 The accepted-host check (R3) belongs to `check-rules`, not the loader. Rules are returned sorted by id.
+
+## External pack and digest
+
+`loadRulePack({ external })` also reads one directory by `external-pack-manifest` (`name`, `pack_version`,
+`pack_format_version`, `files`; no platform, inventory or changelog) with the same rule files, at most 64,
+read without links and under the size cap. Its ids may not be built-in, retired in the built-in changelog or
+repeated, and it needs no changelog entry; it never widens `collectorInputs`. Both packs carry a `digest`
+(`packDigest`) over the manifest and each file's bytes, framed by path and length.
 
 ## Matching
 
@@ -111,16 +140,20 @@ facts (`kind`, `value`, `source`, `confidence`, `target`), an `exposed` flag, th
 facts and the call edges. A fact kind is a matcher kind that tests a value. Values are `schema.name`;
 an unquoted identifier is lower case, a quoted one keeps its case and loses its quotes.
 
-| Subject                                       | Facts                                                                                                                          |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| policy                                        | `in-schema`, `references-relation` (its table), `names-role` (each role but `public`), expressions of `using` and `with_check` |
-| column-default, column                        | expressions of the default or the generation; a column also `references-type` for a schema-qualified type                      |
-| constraint                                    | `in-schema`, `references-relation` for a foreign key, expressions of the definition                                            |
-| trigger                                       | `in-schema`, `references-relation` (its table), `calls-routine` (its function), expressions of the definition                  |
-| table, view, materialized-view, foreign-table | `in-schema`, `privilege` as `role:PRIVILEGE`, `exposed` by schema; a view also expressions of its definition                   |
-| function                                      | `in-schema`, `privilege` (`role:EXECUTE`), `exposed` by schema, expressions of the body                                        |
-| grant, default-privilege                      | `names-role` (the grantee), `in-schema` (the object's schema, when there is one)                                               |
-| role-setting, extension, publication-table    | `role-setting` and `names-role`; `extension` and `in-schema`; `publication-member` and `references-relation`                   |
+| Subject                                       | Facts                                                                                                                                                                                               |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| policy                                        | `in-schema`, `references-relation` (its table), `names-role` (each role but `public`), expressions of `using` and `with_check`                                                                      |
+| column-default, column                        | expressions of the default or the generation; a column also `references-type` for a schema-qualified type                                                                                           |
+| constraint                                    | `in-schema`, `references-relation` for a foreign key, expressions of the definition                                                                                                                 |
+| trigger                                       | `in-schema`, `references-relation` (its table), `calls-routine` (its function), expressions of the definition                                                                                       |
+| table, view, materialized-view, foreign-table | `in-schema`, `privilege` as `role:PRIVILEGE`, `exposed` by schema; a view also expressions of its definition                                                                                        |
+| function                                      | `in-schema`, `privilege` (`role:EXECUTE`), `exposed` by schema, expressions of the body                                                                                                             |
+| grant, default-privilege                      | `names-role` (the grantee), `in-schema` (the object's schema, when there is one); a grant also `privilege` as `grantee:PRIVILEGE`                                                                   |
+| cron-job                                      | every expression fact of the command's token stream (`calls-routine`, `references-relation`, ...; `probable`, `token-stream`); a DO block's dollar-quoted body is opaque, so its calls are not seen |
+| vault-secret, queue, bucket                   | none; the subject alone is matched (a bucket is named by its name, else its id)                                                                                                                     |
+| foreign-server, user-mapping                  | `extension` (the handler's extension, when there is one); `names-role` (the mapping's role; its parent)                                                                                             |
+| security-label                                | `extension` (the provider, only when installed), `in-schema`; named by the label's object name                                                                                                      |
+| role-setting, extension, publication-table    | `role-setting` and `names-role`; `extension` and `in-schema`; `publication-member` and `references-relation`                                                                                        |
 
 A relation or function `privilege` fact is given only when the role also holds `USAGE` on the object's
 schema (the snapshot's `privileges` rows with `on` `schema`): without it the object cannot be reached.
@@ -147,15 +180,33 @@ the routine sets none.
 | `probable` | A stored routine body, which is text the engine reads but the catalog did not resolve    |
 | `possible` | Dynamic SQL (target `dynamic`), and a bare name resolved through a `search_path`         |
 
+A rule's own `confidence` caps this: a finding has the lower of the match's confidence and the rule's, so
+it never raises a weaker match. A rule uses it where the database alone does not show the tie.
+
 ## Skip rules
 
-A subject is a user object. Skipped: anything in `pg_catalog` or `information_schema`; an object whose
-`extension` is set (the `extension` subject itself stays); an object in a schema of the pack's
-`platform.managed_schemas` (the analyzer has no other way to tell platform from user objects until the
-platform inventory exists). Kept although the schema is managed: policies and triggers on a table there
-(users add them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included. Grants on objects in a managed schema are platform grants and
-are skipped, and so is a grant whose grantee is the object's owner (owner privileges are implicit).
-Database-level grants are not skipped.
+A subject is a user object. Skipped always: anything in `pg_catalog` or `information_schema`, and an
+object whose `extension` is set (the `extension` subject itself stays; so does a grant on an
+extension-owned relation, sequence or routine). A grant whose grantee is the object's owner is skipped
+too (owner privileges are implicit); so is a grant on a relation or routine that is missing from a `relations` or `routines` read that is not complete (its owner and extension are unknown). Policies and triggers on a table of a managed schema (users add
+them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included, are kept.
+
+What the pack's `platform.managed_schemas` skip depends on the platform inventory selected for the scan
+(`#platform-inventory`):
+
+- **No inventory selected** (the database is not Supabase, its deployment is `unknown`, or the pack has
+  no inventory): every relation, routine, grant and default privilege in a managed schema is skipped, and
+  database-level grants are kept.
+- **An inventory selected:** such an object is skipped only if its identity (`subjectKey` of the
+  subject the engine builds, the same key the inventory was written with) is in the inventory's
+  `objects` or its schema is a tooling schema; otherwise it is an ordinary subject, and so are the
+  columns of a relation admitted this way. A database-level grant is skipped if its (grantee,
+  privilege) is in `database_grants`. An object whose schema is in `platform.tooling_schemas` is
+  skipped whatever the inventory lists, and is never admitted (`#platform-inventory` explains the
+  field).
+- **The inventory `differs`:** every finding whose subject was admitted only because the inventory does
+  not list it is capped at `probable`, by the same `capped()` of `src/engine/run.ts` that applies a
+  rule's own ceiling. A finding that reaches such a subject through the call closure carries the cap.
 
 ## Closure
 
@@ -171,3 +222,78 @@ target is `dynamic` when the origin or any edge is. One derived finding is kept 
 the strongest, then the shortest path, then the smaller path. A caller that has its own direct finding
 for the rule gets none. Cycles end. The closure stops at a cap of derived findings (100 000) and reports
 `capped`.
+
+## Platform connection
+
+The manifest's `platform.connection` holds what the library needs to explain a failed connection. The
+connection code (`src/collect/connection.ts`) names no platform; each field is data:
+
+- `password_placeholders`: passwords that are a template, not a password. A connection string holding one
+  is refused as a configuration error before any connection.
+- `platform_hosts`: host globs of the hosted platform. `verify: false` (`--tls-no-verify`) is refused
+  for a host that matches, before any connection.
+- A snapshot's header `platform_host` is true when the connection host matched `platform_hosts` (the same
+  matcher as the TLS refusal, `hostMatches` in `src/collect/connection.ts`); no host is stored.
+- `hints`: each has `failure` (a connection failure class), `hosts` (globs), an optional
+  `user_not_matching` (a glob; the hint applies only when the user does not match it) and `message`.
+  The first hint whose failure, host and user all fit is appended to the fixed sentence of the failure.
+  Hosts are compared in lower case, without a final dot.
+
+## Platform inventory
+
+One file per manifest image in `verified_against.images`: `packs/inventory/<image tag>.json`, named by
+`inventoryFileName` (the repository and tag with `/` and `:` as `-`, no digest; the image
+`supabase/postgres:17.12.0.002` is the file for `supabase-postgres-17.12.0.002`). The manifest lists
+the PostgreSQL 17 image and the PostgreSQL 15 image (`supabase-postgres-15.20.0.004`), each with its
+own file.
+It has `inventory_format_version: 1`, its own schema (`schema/inventory.schema.json`, from
+`src/model/inventory.ts`) and is generated, never edited, by `npm run inventory:fixture`
+(`-- --pg 15` for PostgreSQL 15; `scripts/dev/inventory-fixture.ts`): the pinned image boots on a
+temporary stack with no migrations and no seed, is scanned as `postgres`, and `deriveInventory`
+(`src/engine/inventory.ts`) writes:
+
+- `image` (the manifest's reference) and `fingerprint`: the server version number, the
+  extensions as a sorted list of `{name, version}`, the newest `auth.schema_migrations.version`
+  (`auth_migration`) and the newest `storage.migrations.name` (`storage_migration`), each null when absent.
+- `objects`: the subject identities (`Subject`; `subjectKey` is the comparison key) of every relation,
+  routine, grant and default privilege in the managed schemas, sorted; `database_grants`: the
+  database-level grants (`grantee`, `privilege`) to any role, sorted.
+
+`loadInventories(dir?)` (`src/engine/pack.ts`) reads and validates the folder (at most 4 MiB a file);
+`tests/engine/pack.test.ts` holds every verified image to a file and every file to a verified image.
+`RulePack.inventories` holds the built-in files: `loadRulePack(dir)` reads inventories only from the
+built-in `packs/inventory/`, never from `dir`, so an external pack carries detection rules only and
+cannot change what is skipped as platform (R10).
+
+`platform.tooling_schemas` in the manifest names the managed schemas whose objects are the
+platform's even when the inventory lacks them, because a tool creates them after the image boots
+(the CLI creates `supabase_migrations` and its tables). Each entry must also be in
+`managed_schemas`; the pack load rejects a manifest where it is not. Like the inventories, the list
+comes only from the built-in manifest: `loadRulePack(dir)` replaces a supplied manifest's list with
+the built-in one, kept to the schemas the supplied pack also manages, so a supplied pack cannot
+change what is skipped as platform (R10). `extractFacts` (`src/engine/facts.ts`) checks it in
+`isPlatformObject`, the one place that admits an object; constraints and publication members follow
+their table.
+
+### Selection and comparison
+
+`detectPlatform` (`src/engine/platform.ts`) is a pure function of the snapshot, the manifest and the
+inventories. The report's `platform` holds its result:
+
+- `deployment`: `not-supabase` when no signature schema and no signature role is present; `unknown` when
+  only some are, or when the `schemas` or `roles` query has a coverage gap; otherwise Supabase: `hosted`
+  when the snapshot header's `platform_host` is true, else `self-hosted-or-local`.
+- `basis` (`DEPLOYMENT_BASES`): `signature-schemas` and `signature-roles` always; `platform-host` when it
+  made the deployment hosted; `auth-migration-unread` or `storage-migration-unread` when that migration
+  value is null because its query has a coverage gap.
+- `hosted_reference`: the manifest's value, unchanged.
+- `inventory` (`INVENTORY_STATES`): `none` unless the deployment is `hosted` or `self-hosted-or-local` and
+  the pack has an inventory. The inventory of the server's major version (`server_version_num` / 10000) is
+  used, else the one of the nearest major (the newer on a tie); of several of one major, the one that
+  matches, else the last by file name. `matched` when the fingerprint compares equal on every part read
+  and the major is the same; any other result is `differs`.
+- An `extensions` read that is not complete gives inventory state `none`: no inventory is applied.
+- The fingerprint compares the server version number, the extensions the inventory lists (each must be
+  installed at the same version; an extension the project installed is not compared) and each migration
+  value. A migration whose query has a coverage gap is not compared and is named in `basis`; one whose
+  query was complete is compared, so an empty value differs from a listed one.

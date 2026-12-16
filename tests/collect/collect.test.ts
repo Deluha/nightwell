@@ -16,14 +16,31 @@ type Answer = (params: readonly unknown[] | undefined) => Row[] | Error;
 interface Sent {
   sql: string;
   params: readonly unknown[] | undefined;
+  maxRows: number | undefined;
 }
 
-function fakeSession(answers: Record<string, Answer>, sent: Sent[]) {
+const POSTURE_ROW = {
+  superuser: false,
+  bypass_rls: false,
+  owns_user_tables: false,
+  can_write: false,
+};
+
+const CHECK_PASSES = { present: true, readable: true, row_security_applies: false };
+
+function fakeSession(given: Record<string, Answer>, sent: Sent[]) {
+  const answers: Record<string, Answer> = {
+    "connecting-role": () => [POSTURE_ROW],
+    "relation-check": () => [CHECK_PASSES],
+    ...given,
+  };
   const close = vi.fn(() => Promise.resolve());
   const session: Session = {
-    run: (statement: string | ShippedQuery, params?: readonly unknown[]) => {
+    tls: "none",
+    platformHost: false,
+    run: (statement: string | ShippedQuery, params?: readonly unknown[], maxRows?: number) => {
       const sql = typeof statement === "string" ? statement : statement.name;
-      sent.push({ sql, params });
+      sent.push({ sql, params, maxRows });
       const answer = answers[sql]?.(params) ?? [];
       return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
     },
@@ -105,7 +122,7 @@ describe("collectSnapshot", () => {
     expect(order.slice(0, firstDeparse).some((name) => deparse.has(name))).toBe(false);
     expect(sent.find((s) => s.sql === "database-grants")?.params).toBeUndefined();
     expect(sent.find((s) => s.sql === "schemas")?.params).toEqual(["0", 1000]);
-    expect(sent.find((s) => s.sql === "columns")?.params).toEqual(["0", 200]);
+    expect(sent.find((s) => s.sql === "columns")?.params).toEqual(["0", 200, 1024 * 1024]);
     expect(sent.find((s) => s.sql === "routine-privileges")?.params).toEqual([
       "0",
       1000,
@@ -265,7 +282,7 @@ describe("collectSnapshot", () => {
     const fake = fakeSession(
       {
         ...server(170012),
-        roles: () => new ConnectionError("The connection to the database failed."),
+        roles: () => new ConnectionError("The connection to the database failed.", "other"),
       },
       sent,
     );
@@ -308,6 +325,184 @@ describe("collectSnapshot", () => {
     });
   });
 
+  describe("a lock timeout", () => {
+    const lock = "55P03";
+
+    test("on the relation check is a lock-timeout gap for that relation; the scan goes on", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "relation-check": () => new StatementFailure(lock),
+        schemas: () => [],
+      });
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
+        query: "cron-jobs",
+        status: "lock-timeout",
+        rows: 0,
+        detail: null,
+      });
+      expect(sent.find((s) => s.sql === "cron-jobs")).toBeUndefined();
+      expect(sent.find((s) => s.sql === "schemas")).toBeDefined();
+      expect(sent.map((s) => s.sql)).toContain(statements.ROLLBACK_TO_SAVEPOINT);
+    });
+
+    test("on a configuration relation's read is a lock-timeout gap for that relation", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "cron-jobs": () => new StatementFailure(lock),
+      });
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")?.status).toBe("lock-timeout");
+      expect(snapshot.coverage.find((c) => c.query === "schemas")?.status).toBe("complete");
+    });
+
+    test.each([
+      ["the server query", "server"],
+      ["the posture query", "connecting-role"],
+      ["the preamble", statements.PREAMBLE[0]],
+    ])("on %s stops the scan with a message that names the lock", async (_name, statement) => {
+      const fake = fakeSession(
+        { ...server(170012), [statement]: () => new StatementFailure(lock) },
+        sent,
+      );
+      opened.open.mockResolvedValue(fake.session);
+      const error: unknown = await collectSnapshot(options).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(RuntimeError);
+      expect(error).not.toBeInstanceOf(StatementFailure);
+      expect((error as Error).message).toContain(`${statements.LOCK_TIMEOUT} lock timeout`);
+      expect(fake.close).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("limits", () => {
+    const schemaPages = (total: number): Answer => {
+      let sentRows = 0;
+      return () => {
+        const size = Math.min(statements.PAGE_SIZE, total - sentRows);
+        return Array.from({ length: size }, () => ({
+          page_key: String(++sentRows),
+          name: `s${String(sentRows)}`,
+          owner: "o",
+          extension: null,
+        }));
+      };
+    };
+
+    test("a query past the row cap stops paging, keeps the rows up to the cap and is limit-exceeded", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        schemas: schemaPages(statements.MAX_ROWS_PER_QUERY + 1),
+      });
+      expect(snapshot.schemas).toHaveLength(statements.MAX_ROWS_PER_QUERY);
+      expect(snapshot.coverage.find((c) => c.query === "schemas")).toEqual({
+        query: "schemas",
+        status: "limit-exceeded",
+        rows: statements.MAX_ROWS_PER_QUERY,
+        detail: "row limit",
+      });
+    });
+
+    test("a query of exactly the row cap is complete", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        schemas: schemaPages(statements.MAX_ROWS_PER_QUERY),
+      });
+      expect(snapshot.schemas).toHaveLength(statements.MAX_ROWS_PER_QUERY);
+      expect(snapshot.coverage.find((c) => c.query === "schemas")?.status).toBe("complete");
+    });
+
+    test.each(["buckets", "cron-jobs", "queues", "vault-secrets", "security-labels"])(
+      "the single-page query %s is bounded at one row past the cap, and the rows up to the cap are kept",
+      async (name) => {
+        const { snapshot } = await collect({
+          ...server(170012),
+          [name]: () =>
+            Array.from({ length: statements.MAX_ROWS_PER_QUERY + 1 }, (_, i) => ({
+              id: String(i),
+              name: `n${String(i)}`,
+              job_id: String(i),
+              job_name: `j${String(i)}`,
+              schedule: "* * * * *",
+              active: true,
+              command: "select 1",
+            })),
+        });
+        const read = sent.find((s) => s.sql === name);
+        expect(read?.maxRows).toBe(statements.MAX_ROWS_PER_QUERY + 1);
+        expect(snapshot.coverage.find((c) => c.query === name)).toEqual({
+          query: name,
+          status: "limit-exceeded",
+          rows: statements.MAX_ROWS_PER_QUERY,
+          detail: "row limit",
+        });
+      },
+      // Each case builds 200,001 rows (the row cap plus one), which is slow on CI runners.
+      30_000,
+    );
+
+    test("a single-page query of exactly the row cap is complete", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        queues: () =>
+          Array.from({ length: statements.MAX_ROWS_PER_QUERY }, (_, i) => ({
+            name: `q${String(i)}`,
+            unlogged: false,
+            partitioned: false,
+          })),
+      });
+      expect(snapshot.coverage.find((c) => c.query === "queues")).toMatchObject({
+        status: "complete",
+        rows: statements.MAX_ROWS_PER_QUERY,
+      });
+    });
+
+    test("a snapshot over the document cap stops the scan with a runtime error", async () => {
+      let page = 0;
+      const fake = fakeSession(
+        {
+          ...server(170012),
+          schemas: () =>
+            page++ === 0
+              ? Array.from({ length: 70 }, (_, i) => ({
+                  page_key: String(i + 1),
+                  name: "x".repeat(1024 * 1024),
+                  owner: "o",
+                  extension: null,
+                }))
+              : [],
+        },
+        sent,
+      );
+      opened.open.mockResolvedValue(fake.session);
+      const error: unknown = await collectSnapshot(options).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(RuntimeError);
+      expect((error as Error).message).toContain("larger than 64 MiB");
+      expect(fake.close).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  test("the connecting role's posture is carried into the header, with no role name", async () => {
+    const row = { superuser: true, bypass_rls: false, owns_user_tables: true, can_write: false };
+    const { snapshot } = await collect({ ...server(170012), "connecting-role": () => [row] });
+    expect(snapshot.header.connecting_role).toEqual(row);
+    expect(snapshot.coverage.find((c) => c.query === "connecting-role")?.status).toBe("complete");
+  });
+
+  test("a posture that cannot be read stops the scan; no snapshot lacks the field", async () => {
+    const unreadable = "The database did not report what the connecting role may do";
+    const cases: [Row[] | Error, string][] = [
+      [[], unreadable],
+      [[{ superuser: true }], unreadable],
+      [new StatementFailure("57014"), "The database refused a statement the scan needs"],
+    ];
+    for (const [answer, message] of cases) {
+      const fake = fakeSession({ ...server(170012), "connecting-role": () => answer }, sent);
+      opened.open.mockResolvedValue(fake.session);
+      const refusal = expect(collectSnapshot(options)).rejects;
+      await refusal.toBeInstanceOf(RuntimeError);
+      await refusal.toThrow(message);
+      expect(fake.close).toHaveBeenCalledTimes(1);
+    }
+  });
+
   test("a server that reports no version is refused", async () => {
     const fake = fakeSession({ server: () => [{ server_version_num: "x" }] }, sent);
     opened.open.mockResolvedValue(fake.session);
@@ -325,5 +520,131 @@ describe("collectSnapshot", () => {
     expect(snapshot.header.label).toBe("demo");
     await collect(server(170012));
     expect(opened.open).toHaveBeenLastCalledWith(options.connectionString, { deadlineMs: 120_000 });
+  });
+  describe("the relation pre-check", () => {
+    const outcomes = [
+      [
+        "absent",
+        { present: false, readable: false, row_security_applies: false },
+        "relation-absent",
+      ],
+      [
+        "no-privilege",
+        { present: true, readable: false, row_security_applies: false },
+        "no-privilege",
+      ],
+      [
+        "row-filtered",
+        { present: true, readable: true, row_security_applies: true },
+        "row-filtered",
+      ],
+    ] as const;
+
+    test.each(outcomes)(
+      "%s: a named gap, and the relation is never read",
+      async (_n, check, status) => {
+        const { snapshot } = await collect({
+          ...server(170012),
+          "relation-check": () => [check],
+          "cron-jobs": () => [
+            {
+              job_id: "1",
+              job_name: null,
+              schedule: "* * * * *",
+              active: true,
+              over_cap: false,
+              command: "select 1",
+            },
+          ],
+        });
+        expect(sent.map((s) => s.sql)).not.toContain("cron-jobs");
+        const entry = snapshot.coverage.find((c) => c.query === "cron-jobs");
+        expect(entry).toEqual({ query: "cron-jobs", status, rows: 0, detail: null });
+        expect(snapshot.cron_jobs).toEqual([]);
+        expect(snapshot.coverage.map((c) => c.query)).not.toContain("relation-check");
+      },
+    );
+
+    test("a failed check rolls back its savepoint, never sends the guarded query and names the gap", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "relation-check": () => new StatementFailure("58030"),
+      });
+      const names = sent.map((s) => s.sql);
+      expect(names).toContain(statements.ROLLBACK_TO_SAVEPOINT);
+      expect(names).not.toContain("cron-jobs");
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
+        query: "cron-jobs",
+        status: "partial",
+        rows: 0,
+        detail: "58030",
+      });
+    });
+
+    test("a malformed check row is a partial gap with XX000 and the query is never sent", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "relation-check": () => [{ present: "yes", readable: true, row_security_applies: false }],
+      });
+      expect(sent.map((s) => s.sql)).not.toContain("cron-jobs");
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
+        query: "cron-jobs",
+        status: "partial",
+        rows: 0,
+        detail: "XX000",
+      });
+    });
+
+    test("read: the check is sent with schema, relation and columns, then the query reads", async () => {
+      const { snapshot } = await collect({
+        ...server(170012),
+        "cron-jobs": () => [
+          {
+            job_id: "1",
+            job_name: null,
+            schedule: "* * * * *",
+            active: true,
+            over_cap: false,
+            command: "select cleanup.run('canary-literal')",
+          },
+          {
+            job_id: "2",
+            job_name: "big",
+            schedule: "0 * * * *",
+            active: false,
+            over_cap: true,
+            command: null,
+          },
+        ],
+      });
+      const check = sent.find(
+        (s) => s.sql === "relation-check" && (s.params?.[1] as string) === "job",
+      );
+      expect(check?.params).toEqual([
+        "cron",
+        "job",
+        ["jobid", "jobname", "schedule", "command", "active"],
+      ]);
+      const read = sent.find((s) => s.sql === "cron-jobs");
+      expect(read?.params).toEqual([1024 * 1024]);
+      expect(snapshot.cron_jobs.map((j) => j.name)).toEqual(["big", "job 1"]);
+      expect(snapshot.cron_jobs.find((j) => j.name === "job 1")?.command?.tokens).toEqual([
+        { t: "keyword", v: "select" },
+        { t: "identifier", v: "cleanup" },
+        { t: "punctuation", v: "." },
+        { t: "identifier", v: "run" },
+        { t: "punctuation", v: "(" },
+        { t: "redacted-string", v: "8-31" },
+        { t: "punctuation", v: ")" },
+      ]);
+      expect(snapshot.cron_jobs.find((j) => j.name === "big")?.command).toBeNull();
+      expect(JSON.stringify(snapshot)).not.toContain("canary-literal");
+      expect(snapshot.coverage.find((c) => c.query === "cron-jobs")).toEqual({
+        query: "cron-jobs",
+        status: "limit-exceeded",
+        rows: 2,
+        detail: "1 over the size limit",
+      });
+    });
   });
 });

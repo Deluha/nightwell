@@ -3,11 +3,13 @@
 -- min-server-version: 150000
 -- page: keyset
 -- deparse: false
+-- params: field-cap
 
 select e.oid::pg_catalog.int8 as page_key,
   e.extname as name,
-  e.extversion as version,
-  n.nspname as schema_name
+  case when pg_catalog.octet_length(e.extversion) <= $3::pg_catalog.int4 then e.extversion end as version,
+  n.nspname as schema_name,
+  coalesce(pg_catalog.octet_length(e.extversion) > $3::pg_catalog.int4, false) as over_cap
 from (
   select e0.oid, e0.extname, e0.extversion, e0.extnamespace
   from pg_catalog.pg_extension e0

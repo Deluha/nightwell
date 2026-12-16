@@ -1,4 +1,4 @@
-import type { ErrorKind } from "./enumerations.ts";
+import type { ConnectionFailure, ErrorKind } from "./enumerations.ts";
 
 // The CLI maps these to exit codes; library code only throws them.
 export abstract class NightwellError extends Error {
@@ -33,6 +33,15 @@ export class InputFormatError extends ConfigurationError {
 export class ConnectionError extends NightwellError {
   override readonly name = "ConnectionError";
   readonly kind = "connection";
+  readonly failure: ConnectionFailure;
+  /** Text from the rule pack that helps with this failure on this host; null when none applies. */
+  readonly hint: string | null;
+
+  constructor(message: string, failure: ConnectionFailure, hint: string | null = null) {
+    super(hint === null ? message : `${message} ${hint}`);
+    this.failure = failure;
+    this.hint = hint;
+  }
 }
 
 export class RuntimeError extends NightwellError {

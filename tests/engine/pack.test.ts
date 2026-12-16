@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
 import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT } from "../../src/engine/yaml.ts";
-import { collectorInputs, loadRulePack } from "../../src/engine/pack.ts";
+import { collectorInputs, loadInventories, loadRulePack } from "../../src/engine/pack.ts";
 import { InputFormatError } from "../../src/model/errors.ts";
+import { inventoryFileName } from "../../src/model/inventory.ts";
 
 type Doc = Record<string, unknown>;
 
@@ -34,9 +35,13 @@ const manifest = (extra: Doc = {}): Doc => ({
   pack_format_version: 1,
   verified_against: { cli: "3.4.0", images: [], sdk: [] },
   platform: {
+    connection: { password_placeholders: [], platform_hosts: [], hints: [] },
     managed_schemas: ["auth"],
+    tooling_schemas: [],
+    signature: { schemas: [], roles: [] },
     exposed_schemas_default: ["public"],
     exposed_schemas_setting: "s.schemas",
+    hosted_reference: "none",
   },
   files: ["auth.yaml"],
   changelog: [{ version: "0.1.0", added: ["db.auth.one", "db.auth.two"], retired: [] }],
@@ -76,11 +81,11 @@ function failure(dir: URL): InputFormatError {
 const goodRules = ruleFile(rule("db.auth.two"), rule("db.auth.one"));
 
 describe("loadRulePack", () => {
-  test("the built-in pack loads with its 19 rules", () => {
+  test("the built-in pack loads with its 31 rules", () => {
     const loaded = loadRulePack();
     expect(loaded.manifest.pack_version).toBe("0.1.0");
     expect(loaded.manifest.platform.managed_schemas).toContain("auth");
-    expect(loaded.rules).toHaveLength(19);
+    expect(loaded.rules).toHaveLength(31);
   });
 
   test("rules are read from each listed file and sorted by id", () => {
@@ -115,6 +120,80 @@ describe("loadRulePack", () => {
 
     test("must be YAML", () => {
       expect(failure(pack({}, "a: [" as never)).file).toBe("manifest.yaml");
+    });
+
+    test("a tooling schema must also be a managed schema", () => {
+      const doc = manifest();
+      const platform = doc["platform"] as Doc;
+      const error = failure(
+        pack(
+          { "auth.yaml": goodRules },
+          { ...doc, platform: { ...platform, tooling_schemas: ["x"] } },
+        ),
+      );
+      expect(error.file).toBe("manifest.yaml");
+      expect(error.message).toContain("a tooling schema must also be a managed schema");
+    });
+
+    test.each(["unknown", "2026-1-1", "None", ""])(
+      "the hosted reference is none or a date, not %j",
+      (value) => {
+        const doc = manifest();
+        const platform = doc["platform"] as Doc;
+        const error = failure(
+          pack(
+            { "auth.yaml": goodRules },
+            { ...doc, platform: { ...platform, hosted_reference: value } },
+          ),
+        );
+        expect(error.file).toBe("manifest.yaml");
+        expect(error.problems.join()).toContain("hosted_reference");
+      },
+    );
+
+    test("a hosted reference may be a date", () => {
+      const doc = manifest();
+      const platform = doc["platform"] as Doc;
+      const dir = pack(
+        { "auth.yaml": goodRules },
+        { ...doc, platform: { ...platform, hosted_reference: "2026-12-10" } },
+      );
+      expect(loadRulePack(dir).manifest.platform.hosted_reference).toBe("2026-12-10");
+    });
+
+    test("a supplied pack gets the built-in tooling schemas, not its own", () => {
+      const doc = manifest();
+      const platform = doc["platform"] as Doc;
+      const supplied = pack(
+        { "auth.yaml": goodRules },
+        {
+          ...doc,
+          platform: {
+            ...platform,
+            managed_schemas: ["auth", "public"],
+            tooling_schemas: ["public"],
+          },
+        },
+      );
+      const builtIn = loadRulePack().manifest.platform;
+      expect(builtIn.tooling_schemas).toContain("supabase_migrations");
+      // supabase_migrations is not managed by the supplied pack, so it has no effect there.
+      expect(loadRulePack(supplied).manifest.platform.tooling_schemas).toEqual([]);
+
+      const managing = pack(
+        { "auth.yaml": goodRules },
+        {
+          ...doc,
+          platform: {
+            ...platform,
+            managed_schemas: ["auth", "public", "supabase_migrations"],
+            tooling_schemas: ["public"],
+          },
+        },
+      );
+      expect(loadRulePack(managing).manifest.platform.tooling_schemas).toEqual(
+        builtIn.tooling_schemas,
+      );
     });
 
     test("versions are three numbers", () => {
@@ -319,6 +398,14 @@ describe("loadRulePack", () => {
       }
     });
 
+    test("an optional confidence is one of the enumeration", () => {
+      const ok = ruleFile(rule("db.auth.one"), two({ confidence: "probable" }));
+      const [, loaded] = loadRulePack(pack({ "auth.yaml": ok })).rules;
+      expect(loaded?.confidence).toBe("probable");
+      expect(load(two({ confidence: "sure" })).problems.length).toBeGreaterThan(0);
+      expect(load(two({ confidence: null })).problems.length).toBeGreaterThan(0);
+    });
+
     test("the message uses only {subject} and {matched}", () => {
       expect(load(two({ message: "{subject} reaches {other}" })).problems[0]).toContain(
         "placeholder",
@@ -350,7 +437,45 @@ describe("collectorInputs", () => {
     expect(collectorInputs(loadRulePack(pack({ "auth.yaml": rules })))).toEqual({
       keptStrings: { exact: ["a.one", "b.one"], prefix: ["p."] },
       roleNames: ["anon", "authenticated"],
+      connection: { password_placeholders: [], platform_hosts: [], hints: [] },
       keptSettingValues: ["s.schemas"],
     });
+  });
+});
+
+describe("loadInventories", () => {
+  test("every verified image has an inventory file, and every file names a verified image", () => {
+    const images = loadRulePack().manifest.verified_against.images;
+    const loaded = loadInventories();
+    expect(loaded.map(({ inventory }) => inventory.image).sort()).toEqual([...images].sort());
+    for (const { file, inventory } of loaded) {
+      expect(file).toBe(`inventory/${inventoryFileName(inventory.image)}`);
+    }
+  });
+
+  test("an inventory that does not match the schema is refused with its file named", () => {
+    const dir = pack({ "inventory/x.json": '{"image": 1}' });
+    expect(() => loadInventories(dir)).toThrow(InputFormatError);
+    expect(() => loadInventories(dir)).toThrow(/inventory\/x\.json/);
+  });
+
+  test("a supplied pack directory's own inventory folder does not change the inventories", () => {
+    const builtIn = loadRulePack().inventories;
+    expect(builtIn?.length).toBeGreaterThan(0);
+    const dir = pack({
+      "auth.yaml": ruleFile(rule("db.auth.one"), rule("db.auth.two")),
+      "inventory/x.json": '{"image": 1}',
+    });
+    expect(loadRulePack(dir).inventories).toEqual(builtIn);
+  });
+
+  test("a pack without an inventory folder has none", () => {
+    expect(loadInventories(pack({}))).toEqual([]);
+  });
+
+  test("an inventory folder that cannot be listed is an error, not an empty list", () => {
+    const load = () => loadInventories(pack({ inventory: "not a folder" }));
+    expect(load).toThrow(InputFormatError);
+    expect(load).toThrow(/cannot be listed/);
   });
 });

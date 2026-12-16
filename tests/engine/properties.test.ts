@@ -7,7 +7,7 @@ import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import { seededRandom } from "../collect/random.ts";
 import { emptySnapshot, policy, relation, routine, toks } from "./build.ts";
 
-const options = { exposedSchemas: ["public"], managedSchemas: ["auth"] };
+const options = { exposedSchemas: ["public"], managedSchemas: ["auth"], toolingSchemas: [] };
 const WORDS = [
   "auth",
   "public",

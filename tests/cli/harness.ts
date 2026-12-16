@@ -20,6 +20,9 @@ export interface Setup {
   /** Standard output is a terminal. */
   outIsTty?: boolean;
   api?: Partial<Api>;
+  /** The working directory the run sees. */
+  cwd?: string;
+  now?: () => Date;
 }
 
 export async function capture(argv: string[], setup: Setup = {}): Promise<Captured> {
@@ -31,6 +34,8 @@ export async function capture(argv: string[], setup: Setup = {}): Promise<Captur
       out: (t) => (out += t),
       err: (t) => (err += t),
       env: setup.env ?? {},
+      ...(setup.cwd === undefined ? {} : { cwd: setup.cwd }),
+      ...(setup.now === undefined ? {} : { now: setup.now }),
       ...(setup.outIsTty === undefined ? {} : { outIsTty: setup.outIsTty }),
       stdin: () => Promise.resolve(setup.stdin ?? ""),
       ...(setup.signal === undefined ? {} : { signal: setup.signal }),

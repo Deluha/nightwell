@@ -1,6 +1,16 @@
-import type { ExposedSchemaSource, Input, InputStatus, RuleStatus } from "./enumerations.ts";
+import type {
+  Deployment,
+  DeploymentBasis,
+  ExposedSchemaSource,
+  InventoryState,
+  Input,
+  InputStatus,
+  RuleStatus,
+  RuleWording,
+  TlsState,
+} from "./enumerations.ts";
 import type { Finding } from "./finding.ts";
-import type { CoverageEntry } from "./snapshot.ts";
+import type { CoverageEntry, RolePosture } from "./snapshot.ts";
 
 export interface RuleSummary {
   id: string;
@@ -10,6 +20,10 @@ export interface RuleSummary {
   rationale: string;
   resolution: string;
   component: { name: string; licence: string };
+  /** `built-in`, or the name of the external pack the rule came from. */
+  pack: string;
+  /** Present only for a rule with a self-hosted override: which wording this report carries. */
+  wording?: RuleWording;
 }
 
 /** What no scan of the database can see; every report lists it (R11). */
@@ -23,13 +37,45 @@ export const NOT_ASSESSED: readonly string[] = [
   "The hosted platform's own operations",
 ];
 
+/**
+ * What kind of database the scan found, what that rests on, how the platform inventory compared,
+ * and the pack's hosted reference: `none`, or the date of the hosted-project snapshot its rules
+ * were checked against.
+ */
+export interface PlatformReport {
+  deployment: Deployment;
+  basis: DeploymentBasis[];
+  inventory: InventoryState;
+  hosted_reference: string;
+}
+
+/** The configuration file an audit applied; the report holds `null` when none applied. */
+export interface ConfigReport {
+  path: string;
+  digest: string;
+  rules_off: { id: string; reason: string }[];
+}
+
 export interface AuditReport {
   schema_version: 1;
   tool: { name: "nightwell"; version: string };
-  pack: { version: string; format_version: number };
+  pack: {
+    version: string;
+    format_version: number;
+    /** `sha256:` and the hex digest of the built-in pack's files. */
+    digest: string;
+    /** The external packs that were loaded, empty when there are none. */
+    external: { name: string; version: string; digest: string }[];
+  };
   label: string | null;
+  config: ConfigReport | null;
   /** Volatile: never compared. */
   created_at: string;
+  /** How the scan's database connection was secured, copied from the snapshot. */
+  tls: TlsState;
+  /** The posture of the role the scan connected as, copied from the snapshot. */
+  connecting_role: RolePosture;
+  platform: PlatformReport;
   inputs: Record<Input, InputStatus>;
   exposed_schemas: { values: string[]; source: ExposedSchemaSource };
   coverage: CoverageEntry[];

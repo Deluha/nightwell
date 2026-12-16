@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { extractFacts } from "../../src/engine/facts.ts";
+import { subjectDisplay } from "../../src/model/finding.ts";
 import type { Fact, SubjectFacts } from "../../src/model/facts.ts";
+import { Redactor } from "../../src/collect/redact.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import { emptySnapshot, policy, relation, routine, toks } from "./build.ts";
 
-const options = { exposedSchemas: ["public"], managedSchemas: ["auth", "ext"] };
+const options = { exposedSchemas: ["public"], managedSchemas: ["auth", "ext"], toolingSchemas: [] };
 
 function run(patch: Partial<CatalogSnapshot>, opts = options) {
   return extractFacts({ ...emptySnapshot(), ...patch }, opts);
@@ -467,10 +469,14 @@ describe("subjects and their facts", () => {
     expect(pairs(schemaGrant?.facts ?? [])).toEqual([
       "in-schema public catalog-dependency certain static",
       "names-role anon catalog-dependency certain static",
+      "privilege anon:USAGE catalog-dependency certain static",
     ]);
     expect(
       pairs(grants.find((g) => g.subject.kind === "grant" && g.subject.name === "db")?.facts ?? []),
-    ).toEqual(["names-role anon catalog-dependency certain static"]);
+    ).toEqual([
+      "names-role anon catalog-dependency certain static",
+      "privilege anon:CONNECT catalog-dependency certain static",
+    ]);
     expect(grants.find((g) => g.subject.signature === "a integer")).toBeDefined();
     const defaults = base.subjects.filter((s) => s.subject.kind === "default-privilege");
     expect(defaults.map((d) => [d.subject.schema, d.subject.name, d.subject.parent])).toEqual([
@@ -908,5 +914,103 @@ describe("identity and privileges", () => {
           .sort(),
       ).toEqual(["function:anon:SELECT", "schema:anon:SELECT", "table:anon:SELECT"]);
     });
+  });
+});
+
+describe("configuration relations", () => {
+  // The call the collector makes for a cron job command.
+  const doBlock = new Redactor({ exact: [], prefix: [] }).expression(
+    "do $$begin perform net.http_post(); end$$",
+  );
+  test("the do-block command is redacted, not null", () => {
+    expect(doBlock).not.toBeNull();
+  });
+  const base = run({
+    extensions: [{ name: "pgsodium", version: "1", schema: "ext" }],
+    cron_jobs: [
+      {
+        name: "j",
+        schedule: "* * * * *",
+        active: true,
+        command: toks("select a . f ( N:1 ) , b . g ( N:2 )"),
+        over_cap: false,
+      },
+      {
+        name: "do_block",
+        schedule: "* * * * *",
+        active: true,
+        command: doBlock,
+        over_cap: false,
+      },
+    ],
+    vault_secrets: [{ name: "s" }],
+    queues: [{ name: "q", unlogged: false, partitioned: false }],
+    buckets: [
+      { id: "b1", name: "named", public: true },
+      { id: "b2", name: "", public: false },
+    ],
+    foreign_servers: [
+      { name: "withHandler", wrapper: "w", handler_extension: "x" },
+      { name: "bare", wrapper: "w", handler_extension: null },
+    ],
+    user_mappings: [{ server: "srv", role: "anon" }],
+    security_labels: [
+      { provider: "pgsodium", object_type: "column", schema: "private", name: "private.t.c" },
+      { provider: "absent", object_type: "table", schema: null, name: "t" },
+      { provider: "absent", object_type: "column", schema: "Odd S", name: '"Odd S".t.d' },
+    ],
+  });
+  const of = (kind: string, name: string) => find(base.subjects, kind, name);
+
+  test("a cron job calls each routine of its command, probably", () => {
+    expect(pairs(of("cron-job", "j").facts)).toEqual([
+      "calls-routine a.f token-stream probable static",
+      "calls-routine b.g token-stream probable static",
+    ]);
+  });
+
+  test("a dollar-quoted DO block hides its calls: an intended limit of the redactor", () => {
+    const job = of("cron-job", "do_block");
+    expect(job.subject.name).toBe("do_block");
+    expect(pairs(job.facts).filter((fact) => fact.startsWith("calls-routine"))).toEqual([]);
+  });
+
+  test("vault secrets, queues and buckets carry no facts; a bucket falls back to its id", () => {
+    expect(of("vault-secret", "s").facts).toEqual([]);
+    expect(of("queue", "q").facts).toEqual([]);
+    expect(of("bucket", "named").facts).toEqual([]);
+    expect(of("bucket", "b2").facts).toEqual([]);
+  });
+
+  test("a foreign server names its handler's extension when there is one", () => {
+    expect(pairs(of("foreign-server", "withHandler").facts)).toEqual([
+      "extension x catalog-dependency certain static",
+    ]);
+    expect(of("foreign-server", "bare").facts).toEqual([]);
+  });
+
+  test("a user mapping is the server with the role as its parent", () => {
+    const mapping = of("user-mapping", "srv");
+    expect(mapping.subject.parent).toBe("anon");
+    expect(pairs(mapping.facts)).toEqual(["names-role anon catalog-dependency certain static"]);
+  });
+
+  test("a security label names its provider only when that extension is installed", () => {
+    expect(pairs(of("security-label", "t.c").facts)).toEqual([
+      "extension pgsodium catalog-dependency certain static",
+      "in-schema private catalog-dependency certain static",
+    ]);
+    expect(of("security-label", "t").facts).toEqual([]);
+  });
+
+  test("a schema that needs quoting is stripped from the label name in its quoted form", () => {
+    expect(of("security-label", "t.d").subject.schema).toBe("Odd S");
+  });
+
+  test("no security label subject repeats its schema in its display", () => {
+    for (const { subject } of base.subjects.filter((s) => s.subject.kind === "security-label")) {
+      expect(subjectDisplay(subject)).not.toMatch(/^([^.]+)\.\1\./);
+    }
+    expect(subjectDisplay(of("security-label", "t.c").subject)).toBe("private.t.c");
   });
 });

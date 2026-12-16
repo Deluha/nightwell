@@ -35,6 +35,7 @@ export const OBJECT_FIELDS = {
   bucket: ["name"],
   comment: ["schema", "table"],
   operator: ["schema", "name", "args"],
+  "security-label": ["schema", "table", "name"],
 } as const satisfies Partial<Record<SubjectKind, readonly string[]>>;
 
 export type ObjectKind = keyof typeof OBJECT_FIELDS;

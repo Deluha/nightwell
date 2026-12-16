@@ -64,6 +64,8 @@ const QUERIES: Record<ObjectKind, string> = {
     where d.classoid = 'pg_class'::regclass and n.nspname = :'schema' and c.relname = :'tbl'
     and d.objsubid = case when :'col' = '' then 0
       else coalesce((select a.attnum from pg_attribute a where a.attrelid = c.oid and a.attname = :'col'), -1) end`,
+  "security-label": `select count(*) from pg_seclabels l join pg_namespace n on n.oid = l.objnamespace
+    where l.objtype = 'column' and n.nspname = :'schema' and l.objname = format('%s.%s.%s', :'schema', :'tbl', :'name')`,
   operator: `select count(*) from pg_operator o join pg_namespace n on n.oid = o.oprnamespace
     where n.nspname = :'schema' and o.oprname = :'name'
     and format('%s, %s', o.oprleft::regtype, o.oprright::regtype) = :'args'`,

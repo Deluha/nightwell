@@ -1,18 +1,27 @@
 Nightwell audit · pack 0.1.0 · label: local
+The connecting role bypasses row security, owns user tables and can write to user tables; a
+least-privilege role is in sql/scanner-role.sql.
 Inputs    database: scanned   code: not provided   project config: not provided
+Platform  deployment: self hosted or local   inventory: matched
+          basis: signature schemas, signature roles
+          hosted reference: none (rules proven on local boots only)
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               0           22  |         10           12            0  |         4
-  auth                   1           33  |          0           34            0  |         0
-  storage                8            0  |          0            8            0  |         0
+  database               1           24  |         18            7            0  |         5
+  auth                   2           33  |          0           35            0  |         0
+  storage               10            0  |          0           10            0  |         0
   realtime               7            0  |          0            7            0  |         0
-  edge-functions         2            0  |          0            2            0  |         0
-  rest                   0          372  |          0          372            0  |         0
-  total                 18          427  |         10          435            0  |         4
+  edge-functions         4            0  |          0            4            0  |         0
+  rest                   0          373  |          0          373            0  |         0
+  total                 24          430  |         18          436            0  |         5
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
 Findings
 database
+  Scheduled job in pg_cron (db.cron.job)
+    severity: needs-replacement   tie kind: postgres-extension   count: 2
+      weekly-grape-sync  certain
+      nightly-restock  certain
   Reference to the extensions schema (db.ext.schema-qualified-call)
     severity: needs-replacement   tie kind: open-source-service   count: 4
       public.bottle_embeddings.flavour_embedding  certain
@@ -39,16 +48,32 @@ database
       hypopg  certain
       vector  certain
       pgmq  certain
+  Foreign server on postgres_fdw (db.fdw.server)
+    severity: portable   tie kind: none   count: 1
+      cellar_archive  certain
+  Foreign server on a Wrappers wrapper (db.fdw.wrappers-server)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      cellar_hello_server  certain
+  Call to a pgmq function (db.queue.call)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      public.request_restock(bottle bigint)  probable
+  Message queue (db.queue.queue)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      restock_requests  certain
   Privilege granted to a platform role (db.roles.grant-to-platform-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 8
-      database postgres to dashboard_user (TEMPORARY)  certain
+    severity: needs-replacement   tie kind: open-source-service   count: 3
       table public.members to supabase_auth_admin (SELECT)  certain
-      database postgres to dashboard_user (CONNECT)  certain
-      database postgres to supabase_storage_admin (CREATE)  certain
-      database postgres to dashboard_user (CREATE)  certain
-      database postgres to supabase_etl_admin (CREATE)  certain
+      function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE)  ce…
       schema public to supabase_auth_admin (USAGE)  certain
-      function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)  certa…
+  pgsodium security label (db.seclabel.pgsodium)
+    severity: needs-redesign   tie kind: postgres-extension   count: 1
+      private.sealed_notes.note  certain
+  Read of vault.decrypted_secrets (db.vault.decrypted-read)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      nightly-restock  probable
+  Secret stored in Vault (db.vault.secret)
+    severity: needs-replacement   tie kind: postgres-extension   count: 1
+      restock_token  certain
 auth
   Call to an auth helper function (db.auth.helper-call)
     severity: needs-replacement   tie kind: open-source-service   count: 28
@@ -80,6 +105,9 @@ auth
       app_private.is_cellar_member(cellar uuid)  probable
       public.bottles.added_by  certain
       public.cellars.cellars_insert_creator  certain
+  Function granted to the Auth hook role (db.auth.hook-function)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)  proba…
   Read of a JWT claim session setting (db.auth.jwt-claim-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 1
       public.members.members_select_own_setting  certain
@@ -93,6 +121,10 @@ auth
     severity: needs-redesign   tie kind: open-source-service   count: 1
       auth.users.on_auth_user_created  certain
 storage
+  Storage bucket (db.storage.bucket)
+    severity: needs-redesign   tie kind: open-source-service   count: 2
+      labels  certain
+      cellar-photos  certain
   Policy in the storage schema (db.storage.policy)
     severity: needs-redesign   tie kind: open-source-service   count: 8
       storage.objects.labels_select_own_folder  certain
@@ -118,11 +150,18 @@ realtime
       public.bottles  certain
       public.tasting_notes  certain
 edge-functions
+  Scheduled job sending an HTTP request (db.cron.outbound-request)
+    severity: needs-redesign   tie kind: open-source-service   count: 2
+      nightly-restock  probable
+      weekly-grape-sync  probable
   Trigger calling supabase_functions.http_request (db.webhook.http-request-trigger)
     severity: needs-redesign   tie kind: open-source-service   count: 2
       public.grape_varieties.grape_webhook  certain
       public.bottles.new_bottle_webhook  certain
 rest
+  User mapping for an API role (db.fdw.user-mapping-api-role)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      cellar_archive (authenticated)  certain
   Relation exposed through the Data API (db.rest.exposed-relation)
     severity: needs-replacement   tie kind: open-source-service   count: 15
       public.profiles  certain

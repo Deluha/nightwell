@@ -23,6 +23,7 @@ import {
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { FIXTURE_DATABASE_URL } from "../collect/fixture-url.ts";
 import { snapshot as sampleSnapshot } from "../model/samples.ts";
+import { SNAPSHOT_PATH } from "../snapshots/paths.ts";
 import { capture, completeSnapshot, fakeCollector, partialSnapshot, tempDir } from "./harness.ts";
 
 const ENV = { env: { NIGHTWELL_DATABASE_URL: "postgresql://stand-in/db" } };
@@ -37,7 +38,7 @@ describe("exit codes", () => {
     expect(exitCodeFor(new UsageError("x"))).toBe(EXIT_USAGE);
     expect(exitCodeFor(new ConfigurationError("x"))).toBe(EXIT_USAGE);
     expect(exitCodeFor(new InputFormatError("x", null, []))).toBe(EXIT_USAGE);
-    expect(exitCodeFor(new ConnectionError("x"))).toBe(EXIT_RUNTIME);
+    expect(exitCodeFor(new ConnectionError("x", "other"))).toBe(EXIT_RUNTIME);
     expect(exitCodeFor(new RuntimeError("x"))).toBe(EXIT_RUNTIME);
     expect(exitCodeFor(new DeadlineError("x"))).toBe(EXIT_RUNTIME);
     expect(exitCodeFor(new Error("x"))).toBe(EXIT_RUNTIME);
@@ -53,7 +54,7 @@ describe("exit codes", () => {
   test("a failure outranks incomplete coverage: no report exists to be incomplete", async () => {
     const failing = {
       collectSnapshot: () =>
-        Promise.reject(new ConnectionError("The database refused the connection.")),
+        Promise.reject(new ConnectionError("The database refused the connection.", "refused")),
     };
     const result = await capture(["audit"], { ...ENV, api: failing });
     expect(result).toMatchObject({ code: EXIT_RUNTIME, out: "" });
@@ -257,6 +258,28 @@ describe("snapshot", () => {
     expect(parseSnapshot(readFileSync(path, "utf8"))).toEqual(completeSnapshot());
     expect(collector.calls[0]?.deadlineMs).toBe(30_000);
     if (posix) expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+
+  test("--pseudonymize is accepted, and the written file still parses", async () => {
+    const path = join(tempDir(), "catalog.json");
+    const fixture = readFileSync(SNAPSHOT_PATH, "utf8");
+    const collector = fakeCollector(parseSnapshot(fixture));
+    const result = await capture(["snapshot", "--pseudonymize", "--out", path], {
+      ...ENV,
+      api: collector.api,
+    });
+    expect(result).toMatchObject({ code: EXIT_OK, out: "" });
+    const written = readFileSync(path, "utf8");
+    expect(parseSnapshot(written).header.label).toBeNull();
+    expect(fixture).toContain('"cellars"');
+    expect(written).not.toContain("cellars");
+    expect(written).not.toBe(fixture);
+  });
+
+  test("--pseudonymize is refused by audit as a usage error", async () => {
+    const result = await capture(["audit", "--pseudonymize"], ENV);
+    expect(result).toMatchObject({ code: EXIT_USAGE, out: "" });
+    expect(result.err).toContain("--pseudonymize is not accepted by 'audit'");
   });
 
   test("never overwrites a file", async () => {

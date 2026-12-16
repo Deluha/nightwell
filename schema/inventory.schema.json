@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/inventory.schema.json",
+  "type": "object",
+  "properties": {
+    "inventory_format_version": { "const": 1 },
+    "image": { "type": "string" },
+    "fingerprint": {
+      "type": "object",
+      "properties": {
+        "server_version_num": { "type": "integer", "minimum": 0 },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": { "name": { "type": "string" }, "version": { "type": "string" } },
+            "required": ["name", "version"],
+            "additionalProperties": false
+          }
+        },
+        "auth_migration": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "storage_migration": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["server_version_num", "extensions", "auth_migration", "storage_migration"],
+      "additionalProperties": false
+    },
+    "objects": { "type": "array", "items": { "$ref": "#/$defs/Subject" } },
+    "database_grants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "grantee": { "type": "string" }, "privilege": { "type": "string" } },
+        "required": ["grantee", "privilege"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["inventory_format_version", "image", "fingerprint", "objects", "database_grants"],
+  "additionalProperties": false,
+  "$defs": {
+    "Subject": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "schema",
+            "table",
+            "column",
+            "column-default",
+            "constraint",
+            "index",
+            "policy",
+            "rls",
+            "function",
+            "trigger",
+            "view",
+            "materialized-view",
+            "grant",
+            "default-privilege",
+            "extension",
+            "publication",
+            "publication-table",
+            "replica-identity",
+            "role-setting",
+            "cron-job",
+            "vault-secret",
+            "queue",
+            "foreign-server",
+            "user-mapping",
+            "foreign-table",
+            "bucket",
+            "comment",
+            "operator",
+            "role",
+            "event-trigger",
+            "type",
+            "security-label"
+          ]
+        },
+        "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "name": { "type": "string" },
+        "signature": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "parent": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["kind", "schema", "name", "signature", "parent"],
+      "additionalProperties": false
+    }
+  }
+}

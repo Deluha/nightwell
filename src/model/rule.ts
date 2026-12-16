@@ -1,12 +1,41 @@
 import type { FeatureArea } from "./areas.ts";
-import type { Category, RuleStatus, Severity, SubjectKind, TieKind } from "./enumerations.ts";
+import type {
+  Category,
+  Confidence,
+  ConnectionFailure,
+  RuleStatus,
+  Severity,
+  SubjectKind,
+  TieKind,
+} from "./enumerations.ts";
 import type { SourceRef } from "./finding.ts";
+import type { PlatformInventory } from "./inventory.ts";
 
 // Database rules only; code rules extend the pattern when they exist.
 export const RULE_ID_PATTERN = "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$";
 
 // A release version, three numbers; the pack version, a rule's `since` and the changelog use it.
 export const VERSION_PATTERN = "^\\d+\\.\\d+\\.\\d+$";
+
+// A day, YYYY-MM-DD.
+export const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
+
+// Whether a hosted project's snapshot was ever used to check the pack: the literal `none`, or the
+// day (YYYY-MM-DD) the snapshot was taken. The manifest and the report use it.
+export const HOSTED_REFERENCE_PATTERN = `^(none|${DATE_PATTERN.slice(1, -1)})$`;
+
+// The name of an external pack: a short slug. `built-in` also fits it and is refused for an external pack.
+export const PACK_NAME_PATTERN = "^[a-z][a-z0-9-]{0,39}$";
+
+/** What a report calls the rules of the built-in pack. */
+export const BUILT_IN_PACK_NAME = "built-in";
+
+// A file of an external pack: a relative path of plain name parts, so a name printed in a message
+// carries nothing a terminal acts on.
+export const EXTERNAL_FILE_PATTERN = "^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.yaml$";
+
+/** The most rule files an external pack may list. */
+export const MAX_EXTERNAL_FILES = 64;
 
 export type ValueSpec =
   { exact: string | string[] } | { prefix: string | string[] } | { glob: string | string[] };
@@ -28,6 +57,19 @@ export type Matcher =
   | { privilege: { role: ValueSpec; privilege: string[] } }
   | { "exposed-schema": boolean };
 
+/**
+ * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording
+ * only, never severity, category or area. Omitted text falls back to the rule's own.
+ */
+export interface SelfHostedOverride {
+  /** Null exactly when the rule's severity is portable. */
+  tie_kind: TieKind | null;
+  message: string;
+  rationale?: string;
+  resolution?: string;
+  sources: SourceRef[];
+}
+
 export interface Rule {
   id: string;
   title: string;
@@ -45,14 +87,32 @@ export interface Rule {
   resolution: string;
   message: string;
   sources: SourceRef[];
+  /** The most confidence a finding of this rule may have; a weaker match keeps its own. */
+  confidence?: Confidence;
   applies_when?: Matcher;
   match: Matcher;
+  self_hosted?: SelfHostedOverride;
 }
 
 export interface RuleFile {
   schema_version: 1;
   family: string;
   rules: Rule[];
+}
+
+/** Platform-specific connection data; the library holds none of it (R2). */
+export interface ConnectionRules {
+  /** Passwords that are documentation placeholders; a connection string holding one is refused. */
+  password_placeholders: string[];
+  /** Host globs on which TLS verification can never be turned off. */
+  platform_hosts: string[];
+  hints: {
+    failure: ConnectionFailure;
+    hosts: string[];
+    /** The hint applies only when the user name does not match this glob. */
+    user_not_matching?: string;
+    message: string;
+  }[];
 }
 
 export interface PackManifest {
@@ -62,11 +122,24 @@ export interface PackManifest {
   verified_against: { cli: string; images: string[]; sdk: string[] };
   /** What the analyzer needs to tell platform objects from user objects and to find the exposed schemas. */
   platform: {
+    connection: ConnectionRules;
     managed_schemas: string[];
+    /**
+     * The managed schemas a tool creates; their objects are the platform's whatever the inventory
+     * lists.
+     */
+    tooling_schemas: string[];
+    /** The schemas and roles whose presence marks a Supabase database. */
+    signature: { schemas: string[]; roles: string[] };
     /** The schemas the API exposes until a flag or a collected setting says otherwise. */
     exposed_schemas_default: string[];
     /** The name of the role or database setting that holds the exposed-schema list. */
     exposed_schemas_setting: string;
+    /**
+     * `none` when no rule of the pack has been checked against a snapshot of a hosted project, else
+     * the date (YYYY-MM-DD) such a snapshot was taken.
+     */
+    hosted_reference: string;
   };
   files: string[];
   changelog: {
@@ -76,7 +149,35 @@ export interface PackManifest {
   }[];
 }
 
+/** The manifest of an external pack: detection rules only, nothing about the platform. */
+export interface ExternalPackManifest {
+  schema_version: 1;
+  name: string;
+  pack_version: string;
+  pack_format_version: 1;
+  files: string[];
+}
+
+/** An external pack that was loaded into a `RulePack`. */
+export interface ExternalPackInfo {
+  name: string;
+  version: string;
+  digest: string;
+  /** The ids of its rules, which are also in `RulePack.rules`. */
+  rule_ids: string[];
+}
+
 export interface RulePack {
   manifest: PackManifest;
+  /** The built-in rules and those of every external pack, sorted by id. */
   rules: Rule[];
+  /** `sha256:` and the hex digest of the built-in pack's files; see `packDigest`. */
+  digest: string;
+  external: ExternalPackInfo[];
+  /** The platform inventories of the pack; a pack without any reads every managed schema as platform. */
+  inventories?: PlatformInventory[];
 }
+
+/** The name of the pack that holds the rule: the external pack that lists its id, else the built-in one. */
+export const packNameOf = (pack: Pick<RulePack, "external">, id: string): string =>
+  pack.external.find((entry) => entry.rule_ids.includes(id))?.name ?? BUILT_IN_PACK_NAME;

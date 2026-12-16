@@ -56,17 +56,20 @@ regexes = [
   '''^postgresql://cellarbook:nwc_g11JH4_kk_4wrEW2ePlDnsD_EDipifiL@$''',
 ]
 
-# Synthetic connection strings in the collector's tests (owner, 2026-12-02): the URL parser is tested
-# with passwords in URLs. The block applies only under tests/collect/, and every entry is an exact
-# value those tests use; tests/collect/secret-scan-allow-list.test.ts keeps it honest.
+# Synthetic connection strings and pooler hosts in the collector's tests (owner decisions: see
+# qa-and-ci.md): the URL parser is tested with passwords in URLs, and the pack's pooler hints with a
+# made-up pooler host. The block applies only under tests/collect/, and every entry is an exact value
+# those tests use; tests/collect/secret-scan-allow-list.test.ts keeps it honest.
 [[allowlists]]
-description = "Synthetic connection strings in the collector's tests"
+description = "Synthetic connection strings and pooler hosts in the collector's tests"
 condition = "AND"
 paths = ['''^tests/collect/''']
 regexes = [
+  '''^aws-0-eu\.pooler\.supabase\.com$''',
   '''^postgres://my%20user:p%40ss%2Fw%3Ard@$''',
   '''^postgresql://SECRETUSER:SECRETPW@$''',
   '''^postgresql://app:pw@$''',
+  '''^postgresql://postgres\.pooler-dev:postgres@$''',
   '''^postgresql://postgres:postgres@$''',
   '''^postgresql://u:pw@$''',
   '''^postgresql://zquser:\$\{encoded\}@$''',

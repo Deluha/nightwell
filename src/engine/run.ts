@@ -2,11 +2,13 @@ import { propagate } from "./closure.ts";
 import { evaluate, type Match } from "./match.ts";
 import { MESSAGE_PLACEHOLDERS } from "./pack.ts";
 import { compareText } from "../model/canonical.ts";
+import { confidenceRank, type Confidence } from "../model/enumerations.ts";
 import type { FactBase } from "../model/facts.ts";
 import {
   findingId,
   qualifiedName,
   subjectDisplay,
+  subjectKey,
   type Finding,
   type Subject,
 } from "../model/finding.ts";
@@ -34,7 +36,19 @@ function shown(evidence: Match["evidence"], fallback: string): string {
     : evidence.value;
 }
 
-function direct(rule: Rule, subject: Subject, match: Match): Finding {
+/** The weaker of the match's confidence and the rule's own, when it has one. */
+function capped(confidence: Confidence, ceiling: Confidence | undefined): Confidence {
+  return ceiling !== undefined && confidenceRank(ceiling) > confidenceRank(confidence)
+    ? ceiling
+    : confidence;
+}
+
+function direct(
+  rule: Rule,
+  subject: Subject,
+  match: Match,
+  ceiling: Confidence | undefined,
+): Finding {
   const matched = match.evidence?.value ?? qualifiedName(subject);
   return {
     id: findingId(rule.id, subject),
@@ -42,7 +56,7 @@ function direct(rule: Rule, subject: Subject, match: Match): Finding {
     area: rule.area,
     category: rule.category,
     severity: rule.severity,
-    confidence: match.confidence,
+    confidence: capped(capped(match.confidence, rule.confidence), ceiling),
     tie_kind: rule.tie_kind,
     target: match.target,
     subject,
@@ -61,6 +75,8 @@ function direct(rule: Rule, subject: Subject, match: Match): Finding {
 export function runRules(
   pack: RulePack,
   facts: FactBase,
+  /** The subjects (by key) whose findings may be no stronger than `ceiling`. */
+  limit: { subjects: ReadonlySet<string>; ceiling: Confidence } | null = null,
 ): { findings: Finding[]; capped: boolean } {
   const databaseTarget = { subject: null, facts: facts.database, exposed: false };
   const found: Finding[] = [];
@@ -70,7 +86,15 @@ export function runRules(
     }
     for (const { subject, facts: subjectFacts, exposed } of facts.subjects) {
       const match = evaluate(rule.match, { subject, facts: subjectFacts, exposed });
-      if (match !== null) found.push(direct(rule, subject, match));
+      if (match !== null)
+        found.push(
+          direct(
+            rule,
+            subject,
+            match,
+            limit?.subjects.has(subjectKey(subject)) ? limit.ceiling : undefined,
+          ),
+        );
     }
   }
 
@@ -80,7 +104,10 @@ export function runRules(
     (origin, caller, path, confidence, target): Finding => ({
       ...origin,
       id: findingId(origin.rule_id, caller),
-      confidence,
+      confidence: capped(
+        confidence,
+        limit?.subjects.has(subjectKey(caller)) ? limit.ceiling : undefined,
+      ),
       target,
       subject: caller,
       evidence: { fact_source: "transitive", matched: origin.evidence.matched, path },

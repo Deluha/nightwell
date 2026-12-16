@@ -19,11 +19,65 @@
     "platform": {
       "type": "object",
       "properties": {
+        "connection": {
+          "type": "object",
+          "properties": {
+            "password_placeholders": { "type": "array", "items": { "type": "string" } },
+            "platform_hosts": { "type": "array", "items": { "type": "string" } },
+            "hints": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "failure": {
+                    "enum": [
+                      "refused",
+                      "unresolved",
+                      "unreachable",
+                      "timed-out",
+                      "unauthorised",
+                      "database-missing",
+                      "certificate-chain",
+                      "no-tls",
+                      "other"
+                    ]
+                  },
+                  "hosts": { "type": "array", "items": { "type": "string" } },
+                  "user_not_matching": { "type": "string" },
+                  "message": { "type": "string" }
+                },
+                "required": ["failure", "hosts", "message"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["password_placeholders", "platform_hosts", "hints"],
+          "additionalProperties": false
+        },
         "managed_schemas": { "type": "array", "items": { "type": "string" } },
+        "tooling_schemas": { "type": "array", "items": { "type": "string" } },
+        "signature": {
+          "type": "object",
+          "properties": {
+            "schemas": { "type": "array", "items": { "type": "string" } },
+            "roles": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["schemas", "roles"],
+          "additionalProperties": false
+        },
         "exposed_schemas_default": { "type": "array", "items": { "type": "string" } },
-        "exposed_schemas_setting": { "type": "string" }
+        "exposed_schemas_setting": { "type": "string" },
+        "hosted_reference": { "type": "string", "pattern": "^(none|\\d{4}-\\d{2}-\\d{2})$" }
       },
-      "required": ["managed_schemas", "exposed_schemas_default", "exposed_schemas_setting"],
+      "required": [
+        "connection",
+        "managed_schemas",
+        "tooling_schemas",
+        "signature",
+        "exposed_schemas_default",
+        "exposed_schemas_setting",
+        "hosted_reference"
+      ],
       "additionalProperties": false
     },
     "files": { "type": "array", "items": { "type": "string" } },

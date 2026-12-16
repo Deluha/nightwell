@@ -59,7 +59,7 @@ export const COVERAGE_STATUSES = [
 ] as const;
 export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 
-export const EXPOSED_SCHEMA_SOURCES = ["flag", "setting", "assumed"] as const;
+export const EXPOSED_SCHEMA_SOURCES = ["flag", "config", "setting", "assumed"] as const;
 export type ExposedSchemaSource = (typeof EXPOSED_SCHEMA_SOURCES)[number];
 
 // The kinds of database object a finding or a dependency can name; `function` is the routine kind.
@@ -95,6 +95,7 @@ export const SUBJECT_KINDS = [
   "role",
   "event-trigger",
   "type",
+  "security-label",
 ] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
@@ -119,3 +120,46 @@ export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
 export const ERROR_KINDS = ["usage", "configuration", "connection", "runtime"] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];
+
+/** What a scan negotiated: `none` is a loopback or Unix-socket connection without TLS. */
+export const TLS_STATES = ["verified", "unverified", "none"] as const;
+export type TlsState = (typeof TLS_STATES)[number];
+
+export const CONNECTION_FAILURES = [
+  "refused",
+  "unresolved",
+  "unreachable",
+  "timed-out",
+  "unauthorised",
+  "database-missing",
+  "certificate-chain",
+  "no-tls",
+  "other",
+] as const;
+export type ConnectionFailure = (typeof CONNECTION_FAILURES)[number];
+
+/** What kind of database a scan found: Supabase's hosted platform, a self-hosted or local one, or neither. */
+export const DEPLOYMENTS = ["hosted", "self-hosted-or-local", "not-supabase", "unknown"] as const;
+export type Deployment = (typeof DEPLOYMENTS)[number];
+
+/** How a scanned database compares with the platform inventory the engine used. */
+export const INVENTORY_STATES = ["matched", "differs", "none"] as const;
+export type InventoryState = (typeof INVENTORY_STATES)[number];
+
+/** What a report's deployment and inventory state rest on. */
+export const DEPLOYMENT_BASES = [
+  "signature-schemas",
+  "signature-roles",
+  "platform-host",
+  "auth-migration-unread",
+  "storage-migration-unread",
+] as const;
+export type DeploymentBasis = (typeof DEPLOYMENT_BASES)[number];
+
+/**
+ * Which wording a rule with a self-hosted override carries in a report: the override's when the
+ * deployment is self-hosted or local; the hosted wording otherwise, with the unknown deployment
+ * named as the reason.
+ */
+export const RULE_WORDINGS = ["hosted", "self-hosted", "hosted-deployment-unknown"] as const;
+export type RuleWording = (typeof RULE_WORDINGS)[number];

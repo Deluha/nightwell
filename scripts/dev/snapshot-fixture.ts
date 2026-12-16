@@ -1,31 +1,28 @@
-// Regenerates the committed primary snapshot of the running fixture (PostgreSQL 17):
-// tests/snapshots/fixture-pg17.json and its provenance. Snapshots are generated, never hand-written.
-// Run `npm run fixture:start` first, and `npm run snapshot:fixture` after an intended change.
+// Regenerates the committed snapshot of the running fixture and its provenance: PostgreSQL 17 by
+// default (tests/snapshots/fixture-pg17.json), or the variant given with `--pg 15`. Snapshots are
+// generated, never hand-written. Run `npm run fixture:start` (with `-- --pg 15` for the variant)
+// first, and `npm run snapshot:fixture` (`-- --pg 15`) after an intended change.
 import { readFileSync, writeFileSync } from "node:fs";
 import { format, resolveConfig } from "prettier";
 import { collectSnapshot } from "../../src/index.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { FIXTURE_DATABASE_URL } from "../../tests/collect/fixture-url.ts";
-import {
-  CREATED_AT,
-  PROVENANCE_PATH,
-  SNAPSHOT_COMMAND,
-  SNAPSHOT_PATH,
-} from "../../tests/snapshots/paths.ts";
+import { CREATED_AT, pinnedImages, variantFromArgs } from "../../tests/snapshots/paths.ts";
+
+const variant = variantFromArgs();
+const { snapshot: SNAPSHOT_PATH, provenance: PROVENANCE_PATH, command: SNAPSHOT_COMMAND } = variant;
 
 const snapshot = await collectSnapshot({ connectionString: FIXTURE_DATABASE_URL });
 const major = Math.floor(snapshot.header.server_version_num / 10000);
-if (major !== 17) {
-  throw new Error(`the primary snapshot is taken on PostgreSQL 17, not ${String(major)}`);
+if (major !== variant.major) {
+  throw new Error(
+    `the running fixture is PostgreSQL ${String(major)}, not ${String(variant.major)}: ` +
+      `start it with --pg ${String(variant.major)}`,
+  );
 }
 snapshot.header.created_at = CREATED_AT;
 
-const images = Object.fromEntries(
-  readFileSync("fixture/versions.env", "utf8")
-    .split("\n")
-    .filter((line) => /^[A-Z0-9_]+=/.test(line))
-    .map((line) => line.split("=") as [string, string]),
-);
+const images = pinnedImages();
 const cli = (
   JSON.parse(readFileSync("node_modules/supabase/package.json", "utf8")) as { version: string }
 ).version;

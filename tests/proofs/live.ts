@@ -32,8 +32,8 @@ function docker(args: readonly string[], input?: string): Promise<Ran> {
 }
 
 /** Runs SQL as the fixture's superuser and returns its unaligned, tuples-only output. */
-export async function adminSql(sql: string): Promise<string> {
-  const args = ["exec", "-i", CONTAINER, "psql", "-U", ADMIN, "-d", "postgres", "-At"];
+export async function adminSql(sql: string, database = "postgres"): Promise<string> {
+  const args = ["exec", "-i", CONTAINER, "psql", "-U", ADMIN, "-d", database, "-At"];
   const { out } = await docker([...args, "-v", "ON_ERROR_STOP=1", "-f", "-"], `${sql}\n`);
   return out.trim();
 }
@@ -93,7 +93,9 @@ export async function createScanRole(
   const sets = Object.entries(settings).map(
     ([key, value]) => `alter role ${role.name} set ${key} = '${value}';`,
   );
-  await adminSql(`create role ${role.name} login password '${role.password}';
+  // bypassrls as the owner role has it: the pre-check counts ownership only by the role itself, so a role
+  // that merely inherits the owner would otherwise meet row security on cron.job and be gapped.
+  await adminSql(`create role ${role.name} login bypassrls password '${role.password}';
     grant postgres to ${role.name} with inherit true;
     ${sets.join("\n")}`);
   return role;

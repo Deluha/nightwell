@@ -15,7 +15,7 @@ describe("typed errors", () => {
     [new UsageError("m"), "usage", "UsageError"],
     [new ConfigurationError("m"), "configuration", "ConfigurationError"],
     [new InputFormatError("m", null, []), "configuration", "InputFormatError"],
-    [new ConnectionError("m"), "connection", "ConnectionError"],
+    [new ConnectionError("m", "other"), "connection", "ConnectionError"],
     [new RuntimeError("m"), "runtime", "RuntimeError"],
     [new DeadlineError("m"), "runtime", "DeadlineError"],
     [new StatementFailure("42501"), "runtime", "StatementFailure"],

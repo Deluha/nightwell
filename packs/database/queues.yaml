@@ -1,0 +1,53 @@
+schema_version: 1
+family: queues
+rules:
+  - id: db.queue.queue
+    title: Message queue
+    area: database
+    category: extension
+    severity: needs-replacement
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Queues (pgmq)", licence: PostgreSQL }
+    rationale: "Supabase Queues is built on the pgmq extension. The Queues quickstart shows each queue as the tables q_<name> and a_<name>."
+    resolution: "The destination has to offer pgmq, or the queue and the code that sends to it and reads from it have to be replaced."
+    message: "{subject} is a pgmq queue."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/pgmq.mdx",
+          read: 2026-12-09,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/quickstart.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      all:
+        - { subject-kind: [queue] }
+  - id: db.queue.call
+    title: Call to a pgmq function
+    area: database
+    category: function-call
+    severity: needs-replacement
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-09"
+    component: { name: "Supabase Queues (pgmq)", licence: PostgreSQL }
+    rationale: "The functions of the pgmq schema, such as pgmq.send and pgmq.read, are described in the pgmq guide. The Queues API guide exposes functions of the pgmq_public schema through the Data API."
+    resolution: "The destination has to offer pgmq, or the call has to be replaced with the destination's own queue."
+    message: "{subject} calls {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/pgmq.mdx",
+          read: 2026-12-09,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/api.mdx",
+          read: 2026-12-09,
+        }
+    match:
+      calls-routine:
+        prefix: ["pgmq.", "pgmq_public."]

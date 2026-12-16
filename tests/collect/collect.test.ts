@@ -86,7 +86,7 @@ describe("collectSnapshot", () => {
         params?.[0] === "0" ? [{ page_key: "5", name: "s", owner: "o", extension: null }] : [],
     });
     const names = sent.map((s) => s.sql);
-    expect(names.slice(0, 7)).toEqual([
+    expect(names.slice(0, 8)).toEqual([
       ...statements.PREAMBLE,
       "server",
       statements.SET_TRANSACTION_TIMEOUT,

@@ -28,6 +28,8 @@ export const SET_STATEMENT_TIMEOUT = `SET LOCAL statement_timeout = '${STATEMENT
 export const SET_LOCK_TIMEOUT = `SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`;
 export const SET_IDLE_TIMEOUT = `SET LOCAL idle_in_transaction_session_timeout = '${IDLE_IN_TRANSACTION_TIMEOUT}'`;
 export const SET_SEARCH_PATH = "SET LOCAL search_path = pg_catalog";
+/** With it, a read that a row security policy would filter fails instead of running a policy function. */
+export const SET_ROW_SECURITY = "SET LOCAL row_security = off";
 export const SET_TRANSACTION_TIMEOUT = `SET LOCAL transaction_timeout = '${TRANSACTION_TIMEOUT}'`;
 export const SAVEPOINT = "SAVEPOINT nightwell_page";
 export const RELEASE_SAVEPOINT = "RELEASE SAVEPOINT nightwell_page";
@@ -41,6 +43,7 @@ export const PREAMBLE = [
   SET_LOCK_TIMEOUT,
   SET_IDLE_TIMEOUT,
   SET_SEARCH_PATH,
+  SET_ROW_SECURITY,
 ] as const;
 
 export const FIXED_STATEMENTS: ReadonlySet<string> = new Set([

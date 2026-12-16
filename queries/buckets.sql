@@ -13,5 +13,5 @@ select case when pg_catalog.octet_length(b.id) <= $1::pg_catalog.int4 then b.id 
     pg_catalog.octet_length(b.id) > $1::pg_catalog.int4 or pg_catalog.octet_length(b.name) > $1::pg_catalog.int4,
     false
   ) as over_cap
-from storage.buckets b
+from only storage.buckets b
 order by b.id;

@@ -9,17 +9,19 @@ The owner confirmed these rules; changing one is an ask-first item. `CLAUDE.md` 
 
 ### R1
 
-**Read-only.** The only statements sent to a scanned database are a fixed set: one transaction preamble
-(read-only, repeatable read, `search_path = pg_catalog`, named statement, lock, idle and transaction
-timeouts, all `SET LOCAL`), savepoints around each page, query files that ship inside the package, and
-`ROLLBACK`. Each query file is one `SELECT` that a real PostgreSQL parser proves to have no locking
-clause, no `INTO`, no data-modifying part, and only schema-qualified relations and functions from the
-allow-lists. The allow-lists enumerate each relation with its columns and each function with its
-signature, and the value functions (`current_user`) — no class or wildcard entry — and a deny-list
-(password, statistics, large-object, activity and file-access catalogs and functions) holds even if an
-entry is added (except a listed column exception, which admits only its named columns). A relation outside the system catalogs is read only after the catalogs show it is the
-expected platform table and that row security would not run for the scanner; otherwise the gap is
-recorded without reading.
+**Read-only.** The only statements sent to a scanned database are a fixed set: one transaction
+preamble (read-only, repeatable read, `search_path = pg_catalog`, `row_security = off`, named
+statement, lock, idle and transaction timeouts, all `SET LOCAL`), savepoints around each page, query
+files that ship inside the package, and `ROLLBACK`. Each query file is one `SELECT` that a real
+PostgreSQL parser proves to have no locking clause, no `INTO`, no data-modifying part, and only
+schema-qualified relations and functions from the allow-lists. The allow-lists enumerate each
+relation with its columns and each function with its signature, and the value functions
+(`current_user`) — no class or wildcard entry — and a deny-list (password, statistics, large-object,
+activity and file-access catalogs and functions) holds even if an entry is added (except a listed
+column exception, which admits only its named columns). A relation outside the system catalogs is
+read only after the catalogs show it is the expected platform table, a plain table with no
+inheritance children or partitions (read with `ONLY`) and that row security would not run for the
+scanner; otherwise the gap is recorded without reading.
 
 ### R2
 

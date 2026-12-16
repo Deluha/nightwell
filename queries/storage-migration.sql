@@ -8,6 +8,6 @@
 
 select case when pg_catalog.octet_length(m.name) <= $1::pg_catalog.int4 then m.name end as name,
   coalesce(pg_catalog.octet_length(m.name) > $1::pg_catalog.int4, false) as over_cap
-from storage.migrations m
+from only storage.migrations m
 order by m.id desc
 limit 1;

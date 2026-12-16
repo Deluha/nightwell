@@ -21,7 +21,8 @@ that governs it is R1 in `../conventions.md`.
    `field-cap` for a query that bounds free-text columns with `octet_length`; a keyset query takes the cap as `$3`, after the page key `$1` and size `$2`, a single-page one as `$1`). A query that reads a
    relation outside `pg_catalog` also carries `requires: <schema>.<relation> (<column>, ...)`, naming every
    column it reads, and `params: field-cap`; the collector sends `relation-check` first and records a gap without reading the
-   relation when the check fails. No other key is accepted.
+   relation when the check fails (the check accepts only a plain table with no inheritance children or
+   partitions); write the read as `from only <schema>.<relation>`. No other key is accepted.
 2. Keyset rules: the first column is `page_key`, a `pg_catalog.int8` taken from an object identifier; the
    inner select keeps keys `> $1::pg_catalog.oid` and takes `limit $2::pg_catalog.int4`; the outer select
    orders by `page_key` first, then by every column that makes the order total. A key that can have no rows

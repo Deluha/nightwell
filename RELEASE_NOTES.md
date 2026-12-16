@@ -219,3 +219,9 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - A query stops at 256 MiB of the rows it keeps, as read and measured as canonical JSON, and is
   recorded `limit-exceeded` with the detail `byte limit`; this bounds the rows kept, not total
   memory. Before, only the row count and the whole snapshot were bounded.
+- The relation check accepts only a plain table without inheritance children or partitions
+  (`relkind = 'r'` and `relhassubclass` false); `pg_class.relhassubclass` joins the allow-list.
+- The configuration reads use `ONLY`, so an inheritance child or a partition is never scanned
+  through its parent.
+- The transaction sets `row_security` off, so a read that a policy would filter fails and is
+  recorded as `no-privilege` instead of running a policy function as the scanner.

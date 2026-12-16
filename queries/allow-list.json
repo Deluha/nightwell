@@ -18,6 +18,7 @@
       "oid",
       "relacl",
       "relforcerowsecurity",
+      "relhassubclass",
       "relispartition",
       "relkind",
       "relname",

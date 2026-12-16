@@ -1,5 +1,5 @@
 -- query: relation-check
--- purpose: Whether a relation outside the system catalogs is a table with the listed columns, whether the role may read them, and whether row security would apply to the role
+-- purpose: Whether a relation outside the system catalogs is a plain table without inheritance children or partitions, with the listed columns, whether the role may read them, and whether row security would apply to the role
 -- min-server-version: 150000
 -- page: single
 -- deparse: false
@@ -35,7 +35,7 @@ left join (
   from pg_catalog.pg_class c
   join pg_catalog.pg_namespace n on n.oid = c.relnamespace
   where n.nspname = $1::pg_catalog.text and c.relname = $2::pg_catalog.text
-    and c.relkind in ('r', 'p')
+    and c.relkind = 'r' and not c.relhassubclass
     and not exists (
       select 1
       from pg_catalog.unnest($3::pg_catalog.text[]) as need(name)

@@ -32,6 +32,10 @@ beforeAll(() => {
     variants: loadVariants(pack),
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
+    packManifest: {
+      file: "packs/manifest.yaml",
+      text: readFileSync("packs/manifest.yaml", "utf8"),
+    },
     today: TODAY,
   };
 });
@@ -96,6 +100,25 @@ describe("sources (R3)", () => {
   test("a rule with no source", () => {
     expect(run((i) => (only(i.pack.rules[0]).sources = []))).toEqual([
       expect.stringContaining("cites no source"),
+    ]);
+  });
+});
+
+describe("the pack manifest's URLs (R3)", () => {
+  const refused = (url: string) =>
+    `pack manifest: source '${url}' is not on an accepted host and path (R3)`;
+  test("an unpinned URL in a comment", () => {
+    const url = "https://github.com/supabase/splinter";
+    expect(run((i) => (i.packManifest.text += `# ${url}\n`))).toEqual([refused(url)]);
+  });
+  test("an http URL", () => {
+    const url = "http://supabase.com/docs/a";
+    expect(run((i) => (i.packManifest.text += `# ${url}\n`))).toEqual([refused(url)]);
+  });
+  test.each([".", ",", ";", ":", ".,"])("a trailing '%s' is not part of the URL", (suffix) => {
+    const url = "https://supabase.com/x";
+    expect(run((i) => (i.packManifest.text += `# Source: ${url}${suffix}\n`))).toEqual([
+      refused(url),
     ]);
   });
 });

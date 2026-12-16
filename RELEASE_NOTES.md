@@ -212,3 +212,5 @@ Nothing is released yet. Entries are added phase by phase and become the release
   too.
 - `check-rules` reports a manifest entry whose `postgres_major` is not an integer; it was checked
   against the primary snapshot before.
+- `check-rules` holds every URL in the pack manifest, comments included, to the accepted sources;
+  the splinter source there is pinned to a commit.

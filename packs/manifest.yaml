@@ -106,8 +106,8 @@ platform:
   exposed_schemas_default:
     - public
     - graphql_public
-  # Source: https://github.com/supabase/splinter (the "Prior art" row of the evidence base in ROADMAP.md),
-  # whose API lints read the exposed-schema list from this setting; read 2026-12-02.
+  # Source: https://github.com/supabase/splinter/blob/cc529aa9d3eeffd2e64576c7591e60b22abd205c/lints/0013_rls_disabled_in_public.sql,
+  # read 2026-12-16: this API lint reads the exposed-schema list from this setting.
   exposed_schemas_setting: pgrst.db_schemas
   # No rule in this pack has been checked against a snapshot of a hosted project; rules are proven
   # on local boots only. A date (YYYY-MM-DD) replaces `none` when such a snapshot is made.

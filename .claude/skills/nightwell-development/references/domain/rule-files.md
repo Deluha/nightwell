@@ -70,7 +70,7 @@ pseudonymizer reads the pack's values through them.
 ## Loading a pack
 
 `platform.signature` (`schemas`, `roles`) names the schemas and roles whose presence marks a Supabase
-database; each entry cites a source in the manifest like its neighbours.
+database; each entry cites an accepted source (held by `check-rules`) in a comment like its neighbours.
 
 `loadRulePack(dir?)` reads the manifest of the pack directory (the built-in one is `packs/manifest.yaml`), validates it against `pack-manifest`, then reads each listed
 file and validates it against `rule-file`; a document is checked by `validate` (`src/model/validate.ts`),

@@ -46,6 +46,8 @@ export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
   reads: ["format"],
 };
 
+export const UNKNOWN_OPTION = "Unknown option.";
+export const UNKNOWN_COMMAND = "Unknown command.";
 const MAX_TIMEOUT_SECONDS = 86_400;
 const SCHEMA_NAME = new RegExp(SCHEMA_NAME_PATTERN);
 const SECONDS = /^\d+(\.\d+)?$/;
@@ -120,7 +122,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
     // The parser quotes an unknown option, which may hold a connection string: that is not echoed.
     // Its other messages name only the options declared above.
     if ((error as { code?: unknown }).code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
-      throw usage("Unknown option.");
+      throw usage(UNKNOWN_OPTION);
     }
     const reason =
       error instanceof Error ? error.message.split(/\.(?:\s|$)|\n/)[0] : "invalid arguments";
@@ -130,7 +132,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
 
   const [name, ...extra] = positionals;
   if (name !== undefined && !(COMMANDS as readonly string[]).includes(name)) {
-    throw usage("Unknown command.");
+    throw usage(UNKNOWN_COMMAND);
   }
   const command = (name as Command | undefined) ?? null;
   const [action, ruleId, ...beyond] = extra;

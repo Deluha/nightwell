@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { supportsNode } from "../../bin/node-range.js";
+import { UNKNOWN_COMMAND } from "../../src/cli/args.ts";
 import { EXIT_OK, EXIT_USAGE } from "../../src/cli/exit.ts";
 import { DEADLINE_DEFAULT_MS } from "../../src/collect/statements.ts";
 import { toolVersion } from "../../src/tool-version.ts";
@@ -84,7 +85,7 @@ test("rejects an unknown command, flag or extra argument with the usage exit cod
   expect((await capture(["audit", "--timeout", "-1"])).err).toContain(
     "Option '--timeout' argument is ambiguous.\n",
   );
-  expect((await capture(["frobnicate"])).err).toContain("Unknown command.");
+  expect((await capture(["frobnicate"])).err).toContain(UNKNOWN_COMMAND);
   expect((await capture(["snapshot", "--label", "x", "--out", "f"])).err).toContain(
     "--label is not accepted by 'snapshot'",
   );

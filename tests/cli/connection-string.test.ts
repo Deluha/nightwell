@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "vitest";
+import { UNKNOWN_COMMAND } from "../../src/cli/args.ts";
 import { urlFor } from "../proofs/live.ts";
 import { capture, fakeCollector } from "./harness.ts";
 import { urlForms, urlSlots } from "./url-slots.ts";
@@ -42,5 +43,5 @@ test("a path that is a connection string is shown as a placeholder, an ordinary 
     expect((await capture(["render", glued])).err).toContain("<a connection string>");
   }
   expect((await capture(["render", "nope.json"])).err).toContain('"nope.json"');
-  expect((await capture(["nope"])).err).toContain("Unknown command.");
+  expect((await capture(["nope"])).err).toContain(UNKNOWN_COMMAND);
 });

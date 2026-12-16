@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { UNKNOWN_COMMAND, UNKNOWN_OPTION } from "../../src/cli/args.ts";
 import { CONNECTION_STRING_PLACEHOLDER } from "../../src/cli/files.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
 import { completeSnapshot, tempDir } from "./harness.ts";
@@ -35,7 +36,7 @@ export function urlSlots(url: string): UrlSlot[] {
   writeFileSync(dbFile, "postgresql://x@127.0.0.1:1/db", { mode: 0o600 });
   const keyword = `host=${hostname} user=${username} password=${password}`;
   const slots: UrlSlot[] = [
-    { slot: "the command (keyword/value form)", argv: [keyword], reaches: "Unknown command." },
+    { slot: "the command (keyword/value form)", argv: [keyword], reaches: UNKNOWN_COMMAND },
     { slot: "render's file (keyword/value form)", argv: ["render", keyword], reaches: READ_FAILS },
     {
       slot: "--snapshot (keyword/value form)",
@@ -77,7 +78,7 @@ export function urlSlots(url: string): UrlSlot[] {
       argv: ["audit", "--db", `file:${keyword}`],
       reaches: READ_FAILS,
     },
-    { slot: "the command", argv: [url], reaches: "Unknown command." },
+    { slot: "the command", argv: [url], reaches: UNKNOWN_COMMAND },
     {
       slot: "an extra positional",
       argv: ["audit", url],
@@ -193,11 +194,11 @@ export function urlSlots(url: string): UrlSlot[] {
       argv: ["audit", "--snapshot", snapshotFile, "--config", `./${url}`],
       reaches: READ_FAILS,
     },
-    { slot: "an unknown flag", argv: ["audit", `--${url}`], reaches: "Unknown option." },
+    { slot: "an unknown flag", argv: ["audit", `--${url}`], reaches: UNKNOWN_OPTION },
     {
       slot: "an unknown flag with a value",
       argv: ["audit", `--other=${url}`],
-      reaches: "Unknown option.",
+      reaches: UNKNOWN_OPTION,
     },
     {
       slot: "a flag the command does not take",

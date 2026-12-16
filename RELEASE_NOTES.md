@@ -210,3 +210,5 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `references` and `table`).
 - A connection string glued to a word before it (an `x_` prefix, say) is now hidden in a message
   too.
+- `check-rules` reports a manifest entry whose `postgres_major` is not an integer; it was checked
+  against the primary snapshot before.

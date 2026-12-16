@@ -159,6 +159,10 @@ function checkEntries(
   for (const entry of input.entries) {
     const id = String(entry["id"]);
     const raw = entry["postgres_major"];
+    if (raw !== undefined && !Number.isInteger(raw)) {
+      add(`entry ${id}: postgres_major is not an integer`, input.manifestFile);
+      continue;
+    }
     const major = typeof raw === "number" ? raw : undefined;
     const variant =
       major === undefined

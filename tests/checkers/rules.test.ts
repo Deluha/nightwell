@@ -194,13 +194,23 @@ describe("the snapshot variants", () => {
   });
   test("the same entry without postgres_major finds nothing on the primary snapshot", () => {
     const messages = run((i) => delete entry(i, PG15)["postgres_major"]);
-    expect(messages.length).toBe(3);
-    expect(messages.every((m) => m.includes("has no finding on the entry's objects"))).toBe(true);
+    expect(messages).toEqual([
+      `entry ${PG15}: expected rule db.ext.schema-qualified-call has no finding on the entry's objects`,
+      `entry ${PG15}: expected rule db.ext.third-party has no finding on the entry's objects`,
+      `entry ${PG15}: expected rule db.rest.exposed-routine has no finding on the entry's objects`,
+    ]);
   });
   test("a postgres_major with no variant is a problem", () => {
     expect(run((i) => (entry(i, PG15)["postgres_major"] = 14))).toEqual([
       `entry ${PG15}: postgres_major 14 has no snapshot variant`,
     ]);
+  });
+  test("a postgres_major that is not an integer is a problem", () => {
+    for (const value of ["15", 15.5]) {
+      expect(run((i) => (entry(i, PG15)["postgres_major"] = value))).toEqual([
+        `entry ${PG15}: postgres_major is not an integer`,
+      ]);
+    }
   });
   test("finding ids are unique in each variant", () => {
     const messages = run((i) => {

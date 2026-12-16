@@ -113,7 +113,36 @@ describe("parsing a header", () => {
   });
 });
 
+describe("relation reads", () => {
+  test("the relation check accepts only a plain table without children or partitions", () => {
+    const sql = readFileSync("queries/relation-check.sql", "utf8");
+    expect(sql).toMatch(/c\.relkind = 'r' and not c\.relhassubclass/);
+    expect(sql).not.toMatch(/relkind in/);
+  });
+
+  const reads = readdirSync("queries")
+    .filter((file) => file.endsWith(".sql"))
+    .map((file) => parseQuery(file, readFileSync(`queries/${file}`, "utf8")))
+    .filter((query) => query.requires !== null);
+
+  test("six queries read a configuration relation", () => {
+    expect(reads).toHaveLength(6);
+  });
+
+  test.each(reads.map((query) => [query.name, query] as const))(
+    "%s reads its configuration relation with ONLY",
+    (_name, query) => {
+      const { schema, relation } = query.requires ?? { schema: "", relation: "" };
+      expect(query.sql).toMatch(new RegExp(`\\bfrom only ${schema}\\.${relation} `));
+    },
+  );
+});
+
 describe("the fixed statement set", () => {
+  test("sets row security off in the preamble", () => {
+    expect(statements.PREAMBLE).toContain("SET LOCAL row_security = off");
+  });
+
   test("is the statements of R1, nothing else", () => {
     expect([...statements.FIXED_STATEMENTS].sort()).toEqual(
       [
@@ -122,6 +151,7 @@ describe("the fixed statement set", () => {
         "SET LOCAL lock_timeout = '1s'",
         "SET LOCAL idle_in_transaction_session_timeout = '30s'",
         "SET LOCAL search_path = pg_catalog",
+        "SET LOCAL row_security = off",
         "SET LOCAL transaction_timeout = '120s'",
         "SAVEPOINT nightwell_page",
         "RELEASE SAVEPOINT nightwell_page",
@@ -129,7 +159,7 @@ describe("the fixed statement set", () => {
         "ROLLBACK",
       ].sort(),
     );
-    expect(statements.PREAMBLE).toHaveLength(5);
+    expect(statements.PREAMBLE).toHaveLength(6);
     expect(statements.PAGE_SIZE).toBe(1000);
     expect(statements.DEPARSE_PAGE_SIZE).toBe(200);
     expect(statements.DEADLINE_DEFAULT_MS).toBe(120_000);

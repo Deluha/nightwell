@@ -210,3 +210,18 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `references` and `table`).
 - A connection string glued to a word before it (an `x_` prefix, say) is now hidden in a message
   too.
+- `check-rules` reports a manifest entry whose `postgres_major` is not an integer; it was checked
+  against the primary snapshot before.
+- `check-rules` holds every URL in the pack manifest, comments included, to the accepted sources;
+  the splinter source there is pinned to a commit.
+- `check-queries` requires `params: field-cap` on every query with a `requires` header; every such
+  query already declares it.
+- A query stops at 256 MiB of the rows it keeps, as read and measured as canonical JSON, and is
+  recorded `limit-exceeded` with the detail `byte limit`; this bounds the rows kept, not total
+  memory. Before, only the row count and the whole snapshot were bounded.
+- The relation check accepts only a plain table without inheritance children or partitions
+  (`relkind = 'r'` and `relhassubclass` false); `pg_class.relhassubclass` joins the allow-list.
+- The configuration reads use `ONLY`, so an inheritance child or a partition is never scanned
+  through its parent.
+- The transaction sets `row_security` off, so a read that a policy would filter fails and is
+  recorded as `no-privilege` instead of running a policy function as the scanner.

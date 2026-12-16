@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { pathToFileURL } from "node:url";
 import { loadRulePack as loadBase, packDigest } from "../../src/engine/pack.ts";
@@ -162,10 +162,39 @@ describe("an external pack", () => {
     fails(external({ "team.yaml": ruleFile() }, manifest({ name: "built-in" })), "built-in");
   });
 
-  test("a symbolic link as a rule file is not followed", () => {
-    const dir = external({ "real.yaml": ruleFile(rule("db.team.one")) });
-    symlinkSync(join(dir, "real.yaml"), join(dir, "team.yaml"));
-    fails(dir, "symbolic link");
+  describe.skipIf(process.platform === "win32")("links", () => {
+    function linkTo(target: string): string {
+      const holder = mkdtempSync(join(tmpdir(), "nightwell-ext-"));
+      made.push(holder);
+      const link = join(holder, "link");
+      symlinkSync(target, link);
+      return link;
+    }
+
+    test("a symbolic link as a rule file is not followed", () => {
+      const dir = external({ "real.yaml": ruleFile(rule("db.team.one")) });
+      symlinkSync(join(dir, "real.yaml"), join(dir, "team.yaml"));
+      fails(dir, "symbolic link");
+    });
+
+    test("a symbolic link as the pack directory is refused", () => {
+      const target = external({ "team.yaml": ruleFile(rule("db.team.one")) });
+      fails(linkTo(target), "symbolic link");
+    });
+
+    test("a link in a parent directory is followed", () => {
+      const target = external({ "team.yaml": ruleFile(rule("db.team.one")) });
+      const link = linkTo(join(target, ".."));
+      const pack = loadRulePack({ external: join(link, basename(target)) });
+      expect(pack.external).toMatchObject([{ name: "team-rules" }]);
+    });
+
+    test("a link the pack never reads is not looked at", () => {
+      const dir = external({ "team.yaml": ruleFile(rule("db.team.one")) });
+      symlinkSync(join(dir, "team.yaml"), join(dir, "unlisted.yaml"));
+      symlinkSync(tmpdir(), join(dir, "elsewhere"));
+      expect(loadRulePack({ external: dir }).external).toMatchObject([{ name: "team-rules" }]);
+    });
   });
 
   test("more than the allowed number of files is refused", () => {

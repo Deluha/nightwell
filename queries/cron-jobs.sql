@@ -17,5 +17,5 @@ select j.jobid as job_id,
     false
   ) as over_cap,
   case when pg_catalog.octet_length(j.command) <= $1::pg_catalog.int4 then j.command end as command
-from cron.job j
+from only cron.job j
 order by j.jobid;

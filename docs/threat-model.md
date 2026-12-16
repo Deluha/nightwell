@@ -37,20 +37,31 @@ trackers. This document states what is protected, from whom, and which test prov
 What the database scan does with a scanned project, in `src/collect/`.
 
 - **Statements.** The session sends only the fixed set: a read-only, repeatable-read transaction whose
-  `SET LOCAL` preamble sets the search path to `pg_catalog`, a 15 s statement timeout, a 1 s lock
-  timeout and a 30 s idle timeout (and a 120 s transaction timeout on PostgreSQL 17 and later); a savepoint
-  around each page; the query files of the package; and `ROLLBACK`. Deparse queries run last, in pages
-  of 200 objects; the others in pages of 1000. A page is keyed on the last row's key and the read ends
-  only at a page with no rows, because the rows of a key may be none (an empty ACL, a table without
-  columns); the queries that page over such keys leave them out of the page. A query stops at 200,000 rows across its pages and is recorded `limit-exceeded` when a row past the cap exists, keeping the rows up to the cap; a single-page query is bounded on the wire at one row past the cap (an Execute row limit), so the server sends no more. A snapshot larger than
-  64 MiB (the size a reader accepts) is cut to fit: entries leave the end of its largest lists, except routines, which keep their place and lose their bodies from the end (a grant is read against its object's owner, so a dropped object would add findings), and the
-  coverage entry of each query that lost rows reads `limit-exceeded` with the count left out; only a
-  snapshot that cannot be cut to fit ends the scan with an error. A lock timeout on one relation's read or
-  check is a `lock-timeout` gap for that relation; on the server, role-posture or preamble statements, which
-  belong to no one relation, it ends the scan with an error that names the lock. One deadline (120 s by default) bounds the whole scan and
-  closes the socket. The transaction is rolled back and the connection closed on every path.
+  `SET LOCAL` preamble sets the search path to `pg_catalog`, `row_security` off, a 15 s statement
+  timeout, a 1 s lock timeout and a 30 s idle timeout (and a 120 s transaction timeout on
+  PostgreSQL 17 and later); a savepoint around each page; the query files of the package; and
+  `ROLLBACK`. Deparse queries run last, in pages of 200 objects; the others in pages of 1000. A page
+  is keyed on the last row's key and the read ends only at a page with no rows, because the rows of
+  a key may be none (an empty ACL, a table without columns); the queries that page over such keys
+  leave them out of the page. A query stops at
+  200,000 rows across its pages and is recorded `limit-exceeded` when a row past the cap exists,
+  keeping the rows up to the cap; a single-page query is bounded on the wire at one row past the cap
+  (an Execute row limit), so the server sends no more. A query also stops when the rows it keeps, as
+  read and measured as canonical JSON, would pass 256 MiB. This bounds the rows kept, not total
+  memory: a single-page read or one page is held whole before it is measured. It is not the snapshot
+  size, which drops page keys and redacts routine bodies. The query keeps the rows within the bound,
+  reads no further page and is recorded `limit-exceeded` with the detail `byte limit`. A snapshot
+  larger than 64 MiB (the size a reader accepts) is cut to fit: entries leave the end of its largest
+  lists, except routines, which keep their place and lose their bodies from the end (a grant is read
+  against its object's owner, so a dropped object would add findings), and the coverage entry of
+  each query that lost rows reads `limit-exceeded` with the count left out; only a snapshot that
+  cannot be cut to fit ends the scan with an error. A lock timeout on one relation's read or check
+  is a `lock-timeout` gap for that relation; on the server, role-posture or preamble statements,
+  which belong to no one relation, it ends the scan with an error that names the lock. One deadline
+  (120 s by default) bounds the whole scan and closes the socket. The transaction is rolled back and the connection closed on every path.
 - **Configuration relations.** A relation outside the system catalogs (cron jobs, Vault secret names,
-  queue metadata, storage buckets) is read only after a catalog check shows it is a table with the
+  queue metadata, storage buckets) is read only after a catalog check shows it is a plain table (not
+  a partitioned table, a view or a foreign table) with no inheritance children or partitions, with the
   columns the query reads, that the role may read them and that row security would not run for the
   role; a failed check is a named gap and the relation is never read. User mappings are read from the
   catalog view that holds their options, through a listed column exception that admits only the server
@@ -59,12 +70,24 @@ What the database scan does with a scanned project, in `src/collect/`.
   each is kept; it is bounded on the wire like any free-text column (see Wire bound), and a string
   that is over the cap, or is not short and plain, is dropped. The scanner role is granted nothing
   on them, so a scan as that role names a gap and compares the rest. A scheduled command is stored
-  only as its redacted token stream (literals redacted). Two limits are known and proposed for a
-  later change, because the relation and function allow-lists are ask-first. First, the reads do not
-  use `ONLY` and the catalog check does not look at `relhassubclass`, so an inheritance child or a
-  partition that is a foreign table would be read through its parent. Second, the catalog check and
-  the read are separate statements with no lock between them, so a row security enable and a policy
-  added concurrently could run a function as the scanner inside the read-only transaction.
+  only as its redacted token stream (literals redacted). The check accepts only `relkind = 'r'`
+  with `relhassubclass` false, and every read names its relation after `ONLY`, so a read never
+  scans an inheritance child or a partition; a table that once had children stays a gap
+  ([`relhassubclass`](https://www.postgresql.org/docs/17/catalog-pg-class.html): "True if table or
+  index has (or once had) any inheritance children or partitions";
+  [`ONLY`](https://www.postgresql.org/docs/17/sql-select.html): "If ONLY is specified before the
+  table name, only that table is scanned"; see also
+  [inheritance](https://www.postgresql.org/docs/17/ddl-inherit.html) and
+  [partitioning](https://www.postgresql.org/docs/17/ddl-partitioning.html); read 2026-12-16). The
+  transaction sets `row_security` off, so a read that a row security policy would filter fails and is
+  recorded as `no-privilege` for that query, instead of running a policy function as the scanner
+  ([`row_security`](https://www.postgresql.org/docs/17/runtime-config-client.html): "When set to off,
+  queries fail which would otherwise apply at least one policy"; read 2026-12-16). The setting has
+  no effect for a superuser or a role with `BYPASSRLS`, which bypass row security anyway, so no policy
+  function runs for them. One limit is known and proposed for a later change: the catalog check and
+  the read are separate statements with no lock between them, and the snapshot does not hold a
+  name, so a table dropped and replaced by a view or a foreign table of the same name between them
+  is read, and a function in that view runs as the scanner.
 - **Wire bound.** Every free-text column the collector reads is bounded on the wire: the query measures it with `octet_length` against one cap (1 MiB, `MAX_INPUT_BYTES`, passed as a parameter), sends NULL for a field over it and sets an `over_cap` flag, so an oversized value never leaves the server; a role's settings are measured one setting at a time and in total, per settings row (a role has at most two: one for all databases and one for the current database): a setting over the cap is dropped, and the rest are kept, smallest first, only while the sum of each setting's size as `name=value` text stays within the cap, so each row is bounded to one cap on the wire (the others are dropped and the flag is set). A row so flagged is counted in its query's coverage entry, which reads `limit-exceeded`; its text is never stored, and a row whose name is the over-cap field is left out of the snapshot.
 - **Connection.** The connection string is parsed by Nightwell, which accepts only `sslmode` and
   `application_name`. The driver is given an explicit value for every field it reads, so it reads no `PG*`

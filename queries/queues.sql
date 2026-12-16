@@ -10,5 +10,5 @@ select case when pg_catalog.octet_length(m.queue_name) <= $1::pg_catalog.int4 th
   m.is_unlogged as unlogged,
   m.is_partitioned as partitioned,
   coalesce(pg_catalog.octet_length(m.queue_name) > $1::pg_catalog.int4, false) as over_cap
-from pgmq.meta m
+from only pgmq.meta m
 order by m.queue_name;

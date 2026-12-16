@@ -15,12 +15,21 @@ export const DEPARSE_PAGE_SIZE = 200;
 export const PAGE_SIZE = 1000;
 /** The rows one query may return across its keyset pages; a query that reaches it stops and is limit-exceeded. */
 export const MAX_ROWS_PER_QUERY = 200_000;
+/**
+ * A bound on the rows one query keeps, as read, measured as canonical JSON; not total memory, as a
+ * single-page read or one page is held whole before it is measured. It is not the snapshot size:
+ * the snapshot drops page keys and redacts routine bodies, so it can be far smaller than the rows
+ * read.
+ */
+export const MAX_BYTES_PER_QUERY = 256 * 1024 * 1024;
 
 export const BEGIN = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY";
 export const SET_STATEMENT_TIMEOUT = `SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT}'`;
 export const SET_LOCK_TIMEOUT = `SET LOCAL lock_timeout = '${LOCK_TIMEOUT}'`;
 export const SET_IDLE_TIMEOUT = `SET LOCAL idle_in_transaction_session_timeout = '${IDLE_IN_TRANSACTION_TIMEOUT}'`;
 export const SET_SEARCH_PATH = "SET LOCAL search_path = pg_catalog";
+/** With it, a read that a row security policy would filter fails instead of running a policy function. */
+export const SET_ROW_SECURITY = "SET LOCAL row_security = off";
 export const SET_TRANSACTION_TIMEOUT = `SET LOCAL transaction_timeout = '${TRANSACTION_TIMEOUT}'`;
 export const SAVEPOINT = "SAVEPOINT nightwell_page";
 export const RELEASE_SAVEPOINT = "RELEASE SAVEPOINT nightwell_page";
@@ -34,6 +43,7 @@ export const PREAMBLE = [
   SET_LOCK_TIMEOUT,
   SET_IDLE_TIMEOUT,
   SET_SEARCH_PATH,
+  SET_ROW_SECURITY,
 ] as const;
 
 export const FIXED_STATEMENTS: ReadonlySet<string> = new Set([

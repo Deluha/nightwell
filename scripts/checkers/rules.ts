@@ -32,6 +32,8 @@ export interface RulesInput {
   variants: SnapshotFindings[];
   entries: ManifestEntry[];
   manifestFile: string;
+  /** The pack manifest as text, comments included: every URL in it is held to the accepted sources. */
+  packManifest: { file: string; text: string };
   /** Today, YYYY-MM-DD: a source cannot have been read later. */
   today: string;
 }
@@ -159,6 +161,10 @@ function checkEntries(
   for (const entry of input.entries) {
     const id = String(entry["id"]);
     const raw = entry["postgres_major"];
+    if (raw !== undefined && !Number.isInteger(raw)) {
+      add(`entry ${id}: postgres_major is not an integer`, input.manifestFile);
+      continue;
+    }
     const major = typeof raw === "number" ? raw : undefined;
     const variant =
       major === undefined
@@ -205,6 +211,19 @@ function checkEntries(
   return firedOnEntries;
 }
 
+/** Every URL in the pack manifest, comments included, is on an accepted host and path. */
+function checkManifestUrls(
+  manifest: RulesInput["packManifest"],
+  add: (message: string, file: string | undefined) => void,
+): void {
+  for (const match of manifest.text.matchAll(/https?:\/\/[^\s"'`<>()]+/g)) {
+    const url = match[0].replace(/[.,;:]+$/, "");
+    if (!acceptedSource(url)) {
+      add(`pack manifest: source '${url}' is not on an accepted host and path (R3)`, manifest.file);
+    }
+  }
+}
+
 /** Finding ids are unique within one snapshot. */
 function checkIds(
   snapshot: string,
@@ -236,6 +255,7 @@ export function checkRules(input: RulesInput): Problem[] {
     seen.add(rule.id);
   }
   checkRuleText(input.pack.rules, input, add);
+  checkManifestUrls(input.packManifest, add);
 
   const primary = primaryVariant(input);
   const fired = new Set(primary.findings.map((finding) => finding.rule_id));

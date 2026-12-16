@@ -407,17 +407,26 @@ describe("the checker", () => {
       expect(single("select s.srvname as a from pg_catalog.pg_user_mapping s")).not.toBe("");
     });
 
-    const CRON = (columns: string) =>
-      `select j.jobid as a${columns} from cron.job j order by j.jobid`;
+    const CRON = (columns: string, cap = "") =>
+      `select j.jobid as a${columns} from cron.job j ${cap} order by j.jobid`;
+    const CAP = "where j.jobid <= $1::pg_catalog.int4";
     const ONE = [...HEADER.slice(0, 3), "-- page: single", "-- deparse: false"];
 
     test("a relation outside pg_catalog needs a requires header naming it and its columns", () => {
       expect(check(CRON(""), ONE)).toMatch(/requires/);
-      const ok = [...ONE, "-- requires: cron.job (jobid)"];
-      expect(check(CRON(""), ok)).toBe("");
-      expect(check(CRON(", j.command as c"), ok)).toMatch(/does not list/);
+      const ok = [...ONE, "-- params: field-cap", "-- requires: cron.job (jobid)"];
+      expect(check(CRON("", CAP), ok)).toBe("");
+      expect(check(CRON(", j.command as c", CAP), ok)).toMatch(/does not list/);
       const two = `select j.jobid as a from cron.job j join vault.secrets v on v.id = j.jobid`;
       expect(check(two, ok)).toMatch(/requires/);
+    });
+
+    test("a query with a requires header needs params: field-cap", () => {
+      const requires = "-- requires: cron.job (jobid)";
+      expect(check(CRON(""), [...ONE, requires])).toContain(
+        "its 'requires' header needs params: field-cap",
+      );
+      expect(check(CRON("", CAP), [...ONE, "-- params: field-cap", requires])).toBe("");
     });
 
     test("a one-part reference naming a table alias (a whole row) is rejected", () => {

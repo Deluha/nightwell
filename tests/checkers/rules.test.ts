@@ -32,6 +32,10 @@ beforeAll(() => {
     variants: loadVariants(pack),
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
+    packManifest: {
+      file: "packs/manifest.yaml",
+      text: readFileSync("packs/manifest.yaml", "utf8"),
+    },
     today: TODAY,
   };
 });
@@ -96,6 +100,25 @@ describe("sources (R3)", () => {
   test("a rule with no source", () => {
     expect(run((i) => (only(i.pack.rules[0]).sources = []))).toEqual([
       expect.stringContaining("cites no source"),
+    ]);
+  });
+});
+
+describe("the pack manifest's URLs (R3)", () => {
+  const refused = (url: string) =>
+    `pack manifest: source '${url}' is not on an accepted host and path (R3)`;
+  test("an unpinned URL in a comment", () => {
+    const url = "https://github.com/supabase/splinter";
+    expect(run((i) => (i.packManifest.text += `# ${url}\n`))).toEqual([refused(url)]);
+  });
+  test("an http URL", () => {
+    const url = "http://supabase.com/docs/a";
+    expect(run((i) => (i.packManifest.text += `# ${url}\n`))).toEqual([refused(url)]);
+  });
+  test.each([".", ",", ";", ":", ".,"])("a trailing '%s' is not part of the URL", (suffix) => {
+    const url = "https://supabase.com/x";
+    expect(run((i) => (i.packManifest.text += `# Source: ${url}${suffix}\n`))).toEqual([
+      refused(url),
     ]);
   });
 });
@@ -194,13 +217,23 @@ describe("the snapshot variants", () => {
   });
   test("the same entry without postgres_major finds nothing on the primary snapshot", () => {
     const messages = run((i) => delete entry(i, PG15)["postgres_major"]);
-    expect(messages.length).toBe(3);
-    expect(messages.every((m) => m.includes("has no finding on the entry's objects"))).toBe(true);
+    expect(messages).toEqual([
+      `entry ${PG15}: expected rule db.ext.schema-qualified-call has no finding on the entry's objects`,
+      `entry ${PG15}: expected rule db.ext.third-party has no finding on the entry's objects`,
+      `entry ${PG15}: expected rule db.rest.exposed-routine has no finding on the entry's objects`,
+    ]);
   });
   test("a postgres_major with no variant is a problem", () => {
     expect(run((i) => (entry(i, PG15)["postgres_major"] = 14))).toEqual([
       `entry ${PG15}: postgres_major 14 has no snapshot variant`,
     ]);
+  });
+  test("a postgres_major that is not an integer is a problem", () => {
+    for (const value of ["15", 15.5]) {
+      expect(run((i) => (entry(i, PG15)["postgres_major"] = value))).toEqual([
+        `entry ${PG15}: postgres_major is not an integer`,
+      ]);
+    }
   });
   test("finding ids are unique in each variant", () => {
     const messages = run((i) => {

@@ -12,6 +12,7 @@ import {
   DEADLINE_DEFAULT_MS,
   LOCK_TIMEOUT,
   DEPARSE_PAGE_SIZE,
+  MAX_BYTES_PER_QUERY,
   MAX_ROWS_PER_QUERY,
   PAGE_SIZE,
   PREAMBLE,
@@ -135,12 +136,25 @@ function extraParams(query: ShippedQuery, roleNames: readonly string[]): unknown
   return query.params === "field-cap" ? [MAX_INPUT_BYTES] : [];
 }
 
-const rowLimit = (query: string, rows: readonly Row[]): CoverageEntry => ({
-  query,
-  status: "limit-exceeded",
-  rows: rows.length,
-  detail: "row limit",
-});
+const limitExceeded = (
+  query: string,
+  rows: readonly Row[],
+  detail: "row limit" | "byte limit",
+): CoverageEntry => ({ query, status: "limit-exceeded", rows: rows.length, detail });
+
+/**
+ * R10: the rows a query keeps are bounded in bytes as well as rows. Returns the count of rows that
+ * fit in what is left of the budget after `used` bytes, and the total with them.
+ */
+function withinBytes(rows: readonly Row[], used: number): { count: number; total: number } {
+  let total = used;
+  for (const [i, row] of rows.entries()) {
+    const next = total + canonicalBytes(row);
+    if (next > MAX_BYTES_PER_QUERY) return { count: i, total };
+    total = next;
+  }
+  return { count: rows.length, total };
+}
 
 async function readQuery(
   session: Session,
@@ -153,8 +167,8 @@ async function readQuery(
   let rows: Row[] = [];
   try {
     if (query.page === "single") {
-      // The rows of a user-writable table are bounded on the wire: one row past the cap is read, so the
-      // cap itself can be told from an overflow, and the rest is never sent.
+      // The rows of a user-writable table are bounded on the wire: one row past the cap is read, so
+      // the cap itself can be told from an overflow, and the rest is never sent.
       const read = await page(
         session,
         query,
@@ -162,22 +176,37 @@ async function readQuery(
         MAX_ROWS_PER_QUERY + 1,
       );
       rows = read.slice(0, MAX_ROWS_PER_QUERY);
-      if (read.length > MAX_ROWS_PER_QUERY) return { rows, coverage: rowLimit(query.name, rows) };
+      // Only the rows within the row cap are measured; the first limit reached is reported.
+      const fit = withinBytes(rows, 0);
+      if (fit.count < rows.length) {
+        rows = rows.slice(0, fit.count);
+        return { rows, coverage: limitExceeded(query.name, rows, "byte limit") };
+      }
+      if (read.length > MAX_ROWS_PER_QUERY) {
+        return { rows, coverage: limitExceeded(query.name, rows, "row limit") };
+      }
     } else {
       const size = query.deparse ? DEPARSE_PAGE_SIZE : PAGE_SIZE;
       let after = "0";
+      let bytes = 0;
       // A page that holds fewer rows than keys is not the last: the rows of a key may be none. Only
       // a page without rows ends the read, and the next page starts after the last row's key.
       for (let pages = 0; pages < MAX_PAGES; pages++) {
         const params = [after, size, ...extraParams(query, roleNames)];
         const rowsOfPage = await page(session, query, params);
         if (rowsOfPage.length === 0) break;
-        rows.push(...rowsOfPage);
-        // Exactly the cap is complete only if the next page is empty, so only a row past it is an overflow.
-        if (rows.length > MAX_ROWS_PER_QUERY) {
-          rows.length = MAX_ROWS_PER_QUERY;
-          return { rows, coverage: rowLimit(query.name, rows) };
+        // Exactly the cap is complete only if the next page is empty, so only a row past it is an
+        // overflow.
+        const overRows = rows.length + rowsOfPage.length > MAX_ROWS_PER_QUERY;
+        const within = rowsOfPage.slice(0, MAX_ROWS_PER_QUERY - rows.length);
+        const fit = withinBytes(within, bytes);
+        for (const row of within.slice(0, fit.count)) rows.push(row);
+        // The rows past the row cap are never measured; the first limit reached is reported.
+        if (fit.count < within.length) {
+          return { rows, coverage: limitExceeded(query.name, rows, "byte limit") };
         }
+        if (overRows) return { rows, coverage: limitExceeded(query.name, rows, "row limit") };
+        bytes = fit.total;
         const last = String(rowsOfPage.at(-1)?.["page_key"]);
         if (last === after) {
           return { rows, coverage: failedCoverage(query.name, rows.length, "XX000") };

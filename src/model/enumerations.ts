@@ -56,6 +56,8 @@ export const COVERAGE_STATUSES = [
   "partial",
   "limit-exceeded",
   "lock-timeout",
+  "unsupported-language",
+  "parse-failed",
 ] as const;
 export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 
@@ -163,3 +165,7 @@ export type DeploymentBasis = (typeof DEPLOYMENT_BASES)[number];
  */
 export const RULE_WORDINGS = ["hosted", "self-hosted", "hosted-deployment-unknown"] as const;
 export type RuleWording = (typeof RULE_WORDINGS)[number];
+
+/** What told the code scan to skip an entry of a scanned project. */
+export const IGNORE_SOURCES = ["default", "gitignore", "config"] as const;
+export type IgnoreSource = (typeof IGNORE_SOURCES)[number];

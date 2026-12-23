@@ -36,6 +36,7 @@ beforeAll(() => {
       file: "packs/manifest.yaml",
       text: readFileSync("packs/manifest.yaml", "utf8"),
     },
+    codePack: { file: "packs/code.yaml", text: readFileSync("packs/code.yaml", "utf8") },
     today: TODAY,
   };
 });
@@ -119,6 +120,19 @@ describe("the pack manifest's URLs (R3)", () => {
     const url = "https://supabase.com/x";
     expect(run((i) => (i.packManifest.text += `# Source: ${url}${suffix}\n`))).toEqual([
       refused(url),
+    ]);
+  });
+});
+
+describe("the code pack's URLs (R3)", () => {
+  test("a source on a host that is not accepted is reported against its file", () => {
+    const url = "https://example.com/docs/a";
+    const problems = checkRules({
+      ...base,
+      codePack: { ...base.codePack, text: `${base.codePack.text}# Source: ${url}, read x\n` },
+    });
+    expect(problems.map(({ file, message }) => [file, message])).toEqual([
+      ["packs/code.yaml", `code pack: source '${url}' is not on an accepted host and path (R3)`],
     ]);
   });
 });

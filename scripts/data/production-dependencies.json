@@ -1,4 +1,8 @@
 [
+  "@babel/helper-string-parser",
+  "@babel/helper-validator-identifier",
+  "@babel/parser",
+  "@babel/types",
   "pg",
   "pg-cloudflare",
   "pg-connection-string",

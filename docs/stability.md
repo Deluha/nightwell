@@ -44,11 +44,17 @@ may change in any release.
   line on standard error does too, which `--quiet` keeps. The exported API gains `RolePosture` and
   `AuditReport.connecting_role`. `sql/scanner-role.sql` ships with the package.
 - When `audit` is given no database, the report's `tls`, `connecting_role`, `platform` and
-  `exposed_schemas` are `null`, the database input reads `not-provided`, and `coverage`, `rules` and
-  `findings` are empty, within `schema_version` 1. The exported types of the four fields include `null`,
+  `exposed_schemas` are `null`, the database input reads `not-provided`, `rules` and
+  `findings` are empty, and `coverage` holds only the code scan's gaps, within `schema_version` 1. The exported types of the four fields include `null`,
   and `analyze` takes `null` in place of a snapshot. No database is given when `--db`, `--snapshot`,
   `--ssl-ca`, `--tls-no-verify` and `--exposed-schemas` are all absent and `NIGHTWELL_DATABASE_URL` is not
-  set; a configuration file's `exposed_schemas` does not count. The exit code is then 0.
+  set; a configuration file's `exposed_schemas` does not count. The exit code is then 0, or 4 when the code
+  input is `incomplete`.
+- `audit` scans the code of the working directory, with or without a database. The report gains `code`
+  (`units`, `files`, `ignored`, `links_skipped`; `null` when not scanned) and the coverage statuses
+  `unsupported-language` and `parse-failed`, within `schema_version` 1. A code gap makes the code input
+  `incomplete`, so the exit code is 4 unless `--allow-gaps` is given. The exported type gains
+  `AuditReport.code`; `analyze` returns `code: null` and the code input `not-provided`.
 - The report carries `platform` (`deployment`, `basis`, `inventory`); the snapshot carries its inputs
   (`header.platform_host`, `platform_migrations`), not the derived value. The pack gains the platform
   inventory (`inventory_format_version: 1`). The exported API gains `DEPLOYMENTS`, `INVENTORY_STATES`,
@@ -85,14 +91,17 @@ may change in any release.
 report without analysis. Its format is `schema/config.schema.json`, `schema_version` 1.
 
 - Keys: `label` and `exposed_schemas` (checked as `--label` and `--exposed-schemas` are), `format`
-  (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`) and `suppressions`. A suppression is
+  (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`), `ignore` (a list of `.gitignore` lines the code scan skips, at most 5000 of
+  at most 1000 characters, without control characters) and `suppressions`. The `ignore` patterns are relative
+  to the directory of the configuration file; the working directory is always scanned, even when a pattern from above names it or a directory that holds it, and only the entries below it are judged. A file that is neither at, above nor below
+  the working directory applies none. A suppression is
   `{ id, reason, expires? }` for one finding id, or `{ rule, object, reason, expires? }` for a rule and an
   `object` in the report's subject shape (`kind`, `schema`, `name`, `signature`, `parent`). `reason` is
   required, one line of 1 to 500 characters. `expires` is `YYYY-MM-DD`. An id suppression covers every
   finding with that id; two subjects whose qualified names differ only in where a dot falls share one, so
   use the `{ rule, object }` form to name exactly one.
 - The file is strict: a key that is not listed is a schema error (exit 2). No key sets the rules directory,
-  the connection, an output path or a severity. `paths` and `ignore` are not keys.
+  the connection, an output path or a severity. `paths` is not a key.
 - Discovery: from the working directory upward, stopping at and including the first directory that holds
   `.git`, never above it. With no `.git` in any ancestor only the working directory is looked in. The
   nearest file wins. `--config <file>` names a file and turns discovery off. A link is not followed, and a
@@ -172,7 +181,7 @@ When more than one applies, the order is 2, 3, then 4.
 
 ## Supported runtimes
 
-Node.js 22, 24 and 26. The binary checks the version before it does anything else.
+Node.js 22, 24 and 26 (22.18 or later, 24.11 or later). The binary checks the version before it does anything else.
 
 ## Scanned servers
 

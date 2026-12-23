@@ -231,6 +231,7 @@ export function analyze(
       code: "not-provided",
       "project-config": "not-provided",
     },
+    code: null,
     exposed_schemas: database.exposed_schemas,
     coverage: database.coverage,
     rules: database.rules,

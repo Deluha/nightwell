@@ -64,7 +64,7 @@ R2.
 
 Fields: `id`, `rule_id`, `area`, `category`, `severity`, `confidence`, `tie_kind`, `target`, `subject`,
 `location`, `evidence`, `message`, `sources`. The location of a database finding is `{ "input":
-"database" }`; code locations arrive with the code scan. Evidence holds the `fact_source`
+"database" }`; code locations arrive with the code rules. Evidence holds the `fact_source`
 (`catalog-dependency`, `token-stream`, `transitive`), the matched text and, for transitive evidence
 only, the path of display names (`subjectDisplay`).
 
@@ -120,13 +120,14 @@ working directory, `digest`, and `rules_off`, each with an id and a reason; `nul
 applied), `tls` and `connecting_role` (copied from the snapshot), `platform` (`deployment`, `basis`,
 `inventory` and `hosted_reference`; the values and how they are chosen are in
 `rule-files.md#platform-inventory`), the status of each input (`database`, `code`, `project-config`:
-`scanned`, `not-provided` or `incomplete`), the exposed schemas with their source (`flag`, `config`,
+`scanned`, `not-provided` or `incomplete`), `code` (see "The code scan"), the exposed schemas with their source (`flag`, `config`,
 `setting`, `assumed`), the coverage entries (each query's status and row count), the rules that fired
 (sorted by id, each with `since`, the pack version it arrived in, `pack`, which is `built-in` or the
 external pack's name, and `wording`, present only for a rule with a self-hosted override), the findings
 (sorted by area, rule id, id) and what was not assessed. When no database was given (`analyze(null, ...)`),
 `tls`, `connecting_role`, `platform` and `exposed_schemas` are `null`, the database input is
-`not-provided`, `coverage`, `rules` and `findings` are empty and `created_at` is the time of the run; which
+`not-provided`, `rules` and `findings` are empty, `coverage` holds only the code scan's gaps (empty from
+`analyze` itself) and `created_at` is the time of the run; which
 runs give none is decided by `databaseRequested` (`src/cli/db-source.ts`). A finding may carry `suppression` (`reason`,
 `expires`, `expired`); a suppressed finding stays in the report.
 The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
@@ -137,6 +138,38 @@ database setting), else from the pack's `exposed_schemas_default` (`assumed`). T
 with the status `limit-exceeded`. `not_assessed` is the fixed list `NOT_ASSESSED` in `src/model/report.ts`.
 `created_at` is volatile and never compared. A coverage status other than `complete` is a gap in the
 result, never an empty result.
+
+### The code scan
+
+`scanProject` (`src/codescan/scan.ts`) reads the project of the working directory, with or without a
+database, and reads no rule: it says what was read, skipped and missed. `analyze` returns `code: null` and
+the code input `not-provided`; the CLI joins the scan to the report. The input is `not-provided`, with
+`code` `null`, when no file of interest, no gap, no ignored entry and no link is found, `incomplete` when there is any gap (exit 4
+without `--allow-gaps`), else `scanned`.
+
+`code` holds `units` (`path`, `name`, `sdk_packages` as `name`, `range`, `locked`), `files` (`parsed`,
+`skipped`, `failed`, counting source files), `ignored` (the count skipped by each of `default`,
+`gitignore`, `config`) and `links_skipped`. Paths are relative with `/`; the root unit is `.`. Source files
+end in `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.vue`, `.svelte` or `.astro`, and `.js`
+may hold JSX. Import maps are not read.
+
+Each gap is one coverage entry of the query `code-files`, `code-manifests` or `code-other-sdks`, with the
+path, and the line and column (from 1) of a syntax error, in `detail`: `unsupported-language` (code in a
+language that is not read), `parse-failed` (a file that could not be read as what it is), `partial` or
+`limit-exceeded`. The parser recovers from errors it can continue past, so some invalid code, such as an
+`assert { type: "json" }` import, is accepted. Flow annotations, and decorators after `export`
+(`export @dec class A {}`), still fail.
+
+A manifest of another language that names one of the pack's SDK packages as a whole word, with no declaration
+of it read, is a `partial` gap that names the file; so is a `package.json` or a pnpm workspace file that pins
+a package no manifest depends on, or names one under another key, other than by an `npm:` alias in a
+dependency field, which is read as the dependency. The check does not tell a comment or prose from a
+declaration, so a mention can cause the gap, and it does not work out a name that is computed. A manifest that
+holds a NUL or starts as UTF-16 is not read (`parse-failed`), as is a TOML manifest with a path of more than
+32 segments.
+
+The configuration's `ignore` patterns are relative to the directory of the configuration file, and the walk
+lists at most 500,000 entries, directories and ignored ones included (`limit-exceeded`).
 
 ### The terminal summary
 
@@ -179,9 +212,12 @@ listed with ` (suppression expired)` after its subject.
   closing `…`, to the width, and the header joins its parts with `·`. The same report and options give the
   same text.
 
-When every input is `not-provided`, one sentence saying the database was not scanned replaces the counts,
-the findings, the experimental section and the coverage gaps, the platform lines are absent, and `Next:`
-holds only the command that adds the database.
+When code was scanned, two `Code` lines give the files parsed, skipped and failed, the count each ignore
+source skipped and the links skipped. When the database input is `not-provided`, one statement replaces
+the counts, the findings and the experimental section, the platform lines are absent and `Next:` holds only
+the command that adds the database. With no code either, the statement says the database was not scanned;
+with code, it says no ties are counted because the database was not scanned and no rule checks code yet,
+and the coverage gaps follow.
 
 ## The catalog snapshot
 

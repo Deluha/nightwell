@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds and packs the package, installs the tarball into an empty directory
-# with install scripts off, and runs the binary and the library entry point.
+# with install scripts off, and runs the binary, the library entry point and the parser.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root="$PWD"
@@ -22,4 +22,10 @@ if [ "$actual" != "$expected" ]; then
 fi
 npx --no-install nightwell --help > /dev/null
 node --input-type=module -e 'await import("nightwell")'
+# The parser starts a worker from a file of its own, which has to be in the package.
+node --input-type=module -e '
+const { createParser } = await import("./node_modules/nightwell/dist/codescan/parse.js");
+const parser = createParser();
+if (!(await parser.parse({ text: "export const a = 1;", language: "ts" })).ok) process.exit(1);
+await parser.close();'
 echo "package-smoke: ok ($actual)"

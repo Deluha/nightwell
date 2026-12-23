@@ -2,9 +2,10 @@ import type {
   Deployment,
   DeploymentBasis,
   ExposedSchemaSource,
-  InventoryState,
+  IgnoreSource,
   Input,
   InputStatus,
+  InventoryState,
   RuleStatus,
   RuleWording,
   TlsState,
@@ -36,7 +37,7 @@ export const NOT_ASSESSED: readonly string[] = [
   "Edge-function secrets",
   "Gateway and network configuration",
   "The project's dashboard settings",
-  "Application code, until the code scan exists",
+  "Application code, until the code rules exist",
   "The hosted platform's own operations",
 ];
 
@@ -57,6 +58,25 @@ export interface ConfigReport {
   path: string;
   digest: string;
   rules_off: { id: string; reason: string }[];
+}
+
+/** A directory of the scanned project that holds a `package.json`. */
+export interface CodeUnit {
+  /** Relative to the scanned directory, POSIX separators; "." is the directory itself. */
+  path: string;
+  name: string | null;
+  /** The platform's packages it declares; `locked` is the version its lockfile settles. */
+  sdk_packages: { name: string; range: string | null; locked: string | null }[];
+}
+
+/** What the code scan read of the working directory. No rule checks it yet. */
+export interface CodeReport {
+  units: CodeUnit[];
+  /** Source files. */
+  files: { parsed: number; skipped: number; failed: number };
+  /** The entries each source told the scan to skip; a skipped directory is one. */
+  ignored: { source: IgnoreSource; skipped: number }[];
+  links_skipped: number;
 }
 
 export interface AuditReport {
@@ -81,6 +101,8 @@ export interface AuditReport {
   /** Null when no database was given. */
   platform: PlatformReport | null;
   inputs: Record<Input, InputStatus>;
+  /** Null when no source file, manifest or lockfile was found, and nothing was missed. */
+  code: CodeReport | null;
   /** Null when no database was given. */
   exposed_schemas: { values: string[]; source: ExposedSchemaSource } | null;
   coverage: CoverageEntry[];

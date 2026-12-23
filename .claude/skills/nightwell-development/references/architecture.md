@@ -48,11 +48,11 @@ description.
 
 ## Tech stack
 
-- TypeScript on Node.js 22, 24 and 26, ES modules only, distributed through npm.
+- TypeScript on Node.js 22 (22.18 or later), 24 (24.11 or later) and 26, ES modules only, distributed through npm.
 - Development runs TypeScript directly through Node's type stripping (Node 22.18 or newer); the
   published package holds compiled JavaScript and type declarations.
-- One JavaScript/TypeScript parser, `@babel/parser`: used by the checkers now, and by the code scan and
-  the JSONC reader later.
+- One JavaScript/TypeScript parser, `@babel/parser`: used by the checkers and by the code scan, which runs
+  it in a worker thread; only positions and outcomes come back.
 - Runtime dependencies are added by the phase that first uses them and are bundled into the tarball;
   the committed list is `scripts/data/production-dependencies.json`.
 - Argument parsing and colour come from Node built-ins. The test runner is Vitest.

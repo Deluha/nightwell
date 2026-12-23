@@ -137,14 +137,14 @@ test.each([
 });
 
 test("the binary's Node range check follows engines.node", () => {
-  const range = "^22.12.0 || ^24.0.0 || ^26.0.0";
-  expect(["22.12.0", "22.23.5", "24.0.0", "26.3.1"].map((v) => supportsNode(range, v))).toEqual([
+  const range = "^22.18.0 || ^24.11.0 || ^26.0.0";
+  expect(["22.18.0", "22.23.5", "24.11.0", "26.3.1"].map((v) => supportsNode(range, v))).toEqual([
     true,
     true,
     true,
     true,
   ]);
-  expect(["20.19.0", "22.11.9", "23.1.0", "27.0.0"].some((v) => supportsNode(range, v))).toBe(
-    false,
-  );
+  expect(
+    ["20.19.0", "22.17.9", "23.1.0", "24.10.9", "27.0.0"].some((v) => supportsNode(range, v)),
+  ).toBe(false);
 });

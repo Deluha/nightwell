@@ -1,0 +1,76 @@
+# What the code scan of a project needs to know by name.
+schema_version: 1
+# Skipped in every project, with the semantics of .gitignore: version control, installed and vendored
+# packages, build and tool output, minified files and source maps. The two nested directories are the
+# CLI's local state, at any depth since a project may be nested. Nightwell's own choice.
+ignore:
+  - ".git/"
+  - "node_modules/"
+  - "vendor/"
+  - "dist/"
+  - "build/"
+  - "out/"
+  - "coverage/"
+  - ".next/"
+  - ".nuxt/"
+  - ".output/"
+  - ".svelte-kit/"
+  - ".astro/"
+  - ".turbo/"
+  - ".vercel/"
+  - ".netlify/"
+  - ".cache/"
+  - "**/supabase/.temp/"
+  - "**/supabase/.branches/"
+  - "*.min.js"
+  - "*.map"
+sdk_packages:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/supabase-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/auth-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/functions-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/functions-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/postgrest-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/postgrest-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/realtime-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/realtime-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/storage-js"
+  # Source: https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/package.json, read 2026-12-23: the package name.
+  - "@supabase/ssr"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-nextjs"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/react/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-react"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/remix/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-remix"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/shared/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-shared"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-sveltekit"
+# SDKs in other languages. The sources name the packages. Which files declare them follows each
+# ecosystem's convention, except pubspec.yaml and build.gradle.kts, which their pages name.
+other_sdks:
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/flutter.mdx, read 2026-12-23: the package supabase_flutter, added to pubspec.yaml.
+  - language: "Dart"
+    manifests: ["pubspec.yaml"]
+    packages: ["supabase_flutter"]
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/flask.mdx, read 2026-12-23: pip installs the package supabase.
+  - language: "Python"
+    manifests: ["requirements*.txt", "pyproject.toml", "Pipfile"]
+    packages: ["supabase"]
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/ios-swiftui.mdx, read 2026-12-23: the Swift package is added by its repository URL.
+  - language: "Swift"
+    manifests: ["Package.swift"]
+    # A package name, not a citation: manifests spell it with https, ssh or an optional .git.
+    packages: ["github.com/supabase/supabase-swift"]
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/kotlin.mdx, read 2026-12-23: dependencies of the group io.github.jan-tennert.supabase in build.gradle.kts.
+  - language: "Kotlin"
+    manifests: ["build.gradle.kts", "build.gradle", "*.versions.toml"]
+    packages: ["io.github.jan-tennert.supabase"]
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/aspnet-core.mdx, read 2026-12-23: dotnet adds the package Supabase.Extensions.DependencyInjection.
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/dotnet-maui.mdx, read 2026-12-23: dotnet adds the package Supabase.
+  - language: "C#"
+    manifests: ["*.csproj"]
+    packages: ["Supabase", "Supabase.Extensions.DependencyInjection"]

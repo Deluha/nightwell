@@ -1,7 +1,7 @@
 # Rule files
 
 Contents (read the section the task needs): `#format`, `#loading-a-pack`, `#matching`, `#running`,
-`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`, `#platform-inventory`.
+`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`, `#platform-inventory`, `#code-scan-data`.
 
 The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
 the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
@@ -66,6 +66,14 @@ matcher, and the exposed-schema setting, whose value it keeps when it holds only
 commas and spaces.
 `leaves` and `listOf` (`src/engine/pack.ts`) walk a matcher's leaves and read a value or a list as a list; the
 pseudonymizer reads the pack's values through them.
+
+## Code scan data
+
+`packs/code.yaml` (`CodePack` in `src/model/rule.ts`, `schema/code-pack.schema.json`) holds what the code
+scan knows by name: `ignore`, `.gitignore` patterns skipped in every project; `sdk_packages`, the JavaScript
+packages listed per unit; and `other_sdks` (`language`, `manifests`, `packages`), whose declaration is an
+`unsupported-language` gap. `loadCodePack` (`src/engine/pack.ts`) reads it from the built-in pack only, and it
+is part of the pack's digest.
 
 ## Loading a pack
 

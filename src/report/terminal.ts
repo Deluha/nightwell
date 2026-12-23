@@ -4,6 +4,7 @@ import {
   SEVERITIES,
   TIE_KINDS,
   type Severity,
+  type IgnoreSource,
   type TieKind,
 } from "../model/enumerations.ts";
 import { subjectDisplay, type Finding } from "../model/finding.ts";
@@ -34,6 +35,8 @@ const ADD_DATABASE = [`nightwell audit --db env:${DATABASE_VARIABLE}`];
 // Zero counts and empty lists would read as "no ties found", so this stands in their place.
 const NOTHING_SCANNED =
   "The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.";
+const ONLY_CODE_READ =
+  "No ties are counted or listed: the database was not scanned, and code files are read but not yet checked by any rule. This says nothing about whether the project has any.";
 
 const SEVERITY_COLUMN: Record<Severity, string> = {
   portable: "portable",
@@ -109,6 +112,28 @@ function configuration({ report, width }: Context): string[] {
 function inputs({ report }: Context): string {
   const parts = INPUTS.map((input) => `${words(input)}: ${words(report.inputs[input])}`);
   return `Inputs    ${parts.join("   ")}`;
+}
+
+const IGNORED_BY: Record<IgnoreSource, string> = {
+  default: "by default",
+  gitignore: "by .gitignore",
+  config: "by the configuration",
+};
+
+function code({ report, width }: Context): string[] {
+  if (report.code === null) return [];
+  const { files, ignored, links_skipped: links } = report.code;
+  const indent = "          ";
+  const sources = ignored.map(({ source, skipped }) => `${skipped} ${IGNORED_BY[source]}`);
+  const lines = [
+    `files: ${files.parsed} parsed, ${files.skipped} skipped, ${files.failed} failed`,
+    `ignored: ${sources.join(", ")}; links skipped: ${links}`,
+  ];
+  return lines.flatMap((line, index) =>
+    wrap(line.split(" "), "", "", width - indent.length).map(
+      (part, row) => `${index === 0 && row === 0 ? "Code      " : indent}${part}`,
+    ),
+  );
 }
 
 const BASIS_LABEL = "          basis: ";
@@ -322,7 +347,8 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
   };
   const { width } = context;
   const posture = report.connecting_role === null ? null : postureWarning(report.connecting_role);
-  const unscanned = INPUTS.every((input) => report.inputs[input] === "not-provided");
+  // Without the database there are no counts to show, whatever else was read.
+  const unscanned = report.inputs.database === "not-provided";
   const sections = [
     [
       paint(header(context), "bold", context.color),
@@ -335,8 +361,13 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
       inputs(context),
       ...configuration(context),
       ...platform(context),
+      ...code(context),
     ],
-    ...(unscanned ? [wrap(NOTHING_SCANNED.split(" "), "", "", width)] : results(context)),
+    ...(!unscanned
+      ? results(context)
+      : report.code === null
+        ? [wrap(NOTHING_SCANNED.split(" "), "", "", width)]
+        : [wrap(ONLY_CODE_READ.split(" "), "", "", width), coverage(context)]),
     wrap(report.not_assessed.map(encode), ";", "", context.width - NOT_ASSESSED_LABEL.length).map(
       (line, index) =>
         index === 0

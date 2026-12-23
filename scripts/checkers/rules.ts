@@ -34,6 +34,8 @@ export interface RulesInput {
   manifestFile: string;
   /** The pack manifest as text, comments included: every URL in it is held to the accepted sources. */
   packManifest: { file: string; text: string };
+  /** The pack's code scan data as text, held to the accepted sources as the manifest is. */
+  codePack: { file: string; text: string };
   /** Today, YYYY-MM-DD: a source cannot have been read later. */
   today: string;
 }
@@ -211,15 +213,16 @@ function checkEntries(
   return firedOnEntries;
 }
 
-/** Every URL in the pack manifest, comments included, is on an accepted host and path. */
-function checkManifestUrls(
-  manifest: RulesInput["packManifest"],
+/** Every URL in a pack file, comments included, is on an accepted host and path. */
+function checkFileUrls(
+  label: string,
+  packFile: RulesInput["packManifest"],
   add: (message: string, file: string | undefined) => void,
 ): void {
-  for (const match of manifest.text.matchAll(/https?:\/\/[^\s"'`<>()]+/g)) {
+  for (const match of packFile.text.matchAll(/https?:\/\/[^\s"'`<>()]+/g)) {
     const url = match[0].replace(/[.,;:]+$/, "");
     if (!acceptedSource(url)) {
-      add(`pack manifest: source '${url}' is not on an accepted host and path (R3)`, manifest.file);
+      add(`${label}: source '${url}' is not on an accepted host and path (R3)`, packFile.file);
     }
   }
 }
@@ -255,7 +258,8 @@ export function checkRules(input: RulesInput): Problem[] {
     seen.add(rule.id);
   }
   checkRuleText(input.pack.rules, input, add);
-  checkManifestUrls(input.packManifest, add);
+  checkFileUrls("pack manifest", input.packManifest, add);
+  checkFileUrls("code pack", input.codePack, add);
 
   const primary = primaryVariant(input);
   const fired = new Set(primary.findings.map((finding) => finding.rule_id));

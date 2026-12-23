@@ -8,7 +8,7 @@ Nothing is released yet. Entries are added phase by phase and become the release
 
 ### Foundations (Phase 0)
 
-- The package shape: an ES-module package for Node.js 22, 24 and 26 with a typed entry point and the
+- The package shape: an ES-module package for Node.js 22 (22.18 or later), 24 (24.11 or later) and 26 with a typed entry point and the
   `nightwell` binary, which checks the Node.js version first and prints its version and help.
 - The project's public documents: contributing guide, code of conduct, security policy, threat model,
   stability policy and maintainers.
@@ -234,6 +234,25 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `--snapshot`, `--ssl-ca`, `--tls-no-verify` or `--exposed-schemas`, and `NIGHTWELL_DATABASE_URL` not set.
   The report's `tls`, `connecting_role`, `platform` and `exposed_schemas` are then `null`, within
   `schema_version` 1, the database input reads `not-provided`, and the terminal summary says the database
-  was not scanned and prints the command that adds it. The working directory's code and project
-  configuration are not scanned yet. The exported types of the four fields include `null`, and `analyze`
+  was not scanned and prints the command that adds it. Project configuration is not scanned yet. The exported types of the four fields include `null`, and `analyze`
   takes `null` in place of a snapshot.
+- `nightwell audit` reads and parses the JavaScript, TypeScript, Vue, Svelte and Astro files of the working
+  directory, with or without a database. No code rule exists yet: the report's new `code` field and the
+  terminal summary say what was read, skipped and missed, not what is tied. Import maps are not read.
+- A missed part is a coverage gap, with the new statuses `unsupported-language` and `parse-failed`, and
+  `audit` then exits 4 unless `--allow-gaps` is given. Flow annotations and decorators after `export` do not
+  parse.
+- The configuration file takes `ignore`, a list of `.gitignore` lines, relative to the file's directory.
+- A manifest of another language that names an SDK package with no declaration read is a coverage gap, also
+  when the name is only in a comment or prose. A `package.json` or `pnpm-workspace.yaml` that names one with no
+  dependency read, or under another name, raises the same kind of gap; an `npm:` alias in a dependency field is
+  read as the dependency. Not seen: an SDK's own repository where its URL does not spell the package's name,
+  such as `"sb": "github:supabase/supabase-js"` under another key in `package.json`, or a git URL in
+  `pubspec.yaml` or `requirements.txt`; a percent-encoded name in a URL; a computed name, such as a Kotlin
+  string built from a variable; another registry's alias; a sub-package; a local copy in a folder whose name
+  adds something other than a version, or a path inside a copy; a version with a letter in its first number,
+  such as `2rc1`; a manifest under another file name, such as `setup.py`, or spelled in another case; and a
+  manifest that is a symbolic link, which only the count of skipped links shows.
+- The package bundles the parser `@babel/parser` with `@babel/types`, `@babel/helper-string-parser` and
+  `@babel/helper-validator-identifier`.
+- The supported Node.js minimums are 22.18 and 24.11.

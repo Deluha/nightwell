@@ -5,13 +5,14 @@ the project configuration and the JavaScript or TypeScript code depends on Supab
 not see, and a plan for moving to plain PostgreSQL.
 
 > **Status: in development.** No release exists yet. This build scans a database and reports its ties
-> (`audit`, `snapshot`, `render`, `rules`, `reads`); the scan of code and project configuration, and the
-> migration plan, are not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
+> (`audit`, `snapshot`, `render`, `rules`, `reads`), and it reads and parses the JavaScript and TypeScript of the working
+> directory, which no rule checks yet. The code rules, the scan of project configuration and the migration plan
+> are not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
 > [RELEASE_NOTES.md](RELEASE_NOTES.md) records what has been built so far.
 
 ## What it is
 
-- A command-line tool and a typed library, distributed through npm, for Node.js 22, 24 and 26.
+- A command-line tool and a typed library, distributed through npm, for Node.js 22, 24 and 26 (22.18 or later, 24.11 or later).
 - **Read-only.** Nightwell never writes to the project it scans and never migrates data. It emits files;
   you apply them.
 - **Destination-neutral.** It recommends, ranks and defaults to no destination. Stock PostgreSQL is the

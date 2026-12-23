@@ -6,6 +6,7 @@ import {
   MAX_CONFIG_BYTES,
   MAX_REASON_LENGTH,
 } from "../../src/model/index.ts";
+import { MAX_IGNORE_PATTERN_LENGTH, MAX_IGNORE_PATTERNS } from "../../src/model/config.ts";
 import { parseConfig } from "../../src/model/parse.ts";
 import { config } from "./samples.ts";
 
@@ -28,7 +29,7 @@ describe("parseConfig", () => {
     expect(parse({ schema_version: 1 })).toEqual({ schema_version: 1 });
   });
 
-  test.each(["rules", "db", "out", "connection", "paths", "ignore", "severity", "snapshot"])(
+  test.each(["rules", "db", "out", "connection", "paths", "severity", "snapshot"])(
     "a key that would set %s is a schema error",
     (key) => {
       const problems = bad({ ...config, [key]: "x" });
@@ -36,6 +37,17 @@ describe("parseConfig", () => {
       expect(problems.join("\n")).toContain(`has an unknown property "${key}"`);
     },
   );
+
+  test("ignore takes .gitignore lines, within the caps of the code scan", () => {
+    const full = { schema_version: 1, ignore: ["generated/", "!generated/keep.ts", ""] };
+    expect(parse(full)).toEqual(full);
+    const long = "a".repeat(MAX_IGNORE_PATTERN_LENGTH + 1);
+    for (const ignore of ["x", [1], [long], ["a\nb"]]) {
+      expect(bad({ schema_version: 1, ignore })[0]).toContain("does not match its schema");
+    }
+    const many = Array.from({ length: MAX_IGNORE_PATTERNS + 1 }, () => "a");
+    expect(bad({ schema_version: 1, ignore: many }).join("\n")).toContain("/ignore: holds more");
+  });
 
   test("an unknown key inside an entry is a schema error", () => {
     expect(

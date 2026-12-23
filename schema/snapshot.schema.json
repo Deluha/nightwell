@@ -639,7 +639,9 @@
             "row-filtered",
             "partial",
             "limit-exceeded",
-            "lock-timeout"
+            "lock-timeout",
+            "unsupported-language",
+            "parse-failed"
           ]
         },
         "rows": { "type": "integer", "minimum": 0 },

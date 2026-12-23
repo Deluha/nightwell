@@ -1,4 +1,5 @@
 {
+  "code": null,
   "config": null,
   "connecting_role": {
     "bypass_rls": true,
@@ -16990,11 +16991,11 @@
     "Edge-function secrets",
     "Gateway and network configuration",
     "The project's dashboard settings",
-    "Application code, until the code scan exists",
+    "Application code, until the code rules exist",
     "The hosted platform's own operations"
   ],
   "pack": {
-    "digest": "sha256:7ab4e226fe584b130c5975930c3bcf82374289536c6540307642a2d4ef9d4b78",
+    "digest": "sha256:b1a219d5da319f3ac01bce5d5b8ee097658fdd3c50c2db6545e862f038ddab21",
     "external": [],
     "format_version": 1,
     "version": "0.1.0"

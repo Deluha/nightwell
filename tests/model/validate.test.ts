@@ -6,6 +6,7 @@ import {
   EXTERNAL_FILE_PATTERN,
   HOSTED_REFERENCE_PATTERN,
   PACK_NAME_PATTERN,
+  IGNORE_LINE_PATTERN,
   REASON_PATTERN,
   RULE_ID_PATTERN,
   SCHEMA_NAME_PATTERN,
@@ -15,6 +16,7 @@ import {
   VERSION_PATTERN,
   type SchemaName,
 } from "../../src/model/index.ts";
+import { PACK_LINE_PATTERN } from "../../src/model/rule.ts";
 import { seededRandom } from "../collect/random.ts";
 import { rule, samples } from "./samples.ts";
 
@@ -26,12 +28,14 @@ const STRINGS: Record<string, string[]> = {
   [RULE_ID_PATTERN]: ["db.auth.helper-call", "db.x-1.y2", "db.rest.exposed-routine"],
   [VERSION_PATTERN]: ["0.1.0", "1.20.300"],
   [HOSTED_REFERENCE_PATTERN]: ["none", "2026-12-10"],
+  [PACK_LINE_PATTERN]: ["node_modules/", "*.map"],
   "^\\d{4}-\\d{2}-\\d{2}$": ["2026-12-02", "1999-01-31"],
   "^[0-9a-f]{16}$": ["0123456789abcdef", "fedcba9876543210"],
   "^[a-z0-9-]+$": ["auth", "rest-2"],
   [DIGEST_PATTERN]: [`sha256:${"ab".repeat(32)}`],
   [REASON_PATTERN]: ["accepted for now", "x"],
   [SCHEMA_NAME_PATTERN]: ["public", "app_1"],
+  [IGNORE_LINE_PATTERN]: ["generated/", "!keep.ts"],
   [PACK_NAME_PATTERN]: ["team-rules", "acme"],
   [EXTERNAL_FILE_PATTERN]: ["team.yaml", "sub/rules_1.yaml"],
 };

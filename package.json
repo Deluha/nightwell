@@ -9,7 +9,7 @@
     "url": "git+https://github.com/Deluha/nightwell.git"
   },
   "engines": {
-    "node": "^22.12.0 || ^24.0.0 || ^26.0.0"
+    "node": "^22.18.0 || ^24.11.0 || ^26.0.0"
   },
   "bin": {
     "nightwell": "bin/nightwell.js"
@@ -53,8 +53,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
-    "@babel/parser": "8.1.3",
-    "@babel/types": "8.1.3",
+    "@babel/types": "8.1.8",
     "@eslint/js": "10.0.1",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
@@ -73,10 +72,12 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
+    "@babel/parser": "8.1.3",
     "pg": "8.23.1",
     "yaml": "2.9.1"
   },
   "bundleDependencies": [
+    "@babel/parser",
     "pg",
     "yaml"
   ],

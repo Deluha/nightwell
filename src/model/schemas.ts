@@ -19,12 +19,19 @@ import {
   TARGETS,
   TIE_KINDS,
   TLS_STATES,
+  IGNORE_SOURCES,
 } from "./enumerations.ts";
-import { DIGEST_PATTERN, REASON_PATTERN, SCHEMA_NAME_PATTERN } from "./config.ts";
+import {
+  DIGEST_PATTERN,
+  IGNORE_LINE_PATTERN,
+  REASON_PATTERN,
+  SCHEMA_NAME_PATTERN,
+} from "./config.ts";
 import {
   DATE_PATTERN,
   EXTERNAL_FILE_PATTERN,
   HOSTED_REFERENCE_PATTERN,
+  PACK_LINE_PATTERN,
   PACK_NAME_PATTERN,
   RULE_ID_PATTERN,
   VERSION_PATTERN,
@@ -50,6 +57,7 @@ export const SCHEMA_NAMES = [
   "rule-file",
   "pack-manifest",
   "external-pack-manifest",
+  "code-pack",
   "inventory",
   "config",
 ] as const;
@@ -426,6 +434,19 @@ const snapshotBody = object({
   ),
 });
 
+const codeReport = object({
+  units: list(
+    object({
+      path: str,
+      name: nullable(str),
+      sdk_packages: list(object({ name: str, range: nullable(str), locked: nullable(str) })),
+    }),
+  ),
+  files: object({ parsed: int, skipped: int, failed: int }),
+  ignored: list(object({ source: oneOf(IGNORE_SOURCES), skipped: int })),
+  links_skipped: int,
+});
+
 const reportBody = object({
   schema_version: { const: 1 },
   tool: object({ name: { const: "nightwell" }, version: str }),
@@ -461,6 +482,7 @@ const reportBody = object({
     }),
   ),
   inputs: object(Object.fromEntries(INPUTS.map((input) => [input, oneOf(INPUT_STATUSES)]))),
+  code: nullable(codeReport),
   exposed_schemas: nullable(object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) })),
   coverage: list(ref("CoverageEntry")),
   rules: list(ruleSummary),
@@ -525,6 +547,16 @@ const externalPackManifestBody = object({
   files: list({ type: "string", pattern: EXTERNAL_FILE_PATTERN }),
 });
 
+const packLine: Schema = { type: "string", pattern: PACK_LINE_PATTERN };
+const packLines = list(packLine);
+
+const codePackBody = object({
+  schema_version: { const: 1 },
+  ignore: packLines,
+  sdk_packages: packLines,
+  other_sdks: list(object({ language: packLine, manifests: packLines, packages: packLines })),
+});
+
 const inventoryBody = object({
   inventory_format_version: { const: 1 },
   image: str,
@@ -560,8 +592,9 @@ const configBody = object(
         object({ rule: ruleId, object: ref("Subject"), reason, expires: date }, ["expires"]),
       ],
     }),
+    ignore: list({ type: "string", pattern: IGNORE_LINE_PATTERN }),
   },
-  ["label", "exposed_schemas", "format", "rules_off", "suppressions"],
+  ["label", "exposed_schemas", "format", "rules_off", "suppressions", "ignore"],
 );
 
 // The definitions each schema reaches, directly or through another definition.
@@ -571,6 +604,7 @@ const NEEDS: Record<SchemaName, readonly string[]> = {
   "rule-file": ["SourceRef", "ValueSpec", "Matcher"],
   "pack-manifest": [],
   "external-pack-manifest": [],
+  "code-pack": [],
   inventory: ["Subject"],
   config: ["Subject"],
 };
@@ -581,6 +615,7 @@ const BODIES: Record<SchemaName, Schema> = {
   "rule-file": ruleFileBody,
   "pack-manifest": packManifestBody,
   "external-pack-manifest": externalPackManifestBody,
+  "code-pack": codePackBody,
   inventory: inventoryBody,
   config: configBody,
 };
@@ -610,6 +645,7 @@ export function buildSchemas(tag: string): Record<SchemaName, object> {
     "rule-file": build("rule-file"),
     "pack-manifest": build("pack-manifest"),
     "external-pack-manifest": build("external-pack-manifest"),
+    "code-pack": build("code-pack"),
     inventory: build("inventory"),
     config: build("config"),
   };

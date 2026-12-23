@@ -100,7 +100,7 @@ const GLOBAL_FLAG_ORDER = Object.keys(FLAGS);
 const USAGE_WIDTH = 25;
 
 const SUMMARY: Readonly<Record<Command, string>> = {
-  audit: "Scan a database, or read a snapshot, and write the report",
+  audit: "Scan a database or snapshot and the working directory's code",
   snapshot: "Scan a database and write the redacted catalog snapshot",
   render: "Write a saved JSON report in another form, without scanning",
   rules: "List the rules, or explain one",

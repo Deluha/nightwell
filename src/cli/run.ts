@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { loadReadList } from "../collect/queries.ts";
+import { scanProject } from "../codescan/scan.ts";
 import * as publicApi from "../index.ts";
 import { canonicalJson } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
@@ -11,6 +12,7 @@ import {
   NightwellError,
   UsageError,
 } from "../model/errors.ts";
+import { loadCodePack } from "../engine/pack.ts";
 import { keepFromPack, pseudonymize } from "../engine/pseudonymize.ts";
 import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
@@ -119,7 +121,7 @@ function emit(text: string, args: Arguments, io: Io): void {
 /** Prints the report in the chosen form and returns the exit code its coverage asks for. */
 function present(report: AuditReport, args: Arguments, io: Io, api: Api): number {
   emit(api.render(report, chooseFormat(args, io), renderOptions(args, io)), args, io);
-  const incomplete = report.inputs.database === "incomplete";
+  const incomplete = Object.values(report.inputs).includes("incomplete");
   if (incomplete) {
     io.err(
       "nightwell: coverage is incomplete; the report lists each gap. Use --allow-gaps to accept it.\n",
@@ -179,7 +181,28 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
   if (loaded !== null && snapshot !== null) {
     for (const line of configWarnings(loaded.config, analysis.findings, day)) io.err(line);
   }
-  return present({ ...analysis, label: args.label }, args, io, api);
+  const root = resolve(io.cwd ?? process.cwd());
+  const scan = await scanProject({
+    root,
+    pack: loadCodePack().code,
+    ignore: loaded?.config.ignore ?? [],
+    configDirectory: loaded === null ? undefined : dirname(resolve(root, loaded.path)),
+    signal: io.signal,
+  });
+  if (args.verbose && scan.code !== null) {
+    const { parsed, failed, skipped } = scan.code.files;
+    io.err(
+      `nightwell: code scan done, ${parsed} files parsed, ${failed} failed, ${skipped} skipped\n`,
+    );
+  }
+  const report: AuditReport = {
+    ...analysis,
+    label: args.label,
+    inputs: { ...analysis.inputs, code: scan.status },
+    code: scan.code,
+    coverage: [...analysis.coverage, ...scan.coverage],
+  };
+  return present(report, args, io, api);
 }
 
 async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {

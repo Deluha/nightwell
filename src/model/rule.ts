@@ -14,6 +14,9 @@ import type { PlatformInventory } from "./inventory.ts";
 // Database rules only; code rules extend the pattern when they exist.
 export const RULE_ID_PATTERN = "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$";
 
+// One line of pack data, such as a name or an ignore pattern, of a bounded length.
+export const PACK_LINE_PATTERN = "^[^\\r\\n]{1,200}$";
+
 // A release version, three numbers; the pack version, a rule's `since` and the changelog use it.
 export const VERSION_PATTERN = "^\\d+\\.\\d+\\.\\d+$";
 
@@ -147,6 +150,17 @@ export interface PackManifest {
     added: string[];
     retired: { id: string; replaced_by: string[] }[];
   }[];
+}
+
+/** What the code scan of a project needs to know by name; the library holds none of it (R2). */
+export interface CodePack {
+  schema_version: 1;
+  /** Ignore patterns applied to every project, with the semantics of `.gitignore`. */
+  ignore: string[];
+  /** The npm names of the platform's JavaScript SDK packages. */
+  sdk_packages: string[];
+  /** SDKs in other languages: the manifest files that declare one and its package names. */
+  other_sdks: { language: string; manifests: string[]; packages: string[] }[];
 }
 
 /** The manifest of an external pack: detection rules only, nothing about the platform. */

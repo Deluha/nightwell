@@ -100,6 +100,7 @@ export const report = {
     hosted_reference: "none",
   },
   inputs: { database: "scanned", code: "not-provided", "project-config": "not-provided" },
+  code: null,
   exposed_schemas: { values: ["public"], source: "assumed" },
   coverage: [],
   rules: [],
@@ -130,6 +131,12 @@ export const externalManifest = {
   pack_version: "1.0.0",
   pack_format_version: 1,
   files: ["team.yaml"],
+};
+export const codePack = {
+  schema_version: 1,
+  ignore: ["node_modules/"],
+  sdk_packages: ["a-package"],
+  other_sdks: [{ language: "Dart", manifests: ["pubspec.yaml"], packages: ["a_package"] }],
 };
 export const inventory = {
   inventory_format_version: 1,
@@ -164,6 +171,7 @@ export const samples = {
   "rule-file": ruleFile,
   "pack-manifest": manifest,
   "external-pack-manifest": externalManifest,
+  "code-pack": codePack,
   inventory,
   config,
 };

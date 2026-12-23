@@ -40,6 +40,8 @@ export interface AuditReport {
   /** Null when no database was given. */
   platform: PlatformReport | null;
   inputs: Record<Input, InputStatus>;
+  /** Null when no source file, manifest or lockfile was found, and nothing was missed. */
+  code: CodeReport | null;
   /** Null when no database was given. */
   exposed_schemas: {
     values: string[];
@@ -92,6 +94,8 @@ export declare const COVERAGE_STATUSES: readonly [
   "partial",
   "limit-exceeded",
   "lock-timeout",
+  "unsupported-language",
+  "parse-failed",
 ];
 export interface CatalogSnapshot {
   schema_version: 1;
@@ -301,6 +305,8 @@ export interface Config {
   format?: OutputFormat;
   rules_off?: RuleSwitch[];
   suppressions?: Suppression[];
+  /** Files the code scan leaves out, each a line of `.gitignore`. */
+  ignore?: string[];
 }
 /** The configuration file an audit applied; the report holds `null` when none applied. */
 export interface ConfigReport {
@@ -934,6 +940,37 @@ export declare function render(
 ): string;
 
 // Referenced by the exports, not exported
+/** What the code scan read of the working directory. No rule checks it yet. */
+interface CodeReport {
+  units: CodeUnit[];
+  /** Source files. */
+  files: {
+    parsed: number;
+    skipped: number;
+    failed: number;
+  };
+  /** The entries each source told the scan to skip; a skipped directory is one. */
+  ignored: {
+    source: IgnoreSource;
+    skipped: number;
+  }[];
+  links_skipped: number;
+}
+/** A directory of the scanned project that holds a `package.json`. */
+interface CodeUnit {
+  /** Relative to the scanned directory, POSIX separators; "." is the directory itself. */
+  path: string;
+  name: string | null;
+  /** The platform's packages it declares; `locked` is the version its lockfile settles. */
+  sdk_packages: {
+    name: string;
+    range: string | null;
+    locked: string | null;
+  }[];
+}
+/** What told the code scan to skip an entry of a scanned project. */
+declare const IGNORE_SOURCES: readonly ["default", "gitignore", "config"];
+type IgnoreSource = (typeof IGNORE_SOURCES)[number];
 interface Options {
   exposedSchemas?: readonly string[];
   /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */

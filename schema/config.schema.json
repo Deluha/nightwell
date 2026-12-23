@@ -56,6 +56,10 @@
           }
         ]
       }
+    },
+    "ignore": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]{0,1000}$" }
     }
   },
   "required": ["schema_version"],

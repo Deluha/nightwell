@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { compareText } from "../model/canonical.ts";
 import { InputFormatError } from "../model/errors.ts";
 import type {
+  CodePack,
   ConnectionRules,
   ExternalPackInfo,
   ExternalPackManifest,
@@ -22,6 +23,7 @@ import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "./yaml.ts";
 export const MAX_MATCHER_DEPTH = 8;
 export const MESSAGE_PLACEHOLDERS = ["subject", "matched", "schema"] as const;
 const MANIFEST_FILE = "manifest.yaml";
+const CODE_FILE = "code.yaml";
 const BUILT_IN_PACK = new URL("../../packs/", import.meta.url);
 const DATABASE_ONLY_KINDS: readonly string[] = ["subject-kind", "exposed-schema"];
 
@@ -112,7 +114,7 @@ export function packDigest(parts: readonly PackPart[]): string {
 function load(
   root: string,
   file: string,
-  schema: "pack-manifest" | "external-pack-manifest" | "rule-file",
+  schema: "pack-manifest" | "external-pack-manifest" | "rule-file" | "code-pack",
   seen: PackPart[],
 ): unknown {
   const bytes = readPackFile(root, file);
@@ -293,11 +295,15 @@ export function loadRulePack(dir: URL = BUILT_IN_PACK, external?: string): RuleP
   // Always the built-in directory: a pack a caller supplies carries rules only and cannot change
   // what is skipped as platform (R10).
   const inventories = loadInventories();
+  const code = loadCodePack();
   const loaded = external === undefined ? null : loadExternalPack(external, { manifest, rules });
   return {
     manifest,
     rules: [...rules, ...(loaded?.rules ?? [])].sort((a, b) => compareText(a.id, b.id)),
-    digest: packDigest([...seen, ...inventories.map(({ file, bytes }) => ({ path: file, bytes }))]),
+    digest: packDigest([
+      ...seen,
+      ...[code, ...inventories].map(({ file, bytes }) => ({ path: file, bytes })),
+    ]),
     inventories: inventories.map(({ inventory }) => inventory),
     external: loaded === null ? [] : [loaded.info],
   };
@@ -361,6 +367,18 @@ function loadExternalPack(
       rule_ids: rules.map((rule) => rule.id).sort(compareText),
     },
   };
+}
+
+/** What the code scan knows by name, from a pack directory's `code.yaml`. */
+export function loadCodePack(dir: URL = BUILT_IN_PACK): {
+  file: string;
+  code: CodePack;
+  /** The file as read, for the pack's digest. */
+  bytes: Uint8Array;
+} {
+  const seen: PackPart[] = [];
+  const code = load(fileURLToPath(dir), CODE_FILE, "code-pack", seen) as CodePack;
+  return { file: CODE_FILE, code, bytes: (seen[0] as PackPart).bytes };
 }
 
 /**

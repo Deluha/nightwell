@@ -77,8 +77,8 @@ const mkfifo = (path: string): void => {
 
 describe("the project walk", () => {
   it("lists files in code-unit order of their paths", async () => {
-    const root = tree({ b: "", "a/z": "", "a.ts": "", a0: "", "B/c": "", "a-b/c": "" });
-    expect((await walk(root)).files).toEqual(["B/c", "a-b/c", "a.ts", "a/z", "a0", "b"]);
+    const root = tree({ c: "", "a/z": "", "a.ts": "", a0: "", "B/c": "", "a-b/c": "" });
+    expect((await walk(root)).files).toEqual(["B/c", "a-b/c", "a.ts", "a/z", "a0", "c"]);
   });
 
   it("lists only wanted files and reads them", async () => {

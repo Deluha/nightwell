@@ -12,7 +12,7 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `nightwell` binary, which checks the Node.js version first and prints its version and help.
 - The project's public documents: contributing guide, code of conduct, security policy, threat model,
   stability policy and maintainers.
-- The development gates: `npm run verify`, git hooks, and CI with a single required check, a secret
+- The development gates: `npm run verify`, git hooks, and CI with required checks, a secret
   scan, static analysis, dependency review and a supply-chain scorecard.
 - Contributor guidance for assistant sessions: the working contract lists the commands and what a
   compaction keeps; session hooks check an edited file and, once before a session stops, run the fast
@@ -225,3 +225,5 @@ Nothing is released yet. Entries are added phase by phase and become the release
   through its parent.
 - The transaction sets `row_security` off, so a read that a policy would filter fails and is
   recorded as `no-privilege` instead of running a policy function as the scanner.
+- A routine whose definition is over the size limit and whose source text is empty is stored with no
+  body, not with an empty one, so the missing body is not mistaken for a read one.

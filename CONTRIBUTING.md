@@ -47,8 +47,8 @@ npm run verify                      # every gate; prints one pass/fail table
 
 ## Pull requests
 
-Fill in the template. A pull request from outside the maintainers that touches the guidance, CI,
-scripts or scanner configuration waits for a maintainer to read the diff before its checks can pass.
+Fill in the template. A maintainer reads the diff of any pull request from outside the maintainers that
+touches the guidance, CI, scripts or scanner configuration before merging it.
 
 ## Conduct and security
 

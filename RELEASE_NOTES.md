@@ -239,7 +239,9 @@ Nothing is released yet. Entries are added phase by phase and become the release
   takes `null` in place of a snapshot.
 - `nightwell audit` reads and parses the JavaScript, TypeScript, Vue, Svelte and Astro files of the working
   directory, with or without a database. No code rule exists yet: the report's new `code` field and the
-  terminal summary say what was read, skipped and missed, not what is tied. Import maps are not read.
+  terminal summary say what was read, skipped and missed, not what is tied.
+- The scan links the files it parsed, through relative imports, path aliases, workspaces and the import map of a
+  Deno configuration, and follows clients through them. No finding comes from this yet.
 - A missed part is a coverage gap, with the new statuses `unsupported-language` and `parse-failed`, and
   `audit` then exits 4 unless `--allow-gaps` is given. Flow annotations and decorators after `export` do not
   parse.

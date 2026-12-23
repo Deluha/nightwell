@@ -74,3 +74,65 @@ other_sdks:
   - language: "C#"
     manifests: ["*.csproj"]
     packages: ["Supabase", "Supabase.Extensions.DependencyInjection"]
+# Exports that make a client; the call returns it unless `client_in` names the property that holds it.
+factories:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/index.ts, read 2026-12-23: createClient returns a SupabaseClient, which is exported.
+  - { package: "@supabase/supabase-js", name: "createClient" }
+  - { package: "@supabase/supabase-js", name: "SupabaseClient" }
+  # Source: https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createBrowserClient.ts, read 2026-12-23: createBrowserClient returns a client.
+  - { package: "@supabase/ssr", name: "createBrowserClient" }
+  # Source: https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createServerClient.ts, read 2026-12-23: createServerClient returns a client.
+  - { package: "@supabase/ssr", name: "createServerClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/src/index.ts, read 2026-12-23: the functions that return a client, the deprecated ones too.
+  - { package: "@supabase/auth-helpers-nextjs", name: "createPagesBrowserClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createPagesServerClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createMiddlewareClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createClientComponentClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createServerComponentClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createRouteHandlerClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createServerActionClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createBrowserSupabaseClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createServerSupabaseClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createMiddlewareSupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/remix/src/createSupabaseClient.ts, read 2026-12-23: both functions return a client.
+  - { package: "@supabase/auth-helpers-remix", name: "createBrowserClient" }
+  - { package: "@supabase/auth-helpers-remix", name: "createServerClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/src/supabaseLoadClient.ts, read 2026-12-23: createSupabaseLoadClient returns a client.
+  - { package: "@supabase/auth-helpers-sveltekit", name: "createSupabaseLoadClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/src/supabaseServerClient.ts, read 2026-12-23: createSupabaseServerClient returns a client.
+  - { package: "@supabase/auth-helpers-sveltekit", name: "createSupabaseServerClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/shared/src/createClient.ts, read 2026-12-23: createSupabaseClient returns a client.
+  - { package: "@supabase/auth-helpers-shared", name: "createSupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/react/src/components/SessionContext.tsx, read 2026-12-23: useSupabaseClient returns the client; useSessionContext returns it as supabaseClient.
+  - { package: "@supabase/auth-helpers-react", name: "useSupabaseClient" }
+  - {
+      package: "@supabase/auth-helpers-react",
+      name: "useSessionContext",
+      client_in: "supabaseClient",
+    }
+# Exported types whose values are clients.
+client_types:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/index.ts, read 2026-12-23: exports SupabaseClient.
+  - { package: "@supabase/supabase-js", name: "SupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/src/index.ts, read 2026-12-23: re-exports the type SupabaseClient.
+  - { package: "@supabase/auth-helpers-nextjs", name: "SupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/remix/src/index.ts, read 2026-12-23: re-exports the type SupabaseClient.
+  - { package: "@supabase/auth-helpers-remix", name: "SupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/react/src/index.tsx, read 2026-12-23: re-exports the type SupabaseClient.
+  - { package: "@supabase/auth-helpers-react", name: "SupabaseClient" }
+# What a framework gives a client through without an import. The unit's manifest must declare `module`.
+accessors:
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-nuxt-3.mdx, read 2026-12-23: with the module @nuxtjs/supabase, useSupabaseClient() gives a client without an import.
+  - { module: "@nuxtjs/supabase", global: "useSupabaseClient" }
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-sveltekit.mdx, read 2026-12-23: event.locals.supabase holds the client a server hook creates.
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/package.json, read 2026-12-23: the framework package is @sveltejs/kit.
+  - { module: "@sveltejs/kit", member: ["locals", "supabase"] }
+# Globs for the names a client has in the sources. A value that cannot be followed and is read by one is
+# reported as possible.
+receiver_names:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/index.ts, read 2026-12-23: the example names the client supabase.
+  - "supabase"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/MIGRATION_GUIDE.md, read 2026-12-23: the example names the client supabaseClient.
+  - "supabaseClient"
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx, read 2026-12-23: the examples name the client supabaseAdmin.
+  - "supabaseAdmin"

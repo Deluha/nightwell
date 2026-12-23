@@ -151,14 +151,29 @@ without `--allow-gaps`), else `scanned`.
 `skipped`, `failed`, counting source files), `ignored` (the count skipped by each of `default`,
 `gitignore`, `config`) and `links_skipped`. Paths are relative with `/`; the root unit is `.`. Source files
 end in `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.vue`, `.svelte` or `.astro`, and `.js`
-may hold JSX. Import maps are not read.
+may hold JSX.
 
-Each gap is one coverage entry of the query `code-files`, `code-manifests` or `code-other-sdks`, with the
-path, and the line and column (from 1) of a syntax error, in `detail`: `unsupported-language` (code in a
+The scan then links the files and follows clients through them (`src/codescan/resolve.ts`,
+`src/codescan/tsconfig.ts`, `src/codescan/track.ts`). `calls` and `factories` of the `Scan` hold what it finds;
+no rule or report reads them yet. A specifier is followed to a relative file, through `paths`, `baseUrl` and a
+relative `extends` chain of the nearest TypeScript or JavaScript project configuration, to a workspace package,
+or through the import map of the nearest Deno configuration; nothing is executed. Each call on a client is
+`certain` (the value comes from a factory), `probable` (an annotation, or an accessor of a framework that the
+unit declares) or `possible` (an unresolved receiver with one of the pack's names). Only the first argument of a
+call is ever kept as text, when it is a literal or a constant of the project of at most 128 characters with no
+control character.
+
+Not followed: arrays, computed method names, clients made through other packages (a state hook or a context then
+gives `possible` at most), generated configuration that is not in the project, the `references` of a project
+configuration, and URL specifiers. A name shared by two script blocks of one component is not linked.
+
+Each gap is one coverage entry of the query `code-files`, `code-manifests`, `code-other-sdks` or `code-tracking`
+(a limit of the tracking reached, a configuration that extends a package, an import map that is not read), with
+the path, and the line and column (from 1) of a syntax error, in `detail`: `unsupported-language` (code in a
 language that is not read), `parse-failed` (a file that could not be read as what it is), `partial` or
-`limit-exceeded`. The parser recovers from errors it can continue past, so some invalid code, such as an
-`assert { type: "json" }` import, is accepted. Flow annotations, and decorators after `export`
-(`export @dec class A {}`), still fail.
+`limit-exceeded`. The parser recovers from errors it can continue past, so some invalid code, such as an `assert
+{ type: "json" }` import, is accepted. Flow annotations, and decorators after `export` (`export @dec class A
+{}`), still fail.
 
 A manifest of another language that names one of the pack's SDK packages as a whole word, with no declaration
 of it read, is a `partial` gap that names the file; so is a `package.json` or a pnpm workspace file that pins

@@ -1,0 +1,97 @@
+// What the parse worker says about one source: a table of value nodes that refer to each other by
+// index, with names already resolved lexically. It is plain data, so that it can be posted between
+// threads, and the only source text in it is names, specifiers, short strings and directives (R9).
+
+export const MAX_NODES = 200_000;
+/** Entries of the lists in the table, such as arguments, properties and union values. */
+export const MAX_LINKS = 400_000;
+export const MAX_DIRECTIVES = 1_000;
+/** Ids kept apart in one directive; what follows them stays together as one. */
+export const MAX_DIRECTIVE_RULES = 100;
+export const MAX_NESTING = 2_000;
+/** A longer string, name or specifier is not kept. */
+export const MAX_TEXT_LENGTH = 200;
+
+export const DIRECTIVE = "nightwell-ignore-next-line";
+
+export type NodeId = number;
+
+/** The one node of everything that is not modelled. */
+export const UNKNOWN: NodeId = 0;
+
+/** `name` is null when it is computed. */
+export interface Member {
+  name: string | null;
+  value: NodeId;
+}
+
+export type ValueShape =
+  /** `name` is the imported name, "default" or "*"; "*" is also what `require` gives. */
+  | { kind: "import"; specifier: string; name: string; typeOnly: boolean }
+  | { kind: "member"; object: NodeId; name: string | null }
+  | {
+      kind: "call";
+      callee: NodeId;
+      arguments: NodeId[];
+      new: boolean;
+      line: number;
+      column: number;
+      symbol: string | null;
+      /** Set when the call is awaited where it is written. */
+      awaited?: true;
+    }
+  | { kind: "function"; parameters: NodeId[]; returns: NodeId[] }
+  /** A member whose value is a union of nothing is read through `this` and never assigned here. */
+  | {
+      kind: "class";
+      instance: Member[];
+      static: Member[];
+      constructorFunction: NodeId | null;
+      superclass: NodeId | null;
+    }
+  | { kind: "object"; properties: Member[]; spreads: NodeId[] }
+  | { kind: "parameter" }
+  | { kind: "union"; values: NodeId[] }
+  | { kind: "string"; text: string }
+  /** What the type exported as `name` from `specifier` denotes. */
+  | { kind: "instance"; specifier: string; name: string }
+  /** What calling or constructing `of` gives, as `ReturnType<>` or a class name says. */
+  | { kind: "result"; of: NodeId }
+  | { kind: "global"; name: string }
+  | { kind: "unknown" };
+
+/**
+ * `type` is the node of what an annotation or assertion says the value is. What is reached through it
+ * is declared and not seen: the node of an `object` or `function` behind it holds type nodes.
+ * `label` is the name the node is read by where that is not part of its shape.
+ */
+export type ValueNode = ValueShape & { type?: NodeId; label?: string };
+
+export interface Export {
+  name: string;
+  value: NodeId;
+  typeOnly: boolean;
+}
+
+/** A name in the space of types, which may also be in `exports`; `value` is a type node. */
+export interface TypeExport {
+  name: string;
+  value: NodeId;
+}
+
+export interface Directive {
+  line: number;
+  rules: string[];
+  reason: string | null;
+}
+
+export interface FileFacts {
+  nodes: ValueNode[];
+  exports: Export[];
+  types: TypeExport[];
+  /** `export * from`, for values and for types. */
+  stars: { specifier: string; typeOnly: boolean }[];
+  /** What is assigned to `module.exports` or by `export =`. */
+  moduleExports: NodeId | null;
+  directives: Directive[];
+}

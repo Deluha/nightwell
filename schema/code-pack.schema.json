@@ -27,8 +27,62 @@
         "required": ["language", "manifests", "packages"],
         "additionalProperties": false
       }
+    },
+    "factories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "package": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+          "name": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+          "client_in": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+        },
+        "required": ["package", "name"],
+        "additionalProperties": false
+      }
+    },
+    "client_types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "package": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+          "name": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+        },
+        "required": ["package", "name"],
+        "additionalProperties": false
+      }
+    },
+    "accessors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "module": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+          "global": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+          "member": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+          }
+        },
+        "required": ["module"],
+        "additionalProperties": false
+      }
+    },
+    "receiver_names": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
     }
   },
-  "required": ["schema_version", "ignore", "sdk_packages", "other_sdks"],
+  "required": [
+    "schema_version",
+    "ignore",
+    "sdk_packages",
+    "other_sdks",
+    "factories",
+    "client_types",
+    "accessors",
+    "receiver_names"
+  ],
   "additionalProperties": false
 }

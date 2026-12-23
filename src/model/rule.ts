@@ -161,6 +161,17 @@ export interface CodePack {
   sdk_packages: string[];
   /** SDKs in other languages: the manifest files that declare one and its package names. */
   other_sdks: { language: string; manifests: string[]; packages: string[] }[];
+  /** Exports that make a client: the call returns it, or holds it in the property `client_in`. */
+  factories: { package: string; name: string; client_in?: string }[];
+  /** Exported types whose values are clients. */
+  client_types: { package: string; name: string }[];
+  /**
+   * What a framework gives a client through without an import: a global function to call, or a member
+   * path. Each counts in a unit whose manifest declares `module`.
+   */
+  accessors: { module: string; global?: string; member?: string[] }[];
+  /** Names a value that could not be followed is taken for a client by, as globs. */
+  receiver_names: string[];
 }
 
 /** The manifest of an external pack: detection rules only, nothing about the platform. */

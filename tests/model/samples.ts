@@ -137,6 +137,10 @@ export const codePack = {
   ignore: ["node_modules/"],
   sdk_packages: ["a-package"],
   other_sdks: [{ language: "Dart", manifests: ["pubspec.yaml"], packages: ["a_package"] }],
+  factories: [{ package: "a-package", name: "make", client_in: "client" }],
+  client_types: [{ package: "a-package", name: "Client" }],
+  accessors: [{ module: "a-framework", global: "useClient" }],
+  receiver_names: ["client*"],
 };
 export const inventory = {
   inventory_format_version: 1,

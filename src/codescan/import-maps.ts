@@ -137,6 +137,18 @@ function targetIn(entries: Map<string, string>, specifier: string): string | nul
   return null;
 }
 
+const sortedScopes = new WeakMap<ImportMap, string[]>();
+
+/** The scopes of a map, most specific first; sorted once, as every specifier asks. */
+function longestFirst(map: ImportMap): string[] {
+  let scopes = sortedScopes.get(map);
+  if (scopes === undefined) {
+    scopes = [...map.scopes.keys()].sort((a, b) => b.length - a.length);
+    sortedScopes.set(map, scopes);
+  }
+  return scopes;
+}
+
 /**
  * Maps a bare specifier written in `referrer` (a project-relative path): the scopes that cover the
  * referrer, most specific first, then the top level. Null when the map does not mention it.
@@ -147,13 +159,11 @@ export function resolveSpecifier(
   referrer: string,
 ): Resolution | null {
   if (specifier.length > MAX_SPECIFIER_LENGTH || isRelative(specifier)) return null;
-  const covering = [...map.scopes.keys()]
-    .filter((scope) =>
-      scope === "" || scope.endsWith("/")
-        ? pathWithin(scope.slice(0, -1), referrer) !== null
-        : referrer === scope,
-    )
-    .sort((a, b) => b.length - a.length);
+  const covering = longestFirst(map).filter((scope) =>
+    scope === "" || scope.endsWith("/")
+      ? pathWithin(scope.slice(0, -1), referrer) !== null
+      : referrer === scope,
+  );
   for (const entries of [...covering.map((scope) => map.scopes.get(scope)), map.imports]) {
     const target = entries === undefined ? null : targetIn(entries, specifier);
     if (target === null) continue;

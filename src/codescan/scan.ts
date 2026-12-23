@@ -8,7 +8,8 @@ import { RuntimeError } from "../model/errors.ts";
 import type { CodeReport, CodeUnit } from "../model/report.ts";
 import type { CodePack } from "../model/rule.ts";
 import type { CoverageEntry } from "../model/snapshot.ts";
-import { baseName, type Parsed } from "./input.ts";
+import { parseImportMap, type ImportMap } from "./import-maps.ts";
+import { baseName, directoryOf, type Parsed } from "./input.ts";
 import { openLockfile, type LockedDependency, type Lockfile } from "./lockfiles.ts";
 import {
   groupUnits,
@@ -19,8 +20,24 @@ import {
   type UnitSources,
   type Units,
 } from "./manifests.ts";
+import type { FileFacts } from "./facts.ts";
 import { createParser, type Parser, type Source } from "./parse.ts";
+import {
+  createResolver,
+  nearest,
+  readPackageEntry,
+  type PackageEntry,
+  type ResolveProject,
+} from "./resolve.ts";
 import { readScriptBlocks, type Position, type ScriptLanguage } from "./script-blocks.ts";
+import {
+  MAX_PROJECT_NODES,
+  trackClients,
+  type FactoryCall,
+  type SdkCall,
+  type SourceFile,
+} from "./track.ts";
+import { effectiveAliases, parseTsConfig, type Aliases, type TsConfig } from "./tsconfig.ts";
 import { breathe, cancelled, Gaps, walkProject, type ProjectWalk } from "./walk.ts";
 
 /** How many of the platform's packages one unit lists. */
@@ -29,6 +46,7 @@ export const MAX_UNIT_PACKAGES = 100;
 const FILES_QUERY = "code-files";
 const MANIFEST_QUERY = "code-manifests";
 const SDK_QUERY = "code-other-sdks";
+const TRACKING_QUERY = "code-tracking";
 
 const LANGUAGES: Readonly<Record<string, ScriptLanguage>> = {
   js: "js",
@@ -53,6 +71,12 @@ const LOCKFILES = [
 ];
 const PACKAGE_JSON = "package.json";
 const PNPM_WORKSPACE = "pnpm-workspace.yaml";
+// In the order one is chosen when a directory holds several.
+const ALIAS_CONFIGS = ["tsconfig.json", "jsconfig.json"];
+const DENO_CONFIGS = ["deno.json", "deno.jsonc"];
+/** Configuration that says what a specifier names, and files that such a one extends or points to. */
+const LINKING_FILE =
+  /^(?:(?:tsconfig|jsconfig)[^/]*\.json|[^/]*\.tsconfig\.json|deno\.jsonc?|import_map[^/]*\.json|[^/]*import_map\.json)$/;
 
 export interface ScanOptions {
   root: string;
@@ -69,6 +93,10 @@ export interface Scan {
   /** Null when the status is "not-provided". */
   code: CodeReport | null;
   coverage: CoverageEntry[];
+  /** The calls on clients, for the code rules. */
+  calls: SdkCall[];
+  /** The calls that make clients. */
+  factories: FactoryCall[];
 }
 
 interface State {
@@ -76,6 +104,11 @@ interface State {
   gaps: Gaps;
   parser: Parser;
   signal: AbortSignal | undefined;
+  /** What the parser said of each source file, up to the node limit. */
+  sources: Map<string, FileFacts[]>;
+  nodes: number;
+  /** The manifests by their directory. */
+  packages: Map<string, PackageEntry>;
 }
 
 const decode = (bytes: Buffer): string => new TextDecoder().decode(bytes);
@@ -129,6 +162,8 @@ async function readManifests(state: State, pack: CodePack): Promise<UnitSources>
     if (name === PACKAGE_JSON) {
       const manifest = accept(state, path, parsePackageJson(text, path, pack.sdk_packages));
       if (manifest === null) continue;
+      const entry = readPackageEntry(text);
+      if (entry !== null) state.packages.set(directoryOf(path), entry);
       manifests.push({ path, manifest });
       mentioning.push({ path, mentions: manifest.mentions ?? [] });
     } else {
@@ -236,6 +271,18 @@ async function readOtherSdks(state: State, pack: CodePack): Promise<void> {
   }
 }
 
+function keep(state: State, path: string, facts: FileFacts): void {
+  state.nodes += facts.nodes.length;
+  if (state.nodes > MAX_PROJECT_NODES) {
+    const reason = `over ${MAX_PROJECT_NODES} nodes in the project`;
+    state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
+    return;
+  }
+  const blocks = state.sources.get(path);
+  if (blocks) blocks.push(facts);
+  else state.sources.set(path, [facts]);
+}
+
 /** Whether the source parsed; a failure is a gap at its position. */
 async function parse(state: State, path: string, source: Source): Promise<boolean> {
   cancelled(state.signal);
@@ -245,7 +292,10 @@ async function parse(state: State, path: string, source: Source): Promise<boolea
   } catch {
     throw new RuntimeError("The code scan cannot start its parser.");
   }
-  if (result.ok) return true;
+  if (result.ok) {
+    keep(state, path, result.facts);
+    return true;
+  }
   const { reason, line, column } = result;
   const where = line === null || column === null ? path : at(path, { offset: 0, line, column });
   const status: CoverageStatus = reason === "syntax" ? "parse-failed" : "limit-exceeded";
@@ -298,6 +348,103 @@ async function parseFiles(state: State): Promise<CodeReport["files"]> {
   return files;
 }
 
+/** The first of `names` in each directory that has one. */
+function configsOf(files: readonly string[], names: readonly string[]): [string, string][] {
+  const found = new Map<string, string>();
+  const rank = (path: string): number => names.indexOf(baseName(path));
+  for (const path of files) {
+    if (rank(path) === -1) continue;
+    const directory = directoryOf(path);
+    const before = found.get(directory);
+    if (before === undefined || rank(path) < rank(before)) found.set(directory, path);
+  }
+  return [...found];
+}
+
+async function readAliases(state: State): Promise<Map<string, Aliases>> {
+  const listed = new Set(state.walk.files);
+  const configs = new Map<string, TsConfig | null>();
+  const load = (path: string): TsConfig | null | undefined => {
+    if (!listed.has(path)) return undefined;
+    let config = configs.get(path);
+    if (config === undefined) {
+      const text = readText(state, path);
+      config = text === null ? null : accept(state, path, parseTsConfig(text));
+      configs.set(path, config);
+    }
+    return config;
+  };
+  const aliases = new Map<string, Aliases>();
+  for (const [directory, path] of configsOf(state.walk.files, ALIAS_CONFIGS)) {
+    await breathe(state.signal);
+    const found = effectiveAliases(path, load, (problem) => {
+      // A file that is not there is often generated; what it would name is then not followed.
+      if (problem === "missing") return;
+      if (problem === "package") {
+        const reason = "it extends a package, whose path aliases are not read";
+        state.gaps.add(TRACKING_QUERY, "partial", reason, path);
+      } else {
+        const reason = "its chain of extended files is too long";
+        state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
+      }
+    });
+    aliases.set(directory, found);
+  }
+  return aliases;
+}
+
+function readImportMap(state: State, path: string): ImportMap | null {
+  const text = readText(state, path);
+  return text === null ? null : accept(state, path, parseImportMap(text, path));
+}
+
+async function readImportMaps(state: State): Promise<Map<string, ImportMap>> {
+  const listed = new Set(state.walk.files);
+  const maps = new Map<string, ImportMap>();
+  for (const [directory, path] of configsOf(state.walk.files, DENO_CONFIGS)) {
+    await breathe(state.signal);
+    let map = readImportMap(state, path);
+    if (map === null) continue;
+    // Deno reads the file named by `importMap` only where the configuration has no map of its own.
+    const pointer = map.importMap;
+    if (pointer !== null && map.imports.size === 0 && map.scopes.size === 0) {
+      if (pointer.kind === "project" && listed.has(pointer.path)) {
+        map = readImportMap(state, pointer.path) ?? map;
+      } else {
+        const reason = "the import map it names is not read";
+        state.gaps.add(TRACKING_QUERY, "partial", reason, path);
+      }
+    }
+    maps.set(directory, map);
+  }
+  return maps;
+}
+
+/** Links the files and follows the clients through them. */
+async function track(state: State, pack: CodePack) {
+  const importable = state.walk.files.filter(
+    (path) => SCRIPT_FILE.test(path) || COMPONENT_FILE.test(path),
+  );
+  const project: ResolveProject = {
+    files: new Set(importable),
+    aliases: await readAliases(state),
+    importMaps: await readImportMaps(state),
+    packages: state.packages,
+  };
+  const files: SourceFile[] = [...state.sources].map(([path, blocks]) => ({ path, blocks }));
+  const tracked = await trackClients({
+    pack,
+    files,
+    resolve: createResolver(project),
+    declares: (path, name) => nearest(state.packages, path)?.declared.has(name) === true,
+    signal: state.signal,
+  });
+  for (const reason of tracked.limited) {
+    state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason);
+  }
+  return { calls: tracked.calls, factories: tracked.factories };
+}
+
 function isWanted(pack: CodePack): (path: string) => boolean {
   const names = new Set([PACKAGE_JSON, PNPM_WORKSPACE, ...LOCKFILES]);
   const patterns = pack.other_sdks.flatMap((entry) => entry.manifests);
@@ -306,6 +453,7 @@ function isWanted(pack: CodePack): (path: string) => boolean {
     return (
       SCRIPT_FILE.test(name) ||
       COMPONENT_FILE.test(name) ||
+      LINKING_FILE.test(name) ||
       names.has(name) ||
       patterns.some((pattern) => globMatches(pattern, name))
     );
@@ -314,7 +462,7 @@ function isWanted(pack: CodePack): (path: string) => boolean {
 
 /**
  * Reads the manifests, lockfiles and source files below `root` and parses the sources. Nothing of the
- * project is executed, and no rule looks at it yet.
+ * project is executed, and no rule looks at the calls yet.
  */
 export async function scanProject(options: ScanOptions): Promise<Scan> {
   const { pack, signal } = options;
@@ -328,17 +476,26 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     wanted: isWanted(pack),
   });
   const parser = createParser();
-  const state: State = { walk, gaps: new Gaps(), parser, signal };
+  const state: State = {
+    walk,
+    gaps: new Gaps(),
+    parser,
+    signal,
+    sources: new Map(),
+    nodes: 0,
+    packages: new Map(),
+  };
   try {
     const units = await readUnits(state, pack);
     await readOtherSdks(state, pack);
     const files = await parseFiles(state);
+    const tracked = await track(state, pack);
     // An abort during the last unit of work is seen only after one more turn.
     await breathe(signal);
     const coverage = [...walk.coverage(), ...state.gaps.entries()];
     const passedOver = walk.links + IGNORE_SOURCES.reduce((n, by) => n + walk.skipped[by], 0);
     if (coverage.length === 0 && walk.files.length === 0 && passedOver === 0) {
-      return { status: "not-provided", code: null, coverage };
+      return { status: "not-provided", code: null, coverage, ...tracked };
     }
     return {
       status: coverage.length === 0 ? "scanned" : "incomplete",
@@ -349,6 +506,7 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
         links_skipped: walk.links,
       },
       coverage,
+      ...tracked,
     };
   } finally {
     await parser.close();

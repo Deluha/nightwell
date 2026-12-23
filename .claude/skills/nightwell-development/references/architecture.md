@@ -52,7 +52,8 @@ description.
 - Development runs TypeScript directly through Node's type stripping (Node 22.18 or newer); the
   published package holds compiled JavaScript and type declarations.
 - One JavaScript/TypeScript parser, `@babel/parser`: used by the checkers and by the code scan, which runs
-  it in a worker thread; only positions and outcomes come back.
+  it in a worker thread; what comes back is the outcome, a position, and for a parsed source the bounded
+  facts of `src/codescan/facts.ts`, never the syntax tree.
 - Runtime dependencies are added by the phase that first uses them and are bundled into the tarball;
   the committed list is `scripts/data/production-dependencies.json`.
 - Argument parsing and colour come from Node built-ins. The test runner is Vitest.

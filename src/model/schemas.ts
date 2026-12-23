@@ -555,6 +555,14 @@ const codePackBody = object({
   ignore: packLines,
   sdk_packages: packLines,
   other_sdks: list(object({ language: packLine, manifests: packLines, packages: packLines })),
+  factories: list(
+    object({ package: packLine, name: packLine, client_in: packLine }, ["client_in"]),
+  ),
+  client_types: list(object({ package: packLine, name: packLine })),
+  accessors: list(
+    object({ module: packLine, global: packLine, member: packLines }, ["global", "member"]),
+  ),
+  receiver_names: packLines,
 });
 
 const inventoryBody = object({

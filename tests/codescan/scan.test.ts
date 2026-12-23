@@ -55,6 +55,8 @@ describe("scanProject", () => {
     expect(await scan(root)).toEqual({
       status: "scanned",
       coverage: [],
+      calls: [],
+      factories: [],
       code: {
         units: [
           {
@@ -148,7 +150,7 @@ describe("scanProject", () => {
   });
 
   test("finds nothing in an empty directory or one with no file of interest", async () => {
-    const nothing = { status: "not-provided", code: null, coverage: [] };
+    const nothing = { status: "not-provided", code: null, coverage: [], calls: [], factories: [] };
     expect(await scan(tree())).toEqual(nothing);
     expect(await scan(tree({ "README.md": "x" }))).toEqual(nothing);
   });

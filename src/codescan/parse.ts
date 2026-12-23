@@ -1,7 +1,8 @@
 // Parses JavaScript and TypeScript in one worker thread, so that a file that takes too long or needs
-// too much memory costs that file and not the scan. The syntax tree never leaves the worker, and
-// neither does the parser's message, which quotes the file (R9).
+// too much memory costs that file and not the scan. The syntax tree never leaves the worker, which
+// answers with the facts of facts.ts. The parser's message stays there too: it quotes the file (R9).
 import { Worker, type ResourceLimits } from "node:worker_threads";
+import type { FileFacts } from "./facts.ts";
 import type { Position, ScriptLanguage } from "./script-blocks.ts";
 
 export const PARSE_TIME_LIMIT_MS = 10_000;
@@ -22,7 +23,8 @@ export type ParseFailure = "syntax" | "time-limit" | "resource-limit";
 
 /** `line` is from 1 and `column` from 0, as in `Position`; both are null when unknown. */
 export type ParseResult =
-  { ok: true } | { ok: false; reason: ParseFailure; line: number | null; column: number | null };
+  | { ok: true; facts: FileFacts }
+  | { ok: false; reason: ParseFailure; line: number | null; column: number | null };
 
 export interface Parser {
   parse(source: Source): Promise<ParseResult>;

@@ -7,7 +7,7 @@ import { fuzzed } from "./fuzzing.ts";
 const parser = createParser();
 afterAll(() => parser.close());
 
-const OK = { ok: true };
+const OK = { ok: true, facts: expect.any(Object) as unknown };
 const failure = (reason: string) => ({ ok: false, reason, line: null, column: null });
 const parse = (text: string, language: ScriptLanguage = "js") => parser.parse({ text, language });
 

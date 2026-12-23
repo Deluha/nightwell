@@ -33,7 +33,8 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
   installs.
 - **Deny** (this also blocks reading the hooks path with `git config`): reading environment files, key files and connection or registry credential files; any command naming the platform's management interface; CLI
   commands that log in, link to or act on a hosted project; skipping hooks; force-pushes.
-- `.claude/hooks/session-start.sh` installs the development tools at the start of a cloud session.
+- `.claude/hooks/session-start.sh` installs the development tools when a cloud session starts
+  or resumes; not after `/clear` or a compaction, where a reinstall would disturb running work.
 - `.claude/hooks/post-edit-lint.js` lints and format-checks the file an edit touched and feeds
   failures back to the session.
 - `.claude/hooks/stop-check.js` runs when the session is about to stop with uncommitted work:

@@ -16,7 +16,8 @@ Nothing is released yet. Entries are added phase by phase and become the release
   scan, static analysis, dependency review and a supply-chain scorecard.
 - Contributor guidance for assistant sessions: the working contract lists the commands and what a
   compaction keeps; session hooks check an edited file and, once before a session stops, run the fast
-  checkers, with capped output; credential files are denied to a session.
+  checkers, with capped output; the development tools are installed when a cloud session starts or
+  resumes, and not after a compaction; credential files are denied to a session.
 
 ### Demo fixture (Phase 1)
 

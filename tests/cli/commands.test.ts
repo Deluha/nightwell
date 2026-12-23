@@ -196,6 +196,81 @@ describe("audit", () => {
     expect(result.err).toContain("cannot be created");
   });
 
+  describe("with no database input", () => {
+    const NO_DATABASE = {
+      tls: null,
+      connecting_role: null,
+      platform: null,
+      exposed_schemas: null,
+      inputs: { database: "not-provided" },
+      findings: [],
+    };
+
+    test.each([[[]], [["--format", "json"]], [["--allow-gaps"]], [["--verbose"]]])(
+      "%j writes a report, exits 0 and opens no connection",
+      async (flags) => {
+        const collector = fakeCollector();
+        const result = await capture(["audit", ...flags], { api: collector.api, cwd: tempDir() });
+        expect(result).toMatchObject({ code: EXIT_OK, err: "" });
+        expect(parseReport(result.out)).toMatchObject(NO_DATABASE);
+        expect(collector.calls).toEqual([]);
+      },
+    );
+
+    test("a configuration file is applied, and nothing in it asks for a database or warns", async () => {
+      const cwd = tempDir();
+      const config = {
+        schema_version: 1,
+        exposed_schemas: ["web"],
+        suppressions: [{ id: "0123456789abcdef", reason: "r", expires: "2020-01-01" }],
+      };
+      writeFileSync(join(cwd, "nightwell.config.json"), JSON.stringify(config));
+      const collector = fakeCollector();
+      const result = await capture(["audit"], { api: collector.api, cwd });
+      expect(result).toMatchObject({ code: EXIT_OK, err: "" });
+      expect(parseReport(result.out)).toMatchObject({
+        ...NO_DATABASE,
+        config: { path: "nightwell.config.json" },
+      });
+      expect(collector.calls).toEqual([]);
+    });
+
+    test.each([
+      [["--db", "env:OTHER"], "OTHER"],
+      [["--db", "env:NIGHTWELL_DATABASE_URL"], "NIGHTWELL_DATABASE_URL"],
+      [["--ssl-ca", "ca.pem"], "NIGHTWELL_DATABASE_URL"],
+      [["--tls-no-verify"], "NIGHTWELL_DATABASE_URL"],
+      [["--exposed-schemas", "a"], "NIGHTWELL_DATABASE_URL"],
+    ])("%j asks for a database, so an unset variable is an error", async (flags, name) => {
+      const collector = fakeCollector();
+      const result = await capture(["audit", ...flags], { api: collector.api, cwd: tempDir() });
+      expect(result).toMatchObject({ code: EXIT_USAGE, out: "" });
+      expect(result.err).toContain(`The environment variable ${name} is not set.`);
+      expect(collector.calls).toEqual([]);
+    });
+
+    test("an empty variable is still an error, and snapshot still needs a database", async () => {
+      const empty = await capture(["audit"], { env: { NIGHTWELL_DATABASE_URL: "" } });
+      expect(empty).toMatchObject({ code: EXIT_USAGE, out: "" });
+      expect(empty.err).toContain("is empty");
+      const out = join(tempDir(), "catalog.json");
+      const snapshot = await capture(["snapshot", "--out", out], { api: fakeCollector().api });
+      expect(snapshot).toMatchObject({ code: EXIT_USAGE, out: "" });
+      expect(snapshot.err).toContain("NIGHTWELL_DATABASE_URL is not set");
+      expect(existsSync(out)).toBe(false);
+    });
+
+    test("the saved report renders again in both forms", async () => {
+      const path = join(tempDir(), "report.json");
+      await capture(["audit", "--out", path], { cwd: tempDir() });
+      const terminal = await capture(["render", path, "--format", "terminal"]);
+      expect(terminal).toMatchObject({ code: EXIT_OK, err: "" });
+      expect(terminal.out).toContain("The database was not scanned");
+      const json = await capture(["render", path, "--format", "json"]);
+      expect(json.out).toBe(readFileSync(path, "utf8"));
+    });
+  });
+
   describe("--snapshot", () => {
     function snapshotFile(content: string): string {
       const path = join(tempDir(), "catalog.json");

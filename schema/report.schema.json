@@ -61,29 +61,34 @@
       ]
     },
     "created_at": { "type": "string" },
-    "tls": { "enum": ["verified", "unverified", "none"] },
-    "connecting_role": { "$ref": "#/$defs/RolePosture" },
+    "tls": { "anyOf": [{ "enum": ["verified", "unverified", "none"] }, { "type": "null" }] },
+    "connecting_role": { "anyOf": [{ "$ref": "#/$defs/RolePosture" }, { "type": "null" }] },
     "platform": {
-      "type": "object",
-      "properties": {
-        "deployment": { "enum": ["hosted", "self-hosted-or-local", "not-supabase", "unknown"] },
-        "basis": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "signature-schemas",
-              "signature-roles",
-              "platform-host",
-              "auth-migration-unread",
-              "storage-migration-unread"
-            ]
-          }
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "deployment": { "enum": ["hosted", "self-hosted-or-local", "not-supabase", "unknown"] },
+            "basis": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "signature-schemas",
+                  "signature-roles",
+                  "platform-host",
+                  "auth-migration-unread",
+                  "storage-migration-unread"
+                ]
+              }
+            },
+            "inventory": { "enum": ["matched", "differs", "none"] },
+            "hosted_reference": { "type": "string", "pattern": "^(none|\\d{4}-\\d{2}-\\d{2})$" }
+          },
+          "required": ["deployment", "basis", "inventory", "hosted_reference"],
+          "additionalProperties": false
         },
-        "inventory": { "enum": ["matched", "differs", "none"] },
-        "hosted_reference": { "type": "string", "pattern": "^(none|\\d{4}-\\d{2}-\\d{2})$" }
-      },
-      "required": ["deployment", "basis", "inventory", "hosted_reference"],
-      "additionalProperties": false
+        { "type": "null" }
+      ]
     },
     "inputs": {
       "type": "object",
@@ -96,13 +101,18 @@
       "additionalProperties": false
     },
     "exposed_schemas": {
-      "type": "object",
-      "properties": {
-        "values": { "type": "array", "items": { "type": "string" } },
-        "source": { "enum": ["flag", "config", "setting", "assumed"] }
-      },
-      "required": ["values", "source"],
-      "additionalProperties": false
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "values": { "type": "array", "items": { "type": "string" } },
+            "source": { "enum": ["flag", "config", "setting", "assumed"] }
+          },
+          "required": ["values", "source"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
     },
     "coverage": { "type": "array", "items": { "$ref": "#/$defs/CoverageEntry" } },
     "rules": {

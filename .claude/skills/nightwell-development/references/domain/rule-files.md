@@ -278,7 +278,7 @@ their table.
 ### Selection and comparison
 
 `detectPlatform` (`src/engine/platform.ts`) is a pure function of the snapshot, the manifest and the
-inventories. The report's `platform` holds its result:
+inventories. The report's `platform` holds its result, and is `null` when no database was given:
 
 - `deployment`: `not-supabase` when no signature schema and no signature role is present; `unknown` when
   only some are, or when the `schemas` or `roles` query has a coverage gap; otherwise Supabase: `hosted`

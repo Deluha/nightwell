@@ -16,7 +16,8 @@ The snapshot header and the report carry `tls`: `verified`, `unverified` (`--tls
 `hint`, the pack's hint or null; its message is a fixed sentence plus the hint, never text from the
 server or the connection string.
 
-The snapshot header and the report also carry `connecting_role`, a `RolePosture` of four booleans
+The snapshot header and the report also carry `connecting_role` (in the report, `null` when no database
+was given), a `RolePosture` of four booleans
 (`superuser`, `bypass_rls`, `owns_user_tables`, `can_write`) read by `queries/connecting-role.sql`; the
 role's name is never kept. The query reads only world-readable catalogs, and a scan that cannot read it
 stops with a fixed message, so no snapshot lacks the field. When any flag is true, the terminal summary
@@ -123,7 +124,10 @@ applied), `tls` and `connecting_role` (copied from the snapshot), `platform` (`d
 `setting`, `assumed`), the coverage entries (each query's status and row count), the rules that fired
 (sorted by id, each with `since`, the pack version it arrived in, `pack`, which is `built-in` or the
 external pack's name, and `wording`, present only for a rule with a self-hosted override), the findings
-(sorted by area, rule id, id) and what was not assessed. A finding may carry `suppression` (`reason`,
+(sorted by area, rule id, id) and what was not assessed. When no database was given (`analyze(null, ...)`),
+`tls`, `connecting_role`, `platform` and `exposed_schemas` are `null`, the database input is
+`not-provided`, `coverage`, `rules` and `findings` are empty and `created_at` is the time of the run; which
+runs give none is decided by `databaseRequested` (`src/cli/db-source.ts`). A finding may carry `suppression` (`reason`,
 `expires`, `expired`); a suppressed finding stays in the report.
 The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
 `exposed_schemas` (`config`), else from a role or database setting of the pack's
@@ -174,6 +178,10 @@ listed with ` (suppression expired)` after its subject.
   table has fixed columns with `|` between its three blocks; every other line is wrapped, or cut with a
   closing `…`, to the width, and the header joins its parts with `·`. The same report and options give the
   same text.
+
+When every input is `not-provided`, one sentence saying the database was not scanned replaces the counts,
+the findings, the experimental section and the coverage gaps, the platform lines are absent, and `Next:`
+holds only the command that adds the database.
 
 ## The catalog snapshot
 

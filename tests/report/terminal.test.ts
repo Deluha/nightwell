@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { render, type AuditReport } from "../../src/index.ts";
+import { analyze, loadRulePack, render, type AuditReport } from "../../src/index.ts";
 import { expectGolden } from "./golden.ts";
 import { primaryReport } from "./primary.ts";
 
@@ -23,6 +23,11 @@ describe("the terminal summary of the primary snapshot's report", () => {
       `${GOLDEN}-verbose.txt`,
       render(primaryReport(), "terminal", { width: 100, verbose: true }),
     );
+  });
+
+  test("of a report made without a database matches its golden file", () => {
+    const report = analyze(null, loadRulePack());
+    expectGolden("tests/golden/terminal-no-database.txt", render(report, "terminal"));
   });
 
   test("is the same text for the same report and options, and the defaults are width 100, no colour", () => {
@@ -137,7 +142,12 @@ describe("hostile content", () => {
     return {
       ...report,
       label: hostile,
-      platform: { ...report.platform, hosted_reference: "2026\u001b[31m" },
+      platform: {
+        deployment: "hosted",
+        basis: [],
+        inventory: "matched",
+        hosted_reference: "2026\u001b[31m",
+      },
       pack: { ...report.pack, version: hostile },
       not_assessed: [hostile],
       coverage: [{ query: hostile, status: "partial", rows: 1, detail: hostile }],

@@ -1,4 +1,9 @@
-import type { Deployment, ExposedSchemaSource, RuleWording } from "../model/enumerations.ts";
+import type {
+  Deployment,
+  ExposedSchemaSource,
+  InputStatus,
+  RuleWording,
+} from "../model/enumerations.ts";
 import { assertKnownRules, type AnalysisConfig } from "../model/config.ts";
 import { NOT_ASSESSED, type AuditReport, type RuleSummary } from "../model/report.ts";
 import { packNameOf, type Rule, type RulePack } from "../model/rule.ts";
@@ -34,7 +39,7 @@ function exposedSchemas(
   snapshot: CatalogSnapshot,
   pack: RulePack,
   options: { exposedSchemas?: readonly string[]; exposedSchemasSource?: "flag" | "config" },
-): AuditReport["exposed_schemas"] {
+): NonNullable<AuditReport["exposed_schemas"]> {
   const platform = pack.manifest.platform;
   const fromSetting = settingValue(snapshot, platform.exposed_schemas_setting);
   const choice: [string[], ExposedSchemaSource] =
@@ -76,29 +81,44 @@ function worded(
   return { rules: result, wording };
 }
 
-/**
- * The facts of one snapshot, the rules of one pack over them, and the report that results. A
- * configuration switches rules off and marks suppressed findings; it throws a `ConfigurationError`
- * when it names a rule the pack lacks.
- */
-export function analyze(
-  snapshot: CatalogSnapshot,
-  pack: RulePack,
-  options: {
-    exposedSchemas?: readonly string[];
-    /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
-    exposedSchemasSource?: "flag" | "config";
-    config?: AnalysisConfig;
-  } = {},
-): AuditReport {
+interface Options {
+  exposedSchemas?: readonly string[];
+  /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
+  exposedSchemasSource?: "flag" | "config";
+  config?: AnalysisConfig;
+}
+
+/** What a report takes from the database: the only part that differs when none was given. */
+type DatabasePart = Pick<
+  AuditReport,
+  | "created_at"
+  | "tls"
+  | "connecting_role"
+  | "platform"
+  | "exposed_schemas"
+  | "coverage"
+  | "rules"
+  | "findings"
+> & { status: InputStatus };
+
+function withoutDatabase(): DatabasePart {
+  return {
+    // With no snapshot to take the time from, the report is dated by this run.
+    created_at: new Date().toISOString(),
+    tls: null,
+    connecting_role: null,
+    platform: null,
+    exposed_schemas: null,
+    coverage: [],
+    rules: [],
+    findings: [],
+    status: "not-provided",
+  };
+}
+
+function fromDatabase(snapshot: CatalogSnapshot, pack: RulePack, options: Options): DatabasePart {
   const configured = options.config;
   const settings = configured?.config;
-  if (settings !== undefined) {
-    assertKnownRules(
-      settings,
-      pack.rules.map((rule) => rule.id),
-    );
-  }
   const off = new Set((settings?.rules_off ?? []).map((entry) => entry.rule));
   const exposed = exposedSchemas(snapshot, pack, options);
   const { platform, inventory } = detectPlatform(snapshot, pack.manifest, pack.inventories);
@@ -149,6 +169,39 @@ export function analyze(
     });
 
   return {
+    created_at: snapshot.header.created_at,
+    tls: snapshot.header.tls,
+    connecting_role: snapshot.header.connecting_role,
+    platform,
+    exposed_schemas: exposed,
+    coverage,
+    rules,
+    findings,
+    status: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
+  };
+}
+
+/**
+ * The facts of one snapshot, the rules of one pack over them, and the report that results; with no
+ * snapshot, the report that says no database was given. A configuration switches rules off and marks
+ * suppressed findings; it throws a `ConfigurationError` when it names a rule the pack lacks.
+ */
+export function analyze(
+  snapshot: CatalogSnapshot | null,
+  pack: RulePack,
+  options: Options = {},
+): AuditReport {
+  const configured = options.config;
+  const settings = configured?.config;
+  if (settings !== undefined) {
+    assertKnownRules(
+      settings,
+      pack.rules.map((rule) => rule.id),
+    );
+  }
+  const database = snapshot === null ? withoutDatabase() : fromDatabase(snapshot, pack, options);
+
+  return {
     schema_version: 1,
     tool: { name: "nightwell", version: toolVersion() },
     pack: {
@@ -169,19 +222,19 @@ export function analyze(
               reason: entry.reason,
             })),
           },
-    created_at: snapshot.header.created_at,
-    tls: snapshot.header.tls,
-    connecting_role: snapshot.header.connecting_role,
-    platform,
+    created_at: database.created_at,
+    tls: database.tls,
+    connecting_role: database.connecting_role,
+    platform: database.platform,
     inputs: {
-      database: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
+      database: database.status,
       code: "not-provided",
       "project-config": "not-provided",
     },
-    exposed_schemas: exposed,
-    coverage,
-    rules,
-    findings,
+    exposed_schemas: database.exposed_schemas,
+    coverage: database.coverage,
+    rules: database.rules,
+    findings: database.findings,
     not_assessed: [...NOT_ASSESSED],
   };
 }

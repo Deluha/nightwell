@@ -22,7 +22,7 @@ import { toolVersion } from "../tool-version.ts";
 import { parseArguments, type Arguments } from "./args.ts";
 import { assertKnownRules } from "../model/config.ts";
 import { configWarnings, ConfigFileError, loadConfig, today, withConfig } from "./config.ts";
-import { DEFAULT_DB_SOURCE, resolveDatabase } from "./db-source.ts";
+import { databaseRequested, DEFAULT_DB_SOURCE, resolveDatabase } from "./db-source.ts";
 import { exitCodeFor, exitCodeForCoverage, EXIT_OK } from "./exit.ts";
 import { checkOutput, quote, readRegularFile, writeOutput } from "./files.ts";
 import { helpFor } from "./help.ts";
@@ -155,13 +155,13 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     );
   const args = loaded === null ? given : withConfig(given, loaded.config);
   const day = today(io);
-  let snapshot;
-  if (args.snapshot === undefined) {
-    snapshot = await collect(args, io, api, warn);
-  } else {
+  let snapshot = null;
+  if (args.snapshot !== undefined) {
     const text = readRegularFile(args.snapshot, { maxBytes: MAX_DOCUMENT_BYTES, ownerOnly: false });
     snapshot = api.parseSnapshot(text);
     warn(snapshot.header.connecting_role);
+  } else if (databaseRequested(given, io.env)) {
+    snapshot = await collect(args, io, api, warn);
   }
   const analysis = api.analyze(snapshot, pack, {
     ...(args.exposedSchemas === undefined
@@ -172,10 +172,11 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
         }),
     ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
   });
-  if (args.verbose) {
+  if (args.verbose && snapshot !== null) {
     io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
   }
-  if (loaded !== null) {
+  // With no database there are no findings, so a suppression cannot be said to match none.
+  if (loaded !== null && snapshot !== null) {
     for (const line of configWarnings(loaded.config, analysis.findings, day)) io.err(line);
   }
   return present({ ...analysis, label: args.label }, args, io, api);
@@ -206,7 +207,7 @@ function renderCommand(args: Arguments, io: Io, api: Api, warn: Warn): number {
     ownerOnly: false,
   });
   const report = api.parseReport(text);
-  warn(report.connecting_role);
+  warn(report.connecting_role ?? undefined);
   return present(report, args, io, api);
 }
 

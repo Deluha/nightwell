@@ -43,6 +43,12 @@ may change in any release.
   `owns_user_tables`, `can_write`) and no role name. When any is true the terminal summary warns and one
   line on standard error does too, which `--quiet` keeps. The exported API gains `RolePosture` and
   `AuditReport.connecting_role`. `sql/scanner-role.sql` ships with the package.
+- When `audit` is given no database, the report's `tls`, `connecting_role`, `platform` and
+  `exposed_schemas` are `null`, the database input reads `not-provided`, and `coverage`, `rules` and
+  `findings` are empty, within `schema_version` 1. The exported types of the four fields include `null`,
+  and `analyze` takes `null` in place of a snapshot. No database is given when `--db`, `--snapshot`,
+  `--ssl-ca`, `--tls-no-verify` and `--exposed-schemas` are all absent and `NIGHTWELL_DATABASE_URL` is not
+  set; a configuration file's `exposed_schemas` does not count. The exit code is then 0.
 - The report carries `platform` (`deployment`, `basis`, `inventory`); the snapshot carries its inputs
   (`header.platform_host`, `platform_migrations`), not the derived value. The pack gains the platform
   inventory (`inventory_format_version: 1`). The exported API gains `DEPLOYMENTS`, `INVENTORY_STATES`,
@@ -100,7 +106,8 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   `expired`). A suppression applies through its `expires` day, compared with the current UTC day; after it the
   finding is marked `expired: true`, counts as unsuppressed and one line on standard error says so. A
   suppression that matches no finding gets one line on standard error naming its index and rule or id. Both
-  lines are notes, which `--quiet` drops. No exit code changes.
+  lines are notes, which `--quiet` drops, and neither is given when no database was given. No exit code
+  changes.
 - `label` and any `reason` may not hold a connection string: that is a configuration error (exit 2), and the
   value is not echoed.
 - When several suppressions match a finding, the first unexpired one applies, else the first match, marked

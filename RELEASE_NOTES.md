@@ -227,3 +227,13 @@ Nothing is released yet. Entries are added phase by phase and become the release
   recorded as `no-privilege` instead of running a policy function as the scanner.
 - A routine whose definition is over the size limit and whose source text is empty is stored with no
   body, not with an empty one, so the missing body is not mistaken for a read one.
+
+### Application code scan (Phase 4)
+
+- `nightwell audit` with no database input writes a report instead of failing, and exits 0: no `--db`,
+  `--snapshot`, `--ssl-ca`, `--tls-no-verify` or `--exposed-schemas`, and `NIGHTWELL_DATABASE_URL` not set.
+  The report's `tls`, `connecting_role`, `platform` and `exposed_schemas` are then `null`, within
+  `schema_version` 1, the database input reads `not-provided`, and the terminal summary says the database
+  was not scanned and prints the command that adds it. The working directory's code and project
+  configuration are not scanned yet. The exported types of the four fields include `null`, and `analyze`
+  takes `null` in place of a snapshot.

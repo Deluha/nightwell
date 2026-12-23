@@ -33,16 +33,18 @@ export interface AuditReport {
   config: ConfigReport | null;
   /** Volatile: never compared. */
   created_at: string;
-  /** How the scan's database connection was secured, copied from the snapshot. */
-  tls: TlsState;
-  /** The posture of the role the scan connected as, copied from the snapshot. */
-  connecting_role: RolePosture;
-  platform: PlatformReport;
+  /** How the scan's database connection was secured, copied from the snapshot; null when no database was given. */
+  tls: TlsState | null;
+  /** The posture of the role the scan connected as, copied from the snapshot; null when no database was given. */
+  connecting_role: RolePosture | null;
+  /** Null when no database was given. */
+  platform: PlatformReport | null;
   inputs: Record<Input, InputStatus>;
+  /** Null when no database was given. */
   exposed_schemas: {
     values: string[];
     source: ExposedSchemaSource;
-  };
+  } | null;
   coverage: CoverageEntry[];
   /** The rules that fired, sorted by id. */
   rules: RuleSummary[];
@@ -892,19 +894,14 @@ export type ValueSpec =
       glob: string | string[];
     };
 /**
- * The facts of one snapshot, the rules of one pack over them, and the report that results. A
- * configuration switches rules off and marks suppressed findings; it throws a `ConfigurationError`
- * when it names a rule the pack lacks.
+ * The facts of one snapshot, the rules of one pack over them, and the report that results; with no
+ * snapshot, the report that says no database was given. A configuration switches rules off and marks
+ * suppressed findings; it throws a `ConfigurationError` when it names a rule the pack lacks.
  */
 export declare function analyze(
-  snapshot: CatalogSnapshot,
+  snapshot: CatalogSnapshot | null,
   pack: RulePack,
-  options?: {
-    exposedSchemas?: readonly string[];
-    /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
-    exposedSchemasSource?: "flag" | "config";
-    config?: AnalysisConfig;
-  },
+  options?: Options,
 ): AuditReport;
 /**
  * Reads the catalogs of one database and returns the redacted snapshot. The pack decides which
@@ -935,3 +932,11 @@ export declare function render(
   format: OutputFormat,
   options?: RenderOptions,
 ): string;
+
+// Referenced by the exports, not exported
+interface Options {
+  exposedSchemas?: readonly string[];
+  /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
+  exposedSchemasSource?: "flag" | "config";
+  config?: AnalysisConfig;
+}

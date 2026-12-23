@@ -14,7 +14,7 @@ const vault = (report: ReturnType<typeof analyze>) => ({
 describe("the self_hosted override", () => {
   test("applies when the deployment is self-hosted or local", () => {
     const report = analyze(snapshot(), loadRulePack());
-    expect(report.platform.deployment).toBe("self-hosted-or-local");
+    expect(report.platform?.deployment).toBe("self-hosted-or-local");
     const { summary, finding } = vault(report);
     expect(finding?.tie_kind).toBe("postgres-extension");
     expect(finding?.severity).toBe("needs-replacement");
@@ -26,7 +26,7 @@ describe("the self_hosted override", () => {
     const hosted = snapshot();
     hosted.header.platform_host = true;
     const report = analyze(hosted, loadRulePack());
-    expect(report.platform.deployment).toBe("hosted");
+    expect(report.platform?.deployment).toBe("hosted");
     const { summary, finding } = vault(report);
     expect(finding?.tie_kind).toBe("hosted-platform");
     expect(summary?.wording).toBe("hosted");
@@ -38,7 +38,7 @@ describe("the self_hosted override", () => {
       if (entry.query === "schemas") entry.status = "no-privilege";
     }
     const report = analyze(unknown, loadRulePack());
-    expect(report.platform.deployment).toBe("unknown");
+    expect(report.platform?.deployment).toBe("unknown");
     const { summary, finding } = vault(report);
     expect(finding?.tie_kind).toBe("hosted-platform");
     expect(summary?.wording).toBe("hosted-deployment-unknown");

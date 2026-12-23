@@ -1,8 +1,10 @@
 import { ConfigurationError } from "../model/errors.ts";
+import { DATABASE_VARIABLE } from "../model/report.ts";
+import type { Arguments } from "./args.ts";
 import { CONNECTION_STRING_START, quote, readRegularFile } from "./files.ts";
 import type { Io } from "./io.ts";
 
-export const DEFAULT_DB_SOURCE = "env:NIGHTWELL_DATABASE_URL";
+export const DEFAULT_DB_SOURCE = `env:${DATABASE_VARIABLE}`;
 const MAX_CONNECTION_STRING_LENGTH = 4096;
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -19,6 +21,21 @@ function checked(value: string, from: string): string {
     );
   }
   return trimmed;
+}
+
+/**
+ * Whether the run asks for a database to be connected to: by a flag that only means something with
+ * one, or by the default source's variable being set, however empty. A configuration file asks for
+ * none, so `args` must be the flags as given.
+ */
+export function databaseRequested(args: Arguments, env: Io["env"]): boolean {
+  return (
+    args.db !== undefined ||
+    args.sslCa !== undefined ||
+    args.tlsNoVerify ||
+    args.exposedSchemas !== undefined ||
+    env[DATABASE_VARIABLE] !== undefined
+  );
 }
 
 /**

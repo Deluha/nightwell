@@ -26,6 +26,9 @@ export interface RuleSummary {
   wording?: RuleWording;
 }
 
+/** The environment variable a database is read from when no source is named. */
+export const DATABASE_VARIABLE = "NIGHTWELL_DATABASE_URL";
+
 /** What no scan of the database can see; every report lists it (R11). */
 export const NOT_ASSESSED: readonly string[] = [
   "Authentication providers and their settings",
@@ -71,13 +74,15 @@ export interface AuditReport {
   config: ConfigReport | null;
   /** Volatile: never compared. */
   created_at: string;
-  /** How the scan's database connection was secured, copied from the snapshot. */
-  tls: TlsState;
-  /** The posture of the role the scan connected as, copied from the snapshot. */
-  connecting_role: RolePosture;
-  platform: PlatformReport;
+  /** How the scan's database connection was secured, copied from the snapshot; null when no database was given. */
+  tls: TlsState | null;
+  /** The posture of the role the scan connected as, copied from the snapshot; null when no database was given. */
+  connecting_role: RolePosture | null;
+  /** Null when no database was given. */
+  platform: PlatformReport | null;
   inputs: Record<Input, InputStatus>;
-  exposed_schemas: { values: string[]; source: ExposedSchemaSource };
+  /** Null when no database was given. */
+  exposed_schemas: { values: string[]; source: ExposedSchemaSource } | null;
   coverage: CoverageEntry[];
   /** The rules that fired, sorted by id. */
   rules: RuleSummary[];

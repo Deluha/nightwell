@@ -8,7 +8,7 @@ import {
 } from "../model/enumerations.ts";
 import { subjectDisplay, type Finding } from "../model/finding.ts";
 import { postureWarning } from "../model/posture.ts";
-import type { AuditReport, RenderOptions } from "../model/report.ts";
+import { DATABASE_VARIABLE, type AuditReport, type RenderOptions } from "../model/report.ts";
 import { paint, visibleLength, type Style } from "./ansi.ts";
 import { encodeForTerminal as encode, encodeWithin } from "./encode.ts";
 
@@ -29,6 +29,11 @@ const NEXT_STEPS = [
   "nightwell audit --format json --out report.json",
   "nightwell render report.json",
 ];
+const ADD_DATABASE = [`nightwell audit --db env:${DATABASE_VARIABLE}`];
+
+// Zero counts and empty lists would read as "no ties found", so this stands in their place.
+const NOTHING_SCANNED =
+  "The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.";
 
 const SEVERITY_COLUMN: Record<Severity, string> = {
   portable: "portable",
@@ -120,6 +125,7 @@ const HOSTED_REFERENCE_LINE = (value: string): string =>
 
 /** The deployment, what it rests on, and what the inventory state means for the findings. */
 function platform({ report, width }: Context): string[] {
+  if (report.platform === null) return [];
   const { deployment, basis, inventory, hosted_reference: hostedReference } = report.platform;
   const hasInventoryScope = deployment === "hosted" || deployment === "self-hosted-or-local";
   const note =
@@ -272,15 +278,9 @@ function coverage({ report, width }: Context): string[] {
   ];
 }
 
-/** The terminal summary: the same text for the same report and options. */
-export function renderTerminal(report: AuditReport, options: RenderOptions): string {
-  const context: Context = {
-    report,
-    color: options.color ?? false,
-    verbose: options.verbose ?? false,
-    width: Math.max(MIN_WIDTH, options.width ?? DEFAULT_WIDTH),
-  };
-  const { width } = context;
+/** The counts, the findings and the coverage gaps of what was scanned. */
+function results(context: Context): string[][] {
+  const { report, width } = context;
   const experimental = new Set(
     report.rules.filter((rule) => rule.status === "experimental").map((rule) => rule.id),
   );
@@ -289,21 +289,8 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
   const shown = report.findings.filter((finding) => finding.suppression?.expired !== false);
   const counted = shown.filter((finding) => !experimental.has(finding.rule_id));
   const separate = shown.filter((finding) => experimental.has(finding.rule_id));
-  const posture = postureWarning(report.connecting_role);
-  const sections = [
-    [
-      paint(header(context), "bold", context.color),
-      ...(report.tls === "unverified" ? [paint(UNVERIFIED_TLS, "yellow", context.color)] : []),
-      ...(posture === null
-        ? []
-        : wrap(posture.split(" ").map(encode), "", "", context.width).map((line) =>
-            paint(line, "yellow", context.color),
-          )),
-      inputs(context),
-      ...configuration(context),
-      ...platform(context),
-    ],
-    counts(counted, context.width),
+  return [
+    counts(counted, width),
     [
       ...findingsSection("Findings", counted, context),
       ...(suppressed.length === 0
@@ -322,6 +309,34 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
           ),
         ]),
     coverage(context),
+  ];
+}
+
+/** The terminal summary: the same text for the same report and options. */
+export function renderTerminal(report: AuditReport, options: RenderOptions): string {
+  const context: Context = {
+    report,
+    color: options.color ?? false,
+    verbose: options.verbose ?? false,
+    width: Math.max(MIN_WIDTH, options.width ?? DEFAULT_WIDTH),
+  };
+  const { width } = context;
+  const posture = report.connecting_role === null ? null : postureWarning(report.connecting_role);
+  const unscanned = INPUTS.every((input) => report.inputs[input] === "not-provided");
+  const sections = [
+    [
+      paint(header(context), "bold", context.color),
+      ...(report.tls === "unverified" ? [paint(UNVERIFIED_TLS, "yellow", context.color)] : []),
+      ...(posture === null
+        ? []
+        : wrap(posture.split(" ").map(encode), "", "", context.width).map((line) =>
+            paint(line, "yellow", context.color),
+          )),
+      inputs(context),
+      ...configuration(context),
+      ...platform(context),
+    ],
+    ...(unscanned ? [wrap(NOTHING_SCANNED.split(" "), "", "", width)] : results(context)),
     wrap(report.not_assessed.map(encode), ";", "", context.width - NOT_ASSESSED_LABEL.length).map(
       (line, index) =>
         index === 0
@@ -341,7 +356,9 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
         : []),
     ],
     wrap(STATEMENTS, "", "", context.width),
-    NEXT_STEPS.map((command, index) => `${index === 0 ? "Next: " : "      "}${command}`),
+    (unscanned ? ADD_DATABASE : NEXT_STEPS).map(
+      (command, index) => `${index === 0 ? "Next: " : "      "}${command}`,
+    ),
   ];
   return `${sections.map((section) => section.join("\n")).join("\n\n")}\n`;
 }

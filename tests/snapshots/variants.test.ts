@@ -63,8 +63,8 @@ describe.each(Object.values(SNAPSHOT_VARIANTS))(
       const inventory = pack.inventories?.find((candidate) => candidate.image === image);
       expect(inventory?.fingerprint.server_version_num).toBe(snapshot.header.server_version_num);
       const report = analyze(snapshot, pack);
-      expect(report.platform.deployment).toBe("self-hosted-or-local");
-      expect(report.platform.inventory).toBe("matched");
+      expect(report.platform?.deployment).toBe("self-hosted-or-local");
+      expect(report.platform?.inventory).toBe("matched");
     });
   },
 );

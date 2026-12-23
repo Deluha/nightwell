@@ -4,9 +4,10 @@ Nightwell audits a Supabase project and reports its ties to the Supabase platfor
 the project configuration and the JavaScript or TypeScript code depends on Supabase, what the tool could
 not see, and a plan for moving to plain PostgreSQL.
 
-> **Status: in development.** No release exists yet. This build prints its version and help; the first
-> release is planned in [ROADMAP.md](ROADMAP.md), and [RELEASE_NOTES.md](RELEASE_NOTES.md) records what
-> has been built so far.
+> **Status: in development.** No release exists yet. This build scans a database and reports its ties
+> (`audit`, `snapshot`, `render`, `rules`, `reads`); the scan of code and project configuration, and the
+> migration plan, are not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
+> [RELEASE_NOTES.md](RELEASE_NOTES.md) records what has been built so far.
 
 ## What it is
 

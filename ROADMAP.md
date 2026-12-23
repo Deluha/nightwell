@@ -220,10 +220,10 @@ one. Local: `scripts/local-verify/assumptions.sql` on the official `postgres:17`
 After the run, review narrowed the two role queries from name prefixes to a fixed list of platform roles;
 they were not run again, and the recorded result names only roles on that list.
 
-Open for the owner (Phase 0 deviations, not self-granted): the `./schema/*` export of commit 1 is not in the
-package yet, because the package linter rejects an export that matches no file — proposed: add it in Phase
-2 commit 1 with the first schema; and the sign-off of contributions is stated in `CONTRIBUTING.md` but not
-yet checked by a hook or CI.
+Open for the owner (Phase 0 deviation, not self-granted): the sign-off of contributions is stated in
+`CONTRIBUTING.md` but not yet checked by a hook or CI. Closed: the `./schema/*` export of commit 1, held
+back because the package linter rejects an export that matches no file, was added in Phase 2 commit 1 with
+the first schema.
 
 What this changes for later phases (proposed to the owner; no phase text is altered here): U1's `cron.job`
 half moves to Phase 1 commit 5, where the fixture has `pg_cron` (confirmed by the owner, 2026-11-26); for U6, Phase 2 commit 7 should expect no
@@ -238,7 +238,7 @@ not guard against temp-table creation.
 | 0 — Foundations | Merged | [#2](https://github.com/Deluha/nightwell/pull/2) |
 | 1 — Skorpyron: the demo fixture | Merged | [#5](https://github.com/Deluha/nightwell/pull/5) |
 | 2 — Trilliax: database scan, terminal and JSON | Merged | [#6](https://github.com/Deluha/nightwell/pull/6) |
-| 3 — Trilliax: database scan hardening | In review | [#11](https://github.com/Deluha/nightwell/pull/11) |
+| 3 — Trilliax: database scan hardening | Merged | [#11](https://github.com/Deluha/nightwell/pull/11) |
 | 4 — Tel'arn: application code scan | Not started | |
 | 5 — Krosus: dependency score | Not started | |
 | 6 — Elisande: compatibility shims and the portability proof | Not started | |
@@ -323,7 +323,7 @@ sharpened wording confirmed on 2026-11-26; short form in `CLAUDE.md`, full form 
 
 | # | Rule |
 |---|---|
-| R1 | **Read-only.** The only statements sent to a scanned database are a fixed set: one transaction preamble (read-only, repeatable read, `search_path = pg_catalog`, named statement, lock, idle and transaction timeouts, all `SET LOCAL`), savepoints around each page, query files that ship inside the package, and `ROLLBACK`. Each query file is one `SELECT` that a real PostgreSQL parser proves to have no locking clause, no `INTO`, no data-modifying part, and only schema-qualified relations and functions from the allow-lists. The allow-lists enumerate each relation with its columns and each function with its signature — no class or wildcard entry — and a deny-list (password, statistics, large-object, activity and file-access catalogs and functions) holds even if an entry is added. A relation outside the system catalogs is read only after the catalogs show it is the expected platform table and that row security would not run for the scanner; otherwise the gap is recorded without reading. |
+| R1 | **Read-only.** The only statements sent to a scanned database are a fixed set: one transaction preamble (read-only, repeatable read, `search_path = pg_catalog`, `row_security = off` (added after Phase 3, in #13), named statement, lock, idle and transaction timeouts, all `SET LOCAL`), savepoints around each page, query files that ship inside the package, and `ROLLBACK`. Each query file is one `SELECT` that a real PostgreSQL parser proves to have no locking clause, no `INTO`, no data-modifying part, and only schema-qualified relations and functions from the allow-lists. The allow-lists enumerate each relation with its columns and each function with its signature — no class or wildcard entry — and a deny-list (password, statistics, large-object, activity and file-access catalogs and functions) holds even if an entry is added. A relation outside the system catalogs is read only after the catalogs show it is the expected platform table and that row security would not run for the scanner; otherwise the gap is recorded without reading. |
 | R2 | **Detection is data.** No Supabase identifier (schema, role, function, extension, publication, SDK method, environment-variable name, URL path, connection hint) appears in `src/`; they live in the rule pack. The feature-area names are the one exemption. The engine offers a closed set of generic matcher kinds; rules combine them with all / any / not only, and match by exact value, prefix or simple glob — never a free regular expression. |
 | R3 | **Public sources only.** Every rule cites at least one source from the accepted-hosts list (initially Supabase's documentation site, `github.com/supabase` and `postgresql.org`; additions are ask-first), with the date read. Rules record facts and copy no source text. The options catalogue is not a rule and may link any public page. |
 | R4 | **The fixture proves every rule.** Every rule fires on the live fixture or on a committed variant snapshot of it whose provenance (command, versions, date) is recorded; snapshots are generated, never hand-written. No code, fixture or data from another project. |
@@ -372,9 +372,10 @@ hand in a fresh plan-mode session before a guidance change merges).
 the offline suite, never stops at the first failure and prints one pass/fail table):
 
 - `check-conventions`: the mechanical code rules. R2 takes its forbidden identifiers from a loader (a test
-  list in Phase 0; the pack from Phase 2) and applies them to qualified names, identifiers containing the
-  platform's name and whole string literals in `src/` through the syntax tree; no tracked secret or build
-  artifact; thin command entry files; no process exit, console write or environment read outside
+  list in Phase 0; the pack from Phase 2 was planned, but the list is still the committed
+  `scripts/data/forbidden-identifiers.json`) and applies them to qualified names, identifiers containing
+  the platform's name and whole string literals in `src/` through the syntax tree; no tracked secret or
+  build artifact; thin command entry files; no process exit, console write or environment read outside
   `src/cli/`; no Markdown file outside the permanent list; no install script or native build in the
   production dependency tree, which must equal a committed list.
 - `check-guidance-integrity`: every backticked path and `#anchor` in the guidance resolves; the `CLAUDE.md`
@@ -471,8 +472,9 @@ Confirmed by the owner on 2026-11-26 (the Phase 0 sign-off; nothing remains open
 - Node lines 22, 24 and 26. The one JavaScript/TypeScript parser is `@babel/parser` (pure JavaScript, no
   dependencies, no install script; weighed against the TypeScript compiler, whose size and changing
   programming interface counted against it, and a native parser, which the production-tree rule excludes).
-  The other runtime dependencies are `pg`, `yaml`, `smol-toml` and `ajv`, each added by the phase that
-  first uses it; runtime dependencies are bundled into the tarball.
+  The other runtime dependencies are `pg`, `yaml` and `smol-toml`, each added by the phase that first
+  uses it (`ajv` is a development dependency: owner, 2026-12-02); runtime dependencies are bundled into
+  the tarball.
 - The repository layout; the agent tiers; the coverage thresholds; the stability policy; the threat
   model's non-goals.
 - Contributions are signed off with a developer certificate of origin; there is no contributor licence
@@ -489,15 +491,15 @@ Tech stack (TypeScript confirmed by the owner, 2026-11-25; the details below it 
 | Go or Rust | Single static binary | Slowest to build; JavaScript analysis is weakest |
 
 Details: Node lines 22, 24 and 26 (every line supported upstream, enforced by `engines` and by the binary
-itself). Runtime dependencies: a PostgreSQL driver, a YAML parser, a TOML parser, a JSON Schema validator
-and one JavaScript/TypeScript parser (also used for JSONC) — `@babel/parser`, as recorded above;
-argument parsing and colour from Node built-ins. Development only: a PostgreSQL parser distributed without
-an install script, for the query and shim checkers. The published CLI resolves nothing at install time:
-runtime dependencies are bundled into the tarball, so a user's install cannot pick up a newer
-transitive release than the one tested. Layout: `src/` (`cli/`, `collect/`, `codescan/`, `engine/`,
-`model/`, `score/`, `plan/`, `shims/`, `report/`, `index.ts`), `packs/` (the rule pack), `queries/`,
-`data/` (`shims/`, `score/`, `plan/`, `options/`, `platform/`), `schema/`, `fixture/`, `scripts/`,
-`tests/` (with `tests/snapshots/`), `docs/`.
+itself). Runtime dependencies: a PostgreSQL driver, a YAML parser, a TOML parser and one
+JavaScript/TypeScript parser (also used for JSONC) — `@babel/parser`, as recorded above; argument parsing
+and colour from Node built-ins. Development only: a PostgreSQL parser distributed without an install
+script, for the query and shim checkers, and a JSON Schema validator, for the schema tests. The published
+CLI resolves nothing at install time: runtime dependencies are bundled into the tarball, so a user's
+install cannot pick up a newer transitive release than the one tested. Layout: `src/` (`cli/`,
+`collect/`, `codescan/`, `engine/`, `model/`, `score/`, `plan/`, `shims/`, `report/`, `index.ts`),
+`packs/` (the rule pack and the platform inventory), `queries/`, `data/` (`shims/`, `score/`, `plan/`,
+`options/`), `schema/`, `fixture/`, `scripts/`, `tests/` (with `tests/snapshots/`), `docs/`.
 
 ### Phase 1 — Skorpyron: the demo fixture
 
@@ -728,7 +730,9 @@ Confirmed at sign-off (owner, 2026-12-09):
   not collected (it is random per row, so it changes on every fixture boot, and nothing reads it); the
   `vault.secrets` grant is `name` only.
 - Caps and budgets: 1 MiB per field (the lexer's cap, one constant), truncated in SQL with `left()` so
-  the wire is bounded and the object reported `limit-exceeded`; 200,000 rows per query; the 64 MiB
+  the wire is bounded and the object reported `limit-exceeded` (corrected after Phase 3: as built, the size is
+  measured with `octet_length()` and an over-cap value is not sent, as the "Wire bound" entry of
+  `docs/threat-model.md` describes; `left()` is not used); 200,000 rows per query; the 64 MiB
   snapshot and 100,000-node closure caps kept; the generated catalog (5,000 tables, 10,000 policies)
   under 60 s and 1 GB; the hostile catalog within the 120 s deadline and 1 GB; a concurrent schema
   change waits at most the scan's duration, capped at 120 s.
@@ -749,7 +753,8 @@ Confirmed at sign-off (owner, 2026-12-09):
 - The deny-list gains one exception: `pg_user_mappings (srvname, usename)`, never `umoptions`. The
   allow-list gains `cron.job`, `vault.secrets`, the pgmq metadata, `storage.buckets`,
   `pg_foreign_server`, `pg_foreign_table`, `pg_foreign_data_wrapper`, `pg_seclabels`, `left()` and
-  `octet_length()`. A new subject kind `security-label`. The fixture gains a security label and a
+  `octet_length()` (corrected after Phase 3: `left()` was never in `queries/allow-list.json`). A new subject
+  kind `security-label`. The fixture gains a security label and a
   `wrappers` server; `db.seclabel.pgsodium` is proven on the PostgreSQL 15 variant snapshot or deferred
   and marked unproven in the manifest.
 - The transaction-mode pooler test runs against the local Supavisor (`fixture:start --with-pooler`); the

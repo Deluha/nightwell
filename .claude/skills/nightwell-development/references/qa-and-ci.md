@@ -56,13 +56,21 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 | `ci-fixture`                               | Boots the fixture on PostgreSQL 17 and runs every live test (`vitest run .live.test.ts`), then on PostgreSQL 15 runs the manifest, collector and snapshot live tests; part of `CI gate`            |
 | `fixture-artifacts`                        | Started by hand: uploads schema-only dumps of the fixture and the results of the platform-object queries                                                                                           |
 | `mutation`                                 | Weekly and by hand, never on a pull request and never a required check: mutation testing of `src/engine/` (`npm run mutation`, locally the same), failures tolerated; the HTML report is uploaded  |
-| `path-guard`                               | The second required check, `Path guard`: fails an outside pull request that touches protected paths until a maintainer labels it. It runs from the base branch, so a pull request cannot change it |
+| `path-guard`                               | The check `Path guard` (see text below): fails an outside pull request that touches protected paths until a maintainer labels it. It runs from the base branch, so a pull request cannot change it |
 | `pr-text-scan`                             | The secret scan of a pull request's title and description when they are edited                                                                                                                     |
 | `codeql`, `dependency-review`, `scorecard` | Static analysis of code and workflows; dependency and licence review; supply-chain posture                                                                                                         |
 
 Every workflow starts from read-only permissions; third-party actions are pinned to a commit hash;
-checkouts do not persist credentials; installs use the lockfile with install scripts off. Both `CI gate`
-and `Path guard` are required on the default branch.
+checkouts do not persist credentials; installs use the lockfile with install scripts off. The checks the
+default branch must require, `CI gate` and `Path guard`, are on the owner checklist in `ROADMAP.md`.
+
+`path-guard` uses the `pull_request_target` event, which GitHub
+[blocks by default](https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/)
+in public repositories. It runs only while the repository's Actions event policy allows that event for
+`.github/workflows/path-guard.yml`; without the policy every run ends in `startup_failure` with no jobs,
+and the check never reports. Allowing the event is safe because the workflow runs only the base branch's
+code and passes event values through `env:`: never make it check out or run a pull request's code, or put
+event text directly into a `run:` script.
 
 ## Tests
 

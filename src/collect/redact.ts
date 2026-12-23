@@ -16,7 +16,10 @@ const MAX_KEPT_NUMBER_LENGTH = 6;
 const MAX_DYNAMIC_DEPTH = 2;
 const MAX_SEARCH_PATH_NAMES = 64;
 const MAX_NAME_LENGTH = 256;
-/** A kept setting value holds identifier characters, commas and spaces only, so it cannot carry a secret's shape. */
+/**
+ * A kept setting value holds identifier characters, commas and spaces only; a secret made of only these
+ * would still pass.
+ */
 const KEPT_SETTING_VALUE = /^[A-Za-z0-9_$, ]{1,1024}$/;
 /** The languages whose bodies are SQL text the lexer can read; any other body is code it cannot lex. */
 const LEXED_LANGUAGES = new Set(["sql", "plpgsql"]);
@@ -51,7 +54,7 @@ export class Redactor {
   private readonly prefixes: readonly string[];
   private readonly keptSettingValues: ReadonlySet<string>;
 
-  /** `keptSettingValues` names the settings whose value is kept when it has the safe shape. */
+  /** `keptSettingValues` names the settings whose value is kept when it matches `KEPT_SETTING_VALUE`. */
   constructor(kept: KeptStrings, keptSettingValues: readonly string[] = []) {
     this.exact = new Set(kept.exact);
     this.keptSettingValues = new Set(keptSettingValues);

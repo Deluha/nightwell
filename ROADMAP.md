@@ -455,6 +455,12 @@ are accepted and reported as untested.
   force-pushes; protect release tags; workflow runs from outside contributors need approval; default
   workflow token read-only; workflows may not create or approve pull requests; turn on private
   vulnerability reporting, secret-scanning push protection and dependency alerts.
+- Actions event policy (added 2026-12-23; why it is needed is in
+  `.claude/skills/nightwell-development/references/qa-and-ci.md`): every `path-guard` run from 2026-12-03 to
+  this entry failed to start. Add a policy that allows `pull_request_target` for
+  `.github/workflows/path-guard.yml` only, and create the `maintainer-reviewed` label. Require `Path guard`
+  only after a run has succeeded under the policy; before that, the missing check would block every pull
+  request.
 - Accounts: phishing-resistant two-factor authentication on the registry and code-host accounts.
 - The hosted database role (create before Phase 0 commit 10, drop at merge) and, in Phase 3, the throwaway
   project.

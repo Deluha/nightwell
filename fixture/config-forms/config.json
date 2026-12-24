@@ -66,6 +66,9 @@
   "storage": {
     "enabled": true,
     "file_size_limit": "50MiB",
+    "buckets": {
+      "labels": { "public": false }
+    },
     "s3_protocol": {
       "enabled": true
     },
@@ -129,6 +132,10 @@
       "custom_access_token": {
         "enabled": true,
         "uri": "pg-functions://postgres/public/custom_access_token_hook"
+      },
+      "send_email": {
+        "enabled": false,
+        "uri": "pg-functions://postgres/public/send_email_hook"
       }
     },
     "mfa": {

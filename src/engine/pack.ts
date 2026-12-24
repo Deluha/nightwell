@@ -45,11 +45,11 @@ const CODE_KINDS: readonly string[] = [
   "project-path",
   "declares-type",
 ];
+const CONFIG_KINDS: readonly string[] = ["config-key"];
 const INPUT_KINDS: Readonly<Record<RuleInput, readonly string[]>> = {
-  db: MATCHER_KINDS.filter((kind) => !CODE_KINDS.includes(kind)),
+  db: MATCHER_KINDS.filter((kind) => ![...CODE_KINDS, ...CONFIG_KINDS].includes(kind)),
   code: CODE_KINDS,
-  // No matcher reads the project configuration.
-  config: [],
+  config: CONFIG_KINDS,
 };
 
 const versionPattern = new RegExp(VERSION_PATTERN);
@@ -231,7 +231,7 @@ function checkRule(rule: Rule, file: string): void {
   }
   if (
     rule.applies_when !== undefined &&
-    kindsIn(rule.applies_when).some((k) => CODE_KINDS.includes(k))
+    kindsIn(rule.applies_when).some((k) => !INPUT_KINDS.db.includes(k))
   ) {
     here("applies_when tests the database");
   }

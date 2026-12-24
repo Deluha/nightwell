@@ -630,3 +630,28 @@ describe("the mapping of location objects to subjects", () => {
     expect(on("db.bottles-quantity-check")).toEqual([]);
   });
 });
+
+describe("findings of the project configuration", () => {
+  const ENTRY = "code.config-fn-restock";
+  const RULE = "config.functions.settings";
+  test("an entry without its finding is a problem", () => {
+    const messages = run((input) => {
+      for (const scan of input.code) {
+        scan.findings = scan.findings.filter(
+          (finding) => !(finding.rule_id === RULE && finding.subject.name === "functions.restock"),
+        );
+      }
+    });
+    expect(messages).toContain(
+      `entry ${ENTRY}: expected rule ${RULE} has no finding on the entry's objects`,
+    );
+  });
+  test("a finding without its entry is a problem", () => {
+    const messages = run((input) => {
+      input.entries = input.entries.filter((candidate) => candidate["id"] !== ENTRY);
+    });
+    expect(messages).toEqual([
+      expect.stringMatching(/config\.functions\.settings .* belongs to no entry/),
+    ]);
+  });
+});

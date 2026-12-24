@@ -2,7 +2,10 @@
 // too much memory costs that file and not the scan. The syntax tree never leaves the worker, which
 // answers with the facts of facts.ts. The parser's message stays there too: it quotes the file (R9).
 import { Worker, type ResourceLimits } from "node:worker_threads";
+import type { ConfigFormat } from "../model/rule.ts";
+import type { ConfigTable } from "./config-text.ts";
 import type { FileFacts, LiteralPatterns } from "./facts.ts";
+import type { Parsed } from "./input.ts";
 import type { Position, ScriptLanguage } from "./script-blocks.ts";
 
 export const PARSE_TIME_LIMIT_MS = 10_000;
@@ -28,8 +31,15 @@ export type ParseResult =
   | { ok: true; facts: FileFacts }
   | { ok: false; reason: ParseFailure; line: number | null; column: number | null };
 
+/** A configuration file for the worker to read, told apart from a source by `format`. */
+export interface ConfigSource {
+  text: string;
+  format: ConfigFormat;
+}
+
 export interface Parser {
   parse(source: Source): Promise<ParseResult>;
+  parseConfig(text: string, format: ConfigFormat): Promise<Parsed<ConfigTable>>;
   close(): Promise<void>;
 }
 
@@ -84,26 +94,43 @@ export function createParser(limits: { timeMs?: number; memory?: ResourceLimits 
     return worker;
   }
 
-  async function parseNext(source: Source): Promise<ParseResult> {
+  /** The worker's answer, or why there is none; the worker is then gone. */
+  async function ask(
+    message: Source | ConfigSource,
+  ): Promise<{ reply: unknown } | { failed: "resource-limit" | "time-limit" }> {
     const worker = (current ??= await start());
     worker.ref();
-    worker.postMessage(source);
+    worker.postMessage(message);
     const reply = await nextMessage(worker, timeMs);
     if (reply === null || reply === "late") {
       current = undefined;
       await worker.terminate();
-      const reason = reply === null ? "resource-limit" : "time-limit";
-      return { ok: false, reason, line: null, column: null };
+      return { failed: reply === null ? "resource-limit" : "time-limit" };
     }
     worker.unref();
-    return reply as ParseResult;
+    return { reply };
+  }
+
+  function queued<T>(task: () => Promise<T>): Promise<T> {
+    const result = queue.then(task);
+    queue = result.catch(() => undefined);
+    return result;
   }
 
   return {
     parse(source) {
-      const result = queue.then(() => parseNext(source));
-      queue = result.catch(() => undefined);
-      return result;
+      return queued(async (): Promise<ParseResult> => {
+        const answer = await ask(source);
+        if ("reply" in answer) return answer.reply as ParseResult;
+        return { ok: false, reason: answer.failed, line: null, column: null };
+      });
+    },
+    parseConfig(text, format) {
+      return queued(async (): Promise<Parsed<ConfigTable>> => {
+        const answer = await ask({ text, format });
+        if ("reply" in answer) return answer.reply as Parsed<ConfigTable>;
+        return { ok: false, reason: answer.failed };
+      });
     },
     async close() {
       await queue;

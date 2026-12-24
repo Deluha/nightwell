@@ -22,6 +22,7 @@ import {
   type Units,
 } from "./manifests.ts";
 import { ENVIRONMENT_FILE, environmentNames } from "./env-files.ts";
+import { isConfigFile, readProjectConfig, type ProjectConfig } from "./project-config.ts";
 import {
   NO_PATTERNS,
   type DeclaredType,
@@ -123,6 +124,12 @@ export interface DeclaringFile {
   types: DeclaredType[];
 }
 
+/** A function's directory, and the file a finding about it names. */
+export interface FunctionDirectory {
+  path: string;
+  file: string;
+}
+
 /** An import or re-export of a package, however it is written. */
 export interface PackageImport {
   file: string;
@@ -152,6 +159,9 @@ export interface Scan {
   declared: DeclaringFile[];
   /** The inline directives of the files that parsed. */
   directives: (Directive & { file: string })[];
+  /** The function directories that hold a source file that was read, in path order. */
+  directories: FunctionDirectory[];
+  projectConfig: ProjectConfig;
 }
 
 interface State {
@@ -161,6 +171,8 @@ interface State {
   signal: AbortSignal | undefined;
   check: Check;
   patterns: LiteralPatterns;
+  /** The source and component files that were read, in path order. */
+  read: string[];
   /** The names of the environment files, by their path. */
   environmentFiles: Map<string, EnvironmentRead[]>;
   /** What the parser said of each source file, up to the node limit. */
@@ -410,6 +422,7 @@ async function parseFiles(state: State): Promise<CodeReport["files"]> {
       files.skipped++;
       continue;
     }
+    state.read.push(path);
     const whole =
       language === undefined
         ? await parseComponent(state, path, text)
@@ -458,6 +471,31 @@ function placesOf(state: State): Pick<Scan, "literals" | "environment" | "declar
         : [{ file, types: types.map((one) => ({ ...one, column: one.column + 1 })) }];
     }),
   };
+}
+
+/**
+ * The direct children of a parent directory of the pack that hold a source file, at any depth below
+ * them. The file is an entry file directly in the directory, else the first source file.
+ */
+function functionDirectories(pack: CodePack, read: readonly string[]): FunctionDirectory[] {
+  const { parent, entries } = pack.functions;
+  const found = new Map<string, string>();
+  for (const file of read) {
+    const segments = file.split("/");
+    for (let end = 1; end < segments.length; end++) {
+      const path = segments.slice(0, end).join("/");
+      const above = directoryOf(path);
+      if (above !== parent && !above.endsWith(`/${parent}`)) continue;
+      if (!found.has(path)) found.set(path, file);
+    }
+  }
+  const listed = new Set(read);
+  return [...found]
+    .sort(([a], [b]) => compareText(a, b))
+    .map(([path, first]) => ({
+      path,
+      file: entries.map((name) => `${path}/${name}`).find((one) => listed.has(one)) ?? first,
+    }));
 }
 
 /** The first of `names` in each directory that has one. */
@@ -597,6 +635,7 @@ function isWanted(pack: CodePack): (path: string) => boolean {
       COMPONENT_FILE.test(name) ||
       LINKING_FILE.test(name) ||
       names.has(name) ||
+      isConfigFile(pack, path) ||
       ENVIRONMENT_FILE.test(name) ||
       patterns.some((pattern) => globMatches(pattern, name))
     );
@@ -629,6 +668,7 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     signal,
     check,
     patterns: options.patterns ?? NO_PATTERNS,
+    read: [],
     environmentFiles: new Map(),
     sources: new Map(),
     nodes: 0,
@@ -640,18 +680,23 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     await readOtherSdks(state, pack);
     const files = await parseFiles(state);
     await readEnvironmentFiles(state);
+    const projectConfig = await readProjectConfig(pack, walk, parser, signal, check);
     const tracked = {
       ...(await track(state, pack)),
       ...placesOf(state),
       directives: [...state.sources].flatMap(([file, blocks]) =>
         blocks.flatMap(({ directives }) => directives.map((one) => ({ file, ...one }))),
       ),
+      directories: functionDirectories(pack, state.read),
+      projectConfig,
     };
     // An abort during the last unit of work is seen only after one more turn.
     await breathe(signal, check);
     const coverage = [...walk.coverage(), ...state.gaps.entries()];
     const passedOver = walk.links + IGNORE_SOURCES.reduce((n, by) => n + walk.skipped[by], 0);
-    if (coverage.length === 0 && walk.files.length === 0 && passedOver === 0) {
+    // A configuration file is its own input, not code.
+    const code = walk.files.some((path) => !isConfigFile(pack, path));
+    if (coverage.length === 0 && !code && passedOver === 0) {
       return { status: "not-provided", code: null, coverage, ...tracked };
     }
     return {

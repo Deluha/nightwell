@@ -93,6 +93,52 @@
     "key_shapes": {
       "type": "array",
       "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+    },
+    "functions": {
+      "type": "object",
+      "properties": {
+        "parent": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+        "entries": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+        }
+      },
+      "required": ["parent", "entries"],
+      "additionalProperties": false
+    },
+    "project_config": {
+      "type": "object",
+      "properties": {
+        "directory": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+              "format": { "enum": ["json", "jsonc", "toml"] }
+            },
+            "required": ["name", "format"],
+            "additionalProperties": false
+          }
+        },
+        "exposed_schemas": {
+          "type": "string",
+          "pattern": "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$"
+        },
+        "hooks": {
+          "type": "object",
+          "properties": {
+            "path": { "type": "string", "pattern": "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$" },
+            "uri_prefix": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+            "rule": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+          },
+          "required": ["path", "uri_prefix", "rule"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["directory", "files", "exposed_schemas", "hooks"],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -106,7 +152,9 @@
     "accessors",
     "target_methods",
     "receiver_names",
-    "key_shapes"
+    "key_shapes",
+    "functions",
+    "project_config"
   ],
   "additionalProperties": false
 }

@@ -20,6 +20,9 @@ export const ruleInput = (id: string): RuleInput => id.slice(0, id.indexOf("."))
 // part, and not for the first.
 export const MEMBER_PATTERN = "^(?=.{1,200}$)[^.*\\s]+(\\.(\\*|[^.*\\s]+))*$";
 
+/** A dotted key path of a configuration file, `*` standing for one whole key. */
+export const CONFIG_PATH_PATTERN = "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$";
+
 // One line of pack data, such as a name or an ignore pattern, of a bounded length.
 export const PACK_LINE_PATTERN = "^[^\\r\\n]{1,200}$";
 
@@ -80,7 +83,14 @@ export type Matcher =
   | { "request-header": { name: string; url: UrlPattern } }
   | { "literal-prefix": string }
   | { "declares-type": ValueSpec }
-  | { "project-path": ValueSpec };
+  | { "project-path": ValueSpec }
+  | { "config-key": ConfigKey };
+
+/**
+ * A dotted key path of the project's configuration, `*` standing for one segment. With `switch`,
+ * that key of the matched table turns the match off (`false`) or leaves it in doubt (no boolean).
+ */
+export type ConfigKey = string | { path: string; switch: string };
 
 /**
  * An argument by its position, from 1, or a property of an object argument by its key; with `member`,
@@ -181,6 +191,10 @@ export interface PackManifest {
   }[];
 }
 
+/** The formats a project's configuration file may be written in. */
+export const CONFIG_FORMATS = ["json", "jsonc", "toml"] as const;
+export type ConfigFormat = (typeof CONFIG_FORMATS)[number];
+
 /** What the code scan of a project needs to know by name; the library holds none of it (R2). */
 export interface CodePack {
   schema_version: 1;
@@ -213,6 +227,22 @@ export interface CodePack {
   receiver_names: string[];
   /** Globs for what a key of the platform looks like: text of a project that matches is not shown. */
   key_shapes: string[];
+  /**
+   * The function directories: the direct children of a `parent` directory at any depth, and the
+   * names their entry file has, in the order one is taken.
+   */
+  functions: { parent: string; entries: string[] };
+  /** The configuration files and the keys of them whose values the analysis uses. */
+  project_config: {
+    /** The name of the directory that holds them, at any depth. */
+    directory: string;
+    /** A JSON form takes precedence over TOML. */
+    files: { name: string; format: ConfigFormat }[];
+    /** The key path of the list of exposed schemas. */
+    exposed_schemas: string;
+    /** The declared hooks: enabled ones whose URI names a function raise `rule` on it. */
+    hooks: { path: string; uri_prefix: string; rule: string };
+  };
 }
 
 /** The manifest of an external pack: detection rules only, nothing about the platform. */

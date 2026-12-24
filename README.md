@@ -6,8 +6,8 @@ not see, and a plan for moving to plain PostgreSQL.
 
 > **Status: in development.** No release exists yet. This build scans a database and reports its ties
 > (`audit`, `snapshot`, `render`, `rules`, `reads`), and it reads and parses the JavaScript and TypeScript of the working
-> directory and follows its client calls, which no rule of the built-in pack checks yet. The built-in code
-> rules, the scan of project configuration and the migration plan are not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
+> directory, follows its client calls, reads the project configuration (`supabase/config.toml`, `config.json` or
+> `config.jsonc`) and reports the ties of both. The migration plan is not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
 > [RELEASE_NOTES.md](RELEASE_NOTES.md) records what has been built so far.
 
 ## What it is
@@ -100,6 +100,12 @@ The scan reads the source without running it, so it can miss a call or be unsure
   value ending in a backslash (`"C:\data\"`) can hide the names up to the next double quote with no gap.
   In an unquoted value that runs over several lines without a backslash, a later line that looks like an
   assignment is read as a name.
+- Project configuration: a value written as `env(NAME)` is not resolved. With more than one configuration file
+  in the tree, their keys are reported and no value is used (the exposed schemas, an Auth hook). A function
+  directory whose name is not one plain word is shown as `?`.
+  A configuration file that is a link, is no regular file or is not valid UTF-8 is not read and is a gap; a
+  `supabase` directory that is a link is not looked into, and only the count of skipped links shows it. One
+  configuration rule makes at most 10,000 findings; over that the report says the rest are left out.
 - A scan started inside `supabase/` reports the variables injected into functions as
   `code.env.project-variable`, and `SB_REGION`, `SB_EXECUTION_ID` and `DENO_DEPLOYMENT_ID` are not reported
   at all.

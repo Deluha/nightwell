@@ -7,7 +7,7 @@ import { joinCode, literalPatterns } from "../../src/engine/code.ts";
 import { loadCodePack } from "../../src/engine/pack.ts";
 import { mayBeShown } from "../../src/engine/shown.ts";
 import { parseSnapshot } from "../../src/model/parse.ts";
-import type { CodeLocation, Finding } from "../../src/model/finding.ts";
+import type { CodeLocation, Finding, ProjectConfigLocation } from "../../src/model/finding.ts";
 import type { RulePack } from "../../src/model/rule.ts";
 import type { CoverageEntry } from "../../src/model/snapshot.ts";
 import { PRIMARY_MAJOR, SNAPSHOT_VARIANTS } from "../../tests/snapshots/paths.ts";
@@ -30,7 +30,7 @@ export function loadVariants(pack: RulePack): SnapshotFindings[] {
   }));
 }
 
-export type CodeFinding = Finding & { location: CodeLocation };
+export type CodeFinding = Finding & { location: CodeLocation | ProjectConfigLocation };
 
 /** One offline scan of the fixture: the code findings, with paths relative to it, and the scan's gaps. */
 export interface CodeFindings {
@@ -51,8 +51,8 @@ export async function loadCodeFindings(pack: RulePack): Promise<CodeFindings> {
   });
   return {
     findings: joined.report.findings.filter(
-      (finding): finding is CodeFinding => finding.location.input === "code",
+      (finding): finding is CodeFinding => finding.location.input !== "database",
     ),
-    gaps: scan.coverage,
+    gaps: [...scan.coverage, ...scan.projectConfig.coverage],
   };
 }

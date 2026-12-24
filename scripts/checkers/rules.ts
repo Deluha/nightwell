@@ -172,15 +172,22 @@ function codeFile(entry: ManifestEntry): string | null {
   return typeof location["file"] === "string" ? location["file"] : null;
 }
 
-/** The code findings at the entry's place: its file, its symbol (none is module level) and its call. */
+/** Where a finding of the project's files is; a configuration finding has no symbol and no line. */
+function placeOf({ location }: Finding): { file: string; symbol: string | null; line?: number } {
+  if (location.input === "code") return location;
+  if (location.input === "project-config") return { file: location.file, symbol: null };
+  throw new Error("a database finding has no place in a file");
+}
+
+/** The findings at the entry's place: its file, its symbol (none is module level) and its call. */
 function codeFindingsOn(entry: ManifestEntry, findings: readonly CodeFinding[]): CodeFinding[] {
   const location = entry["location"] as Record<string, unknown>;
   const symbol = location["symbol"] ?? null;
   const call = location["call"];
   return findings.filter(
     (finding) =>
-      `${FIXTURE_DIR}/${finding.location.file}` === location["file"] &&
-      finding.location.symbol === symbol &&
+      `${FIXTURE_DIR}/${placeOf(finding).file}` === location["file"] &&
+      placeOf(finding).symbol === symbol &&
       (call === undefined || finding.evidence.matched === call),
   );
 }
@@ -198,8 +205,8 @@ function moduleFindingsFor(entry: ManifestEntry, findings: readonly CodeFinding[
     (finding) =>
       !isTie(finding) &&
       (call === undefined || finding.evidence.matched === call) &&
-      finding.location.symbol === null &&
-      `${FIXTURE_DIR}/${finding.location.file}` === file &&
+      placeOf(finding).symbol === null &&
+      `${FIXTURE_DIR}/${placeOf(finding).file}` === file &&
       expected.includes(finding.rule_id),
   );
 }
@@ -218,8 +225,9 @@ function checkOwners(
   for (const finding of input.code[0].findings.filter(isTie)) {
     const ids = owners.get(finding) ?? [];
     if (ids.length === 1) continue;
-    const { file, line } = finding.location;
-    const what = `finding of rule ${finding.rule_id} at ${FIXTURE_DIR}/${file}:${String(line)}`;
+    const { file, line } = placeOf(finding);
+    const at = line === undefined ? finding.evidence.matched : String(line);
+    const what = `finding of rule ${finding.rule_id} at ${FIXTURE_DIR}/${file}:${at}`;
     add(
       ids.length === 0
         ? `${what} belongs to no entry`
@@ -250,7 +258,7 @@ function gapProblems(entry: ManifestEntry, scan: CodeFindings): string[] {
       (gap.detail ?? "").endsWith(`: ${file}`),
   );
   if (!reported) problems.push("the scan reports no gap that matches expected_gap");
-  if (scan.findings.some((finding) => finding.location.file === file)) {
+  if (scan.findings.some((finding) => placeOf(finding).file === file)) {
     problems.push("expected_gap names a file that has a code finding");
   }
   return problems;

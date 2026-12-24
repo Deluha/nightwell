@@ -102,6 +102,11 @@ export interface ProjectWalk {
   /** Symbolic links skipped that no ignore source matched. */
   links: number;
   /**
+   * The paths `wanted` takes that are a link or no regular file, which no ignore source matched.
+   * They are never opened.
+   */
+  unopened: readonly string[];
+  /**
    * Whether a path below the root is a file that `read` takes (`listed`), is there and is not read,
    * being a link, not a regular file or not reachable (`blocked`), or is no file or is ignored
    * (`absent`).
@@ -390,6 +395,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
   if (top === "over-entries") overEntries();
   const pending = typeof top === "string" ? [] : top.reverse();
   const files: string[] = [];
+  const unopened: string[] = [];
   const linkable = new Set<string>();
   const ignored = new Set<string>();
   const skipped: Record<IgnoreSource, number> = { default: 0, gitignore: 0, config: 0 };
@@ -425,8 +431,10 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     if (source !== null) {
       skipped[source]++;
       ignored.add(path);
-    } else if (kind === "link") links++;
-    else if (isDirectory) {
+    } else if (kind === "link") {
+      links++;
+      if (options.wanted(path)) unopened.push(path);
+    } else if (isDirectory) {
       const children = await list(root, path, layers, gaps, allowance);
       if (children === "over-total") {
         overTotal();
@@ -439,8 +447,10 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
       if (children === null) gaps.add(FILES_QUERY, "no-privilege", "cannot be read", path);
       else for (let i = children.length - 1; i >= 0; i--) pending.push(children[i] as Entry);
     } else if (options.wanted(path)) {
-      if (kind === "other") gaps.add(FILES_QUERY, "partial", "not a regular file", path);
-      else if (files.length < limits.files) files.push(path);
+      if (kind === "other") {
+        unopened.push(path);
+        gaps.add(FILES_QUERY, "partial", "not a regular file", path);
+      } else if (files.length < limits.files) files.push(path);
       else {
         gaps.add(FILES_QUERY, "limit-exceeded", `more than ${limits.files} files; listing stopped`);
         break;
@@ -457,6 +467,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     files,
     skipped,
     links,
+    unopened,
     find(path) {
       if (listed.has(path) || linkable.has(path)) return "listed";
       // The path was made by joining names inside the root; a link on the way is not followed.

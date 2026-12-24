@@ -1705,23 +1705,13 @@ entries:
   - id: code.fn-import-npm
     area: edge-functions
     kind: tie
-    description: "Edge function importing the client library through an npm: specifier"
-    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: null, call: '@supabase/supabase-js' }
+    description: "Edge function directory: the handler imports the client library through an npm: specifier and a shared module by relative path"
+    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: null, call: restock }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 6.
-    pending: true
-  - id: code.fn-import-relative
-    area: edge-functions
-    kind: tie
-    description: "Edge function importing a shared module by relative path"
-    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: corsHeaders }
-    sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/development-environment.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 6.
-    pending: true
+    expected_rules: [code.edge.function]
+    pending: false
   - id: code.fn-env-injected
     area: edge-functions
     kind: tie
@@ -1749,16 +1739,6 @@ entries:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
     pending: false
-  - id: code.fn-import-jsr
-    area: edge-functions
-    kind: tie
-    description: "Edge function importing the client library through a jsr: specifier"
-    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: null, call: '@supabase/supabase-js' }
-    sources:
-      - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 6.
-    pending: true
   - id: code.fn-hook-client
     area: auth
     kind: tie
@@ -1771,13 +1751,13 @@ entries:
   - id: code.fn-hook-receiver
     area: edge-functions
     kind: tie
-    description: "Webhook receiver handler for a database webhook payload, with JWT verification off"
-    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: null, call: 'Deno.serve' }
+    description: "Edge function directory: a webhook receiver with JWT verification off, importing the client library through a jsr: specifier"
+    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: null, call: new-bottle-hook }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/webhooks.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 6.
-    pending: true
+      - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
+    expected_rules: [code.edge.function]
+    pending: false
   - id: code.fn-hook-storage-list
     area: storage
     kind: tie
@@ -1790,13 +1770,12 @@ entries:
   - id: code.fn-import-esm-url
     area: edge-functions
     kind: tie
-    description: "Edge function importing the client library through an https URL specifier"
-    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: null, call: '@supabase/supabase-js' }
+    description: "Edge function directory: the handler imports the client library through an https URL specifier"
+    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: null, call: label-thumbnail }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 6.
-    pending: true
+    expected_rules: [code.edge.function]
+    pending: false
   - id: code.fn-thumbnail-client
     area: auth
     kind: tie
@@ -1827,13 +1806,12 @@ entries:
   - id: code.fn-import-bare
     area: edge-functions
     kind: tie
-    description: "Edge function importing the client library through a bare specifier mapped in deno.json"
-    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: null, call: '@supabase/supabase-js' }
+    description: "Edge function directory: the handler imports the client library through a bare specifier mapped in deno.json"
+    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: null, call: tasting-digest }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 6.
-    pending: true
+    expected_rules: [code.edge.function]
+    pending: false
   - id: code.fn-digest-client
     area: auth
     kind: tie
@@ -2397,4 +2375,85 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/api.mdx", read: 2026-12-24 }
     expected_rules: [code.gateway.path]
+    pending: false
+  - id: code.config-auth-hook
+    area: auth
+    kind: tie
+    description: "An enabled Auth hook in the configuration file, served by a database function"
+    location: { file: "fixture/supabase/config.jsonc", symbol: null, call: auth.hook.custom_access_token }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/auth/auth-hooks.mdx", read: 2026-12-24 }
+    expected_rules: [config.auth.hook]
+    pending: false
+  - id: code.config-hook-disabled
+    area: auth
+    kind: control
+    description: "An Auth hook declared in the configuration file with enabled false"
+    location: { file: "fixture/supabase/config.jsonc", symbol: null, call: auth.hook.send_email }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/auth/auth-hooks.mdx", read: 2026-12-24 }
+    expected_rules: []
+    pending: false
+  - id: code.config-schemas
+    area: rest
+    kind: tie
+    description: "The list of Data API schemas in the configuration file"
+    location: { file: "fixture/supabase/config.jsonc", symbol: null, call: api.schemas }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/queues/expose-self-hosted-queues.mdx", read: 2026-12-24 }
+    expected_rules: [config.rest.exposed-schemas]
+    pending: false
+  - id: code.config-fn-restock
+    area: edge-functions
+    kind: tie
+    description: "Settings of the restock function in the configuration file"
+    location: { file: "fixture/supabase/config.jsonc", symbol: null, call: functions.restock }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/function-configuration.mdx", read: 2026-12-24 }
+    expected_rules: [config.functions.settings]
+    pending: false
+  - id: code.config-fn-hook
+    area: edge-functions
+    kind: tie
+    description: "Settings of the new-bottle-hook function in the configuration file"
+    location: { file: "fixture/supabase/config.jsonc", symbol: null, call: functions.new-bottle-hook }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/function-configuration.mdx", read: 2026-12-24 }
+    expected_rules: [config.functions.settings]
+    pending: false
+  - id: code.config-fn-thumbnail
+    area: edge-functions
+    kind: tie
+    description: "Settings of the label-thumbnail function in the configuration file"
+    location: { file: "fixture/supabase/config.jsonc", symbol: null, call: functions.label-thumbnail }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/function-configuration.mdx", read: 2026-12-24 }
+    expected_rules: [config.functions.settings]
+    pending: false
+  - id: code.config-fn-digest
+    area: edge-functions
+    kind: tie
+    description: "Settings of the tasting-digest function in the configuration file"
+    location: { file: "fixture/supabase/config.jsonc", symbol: null, call: functions.tasting-digest }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/function-configuration.mdx", read: 2026-12-24 }
+    expected_rules: [config.functions.settings]
+    pending: false
+  - id: code.config-bucket-labels
+    area: storage
+    kind: tie
+    description: "The labels bucket declared in the configuration file, the same in all three forms"
+    location: { file: "fixture/supabase/config.jsonc", symbol: null, call: storage.buckets.labels }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/local-development/database-migrations.mdx", read: 2026-12-24 }
+    expected_rules: [config.storage.bucket]
+    pending: false
+  - id: code.fn-shared-code
+    area: edge-functions
+    kind: control
+    description: "A directory of shared code under functions, whose name starts with an underscore"
+    location: { file: "fixture/supabase/functions/_shared/cors.ts", symbol: corsHeaders }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/development-environment.mdx", read: 2026-12-24 }
+    expected_rules: []
     pending: false

@@ -28,12 +28,14 @@ import {
   SCHEMA_NAME_PATTERN,
 } from "./config.ts";
 import {
+  CONFIG_FORMATS,
   DATE_PATTERN,
   EXTERNAL_FILE_PATTERN,
   HOSTED_REFERENCE_PATTERN,
   PACK_LINE_PATTERN,
   PACK_NAME_PATTERN,
   MEMBER_PATTERN,
+  CONFIG_PATH_PATTERN,
   RULE_ID_PATTERN,
   VERSION_PATTERN,
 } from "./rule.ts";
@@ -150,6 +152,7 @@ const finding: Schema = object(
           column: { type: "integer", minimum: 1 },
           symbol: nullable(str),
         }),
+        object({ input: { const: "project-config" }, file: str, key: str }),
       ],
     },
     evidence: object({
@@ -192,6 +195,9 @@ const urlPattern: Schema = {
   ],
 };
 
+// A dotted path of keys; `*` is a whole segment.
+const configPath: Schema = { ...packLine, pattern: CONFIG_PATH_PATTERN };
+
 const matcher: Schema = {
   oneOf: [
     object({ all: { type: "array", items: ref("Matcher"), minItems: 1 } }),
@@ -231,6 +237,11 @@ const matcher: Schema = {
     object({ "literal-prefix": packLine }),
     object({ "declares-type": ref("ValueSpec") }),
     object({ "project-path": ref("ValueSpec") }),
+    object({
+      "config-key": {
+        oneOf: [configPath, object({ path: configPath, switch: packLine })],
+      },
+    }),
   ],
 };
 
@@ -623,6 +634,17 @@ const codePackBody = object({
   target_methods: packLines,
   receiver_names: packLines,
   key_shapes: packLines,
+  functions: object({ parent: packLine, entries: packLines }),
+  project_config: object({
+    directory: packLine,
+    files: list(object({ name: packLine, format: oneOf(CONFIG_FORMATS) })),
+    exposed_schemas: configPath,
+    hooks: object({
+      path: configPath,
+      uri_prefix: packLine,
+      rule: { type: "string", pattern: RULE_ID_PATTERN },
+    }),
+  }),
 });
 
 const inventoryBody = object({

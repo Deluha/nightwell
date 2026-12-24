@@ -62,6 +62,8 @@ describe("scanProject", () => {
       literals: [],
       environment: [],
       declared: [],
+      directories: [],
+      projectConfig: { status: "not-provided", files: [], coverage: [] },
       code: {
         units: [
           {
@@ -166,6 +168,8 @@ describe("scanProject", () => {
       literals: [],
       environment: [],
       declared: [],
+      directories: [],
+      projectConfig: { status: "not-provided", files: [], coverage: [] },
     };
     expect(await scan(tree())).toEqual(nothing);
     expect(await scan(tree({ "README.md": "x" }))).toEqual(nothing);
@@ -284,6 +288,9 @@ describe("scanProject", () => {
 
 // How each language's manifests write a dependency on the platform's SDK.
 const DECLARATIONS: [string, string, string][] = [
+  ["Python", "pyproject.toml", '[project]\ndependencies = ["\\u0073upabase>=2"]'],
+  ["Python", "pyproject.toml", '[project]\ndependencies = ["\\U00000073upabase>=2"]'],
+  ["Python", "pyproject.toml", '[project]\ndependencies = ["\\x73upabase>=2"]'],
   ["Python", "requirements.txt", "supabase[async]>=2 ; python_version >= '3.9'"],
   ["Python", "Pipfile", '[packages]\nsupabase = "*"'],
   ["Python", "pyproject.toml", '[project]\ndependencies = [\n  "supabase>=2",\n]'],
@@ -318,8 +325,6 @@ const UNREAD: [string, string, string][] = [
   ["C#", "app.csproj", '<PackageVersion Include="Supabase" Version="1" />'],
   ["Python", "requirements.txt", "https://x.invalid/supabase-2.3.0-py3-none-any.whl"],
   ["Python", "requirements.txt", "./vendor/supabase-2.3.0.tar.gz"],
-  ["Python", "pyproject.toml", '[project]\ndependencies = ["\\u0073upabase>=2"]'],
-  ["Python", "pyproject.toml", '[project]\ndependencies = ["\\U00000073upabase>=2"]'],
   ["C#", "app.csproj", '<PackageReference Include="&#83;upabase" Version="1"/>'],
   ["C#", "app.csproj", '<PackageReference Include="&#x53;upabase" Version="1"/>'],
   ["C#", "app.csproj", "<HintPath>..\\packages\\Supabase.1.0.0\\lib\\x.dll</HintPath>"],
@@ -333,7 +338,6 @@ const UNREAD: [string, string, string][] = [
   ["Swift", "Package.swift", '.package(path: "Vendor/supabase-swift-v2.0")'],
   ["Swift", "Package.swift", '.binaryTarget(path: "Vendor/supabase-swift-2.0.0.zip")'],
   ["Swift", "Package.swift", '.binaryTarget(path: "Vendor/supabase-swift-v2.0.zip")'],
-  ["Python", "pyproject.toml", '[project]\ndependencies = ["\\x73upabase>=2"]'],
   ["Kotlin", "build.gradle", 'def g = "io.github.jan-tennert.\\u0073upabase"'],
   ["Kotlin", "build.gradle.kts", 'val g = "io.github.jan-tennert.\\u0073upabase"'],
 ];

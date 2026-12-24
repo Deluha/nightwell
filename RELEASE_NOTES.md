@@ -317,3 +317,22 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - The package bundles the parser `@babel/parser` with `@babel/types`, `@babel/helper-string-parser` and
   `@babel/helper-validator-identifier`.
 - The supported Node.js minimums are 22.18 and 24.11.
+
+### Edge functions and project configuration (Phase 4)
+
+- Five rules: `code.edge.function` (one finding for each function directory), `config.auth.hook`,
+  `config.rest.exposed-schemas`, `config.functions.settings` and `config.storage.bucket`.
+- `audit` reads `supabase/config.jsonc`, `config.json` or `config.toml` at any depth; a JSON form takes
+  precedence over TOML. No value of a file is shown, except the names of the Data API schema list, shown as the
+  exposed schemas when every one of them may be shown. A file that cannot be read, is not valid UTF-8, is a
+  link or is no regular file is a coverage gap. Not seen: a `supabase` directory that is itself a link, which
+  only the count of skipped links shows.
+- One configuration rule makes at most 10,000 findings over all files; the first in file order are kept, and a
+  coverage entry says the rest are left out.
+- With one configuration file, its Data API schema list is a source of the exposed schemas (after the flag,
+  `nightwell.config.json` and the database setting), and an enabled Postgres Auth hook raises the matching
+  `db.auth.hook-function` finding to `certain`.
+- A rule pack may use the matcher kind `config-key`; the report gains the input status `project-config` in use,
+  the location input `project-config` and the categories `project-config` and `edge-function`.
+- TOML files (`config.toml`, `Pipfile`, `pyproject.toml`) are read by `smol-toml`, bundled with the package.
+  A TOML manifest that is not valid TOML is now reported as not checked where it names an SDK package.

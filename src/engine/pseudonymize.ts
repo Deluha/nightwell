@@ -75,7 +75,9 @@ function valueSpecs(matcher: Matcher): ValueSpec[] {
       "request-header" in leaf ||
       "literal-prefix" in leaf ||
       "project-path" in leaf ||
-      "declares-type" in leaf
+      "declares-type" in leaf ||
+      // A configuration key is no name of the database.
+      "config-key" in leaf
     ) {
       return [];
     }

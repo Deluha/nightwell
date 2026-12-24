@@ -1,4 +1,3 @@
-// planted: code.fn-import-jsr (tie)
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 type BottleRecord = { id: string; label: string | null }

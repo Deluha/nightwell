@@ -71,6 +71,8 @@ export declare const CATEGORIES: readonly [
   "gateway-request",
   "data-access-path",
   "generated-artefact",
+  "project-config",
+  "edge-function",
 ];
 export declare const CONFIDENCES: readonly ["certain", "probable", "possible"];
 export declare const CONNECTION_FAILURES: readonly [
@@ -389,7 +391,13 @@ export declare class DeadlineError extends RuntimeError {
 export type Deployment = (typeof DEPLOYMENTS)[number];
 export type DeploymentBasis = (typeof DEPLOYMENT_BASES)[number];
 export declare const ERROR_KINDS: readonly ["usage", "configuration", "connection", "runtime"];
-export declare const EXPOSED_SCHEMA_SOURCES: readonly ["flag", "config", "setting", "assumed"];
+export declare const EXPOSED_SCHEMA_SOURCES: readonly [
+  "flag",
+  "config",
+  "setting",
+  "project-config",
+  "assumed",
+];
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 export interface Evidence {
   fact_source: FactSource;
@@ -426,6 +434,7 @@ export declare const FACT_SOURCES: readonly [
   "framework-convention",
   "call-shape",
   "literal",
+  "config-file",
 ];
 export declare const FEATURE_AREAS: readonly [
   "database",
@@ -513,7 +522,7 @@ export type InventoryState = (typeof INVENTORY_STATES)[number];
 /** The buckets a redacted string, a long number or a comment length falls into, shortest first. */
 export declare const LENGTH_BUCKETS: readonly ["0", "1-7", "8-31", "32-127", "128+"];
 export type LengthBucket = (typeof LENGTH_BUCKETS)[number];
-export type Location = DatabaseLocation | CodeLocation;
+export type Location = DatabaseLocation | CodeLocation | ProjectConfigLocation;
 export declare const MATCHER_KINDS: readonly [
   "subject-kind",
   "in-schema",
@@ -537,6 +546,7 @@ export declare const MATCHER_KINDS: readonly [
   "literal-prefix",
   "project-path",
   "declares-type",
+  "config-key",
 ];
 export type Matcher =
   | {
@@ -622,6 +632,9 @@ export type Matcher =
     }
   | {
       "project-path": ValueSpec;
+    }
+  | {
+      "config-key": ConfigKey;
     };
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 export declare abstract class NightwellError extends Error {
@@ -872,6 +885,8 @@ export declare const SUBJECT_KINDS: readonly [
   "code-literal",
   "environment-name",
   "source-file",
+  "config-key",
+  "edge-function",
 ];
 /**
  * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording
@@ -1069,6 +1084,16 @@ interface CodeUnit {
     locked: string | null;
   }[];
 }
+/**
+ * A dotted key path of the project's configuration, `*` standing for one segment. With `switch`,
+ * that key of the matched table turns the match off (`false`) or leaves it in doubt (no boolean).
+ */
+type ConfigKey =
+  | string
+  | {
+      path: string;
+      switch: string;
+    };
 /** What told the code scan to skip an entry of a scanned project. */
 declare const IGNORE_SOURCES: readonly ["default", "gitignore", "config"];
 type IgnoreSource = (typeof IGNORE_SOURCES)[number];
@@ -1077,6 +1102,13 @@ interface Options {
   /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
   exposedSchemasSource?: "flag" | "config";
   config?: AnalysisConfig;
+}
+interface ProjectConfigLocation {
+  input: "project-config";
+  /** Relative to the scanned directory, POSIX separators. */
+  file: string;
+  /** The dotted key, a segment that may not be shown as `?`. */
+  key: string;
 }
 /** A host glob, a path that a literal's path is or goes on from, or both; at least one. */
 interface UrlPattern {

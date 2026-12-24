@@ -317,9 +317,9 @@ function coverage({ report, width }: Context): string[] {
 const isPossibleCode = (finding: Finding): boolean =>
   finding.location.input === "code" && finding.confidence === "possible";
 
-/** How sure the counted findings are, shown once a finding of the code is among them. */
+/** How sure the counted findings are, shown once a finding of the project's files is among them. */
 function split(counted: readonly Finding[], width: number): string[] {
-  if (!counted.some((finding) => finding.location.input === "code")) return [];
+  if (!counted.some((finding) => finding.location.input !== "database")) return [];
   const parts = CONFIDENCES.map((confidence) => ({
     confidence,
     found: counted.filter((finding) => finding.confidence === confidence).length,

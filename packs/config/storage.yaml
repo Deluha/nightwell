@@ -1,0 +1,33 @@
+schema_version: 1
+family: config-storage
+rules:
+  - id: config.storage.bucket
+    title: "Storage bucket declared in the configuration"
+    area: storage
+    category: project-config
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Storage", licence: Apache-2.0 }
+    rationale: "The configuration file declares a Storage bucket under [storage.buckets.<name>], which the CLI creates in the project."
+    resolution: "The destination needs an object store with a bucket for these files, and the code that reaches them has to be changed to it."
+    message: "{subject} declares a Storage bucket."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/local-development/database-migrations.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/local-development/cli/config-formats.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/deployment/branching/configuration.mdx",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { config-key: "storage.buckets.*" }
+        - { config-key: "remotes.*.storage.buckets.*" }

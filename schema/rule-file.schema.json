@@ -30,7 +30,9 @@
               "environment-variable",
               "gateway-request",
               "data-access-path",
-              "generated-artefact"
+              "generated-artefact",
+              "project-config",
+              "edge-function"
             ]
           },
           "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -243,7 +245,9 @@
                   "code-import",
                   "code-literal",
                   "environment-name",
-                  "source-file"
+                  "source-file",
+                  "config-key",
+                  "edge-function"
                 ]
               },
               "minItems": 1
@@ -510,6 +514,30 @@
           "type": "object",
           "properties": { "project-path": { "$ref": "#/$defs/ValueSpec" } },
           "required": ["project-path"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "config-key": {
+              "oneOf": [
+                { "type": "string", "pattern": "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$"
+                    },
+                    "switch": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+                  },
+                  "required": ["path", "switch"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["config-key"],
           "additionalProperties": false
         }
       ]

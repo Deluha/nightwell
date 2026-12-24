@@ -114,8 +114,10 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   `expired`). A suppression applies through its `expires` day, compared with the current UTC day; after it the
   finding is marked `expired: true`, counts as unsuppressed and one line on standard error says so. A
   suppression that matches no finding gets one line on standard error naming its index and rule or id. Both
-  lines are notes, which `--quiet` drops, and neither is given when no database was given. No exit code
-  changes.
+  lines are notes, which `--quiet` drops. A suppression of a `config.` rule is said to match no finding only
+  when the project configuration was scanned, with or without a database; of the others, with no database, only
+  one of a `code.` rule is. One by finding `id` is judged whenever a database was given, even when the finding
+  was left out because the project configuration could not be read. No exit code changes.
 - `label`, each `exposed_schemas` name and any `reason` may not hold a connection string or a key of the
   platform (the pack's `key_shapes`): that is a configuration error (exit 2), and the value is not echoed.
   A bare publishable or secret key prefix counts (`moves to sb_publishable_ keys` is refused; `a eyJ key`,
@@ -176,6 +178,14 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
 - A rule pack may use the matcher kind `declares-type`; within `schema_version` 1 the report gains the
   categories `data-access-path` and `generated-artefact` and the subject kind `source-file`, and the exported
   types include them.
+- A rule pack may use the matcher kind `config-key` in `config.` rules, and the code data gains `functions` and
+  `project_config`; within `schema_version` 1 the report gains the location input `project-config`, the subject
+  kinds `config-key` and `edge-function`, the categories `project-config` and `edge-function`, the fact source
+  `config-file` and the exposed-schema source `project-config`, and the exported types include them. A project's
+  configuration file that cannot be read, is not valid UTF-8, is a link or is no regular file is a gap of the
+  query `project-config` (exit 4 without `--allow-gaps`), as are more than 10,000 findings of one `config.`
+  rule, of which the first in file order are kept. A rule whose only matcher kind is `project-path` now looks at
+  function directories, no longer at calls in files.
 - `--no-inline-suppressions` (on `audit`) ignores the inline directives of the code and says how many. Without
   it a directive with a reason suppresses the findings of the named rules on the next line; warnings about
   directives go to standard error.

@@ -144,6 +144,13 @@ export const codePack = {
   target_methods: ["from"],
   receiver_names: ["client*"],
   key_shapes: ["*a_key_*"],
+  functions: { parent: "functions", entries: ["index.ts"] },
+  project_config: {
+    directory: "platform",
+    files: [{ name: "config.toml", format: "toml" }],
+    exposed_schemas: "api.schemas",
+    hooks: { path: "auth.hook.*", uri_prefix: "pg-functions://", rule: "db.auth.hook-function" },
+  },
 };
 export const inventory = {
   inventory_format_version: 1,

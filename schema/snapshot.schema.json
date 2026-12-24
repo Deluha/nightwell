@@ -584,7 +584,9 @@
             "code-import",
             "code-literal",
             "environment-name",
-            "source-file"
+            "source-file",
+            "config-key",
+            "edge-function"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

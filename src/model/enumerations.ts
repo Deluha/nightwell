@@ -33,6 +33,8 @@ export const CATEGORIES = [
   "gateway-request",
   "data-access-path",
   "generated-artefact",
+  "project-config",
+  "edge-function",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -53,6 +55,7 @@ export const FACT_SOURCES = [
   "framework-convention",
   "call-shape",
   "literal",
+  "config-file",
 ] as const;
 export type FactSource = (typeof FACT_SOURCES)[number];
 
@@ -78,7 +81,13 @@ export const COVERAGE_STATUSES = [
 ] as const;
 export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 
-export const EXPOSED_SCHEMA_SOURCES = ["flag", "config", "setting", "assumed"] as const;
+export const EXPOSED_SCHEMA_SOURCES = [
+  "flag",
+  "config",
+  "setting",
+  "project-config",
+  "assumed",
+] as const;
 export type ExposedSchemaSource = (typeof EXPOSED_SCHEMA_SOURCES)[number];
 
 // What a finding or a dependency can name: database objects (`function` is the routine kind) and
@@ -121,6 +130,8 @@ export const SUBJECT_KINDS = [
   "code-literal",
   "environment-name",
   "source-file",
+  "config-key",
+  "edge-function",
 ] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
@@ -147,6 +158,7 @@ export const MATCHER_KINDS = [
   "literal-prefix",
   "project-path",
   "declares-type",
+  "config-key",
 ] as const;
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 

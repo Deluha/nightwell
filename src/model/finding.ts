@@ -55,7 +55,14 @@ export interface CodeLocation {
   /** The enclosing symbol; null at module level. */
   symbol: string | null;
 }
-export type Location = DatabaseLocation | CodeLocation;
+export interface ProjectConfigLocation {
+  input: "project-config";
+  /** Relative to the scanned directory, POSIX separators. */
+  file: string;
+  /** The dotted key, a segment that may not be shown as `?`. */
+  key: string;
+}
+export type Location = DatabaseLocation | CodeLocation | ProjectConfigLocation;
 
 export interface Finding {
   id: string;
@@ -109,7 +116,12 @@ export function splitParent(
 /** The kinds of what is found in a project's files. */
 export type CodeSubjectKind = Extract<
   Subject["kind"],
-  "code-call" | "code-import" | "code-literal" | "environment-name" | "source-file"
+  | "code-call"
+  | "code-import"
+  | "code-literal"
+  | "environment-name"
+  | "source-file"
+  | "edge-function"
 >;
 const CODE_SUBJECT_KINDS: readonly Subject["kind"][] = [
   "code-call",
@@ -117,6 +129,7 @@ const CODE_SUBJECT_KINDS: readonly Subject["kind"][] = [
   "code-literal",
   "environment-name",
   "source-file",
+  "edge-function",
 ] satisfies CodeSubjectKind[];
 
 /**
@@ -130,7 +143,8 @@ export function subjectDisplay(subject: Subject): string {
   const { kind, parent, signature } = subject;
   if (TABLE_SCOPED_KINDS.includes(kind) && parent !== null) return `${parent}.${subject.name}`;
   if (kind === "extension") return subject.name;
-  if (CODE_SUBJECT_KINDS.includes(kind) && parent !== null) return `${subject.name} in ${parent}`;
+  const inFile = kind === "config-key" || CODE_SUBJECT_KINDS.includes(kind);
+  if (inFile && parent !== null) return `${subject.name} in ${parent}`;
   if (kind === "role-setting")
     return parent === null ? subject.name : `${subject.name} (${parent})`;
   if (kind === "user-mapping" && parent !== null) return `${subject.name} (${parent})`;
@@ -238,4 +252,9 @@ export function codeFindingId(
   kind: CodeSubjectKind = "code-call",
 ): string {
   return idOf([ruleId, kind, call.file, call.symbol, call.call, ordinal]);
+}
+
+/** One finding for each shown key of a file, so no ordinal. */
+export function configFindingId(ruleId: string, file: string, key: string): string {
+  return idOf([ruleId, "config-key", file, key]);
 }

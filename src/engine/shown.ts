@@ -16,3 +16,9 @@ export function mayBeShown(text: string, keyShapes: readonly string[]): boolean 
   if (/[:=]/.test(text) && containsConnectionString(text)) return false;
   return !keyShapes.some((glob) => globMatches(glob, text));
 }
+
+/** A key or directory name is one word, hyphens and underscores included, and nothing else is shown. */
+const WORD = /^[$\p{ID_Continue}-]+$/u;
+
+export const isPlainWord = (name: string, refuses: (text: string) => boolean): boolean =>
+  WORD.test(name) && !refuses(name);

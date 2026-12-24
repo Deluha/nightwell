@@ -270,6 +270,25 @@ describe("matchSdkManifest", () => {
     ["pyproject.toml", '[tool.poetry.dependencies]\nacme = "^1"\n', ["acme"]],
     ["pyproject.toml", '[tool.poetry.group.x.dependencies.acme]\nversion = "1"\n', ["acme"]],
     ["pyproject.toml", '[project]\nname = "acme"\n# acme\nkeywords = ["acme"]\n', []],
+    ["pyproject.toml", '[tool.poetry.group.optional.dependencies.acme]\nversion = "1"\n', ["acme"]],
+    ["pyproject.toml", '[tool.poetry.group.optional.dependencies]\nacme = "2"\n', ["acme"]],
+    [
+      "pyproject.toml",
+      '[tool.poetry.group.my-optional-group.dependencies]\nacme = "2"\n',
+      ["acme"],
+    ],
+    [
+      "pyproject.toml",
+      '[tool.poetry.group.optional-dependencies.dependencies]\nacme = "2"\n',
+      ["acme"],
+    ],
+    // The name of an extra is no package.
+    ["pyproject.toml", '[project.optional-dependencies]\nacme = ["other"]\n', []],
+    [
+      "pyproject.toml",
+      '[tool.x]\nn = 9007199254740993\n[project]\ndependencies = ["acme"]\n',
+      ["acme"],
+    ],
     ["Pipfile", '[dev-packages]\n"acme" = "*"\n', ["acme"]],
     ["App.csproj", '<PackageReference Include="acme.sdk" Version="1" />', ["Acme.Sdk"]],
     ["App.csproj", "<PackageReference\n  Version='1'\n  Include='Acme.Sdk'/>", ["Acme.Sdk"]],
@@ -356,4 +375,37 @@ describe("matchSdkManifest", () => {
       }
     }
   }, 30_000);
+});
+
+describe("a hostile 2 MiB Python manifest", () => {
+  const SIZE = 2 * 1024 * 1024;
+  const repeated = (head: string, unit: (i: number) => string, tail = ""): string => {
+    const parts = [head];
+    let length = head.length + tail.length;
+    for (let i = 0; ; i++) {
+      const next = unit(i);
+      if (length + next.length > SIZE) return parts.join("") + tail;
+      parts.push(next);
+      length += next.length;
+    }
+  };
+  const python: SdkLanguage = {
+    language: "Python",
+    manifests: ["pyproject.toml", "Pipfile"],
+    packages: ["acme"],
+  };
+
+  test.each([
+    ["table headers", repeated("", (i) => `[t${i}]\n`)],
+    ["keys of one table", repeated("[packages]\n", (i) => `k${i}="*"\n`)],
+    ["keys of an inline table", repeated("a={", (i) => `k${i}=1,`, "z=1}")],
+    ["nested inline tables", repeated("a=[", () => "{b={c=[1]}},", "]")],
+    ["escaped keys", repeated("", (i) => `"\\u0041${i}"=1\n`)],
+    ["unclosed arrays", repeated("a=", () => "[")],
+    ["one long integer", `a=${"1".repeat(SIZE - 2)}`],
+  ])("of %s is read in time", (_, text) => {
+    for (const file of ["pyproject.toml", "Pipfile"]) {
+      timed(() => matchSdkManifest(text, file, [python]));
+    }
+  });
 });

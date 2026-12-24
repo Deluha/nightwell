@@ -1,6 +1,5 @@
 // planted: code.fn-import-npm (tie)
 import { createClient } from 'npm:@supabase/supabase-js@2'
-// planted: code.fn-import-relative (tie)
 import { corsHeaders } from '../_shared/cors.ts'
 
 // planted: code.fn-env-injected (tie)

@@ -180,3 +180,35 @@ key_shapes:
   - "*sb_secret_*"
   # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx, read 2026-12-24: the legacy keys are JWTs and begin eyJ.
   - "*eyJ*.*.*"
+
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/development-environment.mdx,
+# read 2026-12-24: each function has a directory under supabase/functions, with index.ts in it.
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/quickstart.mdx,
+# read 2026-12-24: a new function is created as supabase/functions/<name>/index.ts.
+functions:
+  parent: supabase/functions
+  entries:
+    - index.ts
+
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/local-development/cli/config-formats.mdx,
+# read 2026-12-24: supabase/config.toml, config.jsonc (comments and trailing commas) and config.json
+# (no comments); a JSON form takes precedence over TOML, and two JSON forms are an error.
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/queues/expose-self-hosted-queues.mdx,
+# read 2026-12-24: the schemas of the Data API are listed as schemas under [api].
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/auth/auth-hooks.mdx,
+# read 2026-12-24: a hook is [auth.hook.<name>] with enabled and uri, and a Postgres hook's URI is
+# pg-functions://postgres/<schema>/<function_name>.
+project_config:
+  directory: supabase
+  files:
+    - name: config.json
+      format: json
+    - name: config.jsonc
+      format: jsonc
+    - name: config.toml
+      format: toml
+  exposed_schemas: api.schemas
+  hooks:
+    path: auth.hook.*
+    uri_prefix: "pg-functions://postgres/"
+    rule: db.auth.hook-function

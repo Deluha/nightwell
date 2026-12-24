@@ -169,7 +169,7 @@
           "type": "object",
           "properties": {
             "values": { "type": "array", "items": { "type": "string" } },
-            "source": { "enum": ["flag", "config", "setting", "assumed"] }
+            "source": { "enum": ["flag", "config", "setting", "project-config", "assumed"] }
           },
           "required": ["values", "source"],
           "additionalProperties": false
@@ -275,7 +275,9 @@
             "code-import",
             "code-literal",
             "environment-name",
-            "source-file"
+            "source-file",
+            "config-key",
+            "edge-function"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -352,7 +354,9 @@
             "environment-variable",
             "gateway-request",
             "data-access-path",
-            "generated-artefact"
+            "generated-artefact",
+            "project-config",
+            "edge-function"
           ]
         },
         "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -381,6 +385,16 @@
               },
               "required": ["input", "file", "line", "column", "symbol"],
               "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "input": { "const": "project-config" },
+                "file": { "type": "string" },
+                "key": { "type": "string" }
+              },
+              "required": ["input", "file", "key"],
+              "additionalProperties": false
             }
           ]
         },
@@ -396,7 +410,8 @@
                 "type-annotation",
                 "framework-convention",
                 "call-shape",
-                "literal"
+                "literal",
+                "config-file"
               ]
             },
             "matched": { "type": "string" },

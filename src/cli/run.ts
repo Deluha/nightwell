@@ -6,6 +6,8 @@ import { scanProject } from "../codescan/scan.ts";
 import { cancelled } from "../codescan/walk.ts";
 import { DEADLINE_DEFAULT_MS } from "../collect/statements.ts";
 import * as publicApi from "../index.ts";
+import { analyzeWith } from "../engine/analyze.ts";
+import { projectFacts } from "../engine/project-config.ts";
 import { canonicalJson } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
 import {
@@ -193,24 +195,13 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
   } else if (databaseRequested(given, io.env)) {
     snapshot = await collect(args, io, api, warn);
   }
-  const analysis = api.analyze(snapshot, pack, {
-    ...(args.exposedSchemas === undefined
-      ? {}
-      : {
-          exposedSchemas: args.exposedSchemas,
-          exposedSchemasSource: given.exposedSchemas === undefined ? "config" : "flag",
-        }),
-    ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
-  });
-  if (args.verbose && snapshot !== null) {
-    io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
-  }
   // One deadline for the database, the file scan and the matching together.
   const check = (): void => {
     cancelled(io.signal);
     if (performance.now() >= deadline) throw new DeadlineError(DEADLINE_PASSED);
   };
   const root = resolve(io.cwd ?? process.cwd());
+  // Before the analysis: the project's configuration says some of what it needs.
   const scan = await scanProject({
     root,
     pack: code,
@@ -220,6 +211,25 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     signal: io.signal,
     check,
   });
+  const refuses = (text: string): boolean => !mayBeShown(text, code.key_shapes);
+  const project = projectFacts(scan.projectConfig.files, code, refuses);
+  const options = {
+    ...(args.exposedSchemas === undefined
+      ? {}
+      : {
+          exposedSchemas: args.exposedSchemas,
+          exposedSchemasSource:
+            given.exposedSchemas === undefined ? ("config" as const) : ("flag" as const),
+        }),
+    ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
+  };
+  const analysis =
+    project.exposedSchemas === undefined && project.hooks.length === 0
+      ? api.analyze(snapshot, pack, options)
+      : analyzeWith(snapshot, pack, options, project);
+  if (args.verbose && snapshot !== null) {
+    io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
+  }
   if (args.verbose && scan.code !== null) {
     const { parsed, failed, skipped } = scan.code.files;
     io.err(
@@ -229,19 +239,31 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
   const scanned: AuditReport = {
     ...analysis,
     label: args.label,
-    inputs: { ...analysis.inputs, code: scan.status },
+    inputs: {
+      ...analysis.inputs,
+      code: scan.status,
+      "project-config": scan.projectConfig.status,
+    },
     code: scan.code,
-    coverage: [...analysis.coverage, ...scan.coverage],
+    coverage: [...analysis.coverage, ...scan.coverage, ...scan.projectConfig.coverage],
   };
   const { report, notes, ignored } = await joinCode(scanned, pack, scan, {
     ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
     inline: !args.noInlineSuppressions,
-    refuses: (reason) => !mayBeShown(reason, code.key_shapes),
+    refuses,
     check,
   });
   if (loaded !== null) {
     const databaseRead = snapshot !== null;
-    for (const line of configWarnings(loaded.config, report.findings, day, databaseRead)) {
+    const configScanned = report.inputs["project-config"] === "scanned";
+    const warnings = configWarnings(
+      loaded.config,
+      report.findings,
+      day,
+      databaseRead,
+      configScanned,
+    );
+    for (const line of warnings) {
       io.err(line);
     }
   }

@@ -134,6 +134,11 @@ files:
   - code/environment.yaml
   - code/gateway.yaml
   - code/portable.yaml
+  - code/edge.yaml
+  - config/auth.yaml
+  - config/rest.yaml
+  - config/functions.yaml
+  - config/storage.yaml
 changelog:
   - version: "0.1.0"
     added:
@@ -193,4 +198,9 @@ changelog:
       - code.gateway.pooler-host
       - code.portable.driver
       - code.portable.generated-types
+      - code.edge.function
+      - config.auth.hook
+      - config.rest.exposed-schemas
+      - config.functions.settings
+      - config.storage.bucket
     retired: []

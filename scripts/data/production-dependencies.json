@@ -15,6 +15,7 @@
   "postgres-bytea",
   "postgres-date",
   "postgres-interval",
+  "smol-toml",
   "split2",
   "xtend",
   "yaml"

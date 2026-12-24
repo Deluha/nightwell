@@ -3,18 +3,22 @@
 // a literal (R9).
 import { setImmediate } from "node:timers/promises";
 import { leaves, listOf } from "./pack.ts";
+import { configFindings, MAX_CONFIG_FINDINGS } from "./project-config.ts";
 import { valueMatches } from "./match.ts";
 import { capped, compareFindings, renderMessage } from "./run.ts";
-import { isIdentifier } from "./shown.ts";
+import { isIdentifier, isPlainWord } from "./shown.ts";
 import { suppress } from "./suppress.ts";
 import type { Directive, LiteralPatterns } from "../codescan/facts.ts";
 import type {
   CodeLiteral,
   DeclaringFile,
   EnvironmentName,
+  FunctionDirectory,
   PackageImport,
 } from "../codescan/scan.ts";
+import type { ProjectConfig } from "../codescan/project-config.ts";
 import type { FactoryCall, SdkCall, Segment } from "../codescan/track.ts";
+import { Gaps } from "../codescan/walk.ts";
 import { compareText } from "../model/canonical.ts";
 import { REASON_PATTERN, type AnalysisConfig } from "../model/config.ts";
 import {
@@ -46,6 +50,8 @@ export interface CodeFacts {
   environment: readonly EnvironmentName[];
   declared: readonly DeclaringFile[];
   directives: readonly FileDirective[];
+  directories?: readonly FunctionDirectory[] | undefined;
+  projectConfig?: Pick<ProjectConfig, "files"> | undefined;
 }
 
 export interface CodeOptions {
@@ -77,10 +83,17 @@ type Call = SdkCall | FactoryCall;
 /** A file as a whole, for what it declares; its place is that of a declaration a rule takes. */
 type FileSite = DeclaringFile & { line: number; column: number };
 
-/** What a rule is asked about: a call, an import, a literal, an environment name or a file. */
-type Site = Call | PackageImport | CodeLiteral | EnvironmentName | FileSite;
+/** A function's directory: `file` is the one a finding names, `path` what a rule is asked about. */
+type DirectorySite = FunctionDirectory & { line: number; column: number };
+
+/**
+ * What a rule is asked about: a call, an import, a literal, an environment name, a file or a
+ * directory.
+ */
+type Site = Call | PackageImport | CodeLiteral | EnvironmentName | FileSite | DirectorySite;
 
 const isFile = (site: Site): site is FileSite => "types" in site;
+const isDirectory = (site: Site): site is DirectorySite => "path" in site;
 const isImport = (site: Site): site is PackageImport => "typeOnly" in site;
 const isLiteral = (site: Site): site is CodeLiteral => "hosts" in site;
 const isName = (site: Site): site is EnvironmentName => "variable" in site;
@@ -205,7 +218,10 @@ function holds(matcher: Matcher, site: Site, own: number, ask: Ask): boolean {
   if ("all" in matcher) return matcher.all.every(child);
   if ("any" in matcher) return matcher.any.some(child);
   if ("not" in matcher) return !holds(matcher.not, site, 0, ask);
-  if ("project-path" in matcher) return ask(matcher["project-path"], site.file);
+  if ("project-path" in matcher) {
+    return ask(matcher["project-path"], isDirectory(site) ? site.path : site.file);
+  }
+  if (isDirectory(site)) return false;
   if (isFile(site)) {
     if (!("declares-type" in matcher)) return false;
     return site.types.some(({ name }) => ask(matcher["declares-type"], name));
@@ -265,11 +281,15 @@ function matcherOf(rule: Rule, ask: Ask, check: CodeOptions["check"]): (site: Si
 const LITERAL_KINDS = ["url-literal", "request-header", "literal-prefix"];
 
 /**
- * A rule about environment names or about literals looks at those; a rule about imports at imports;
+ * A rule of `project-path` alone looks at function directories; with another kind the path is that of
+ * a file. A rule about environment names or about literals looks at those; a rule about imports at imports;
  * one that asks for factories alone or calls alone at those; any other at both kinds of call.
  */
 function looksAt(rule: Rule, facts: CodeFacts): readonly Site[] {
   const kinds = new Set(leaves(rule.match).flatMap((leaf) => Object.keys(leaf)));
+  if (kinds.size === 1 && kinds.has("project-path")) {
+    return (facts.directories ?? []).map((one) => ({ ...one, line: 1, column: 1 }));
+  }
   if (kinds.has("declares-type")) {
     return facts.declared.map((one) => ({ ...one, line: 1, column: 1 }));
   }
@@ -370,10 +390,23 @@ function fileShape(rule: Rule, site: FileSite): Shape | null {
   };
 }
 
+/** The directory's name, filtered as other text of a project is (R9). */
+function directoryShape({ path }: DirectorySite, refuses: CodeOptions["refuses"]): Shape {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return {
+    kind: "edge-function",
+    symbol: null,
+    call: isPlainWord(name, refuses) ? name : "?",
+    confidence: "certain",
+    source: "framework-convention",
+    target: "static",
+  };
+}
+
 /** An environment name that is no identifier or may not be shown is told as `?` (R9). */
 function shapeOf(
   rule: Rule,
-  site: Exclude<Site, FileSite>,
+  site: Exclude<Site, FileSite | DirectorySite>,
   ask: Ask,
   refuses: CodeOptions["refuses"],
 ): Shape {
@@ -454,7 +487,11 @@ async function ofRule(
   matched.sort((a, b) => compareText(a.file, b.file) || a.line - b.line || a.column - b.column);
   const seen = new Map<string, number>();
   return matched.flatMap((site) => {
-    const shape = isFile(site) ? fileShape(rule, site) : shapeOf(rule, site, ask, options.refuses);
+    const shape = isDirectory(site)
+      ? directoryShape(site, options.refuses)
+      : isFile(site)
+        ? fileShape(rule, site)
+        : shapeOf(rule, site, ask, options.refuses);
     if (shape === null) return [];
     const { symbol, call } = shape;
     const key = JSON.stringify([site.file, symbol, call]);
@@ -511,7 +548,10 @@ function applyDirectives(
   return { findings: marked, notes };
 }
 
-/** The report with the findings of the code rules, and what became of the inline directives. */
+/**
+ * The report with the findings of the code and configuration rules, and what became of the inline
+ * directives. Configuration findings over the cap leave a gap and the input incomplete.
+ */
 export async function joinCode(
   report: AuditReport,
   pack: RulePack,
@@ -520,12 +560,24 @@ export async function joinCode(
 ): Promise<{ report: AuditReport; notes: DirectiveNote[]; ignored: number }> {
   const settings = options.config?.config;
   const off = new Set((settings?.rules_off ?? []).map((entry) => entry.rule));
-  const rules = pack.rules.filter((rule) => ruleInput(rule.id) === "code" && !off.has(rule.id));
+  const rules = pack.rules.filter((rule) => ruleInput(rule.id) !== "db" && !off.has(rule.id));
   const ask = answers();
   const breathe = breather();
   const matched: Finding[][] = [];
+  const gaps = new Gaps();
   for (const rule of rules) {
-    matched.push(await ofRule(rule, facts, ask, options, breathe));
+    if (ruleInput(rule.id) === "code") {
+      matched.push(await ofRule(rule, facts, ask, options, breathe));
+      continue;
+    }
+    await breathe();
+    const files = facts.projectConfig?.files ?? [];
+    const made = configFindings(rule, files, options.refuses, options.check, MAX_CONFIG_FINDINGS);
+    matched.push(made.findings);
+    if (made.over) {
+      const reason = `more than ${MAX_CONFIG_FINDINGS} findings of one configuration rule; the rest are left out`;
+      gaps.add("project-config", "limit-exceeded", reason);
+    }
   }
   // A turn of the event loop, so that an abort during the last stretch of matching is seen.
   await setImmediate();
@@ -552,9 +604,16 @@ export async function joinCode(
       component: rule.component,
       pack: packNameOf(pack, rule.id),
     }));
+  const left = gaps.entries();
   return {
     report: {
       ...report,
+      ...(left.length === 0
+        ? {}
+        : {
+            inputs: { ...report.inputs, "project-config": "incomplete" },
+            coverage: [...report.coverage, ...left],
+          }),
       rules: [...report.rules, ...summaries].sort((a, b) => compareText(a.id, b.id)),
       findings: [...report.findings, ...findings].sort(compareFindings),
     },

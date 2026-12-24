@@ -38,7 +38,6 @@ export const NOT_ASSESSED: readonly string[] = [
   "Gateway and network configuration",
   "The project's dashboard settings",
   "Code in languages other than JavaScript and TypeScript",
-  "Edge-function directories and the project's configuration files",
   "The hosted platform's own operations",
 ];
 

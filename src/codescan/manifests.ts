@@ -1,3 +1,4 @@
+import { parse as parseToml } from "smol-toml";
 import { InputFormatError } from "../model/errors.ts";
 import { globMatches } from "../engine/match.ts";
 import { parseYaml } from "../engine/yaml.ts";
@@ -404,133 +405,53 @@ function requirementLines(text: string): Declares {
   return exactly(names, pythonName);
 }
 
-// Inline tables nested deeper than this are not followed.
-const MAX_INLINE_DEPTH = 4;
-
-/** The `key = value` pairs of a `{ ... }` inline table that stands on one line. */
-function inlinePairs(table: string): [string, string][] {
-  const pairs: [string, string][] = [];
-  let depth = 0;
-  let start = 1;
-  for (let i = 1; i < table.length; i++) {
-    const char = table.charAt(i);
-    if (char === '"' || char === "'") i = stringEnd(table, i) - 1;
-    else if (char === "[" || char === "{") depth++;
-    else if (depth > 0 && (char === "]" || char === "}")) depth--;
-    else if (depth === 0 && (char === "," || i === table.length - 1)) {
-      const pair = table.slice(start, i);
-      const equals = pair.indexOf("=");
-      if (equals !== -1) pairs.push([pair.slice(0, equals), pair.slice(equals + 1).trim()]);
-      start = i + 1;
-    }
-  }
-  return pairs;
-}
-
-const segmentsOf = (key: string): string[] => {
-  const trimmed = key.trim();
-  const quote = /^(["'])(.*)\1$/.exec(trimmed)?.[2];
-  return quote === undefined ? trimmed.split(".").map((part) => part.trim()) : [quote];
-};
-
 // A dependency's path in a TOML file is far shorter; over this the file is not checked.
 const MAX_TOML_SEGMENTS = 32;
+/** Ends in a name under which Poetry and Pipenv write packages as keys. */
+const KEYED_TABLE = /(?:^|[.-])(?:dependencies|packages)$/;
+/** A table whose keys each hold a list of requirements. */
+const LIST_TABLE = /(?:optional-dependencies|dependency-groups)$/;
+const LIST_KEY = /(?:^|-)dependencies$/;
 
-/** What the rules need of a key's parent path, worked out once and not from the path each time. */
-interface Scope {
-  segments: number;
-  /** Ends in a name under which Poetry and Pipenv write packages as keys. */
-  keyed: boolean;
-  optional: boolean;
-  project: boolean;
-  /** Ends in a table whose keys each hold a list of requirements. */
-  lists: boolean;
-}
-
-const TOP: Scope = { segments: 0, keyed: false, optional: false, project: false, lists: false };
-
-const into = (scope: Scope, segment: string): Scope => ({
-  segments: scope.segments + 1,
-  keyed: /(?:^|[.-])(?:dependencies|packages)$/.test(segment),
-  optional: scope.optional || segment.includes("optional"),
-  project: scope.segments === 0 && segment === "project",
-  lists: /(?:optional-dependencies|dependency-groups)$/.test(segment),
-});
-
-/** Null when the path is over the cap. */
-function scopeOf(scope: Scope, segments: readonly string[]): Scope | null {
-  if (scope.segments + segments.length > MAX_TOML_SEGMENTS) return null;
-  return segments.reduce(into, scope);
+/** Every string of a value, however deep it stands. */
+function strings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (typeof value !== "object" || value === null) return [];
+  return Object.values(value).flatMap(strings);
 }
 
 /**
- * Takes the names that a key declares; true when its value is a list of requirements, which the
- * caller reads, and null when a path is over the cap.
+ * Takes the names that the tables of a path declare: the keys of a table of dependencies, and the
+ * requirements of a list. False when a path is over the cap.
  */
-function tomlEntry(
-  names: Set<string>,
-  table: Scope,
-  segments: string[],
-  value: string,
-  depth = 0,
-): boolean | null {
-  const key = segments.at(-1) ?? "";
-  const parent = scopeOf(table, segments.slice(0, -1));
-  if (parent === null || parent.segments === MAX_TOML_SEGMENTS) return null;
-  // Poetry and Pipenv name the package as the key.
-  if (parent.keyed && !parent.optional && !(parent.project && parent.segments === 1)) {
-    names.add(pythonName(key));
-  }
-  if (value.startsWith("{") && value.endsWith("}")) {
-    if (depth === MAX_INLINE_DEPTH) return false;
-    const inside = into(parent, key);
-    for (const [name, inner] of inlinePairs(value)) {
-      const listed = tomlEntry(names, inside, segmentsOf(name), inner, depth + 1);
-      if (listed === null) return null;
-      if (listed) for (const string of quoted(inner)) addRequirement(names, string.value);
+function tomlTable(names: Set<string>, value: unknown, path: readonly string[]): boolean {
+  if (typeof value !== "object" || value === null || value instanceof Date) return true;
+  // An array of tables stands at the path of its name.
+  if (Array.isArray(value)) return value.every((one) => tomlTable(names, one, path));
+  const table = path.at(-1) ?? "";
+  const keyed = KEYED_TABLE.test(table) && table !== "optional-dependencies";
+  return Object.entries(value).every(([key, one]) => {
+    if (path.length >= MAX_TOML_SEGMENTS) return false;
+    // Poetry and Pipenv name the package as the key.
+    if (keyed) names.add(pythonName(key));
+    if (Array.isArray(one) && (LIST_KEY.test(key) || LIST_TABLE.test(table))) {
+      for (const requirement of strings(one)) addRequirement(names, requirement);
     }
-    return false;
-  }
-  const listed = /(?:^|-)dependencies$/.test(key) || parent.lists;
-  return listed && value.startsWith("[");
+    return tomlTable(names, one, [...path, key]);
+  });
 }
 
-// A line scan until a TOML parser is here. It reads inline tables that stand on one line and misses
-// multi-line strings and quoted table names that hold a bracket.
+/** Null for a file that is not TOML or nests too deep. */
 function pythonToml(text: string): Declares | null {
   const names = new Set<string>();
-  let table = TOP;
-  let open = 0;
-  for (const raw of text.split("\n")) {
-    const line = withoutHashComment(raw).trim();
-    const header = open === 0 ? /^\[\[?([^\]]+)\]\]?$/.exec(line)?.[1] : undefined;
-    if (header !== undefined) {
-      const name = header.replace(/["'\s]/g, "");
-      const scope = scopeOf(TOP, name.split("."));
-      if (scope === null) return null;
-      table = scope;
-      const named = /(?:^|\.)(?:[a-z-]*dependencies|packages|dev-packages)\.([^.]+)$/.exec(name);
-      if (named?.[1] !== undefined && !name.endsWith("optional-dependencies")) {
-        names.add(pythonName(named[1]));
-      }
-      continue;
-    }
-    let value = line;
-    if (open === 0) {
-      const equals = line.indexOf("=");
-      if (equals === -1) continue;
-      value = line.slice(equals + 1).trim();
-      const listed = tomlEntry(names, table, segmentsOf(line.slice(0, equals)), value);
-      if (listed === null) return null;
-      if (!listed) continue;
-    }
-    for (const string of quoted(value)) addRequirement(names, string.value);
-    for (let i = 0; i < value.length; i++) {
-      const char = value.charAt(i);
-      if (char === '"' || char === "'") i = stringEnd(value, i) - 1;
-      else if (char === "[") open++;
-      else if (char === "]") open = Math.max(0, open - 1);
-    }
+  try {
+    const body = text.startsWith("\uFEFF") ? text.slice(1) : text;
+    // An integer over 2^53 is no reason to lose the file.
+    const document = parseToml(body, { integersAsBigInt: "asNeeded" });
+    if (!tomlTable(names, document, [])) return null;
+  } catch {
+    // The parser's message quotes the file (R9).
+    return null;
   }
   return exactly(names, pythonName);
 }

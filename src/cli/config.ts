@@ -153,20 +153,22 @@ export const today = (io: Io): string => (io.now?.() ?? new Date()).toISOString(
 /**
  * One line for each suppression that matches no finding, and one for each expired suppression whose
  * finding no unexpired suppression and no inline directive covers, saying that finding counts again.
- * With no database, only a suppression of a code rule can be said to match none.
+ * With no database, only a suppression of a code rule can be said to match none. A suppression of a
+ * config rule can be said to match none only when the project configuration was scanned.
  */
 export function configWarnings(
   config: Config,
   findings: readonly Finding[],
   day: string,
   databaseRead = true,
+  projectConfigScanned = false,
 ): string[] {
   const suppressions = config.suppressions ?? [];
   return suppressions.flatMap((suppression, index) => {
     const name = `suppression ${index} (${"id" in suppression ? `id ${suppression.id}` : `rule ${suppression.rule}`})`;
     if (!findings.some((finding) => suppressionMatches(suppression, finding))) {
-      const judged =
-        databaseRead || ("rule" in suppression && ruleInput(suppression.rule) === "code");
+      const input = "rule" in suppression ? ruleInput(suppression.rule) : null;
+      const judged = input === "config" ? projectConfigScanned : databaseRead || input === "code";
       if (!judged) return [];
       return [`nightwell: warning: ${encodeForTerminal(name)} matches no finding.\n`];
     }

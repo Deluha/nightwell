@@ -1,7 +1,8 @@
 // The worker side of parse.ts.
 import { parentPort } from "node:worker_threads";
+import { readConfigText } from "./config-text.ts";
 import { extractFacts } from "./extract.ts";
-import type { ParseResult, Source } from "./parse.ts";
+import type { ConfigSource, ParseResult, Source } from "./parse.ts";
 import { parseSource } from "./syntax.ts";
 import { LimitReached } from "./table.ts";
 
@@ -31,5 +32,16 @@ function check({ text, language, start, patterns }: Source): ParseResult {
   }
 }
 
-parentPort?.on("message", (source: Source) => parentPort?.postMessage(check(source)));
+function answer(message: Source | ConfigSource): unknown {
+  if (!("format" in message)) return check(message);
+  try {
+    return readConfigText(message.text, message.format);
+  } catch {
+    return { ok: false, reason: "internal-error" };
+  }
+}
+
+parentPort?.on("message", (message: Source | ConfigSource) =>
+  parentPort?.postMessage(answer(message)),
+);
 parentPort?.postMessage("ready");

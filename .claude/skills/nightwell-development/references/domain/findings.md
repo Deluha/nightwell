@@ -54,7 +54,7 @@ components are never summed with ties to the hosted platform (R11).
 
 `function-call`, `role-reference`, `object-reference`, `policy-on-platform-table`, `publication`,
 `extension`, `outbound-request`, `api-exposure`, `role-setting`, `client-creation`, `sdk-call`,
-`superseded-package`, `environment-variable`, `gateway-request`, `data-access-path`, `generated-artefact`.
+`superseded-package`, `environment-variable`, `gateway-request`, `data-access-path`, `generated-artefact`, `project-config`, `edge-function`.
 
 ## Feature areas
 
@@ -67,8 +67,9 @@ Fields: `id`, `rule_id`, `area`, `category`, `severity`, `confidence`, `tie_kind
 `location`, `evidence`, `message`, `sources`. The location of a database finding is `{ "input":
 "database" }`; that of a code finding is `{ "input": "code", "file", "line", "column", "symbol" }`, the file
 relative to the scanned directory, line and column from 1 and `symbol` the enclosing symbol, null at module
-level. Evidence holds the `fact_source` (for the database `catalog-dependency`, `token-stream`, `transitive`;
-for code `data-flow`, `type-annotation`, `framework-convention`, `call-shape`, `literal`), the matched text and, for
+level. That of a configuration finding is
+`{ "input": "project-config", "file", "key" }`, with no line. Evidence holds the `fact_source` (for the database `catalog-dependency`, `token-stream`, `transitive`;
+for code `data-flow`, `type-annotation`, `framework-convention`, `call-shape`, `literal`; for configuration `config-file`), the matched text and, for
 transitive evidence only, the path of display names (`subjectDisplay`). For code the matched text is the
 normalised call, the package of an import, the pack's own type names for a file's
 declarations, the pack's own host, path or prefix pattern for a literal, or the
@@ -79,7 +80,9 @@ The id is the first 16 lowercase hexadecimal characters of the SHA-256 of a JSON
 and for code the rule id, `code-call`, file path, enclosing symbol, normalised call and ordinal (for an
 import, `code-import`, no symbol and the package in place of the call; for a literal or an environment name,
 `code-literal` or `environment-name` and the matched text in place of the call; for a file's declarations,
-`source-file`, no symbol and the matched names in place of the call). The ordinal
+`source-file`, no symbol and the matched names in place of the call; for a function directory,
+`edge-function` and its path, with no symbol; for a configuration key, the rule id, `config-key`, file and shown key,
+with no ordinal). The ordinal
 counts from 1, in source order, the calls of one rule that share file, symbol and normalised call. Object ids,
 line numbers, the message, the severity and the pack version are never part of it, so an id survives a
 re-scan, a new pack, and inserted or reformatted lines. Rule ids are dotted lower case
@@ -113,6 +116,8 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | code-literal                                                               | `schema` and `signature` are null; `name` is the pack's pattern; `parent` is the file path; displays as `<pattern> in <file>`                                                             |
 | environment-name                                                           | `schema` and `signature` are null; `name` is the variable or `?`; `parent` is the file path; displays as `<name> in <file>`                                                               |
 | source-file                                                                | `schema` and `signature` are null; `name` is the pack's type names, sorted; `parent` is the file path; displays as `<names> in <file>`                                                    |
+| edge-function                                                              | `schema` and `signature` are null; `name` is the directory's name or `?`; `parent` is the entry or first source file                                                                      |
+| config-key                                                                 | `schema` and `signature` are null; `name` is the shown key path; `parent` is the configuration file                                                                                       |
 
 For a grant, `on` is one of table, column, function, schema, sequence, database, type.
 
@@ -152,7 +157,8 @@ file); a suppressed finding stays in the report.
 The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
 `exposed_schemas` (`config`), else from a role or database setting of the pack's
 `exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
-database setting), else from the pack's `exposed_schemas_default` (`assumed`). The database input is
+database setting), else from the project's own configuration file (`project-config`,
+`rule-files.md#code-rules`), else from the pack's `exposed_schemas_default` (`assumed`). The database input is
 `incomplete` when any coverage entry is not `complete`; a closure cut at its cap adds the entry `closure`
 with the status `limit-exceeded`. `not_assessed` is the fixed list `NOT_ASSESSED` in `src/model/report.ts`.
 `created_at` is volatile and never compared. A coverage status other than `complete` is a gap in the
@@ -221,6 +227,20 @@ or is ignored, the `references` of a project configuration, the source directory
 configuration changes, the `imports` of a `package.json`, and URL specifiers of other hosts. The later call of a bound method
 is not seen. A name shared by two script blocks of one component is not linked.
 
+The configuration files are read besides (`readProjectConfig`, `src/codescan/project-config.ts`): in each
+directory of the pack's name, a JSON form before TOML, which is then not read. Two JSON forms, or a chosen file
+that cannot be read, is not valid UTF-8 or cannot be parsed, is a gap of the query `project-config`, and no
+other form is read instead. A chosen file that is a link or no regular file, and that no ignore source
+matches, is never opened and is such a gap; a configuration directory that is itself a link is not looked into,
+and only the count of skipped links shows it. Each is
+parsed in the parser worker, under its time and memory limits. `inputs["project-config"]` is `not-provided` with
+no file, `incomplete` with a gap, else `scanned`. One `config.` rule makes at most 10,000 findings over all
+files of a run (`MAX_CONFIG_FINDINGS`); the first in file order are kept, and a `limit-exceeded` entry of
+`project-config` says the rest are left out.
+
+A TOML manifest of another language is parsed whole; one that is not valid TOML is named by the check for SDK
+package names below.
+
 Each gap is one coverage entry of the query `code-files`, `code-manifests`, `code-other-sdks` or `code-tracking`
 (a limit of the tracking reached, an extended configuration that is a link, not a plain file or cannot be read, an import map
 that is not read), with
@@ -265,8 +285,8 @@ listed with ` (suppression expired)` after its subject.
   that objects in the managed schemas were skipped. No such note is printed when it is `matched`, or when
   the deployment is `not-supabase` or `unknown`.
 - Rules whose status is `experimental` are listed in a separate section and are not in the counts.
-- Code findings of confidence `possible` are listed in their own section and are in no count. Once a code
-  finding is counted, a line under the counts splits them into `certain` and `probable`. Database findings are
+- Code findings of confidence `possible` are listed in their own section and are in no count. Once a code or
+  configuration finding is counted, a line under the counts splits them into `certain` and `probable`. Database findings are
   counted whatever their confidence.
 - A code finding is listed as `<call> at <file>:<line>:<column>`. Inline suppressions are counted on a line of
   their own, apart from those of the configuration file.

@@ -61,8 +61,13 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `request-header` (`name`, `url`: a call to such a URL whose `headers` option holds the name) or
   `literal-prefix` (a string). `project-path` (a value) tests the file's path, relative to the scanned directory.
   `declares-type` (a value) tests the name of a type that a file declares and exports itself.
-- The loader refuses a rule whose matchers belong to another input than its id, a `config.` rule with any of
-  the kinds above (no kind of that input exists yet), and `applies_when` or `self_hosted` outside `db.`.
+- A `code.` rule whose kinds are all `project-path` tests the directory of an edge function instead of a file:
+  a direct child, holding an accepted source file in or below it, of a directory named by the code data's
+  `functions.parent`, at any depth. Its glob's `*` crosses slashes, so the data says which directories are asked.
+- A `config.` rule tests the keys of a project configuration file with `all`, `any`, `not` and `config-key`: a
+  dotted path where `*` stands for exactly one key, or `{ path, switch }`, where `switch` names a key of the
+  matched table: `false` is no match, `true` a match, absent or not a boolean a match capped at `probable`.
+- The loader refuses a rule whose matchers belong to another input than its id, `config-key` outside `config.`, and `applies_when` or `self_hosted` outside `db.`.
 - A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
 - `confidence` (`certain`, `probable`, `possible`) is the most a finding of the rule may have; it is
   additive within `schema_version` 1. See `#confidence-ladder`.
@@ -99,6 +104,12 @@ where the client is a property of what is returned), `client_types`, `accessors`
 entry under a comment citing its source. `loadCodePack` (`src/engine/pack.ts`) reads it from the built-in pack only, and it
 is part of the pack's digest.
 
+`functions` holds `parent`, the directory whose direct children are edge functions, and `entries`, the file names
+a finding points at when the function's directory holds one (else its first source file). `project_config` holds
+the configuration's `directory` and `files` (`name`, `format`: `json`, `jsonc` or `toml`), `exposed_schemas` (the
+key path of the Data API's schema list) and `hooks` (`path`, `uri_prefix` of a Postgres hook, and `rule`, the
+database rule whose finding an enabled hook raises).
+
 ## Code rules
 
 `joinCode` (`src/engine/code.ts`) runs each `code.` rule over the calls and factory calls of the scan, one
@@ -118,6 +129,18 @@ a re-export, an imported name, a namespace member, `declare global` and `declare
 parse worker keeps, per pattern, the first declaration it takes. The confidence is `certain`, capped by the
 rule's, and the fact source `data-flow`. A rule with `declares-type` in an `any` beside another kind of site
 (a call, an import, a literal, an environment name) looks at files alone.
+
+`joinCode` runs each `config.` rule over the key paths of each configuration file read, one finding per rule and
+shown key: input `project-config`, `certain` unless a `switch` or the rule caps it, fact source `config-file`,
+subject kind `config-key` with the file as parent. A key a `*` stands for is shown only when it is one plain word
+that `mayBeShown` passes, else as `?`, and keys then equal are one finding. No value of the file is shown (R9),
+with one exception: the names of the Data API schema list are shown as the exposed schemas when every one of them
+may be shown. A rule makes at most 10,000 findings over all files (`findings.md#the-code-scan`).
+
+When exactly one configuration file was read, its values serve the analysis (`projectFacts`,
+`src/engine/project-config.ts`; `analyzeWith`, which is not exported): the schema list, when every entry is a
+string that may be shown and holds no `env(` reference, and each hook with `enabled` true and a URI of the data's
+prefix, which raises that rule's finding on exactly the named schema and function to `certain`.
 
 `check-rules` holds the code rules to the fixture's own code, scanned offline (`loadCodeFindings`,
 `scripts/lib/variants.ts`). A manifest entry's `location` names a `file`, a `symbol` (the enclosing symbol, null at

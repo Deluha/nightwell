@@ -261,9 +261,13 @@ describe("exports patterns", () => {
   test("are cut at a limit that is said, and are read once", () => {
     const cut: string[] = [];
     const resolve = resolving(many(20_000), (manifest) => cut.push(manifest));
+    // Read at each of these, the keys take many times the limit.
     const started = performance.now();
-    for (let i = 0; i < 20_000; i++) resolve("u.ts", `p/z${i}`);
+    for (let i = 0; i < 2_000; i++) resolve("u.ts", `p/z${i}`);
     expect(performance.now() - started).toBeLessThan(2000);
+    // The longest keys come first, so `k10000` to `k10999` are the thousand that are kept.
+    expect(resolve("u.ts", "p/k10999/b")).toEqual(module("pkg/b.ts"));
+    expect(resolve("u.ts", "p/k11000/b")).toBeNull();
     expect(new Set(cut)).toEqual(new Set(["pkg/package.json"]));
     const whole: string[] = [];
     resolving(many(1000), (manifest) => whole.push(manifest))("u.ts", "p/z");

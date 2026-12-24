@@ -79,6 +79,7 @@ export type Matcher =
   | { "url-literal": UrlPattern }
   | { "request-header": { name: string; url: UrlPattern } }
   | { "literal-prefix": string }
+  | { "declares-type": ValueSpec }
   | { "project-path": ValueSpec };
 
 /**

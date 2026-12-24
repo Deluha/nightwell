@@ -60,6 +60,8 @@ The scan reads the source without running it, so it can miss a call or be unsure
   returns, enums, loop or catch bindings, `this` used as a value, `super`, method names computed from
   anything but a literal, tag functions of templates or writes to properties of other objects. The
   expressions in a component's template are not read.
+- What a class gains from an interface of the same name is seen on a value annotated with that type, but
+  not through `new`, `this` or a static factory.
 - The later call of a bound method is not seen: after `const from = supabase.from.bind(supabase)`,
   `from("a")` is no finding.
 - Types are not followed through local namespaces, qualified names of an import, ambient globals, other
@@ -74,6 +76,10 @@ The scan reads the source without running it, so it can miss a call or be unsure
   file included) is not. Files under `server/` get none. What `utils/` and `app/utils/` give is not
   followed.
 - A channel or bucket handle on which no operation is called is not reported.
+- PostgreSQL drivers are the packages the rule names, by their registry names: an import through a
+  `deno.land/x/` URL is not seen, and an import does not show which database is used. Generated types are
+  known by their shape alone, `Database` and `Json` declared and exported by one file, so types written by
+  hand in that shape are reported, and generated types split over files or edited out of it are not.
 - A name shared by two script blocks of one component is not linked, and a very long chain of parameters or a
   very large project reaches a limit, which is reported as a coverage gap.
 - `--timeout` and a cancel take effect between steps: a single long step, such as parsing one file (up to

@@ -74,7 +74,8 @@ function valueSpecs(matcher: Matcher): ValueSpec[] {
       "url-literal" in leaf ||
       "request-header" in leaf ||
       "literal-prefix" in leaf ||
-      "project-path" in leaf
+      "project-path" in leaf ||
+      "declares-type" in leaf
     ) {
       return [];
     }

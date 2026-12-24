@@ -109,13 +109,14 @@ export function splitParent(
 /** The kinds of what is found in a project's files. */
 export type CodeSubjectKind = Extract<
   Subject["kind"],
-  "code-call" | "code-import" | "code-literal" | "environment-name"
+  "code-call" | "code-import" | "code-literal" | "environment-name" | "source-file"
 >;
 const CODE_SUBJECT_KINDS: readonly Subject["kind"][] = [
   "code-call",
   "code-import",
   "code-literal",
   "environment-name",
+  "source-file",
 ] satisfies CodeSubjectKind[];
 
 /**

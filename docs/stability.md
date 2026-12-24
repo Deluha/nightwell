@@ -173,6 +173,9 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   and `project-path`; within `schema_version` 1 the report gains the categories `environment-variable` and
   `gateway-request`, the fact source `literal` and the subject kinds `code-literal` and `environment-name`,
   and the exported types include them.
+- A rule pack may use the matcher kind `declares-type`; within `schema_version` 1 the report gains the
+  categories `data-access-path` and `generated-artefact` and the subject kind `source-file`, and the exported
+  types include them.
 - `--no-inline-suppressions` (on `audit`) ignores the inline directives of the code and says how many. Without
   it a directive with a reason suppresses the findings of the named rules on the next line; warnings about
   directives go to standard error.

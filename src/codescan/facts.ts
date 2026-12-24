@@ -2,6 +2,7 @@
 // index, with names already resolved lexically. It is plain data, so that it can be posted between
 // threads, and the only source text in it is names, specifiers, directives and string literals up to
 // MAX_ARGUMENT_LENGTH (R9).
+import type { ValueSpec } from "../model/rule.ts";
 
 export const MAX_NODES = 200_000;
 /** Entries of the lists in the table, such as arguments, properties and union values. */
@@ -97,7 +98,7 @@ export interface ImportSite {
   column: number;
 }
 
-/** What the loaded rules look for in the literals of a source. */
+/** What the loaded rules look for in a source. */
 export interface LiteralPatterns {
   /** Host globs. */
   hosts: readonly string[];
@@ -105,9 +106,26 @@ export interface LiteralPatterns {
   prefixes: readonly string[];
   /** Request header names, lower-cased. */
   headers: readonly string[];
+  /** Names of declared types, one pattern to a value. */
+  types: readonly ValueSpec[];
 }
 
-export const NO_PATTERNS: LiteralPatterns = { hosts: [], paths: [], prefixes: [], headers: [] };
+export const NO_PATTERNS: LiteralPatterns = {
+  hosts: [],
+  paths: [],
+  prefixes: [],
+  headers: [],
+  types: [],
+};
+
+/** A type the file declares and exports, under the name it exports it by. */
+export interface DeclaredType {
+  name: string;
+  /** Of the declaration. */
+  line: number;
+  /** From 0. */
+  column: number;
+}
 
 /** A literal that holds some of the patterns: which ones and where, never its text (R9). */
 export interface Literal {
@@ -143,4 +161,6 @@ export interface FileFacts {
   directives: Directive[];
   literals: Literal[];
   environment: EnvironmentRead[];
+  /** For each pattern of `types`, the first such declaration it takes, in the order of the file. */
+  declared: DeclaredType[];
 }

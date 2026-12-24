@@ -78,7 +78,8 @@
             "code-call",
             "code-import",
             "code-literal",
-            "environment-name"
+            "environment-name",
+            "source-file"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

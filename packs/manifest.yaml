@@ -133,6 +133,7 @@ files:
   - code/functions.yaml
   - code/environment.yaml
   - code/gateway.yaml
+  - code/portable.yaml
 changelog:
   - version: "0.1.0"
     added:
@@ -190,4 +191,6 @@ changelog:
       - code.gateway.host
       - code.gateway.key-prefix
       - code.gateway.pooler-host
+      - code.portable.driver
+      - code.portable.generated-types
     retired: []

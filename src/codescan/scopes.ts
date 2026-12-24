@@ -45,6 +45,15 @@ export class Scope {
     if (typeof this.types.get(name) !== "number") this.types.set(name, node());
   }
 
+  /** The type this scope itself declares under a name. */
+  ownType(name: string): TypeName | undefined {
+    return this.types.get(name);
+  }
+
+  setType(name: string, id: NodeId): void {
+    this.types.set(name, id);
+  }
+
   /** Undefined when the file declares no type of the name. */
   lookupType(name: string): TypeName | undefined {
     return this.types.get(name) ?? this.parent?.lookupType(name);
@@ -59,6 +68,24 @@ export interface Binder {
   imported(specifier: string, name: string, typeOnly: boolean): NodeId;
   /** The node of what constructing `of` gives. */
   result(of: NodeId): NodeId;
+  /** A union that holds `held` and `added`: `held` itself when it is one. */
+  join(held: NodeId, added: NodeId): NodeId;
+}
+
+/**
+ * Declarations of one type name merge: an interface beside a class of the name, in either order, adds
+ * to what the class gives. What is added later needs a union, so a lone class's node is wrapped.
+ */
+function mergeType(
+  scope: Scope,
+  name: string,
+  first: () => NodeId,
+  added: () => NodeId,
+  binder: Binder,
+): void {
+  const held = scope.ownType(name);
+  if (typeof held === "number") scope.setType(name, binder.join(held, added()));
+  else scope.declareType(name, first);
 }
 
 export function declare(scope: Scope, name: string, binder: Binder): void {
@@ -151,7 +178,8 @@ export function declareBlock(
           declare(scope, name, binder);
           const value = scope.lookup(name)?.id ?? UNKNOWN;
           const isClass = node.type === "ClassDeclaration";
-          scope.declareType(name, () => (isClass ? binder.result(value) : UNKNOWN));
+          const type = (): NodeId => (isClass ? binder.result(value) : UNKNOWN);
+          mergeType(scope, name, type, type, binder);
         }
         break;
       case "TSModuleDeclaration":
@@ -163,7 +191,13 @@ export function declareBlock(
         break;
       case "TSTypeAliasDeclaration":
       case "TSInterfaceDeclaration":
-        scope.declareType(node.id.name, () => binder.emptyUnion());
+        mergeType(
+          scope,
+          node.id.name,
+          () => binder.emptyUnion(),
+          () => UNKNOWN,
+          binder,
+        );
         break;
       default:
     }

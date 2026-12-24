@@ -257,11 +257,16 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - A rule pack may hold `code.` rules (matchers `sdk-factory`, `sdk-call`, `sdk-argument`, `imports-package`),
   whose findings are in the report with file, line, column and symbol. `possible` code findings are listed
   apart and counted in no total.
-- The built-in pack holds twenty-three `code.` rules: environment variables of the project and those injected
+- Two portable code rules, which are no ties and count in no tie total: imports of PostgreSQL drivers,
+  query builders and ORMs, and files that declare and export types named `Database` and `Json`. Within
+  `schema_version` 1 the report gains the categories `data-access-path` and `generated-artefact` and the
+  subject kind `source-file`, and rule packs the matcher `declares-type`.
+- The built-in pack holds twenty-five `code.` rules: environment variables of the project and those injected
   into functions, gateway paths, hosts, key prefixes and pooler hosts, client creation, the SSR factories and imports of the
   superseded auth helper packages; table queries, embedded selects and filter strings; RPC calls; auth
   sessions, sign-in, MFA and admin calls; storage file and bucket calls; Realtime database changes,
-  broadcast and presence; and function invocations. Known limit: a select string is not reported as embedding
+  broadcast and presence; function invocations; and the two portable rules above. Known limit: a select
+  string is not reported as embedding
   when its only embed starts with `*,` beside an empty call such as `count()`, or when the embedded columns
   start only with a non-ASCII letter.
   A select string built by a template with `${}` or joined with `+` is not read; a quoted column name with
@@ -288,6 +293,9 @@ Nothing is released yet. Entries are added phase by phase and become the release
   and reasons, a unit's name and versions) holds a connection string or looks like a key of the platform. A
   directive with such a reason suppresses nothing, a configuration file with such a value is refused, and a
   name or version is left out. Paths of files and directories are shown as they are.
+- Fixed: a class or enum followed by an interface of the same name no longer loses the whole file, and an
+  interface before a class keeps the class's type. A fault in reading a file is now reported as
+  `parse-failed` with `internal-error`, not as a resource limit.
 - Breaking: finding ids are now `nightwell-finding-v2`; every earlier id changes once.
 - `nightwell-ignore-next-line <rule ids> -- <reason>` in the code suppresses the next line's findings;
   `--no-inline-suppressions` ignores every directive.

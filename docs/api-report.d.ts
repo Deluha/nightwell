@@ -69,6 +69,8 @@ export declare const CATEGORIES: readonly [
   "superseded-package",
   "environment-variable",
   "gateway-request",
+  "data-access-path",
+  "generated-artefact",
 ];
 export declare const CONFIDENCES: readonly ["certain", "probable", "possible"];
 export declare const CONNECTION_FAILURES: readonly [
@@ -534,6 +536,7 @@ export declare const MATCHER_KINDS: readonly [
   "request-header",
   "literal-prefix",
   "project-path",
+  "declares-type",
 ];
 export type Matcher =
   | {
@@ -613,6 +616,9 @@ export type Matcher =
     }
   | {
       "literal-prefix": string;
+    }
+  | {
+      "declares-type": ValueSpec;
     }
   | {
       "project-path": ValueSpec;
@@ -865,6 +871,7 @@ export declare const SUBJECT_KINDS: readonly [
   "code-import",
   "code-literal",
   "environment-name",
+  "source-file",
 ];
 /**
  * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording

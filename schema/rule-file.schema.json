@@ -28,7 +28,9 @@
               "sdk-call",
               "superseded-package",
               "environment-variable",
-              "gateway-request"
+              "gateway-request",
+              "data-access-path",
+              "generated-artefact"
             ]
           },
           "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -240,7 +242,8 @@
                   "code-call",
                   "code-import",
                   "code-literal",
-                  "environment-name"
+                  "environment-name",
+                  "source-file"
                 ]
               },
               "minItems": 1
@@ -495,6 +498,12 @@
           "type": "object",
           "properties": { "literal-prefix": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" } },
           "required": ["literal-prefix"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "declares-type": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["declares-type"],
           "additionalProperties": false
         },
         {

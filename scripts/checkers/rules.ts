@@ -185,6 +185,25 @@ function codeFindingsOn(entry: ManifestEntry, findings: readonly CodeFinding[]):
   );
 }
 
+/**
+ * The portable findings a control expects from its file as a whole: an import stands at module level,
+ * whatever symbol the entry is about.
+ */
+function moduleFindingsFor(entry: ManifestEntry, findings: readonly CodeFinding[]): CodeFinding[] {
+  if (entry["kind"] !== "control") return [];
+  const file = codeFile(entry);
+  const expected = strings(entry["expected_rules"]);
+  const call = (entry["location"] as Record<string, unknown>)["call"];
+  return findings.filter(
+    (finding) =>
+      !isTie(finding) &&
+      (call === undefined || finding.evidence.matched === call) &&
+      finding.location.symbol === null &&
+      `${FIXTURE_DIR}/${finding.location.file}` === file &&
+      expected.includes(finding.rule_id),
+  );
+}
+
 /** A tie on the fixture's code is held to one entry, so none goes unchecked or counts twice. */
 function checkOwners(
   input: RulesInput,
@@ -266,7 +285,10 @@ function checkEntries(
     const found =
       codeFile(entry) === null
         ? findingsOn(entry, (variant ?? primaryVariant(input)).findings)
-        : codeFindingsOn(entry, input.code[0].findings);
+        : [
+            ...codeFindingsOn(entry, input.code[0].findings),
+            ...moduleFindingsFor(entry, input.code[0].findings),
+          ];
     if (found === null) {
       add(`entry ${id}: its location names no database object and no file`, input.manifestFile);
       continue;

@@ -43,6 +43,7 @@ const CODE_KINDS: readonly string[] = [
   "request-header",
   "literal-prefix",
   "project-path",
+  "declares-type",
 ];
 const INPUT_KINDS: Readonly<Record<RuleInput, readonly string[]>> = {
   db: MATCHER_KINDS.filter((kind) => !CODE_KINDS.includes(kind)),

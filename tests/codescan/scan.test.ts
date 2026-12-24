@@ -61,6 +61,7 @@ describe("scanProject", () => {
       imports: [],
       literals: [],
       environment: [],
+      declared: [],
       code: {
         units: [
           {
@@ -164,6 +165,7 @@ describe("scanProject", () => {
       imports: [],
       literals: [],
       environment: [],
+      declared: [],
     };
     expect(await scan(tree())).toEqual(nothing);
     expect(await scan(tree({ "README.md": "x" }))).toEqual(nothing);
@@ -584,6 +586,57 @@ describe("mentions in the files of a workspace", () => {
     expect(details(result)).toEqual([
       "parse-failed not read, it is not UTF-8 text: pnpm-workspace.yaml",
     ]);
+  });
+});
+
+describe("declarations of one name that merge", () => {
+  const made = {
+    class: "export class Bus { db = createClient(url, key); }",
+    function: "export function Bus() { return createClient(url, key); }",
+    interface: "export interface Bus { on(name: string): void }",
+    namespace: "export namespace Bus { export const v = 1; }",
+    enum: "export enum Bus { A }",
+  };
+  const uses = {
+    class: 'new Bus().db.from("u").select();\ndeclare const x: Bus;\nx.db.from("v").select();',
+    function: 'Bus().from("u").select();',
+  };
+  const names = Object.keys(made) as (keyof typeof made)[];
+  const pairs = names.flatMap((a) => names.filter((b) => b !== a).map((b) => [a, b] as const));
+
+  test.each(pairs)("%s, then %s", async (a, b) => {
+    const value = [a, b].find((name) => name === "class" || name === "function");
+    const use = value === "class" || value === "function" ? uses[value] : "";
+    const source = [
+      `import { createClient } from "${SDK}";`,
+      made[a],
+      made[b],
+      use,
+      'createClient(url, key).from("q").select();',
+    ].join("\n");
+    const result = await scan(tree({ "a.ts": source }));
+    expect(result.coverage).toEqual([]);
+    const expected = { class: ["q", "u", "v"], function: ["q", "u"], none: ["q"] };
+    const wanted = value === "class" || value === "function" ? value : "none";
+    expect(result.calls.map((call) => call.targetName).sort()).toEqual(expected[wanted]);
+  });
+
+  test("what a class gains from an interface is not seen through `new` or `this`", async () => {
+    const source = [
+      `import { createClient, type SupabaseClient } from "${SDK}";`,
+      'class Repo { run(){ return this.db.from("this").select(); } }',
+      "interface Repo { db: SupabaseClient }",
+      'function f(r: Repo) { r.db.from("type").select(); }',
+      'new Repo().db.from("new").select();',
+    ].join("\n");
+    const result = await scan(tree({ "a.ts": source }));
+    expect(result.coverage).toEqual([]);
+    expect(result.calls.map((call) => call.targetName)).toEqual(["type"]);
+  });
+
+  test("an interface as the body of an `if` adds nothing to an outer class", async () => {
+    const source = "export class Bus {}\nif (x) interface Bus { a: 1 }";
+    expect((await scan(tree({ "a.ts": source }))).coverage).toEqual([]);
   });
 });
 

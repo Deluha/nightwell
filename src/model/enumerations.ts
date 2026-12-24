@@ -31,6 +31,8 @@ export const CATEGORIES = [
   "superseded-package",
   "environment-variable",
   "gateway-request",
+  "data-access-path",
+  "generated-artefact",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -118,6 +120,7 @@ export const SUBJECT_KINDS = [
   "code-import",
   "code-literal",
   "environment-name",
+  "source-file",
 ] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
@@ -143,6 +146,7 @@ export const MATCHER_KINDS = [
   "request-header",
   "literal-prefix",
   "project-path",
+  "declares-type",
 ] as const;
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 

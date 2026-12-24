@@ -21,7 +21,7 @@ export interface Source {
   patterns?: LiteralPatterns | undefined;
 }
 
-export type ParseFailure = "syntax" | "time-limit" | "resource-limit";
+export type ParseFailure = "syntax" | "time-limit" | "resource-limit" | "internal-error";
 
 /** `line` is from 1 and `column` from 0, as in `Position`; both are null when unknown. */
 export type ParseResult =

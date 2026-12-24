@@ -60,6 +60,7 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `url-literal` (`host`, a glob, and/or `path`, which matches itself and anything after a `/`, `?` or `#`),
   `request-header` (`name`, `url`: a call to such a URL whose `headers` option holds the name) or
   `literal-prefix` (a string). `project-path` (a value) tests the file's path, relative to the scanned directory.
+  `declares-type` (a value) tests the name of a type that a file declares and exports itself.
 - The loader refuses a rule whose matchers belong to another input than its id, a `config.` rule with any of
   the kinds above (no kind of that input exists yet), and `applies_when` or `self_hosted` outside `db.`.
 - A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
@@ -108,9 +109,20 @@ Such a rule looks at calls only if it also has an `sdk-` kind. A rule with `sdk-
 confidence is the call's, capped by the rule's, and `{matched}` is the normalised call. `rules_off` and
 suppressions of the configuration apply as for the database.
 
+A rule with `declares-type` looks at files alone, so `all` of two such leaves means that one file declares
+both: one finding per file, with the subject kind `source-file`, no symbol, the line of the first
+declaration a leaf takes, and as its call and `{matched}` the rule's own values that took one, sorted
+(R9); a rule that holds with no value taking one, as under `not` alone, finds nothing. A declaration is a
+top-level `type` or `interface` exported where it stands or by an `export { }` clause without a source;
+a re-export, an imported name, a namespace member, `declare global` and `declare module` are none. The
+parse worker keeps, per pattern, the first declaration it takes. The confidence is `certain`, capped by the
+rule's, and the fact source `data-flow`. A rule with `declares-type` in an `any` beside another kind of site
+(a call, an import, a literal, an environment name) looks at files alone.
+
 `check-rules` holds the code rules to the fixture's own code, scanned offline (`loadCodeFindings`,
 `scripts/lib/variants.ts`). A manifest entry's `location` names a `file`, a `symbol` (the enclosing symbol, null at
-module level) and, where entries share both, the normalised `call`. An entry proven by a coverage gap and
+module level) and, where entries share both, the normalised `call`. A portable finding with no symbol also counts
+for a `control` entry of its file that expects its rule, whatever the entry's symbol. An entry proven by a coverage gap and
 not by a finding has `expected_gap` (`query`, `status`, `file`).
 
 A rule with `environment-name` looks at environment names alone (read in code, or set in `.env` and `.env.*`

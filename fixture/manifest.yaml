@@ -1958,15 +1958,43 @@ entries:
     area: database
     kind: control
     description: "Query through the pg driver pool with a connection string"
-    location: { file: "fixture/app/worker/src/reports.ts", symbol: pool }
+    location: { file: "fixture/app/worker/src/reports.ts", symbol: pool, call: pg }
     sources: []
-    expected_rules: []
+    expected_rules: [code.portable.driver]
     pending: false
   - id: code.control-kysely-builder
     area: database
     kind: control
     description: "Query through the Kysely builder on a PostgreSQL dialect"
-    location: { file: "fixture/app/worker/src/ledger.ts", symbol: listVarieties }
+    location: { file: "fixture/app/worker/src/ledger.ts", symbol: listVarieties, call: kysely }
+    sources: []
+    expected_rules: [code.portable.driver]
+    pending: false
+  - id: code.control-generated-types
+    area: database
+    kind: control
+    description: "Database types in the shape a type generator writes, no tie"
+    location: { file: "fixture/app/web/src/generated/database.types.ts", symbol: null }
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/api/rest/generating-types.mdx",
+          read: 2026-12-24,
+        }
+    expected_rules: [code.portable.generated-types]
+    pending: false
+  - id: code.control-nearmiss-database-only
+    area: database
+    kind: control
+    description: "A file that declares and exports Database and no Json"
+    location: { file: "fixture/app/web/src/shapes/cellar-tables.ts", symbol: null }
+    sources: []
+    expected_rules: []
+    pending: false
+  - id: code.control-nearmiss-reexported-json
+    area: database
+    kind: control
+    description: "A file that declares Database and re-exports Json from another"
+    location: { file: "fixture/app/web/src/shapes/label-tables.ts", symbol: null }
     sources: []
     expected_rules: []
     pending: false

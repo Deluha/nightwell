@@ -229,6 +229,7 @@ const matcher: Schema = {
     object({ "url-literal": urlPattern }),
     object({ "request-header": object({ name: packLine, url: urlPattern }) }),
     object({ "literal-prefix": packLine }),
+    object({ "declares-type": ref("ValueSpec") }),
     object({ "project-path": ref("ValueSpec") }),
   ],
 };

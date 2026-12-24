@@ -274,7 +274,8 @@
             "code-call",
             "code-import",
             "code-literal",
-            "environment-name"
+            "environment-name",
+            "source-file"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -349,7 +350,9 @@
             "sdk-call",
             "superseded-package",
             "environment-variable",
-            "gateway-request"
+            "gateway-request",
+            "data-access-path",
+            "generated-artefact"
           ]
         },
         "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },

@@ -381,6 +381,42 @@ describe("the fixture's code", () => {
       "entry code.query-single: a control has a tie from rule code.data.query",
     );
   });
+  test("a control's portable finding is its file's, and has to be there", () => {
+    const messages = run((i) => {
+      both(i, (scan) => {
+        scan.findings = scan.findings.filter((one) => one.rule_id !== "code.portable.driver");
+      });
+    });
+    expect(messages).toContainEqual(
+      "entry code.control-pg-driver: expected rule code.portable.driver has no finding on the entry's objects",
+    );
+  });
+  test("an entry with a call takes only the portable finding of that call", () => {
+    const messages = run((i) => {
+      both(i, (scan) => {
+        scan.findings = scan.findings.filter((one) => one.evidence.matched !== "kysely");
+      });
+    });
+    expect(messages).toContainEqual(
+      "entry code.control-kysely-builder: expected rule code.portable.driver has no finding on the entry's objects",
+    );
+  });
+  test.each([
+    ["on the control's symbol", "pool"],
+    ["at module level in the control's file", null],
+  ])("a tie %s still fails", (_, symbol) => {
+    const messages = run((i) => {
+      both(i, (scan) => {
+        const query = scan.findings.find((one) => one.rule_id === "code.data.query");
+        if (query === undefined) throw new Error("no query finding");
+        const location = { ...query.location, file: "app/worker/src/reports.ts", symbol };
+        scan.findings.push({ ...query, location });
+      });
+    });
+    expect(messages).toContainEqual(
+      expect.stringMatching(/code\.data\.query .* belongs to no entry/),
+    );
+  });
   test("a tie that belongs to no entry, and one that belongs to two", () => {
     const without = run((i) => {
       i.entries = i.entries.filter((e) => e["id"] !== "code.query-single");

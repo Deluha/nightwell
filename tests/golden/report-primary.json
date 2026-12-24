@@ -16992,13 +16992,11 @@
     "Gateway and network configuration",
     "The project's dashboard settings",
     "Code in languages other than JavaScript and TypeScript",
-    "Variable names, gateway URLs, raw requests, key prefixes in code",
-    "Database drivers, ORMs and generated types in code",
     "Edge-function directories and the project's configuration files",
     "The hosted platform's own operations"
   ],
   "pack": {
-    "digest": "sha256:48c2fe6d043141b90ae5f4881f49855f94f3f848f4573c4cf99edca5e9e82542",
+    "digest": "sha256:0713458e86cb09e1c1f34b09fe374dba1bc8301061d161d876b2495a248f67f1",
     "external": [],
     "format_version": 1,
     "version": "0.1.0"

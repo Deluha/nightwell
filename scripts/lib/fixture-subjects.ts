@@ -46,6 +46,7 @@ export const MANIFEST_OBJECT: Record<SubjectKind, string | null> = {
   "code-import": null,
   "code-literal": null,
   "environment-name": null,
+  "source-file": null,
 };
 
 // The object type a default privilege's subject carries, by the plural the manifest writes.

@@ -54,7 +54,7 @@ components are never summed with ties to the hosted platform (R11).
 
 `function-call`, `role-reference`, `object-reference`, `policy-on-platform-table`, `publication`,
 `extension`, `outbound-request`, `api-exposure`, `role-setting`, `client-creation`, `sdk-call`,
-`superseded-package`, `environment-variable`, `gateway-request`.
+`superseded-package`, `environment-variable`, `gateway-request`, `data-access-path`, `generated-artefact`.
 
 ## Feature areas
 
@@ -70,14 +70,16 @@ relative to the scanned directory, line and column from 1 and `symbol` the enclo
 level. Evidence holds the `fact_source` (for the database `catalog-dependency`, `token-stream`, `transitive`;
 for code `data-flow`, `type-annotation`, `framework-convention`, `call-shape`, `literal`), the matched text and, for
 transitive evidence only, the path of display names (`subjectDisplay`). For code the matched text is the
-normalised call, the package of an import, the pack's own host, path or prefix pattern for a literal, or the
+normalised call, the package of an import, the pack's own type names for a file's
+declarations, the pack's own host, path or prefix pattern for a literal, or the
 variable's name (`?` for one that may not be shown).
 
 The id is the first 16 lowercase hexadecimal characters of the SHA-256 of a JSON array: the domain
 `nightwell-finding-v2`, then for the database the rule id, subject kind, schema, name, signature and parent,
 and for code the rule id, `code-call`, file path, enclosing symbol, normalised call and ordinal (for an
 import, `code-import`, no symbol and the package in place of the call; for a literal or an environment name,
-`code-literal` or `environment-name` and the matched text in place of the call). The ordinal
+`code-literal` or `environment-name` and the matched text in place of the call; for a file's declarations,
+`source-file`, no symbol and the matched names in place of the call). The ordinal
 counts from 1, in source order, the calls of one rule that share file, symbol and normalised call. Object ids,
 line numbers, the message, the severity and the pack version are never part of it, so an id survives a
 re-scan, a new pack, and inserted or reformatted lines. Rule ids are dotted lower case
@@ -110,6 +112,7 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | code-import                                                                | `schema` and `signature` are null; `name` is the package; `parent` is the file path; displays as `<package> in <file>`                                                                    |
 | code-literal                                                               | `schema` and `signature` are null; `name` is the pack's pattern; `parent` is the file path; displays as `<pattern> in <file>`                                                             |
 | environment-name                                                           | `schema` and `signature` are null; `name` is the variable or `?`; `parent` is the file path; displays as `<name> in <file>`                                                               |
+| source-file                                                                | `schema` and `signature` are null; `name` is the pack's type names, sorted; `parent` is the file path; displays as `<names> in <file>`                                                    |
 
 For a grant, `on` is one of table, column, function, schema, sequence, database, type.
 
@@ -222,7 +225,8 @@ Each gap is one coverage entry of the query `code-files`, `code-manifests`, `cod
 (a limit of the tracking reached, an extended configuration that is a link, not a plain file or cannot be read, an import map
 that is not read), with
 the path, and the line and column (from 1) of a syntax error, in `detail`: `unsupported-language` (code in a
-language that is not read), `parse-failed` (a file that could not be read as what it is), `partial` or
+language that is not read), `parse-failed` (a file that could not be read as what it is, or a fault of the
+tool itself while it reads a file, with the detail `not parsed, internal-error`), `partial` or
 `limit-exceeded`. The parser recovers from errors it can continue past, so some invalid code, such as an `assert
 { type: "json" }` import, is accepted. Flow annotations, and decorators after `export` (`export @dec class A
 {}`), still fail.

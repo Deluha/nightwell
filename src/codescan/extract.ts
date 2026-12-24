@@ -5,6 +5,7 @@ import {
   MAX_DIRECTIVES,
   NO_PATTERNS,
   UNKNOWN,
+  type DeclaredType,
   type Directive,
   type Export,
   type FileFacts,
@@ -15,7 +16,9 @@ import {
   type NodeId,
   type TypeExport,
 } from "./facts.ts";
+import { valueMatches } from "../engine/match.ts";
 import { isIdentifier } from "../engine/shown.ts";
+import type { ValueSpec } from "../model/rule.ts";
 import { environmentReads, STATIC_ENVIRONMENT, type Candidate } from "./environment.ts";
 import { matchLiteral, patternText } from "./literals.ts";
 import {
@@ -84,6 +87,46 @@ const isTypeKind = (kind: string | null | undefined): boolean =>
 const toldBy = (name: string | null): string | undefined =>
   name !== null && isIdentifier(name) ? name : undefined;
 
+/**
+ * For each pattern, the first type it takes among those the file declares and exports itself, at its
+ * top level. A re-export from another file declares nothing here.
+ */
+function declaredTypes(
+  body: readonly t.Statement[],
+  patterns: readonly ValueSpec[],
+): DeclaredType[] {
+  if (patterns.length === 0) return [];
+  const declared = new Map<string, t.Node>();
+  const exported: { name: string; local: string }[] = [];
+  for (const statement of body) {
+    const exports = statement.type === "ExportNamedDeclaration" ? statement : null;
+    if (exports?.source) continue;
+    const node = exports ? exports.declaration : statement;
+    if (node?.type === "TSTypeAliasDeclaration" || node?.type === "TSInterfaceDeclaration") {
+      const { name } = node.id;
+      if (!declared.has(name)) declared.set(name, node);
+      if (exports) exported.push({ name, local: name });
+    }
+    for (const specifier of exports?.specifiers ?? []) {
+      if (specifier.type !== "ExportSpecifier") continue;
+      const { exported: as, local } = specifier;
+      const name = as.type === "Identifier" ? as.name : as.value;
+      exported.push({ name, local: local.type === "Identifier" ? local.name : local.value });
+    }
+  }
+  const types = exported.flatMap(({ name, local }): DeclaredType[] => {
+    const start = declared.get(local)?.loc?.start;
+    const kept = keptName(name);
+    return start === undefined || kept === null ? [] : [{ name: kept, ...start }];
+  });
+  types.sort((a, b) => a.line - b.line || a.column - b.column);
+  const found = patterns.flatMap(
+    (spec) => types.find(({ name }) => valueMatches(spec, name)) ?? [],
+  );
+  found.sort((a, b) => a.line - b.line || a.column - b.column);
+  return [...new Set(found)].map(({ name, line, column }) => ({ name, line, column }));
+}
+
 class Extraction extends Table {
   private readonly moduleExports: NodeId[] = [];
   private readonly stars: FileFacts["stars"] = [];
@@ -119,7 +162,9 @@ class Extraction extends Table {
     this.addHeaders();
     const literals = [...this.literals.values()];
     const environment = environmentReads([...this.reads.values()], (id) => this.reach(id));
-    return { nodes, exports, types, stars, imports, moduleExports, literals, environment };
+    const declared = declaredTypes(program.body, this.patterns.types);
+    const links = { nodes, exports, types, stars, imports, moduleExports };
+    return { ...links, literals, environment, declared };
   }
 
   // Literals and environment names.
@@ -259,7 +304,8 @@ class Extraction extends Table {
     context: Context,
   ): void {
     const declared = context.scope.lookupType(node.id.name);
-    if (typeof declared === "number") {
+    // A lone body, such as that of an `if`, declares nothing ahead: an outer class or enum takes no more.
+    if (typeof declared === "number" && this.node(declared).kind === "union") {
       this.push(declared, declarationType(this, context.scope, node));
     }
   }

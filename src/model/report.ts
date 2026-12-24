@@ -30,7 +30,7 @@ export interface RuleSummary {
 /** The environment variable a database is read from when no source is named. */
 export const DATABASE_VARIABLE = "NIGHTWELL_DATABASE_URL";
 
-/** What no scan of the database can see; every report lists it (R11). */
+/** What no scan reads; every report lists it (R11). */
 export const NOT_ASSESSED: readonly string[] = [
   "Authentication providers and their settings",
   "Storage and bucket settings",
@@ -38,8 +38,6 @@ export const NOT_ASSESSED: readonly string[] = [
   "Gateway and network configuration",
   "The project's dashboard settings",
   "Code in languages other than JavaScript and TypeScript",
-  "Variable names, gateway URLs, raw requests, key prefixes in code",
-  "Database drivers, ORMs and generated types in code",
   "Edge-function directories and the project's configuration files",
   "The hosted platform's own operations",
 ];

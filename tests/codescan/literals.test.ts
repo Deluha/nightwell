@@ -10,6 +10,7 @@ const PATTERNS: LiteralPatterns = {
   paths: ["/rest/v1", "/auth/v1"],
   prefixes: ["sb_publishable_"],
   headers: ["apikey"],
+  types: [],
 };
 const match = (text: string) => matchLiteral(text, PATTERNS);
 const HOLE = "\uFFFF";

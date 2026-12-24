@@ -24,6 +24,7 @@ import {
 import { ENVIRONMENT_FILE, environmentNames } from "./env-files.ts";
 import {
   NO_PATTERNS,
+  type DeclaredType,
   type Directive,
   type EnvironmentRead,
   type FileFacts,
@@ -115,6 +116,13 @@ export type CodeLiteral = Literal & { file: string };
 /** A read of an environment variable in code, or its name in an environment file. */
 export type EnvironmentName = EnvironmentRead & { file: string };
 
+/** A file that declares types the rules look for. */
+export interface DeclaringFile {
+  file: string;
+  /** Their columns from 1. */
+  types: DeclaredType[];
+}
+
 /** An import or re-export of a package, however it is written. */
 export interface PackageImport {
   file: string;
@@ -140,6 +148,8 @@ export interface Scan {
   literals: CodeLiteral[];
   /** The environment variables read or assigned by name, their columns from 1. */
   environment: EnvironmentName[];
+  /** The files that declare and export types the rules look for. */
+  declared: DeclaringFile[];
   /** The inline directives of the files that parsed. */
   directives: (Directive & { file: string })[];
 }
@@ -335,7 +345,8 @@ function fits(state: State, path: string, count: number): boolean {
 }
 
 function keep(state: State, path: string, facts: FileFacts): void {
-  const count = facts.nodes.length + facts.literals.length + facts.environment.length;
+  const count =
+    facts.nodes.length + facts.literals.length + facts.environment.length + facts.declared.length;
   if (!fits(state, path, count)) return;
   const blocks = state.sources.get(path);
   if (blocks) blocks.push(facts);
@@ -357,7 +368,8 @@ async function parse(state: State, path: string, source: Source): Promise<boolea
   }
   const { reason, line, column } = result;
   const where = line === null || column === null ? path : at(path, { offset: 0, line, column });
-  const status: CoverageStatus = reason === "syntax" ? "parse-failed" : "limit-exceeded";
+  const failed = reason === "syntax" || reason === "internal-error";
+  const status: CoverageStatus = failed ? "parse-failed" : "limit-exceeded";
   const wording = reason === "syntax" ? "syntax error" : `not parsed, ${reason}`;
   state.gaps.add(FILES_QUERY, status, wording, where);
   return false;
@@ -423,8 +435,8 @@ async function readEnvironmentFiles(state: State): Promise<void> {
   }
 }
 
-/** What the scan says of literals and environment names, each with its file. */
-function placesOf(state: State): Pick<Scan, "literals" | "environment"> {
+/** What the scan says of literals, environment names and declared types, each with its file. */
+function placesOf(state: State): Pick<Scan, "literals" | "environment" | "declared"> {
   const placed = <T extends { column: number }>(file: string, all: readonly T[]) =>
     all.map((one) => ({ ...one, column: one.column + 1, file }));
   const sources = [...state.sources];
@@ -438,6 +450,13 @@ function placesOf(state: State): Pick<Scan, "literals" | "environment"> {
       ),
       ...[...state.environmentFiles].flatMap(([file, names]) => placed(file, names)),
     ],
+    declared: sources.flatMap(([file, blocks]) => {
+      const types = blocks.flatMap(({ declared }) => declared);
+      // A declaration has no file of its own: the site is the file.
+      return types.length === 0
+        ? []
+        : [{ file, types: types.map((one) => ({ ...one, column: one.column + 1 })) }];
+    }),
   };
 }
 

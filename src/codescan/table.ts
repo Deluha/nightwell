@@ -90,6 +90,14 @@ export class Table {
     this.link(this.node<"union">(union).values, value);
   }
 
+  join(held: NodeId, added: NodeId): NodeId {
+    const isUnion = this.nodes[held]?.kind === "union";
+    const union = isUnion ? held : this.emptyUnion();
+    if (!isUnion && held !== UNKNOWN) this.push(union, held);
+    if (added !== UNKNOWN) this.push(union, added);
+    return union;
+  }
+
   union(values: readonly NodeId[]): NodeId {
     const [first = UNKNOWN] = values;
     if (values.every((value) => value === first)) return first;

@@ -2,13 +2,18 @@
 // findings. What a finding says is a shape or a pattern of the pack and a place, never an argument or
 // a literal (R9).
 import { setImmediate } from "node:timers/promises";
-import { leaves } from "./pack.ts";
+import { leaves, listOf } from "./pack.ts";
 import { valueMatches } from "./match.ts";
 import { capped, compareFindings, renderMessage } from "./run.ts";
 import { isIdentifier } from "./shown.ts";
 import { suppress } from "./suppress.ts";
 import type { Directive, LiteralPatterns } from "../codescan/facts.ts";
-import type { CodeLiteral, EnvironmentName, PackageImport } from "../codescan/scan.ts";
+import type {
+  CodeLiteral,
+  DeclaringFile,
+  EnvironmentName,
+  PackageImport,
+} from "../codescan/scan.ts";
 import type { FactoryCall, SdkCall, Segment } from "../codescan/track.ts";
 import { compareText } from "../model/canonical.ts";
 import { REASON_PATTERN, type AnalysisConfig } from "../model/config.ts";
@@ -39,6 +44,7 @@ export interface CodeFacts {
   imports: readonly PackageImport[];
   literals: readonly CodeLiteral[];
   environment: readonly EnvironmentName[];
+  declared: readonly DeclaringFile[];
   directives: readonly FileDirective[];
 }
 
@@ -68,9 +74,13 @@ export interface DirectiveNote {
 
 type Call = SdkCall | FactoryCall;
 
-/** What a rule is asked about: a call, an import of a package, a literal or an environment name. */
-type Site = Call | PackageImport | CodeLiteral | EnvironmentName;
+/** A file as a whole, for what it declares; its place is that of a declaration a rule takes. */
+type FileSite = DeclaringFile & { line: number; column: number };
 
+/** What a rule is asked about: a call, an import, a literal, an environment name or a file. */
+type Site = Call | PackageImport | CodeLiteral | EnvironmentName | FileSite;
+
+const isFile = (site: Site): site is FileSite => "types" in site;
 const isImport = (site: Site): site is PackageImport => "typeOnly" in site;
 const isLiteral = (site: Site): site is CodeLiteral => "hosts" in site;
 const isName = (site: Site): site is EnvironmentName => "variable" in site;
@@ -196,6 +206,10 @@ function holds(matcher: Matcher, site: Site, own: number, ask: Ask): boolean {
   if ("any" in matcher) return matcher.any.some(child);
   if ("not" in matcher) return !holds(matcher.not, site, 0, ask);
   if ("project-path" in matcher) return ask(matcher["project-path"], site.file);
+  if (isFile(site)) {
+    if (!("declares-type" in matcher)) return false;
+    return site.types.some(({ name }) => ask(matcher["declares-type"], name));
+  }
   if (isImport(site)) {
     return "imports-package" in matcher && valueMatches(matcher["imports-package"], site.package);
   }
@@ -256,6 +270,9 @@ const LITERAL_KINDS = ["url-literal", "request-header", "literal-prefix"];
  */
 function looksAt(rule: Rule, facts: CodeFacts): readonly Site[] {
   const kinds = new Set(leaves(rule.match).flatMap((leaf) => Object.keys(leaf)));
+  if (kinds.has("declares-type")) {
+    return facts.declared.map((one) => ({ ...one, line: 1, column: 1 }));
+  }
   if (kinds.has("environment-name")) return facts.environment;
   if (LITERAL_KINDS.some((kind) => kinds.has(kind))) return facts.literals;
   if (kinds.has("imports-package")) {
@@ -267,7 +284,20 @@ function looksAt(rule: Rule, facts: CodeFacts): readonly Site[] {
   return [...facts.calls, ...facts.factories];
 }
 
-/** Every host, path, prefix and header name the pack's code rules look for in literals. */
+/** A value pattern as patterns of one value each. */
+function singles(spec: ValueSpec): { value: string; spec: ValueSpec }[] {
+  if ("exact" in spec)
+    return listOf(spec.exact).map((value) => ({ value, spec: { exact: value } }));
+  if ("prefix" in spec) {
+    return listOf(spec.prefix).map((value) => ({ value, spec: { prefix: value } }));
+  }
+  return listOf(spec.glob).map((value) => ({ value, spec: { glob: value } }));
+}
+
+const typeSpecs = (matcher: Matcher): ValueSpec[] =>
+  leaves(matcher).flatMap((leaf) => ("declares-type" in leaf ? [leaf["declares-type"]] : []));
+
+/** Every host, path, prefix, header name and type name the pack's code rules look for in sources. */
 export function literalPatterns(pack: RulePack): LiteralPatterns {
   const found = {
     hosts: new Set<string>(),
@@ -280,6 +310,11 @@ export function literalPatterns(pack: RulePack): LiteralPatterns {
     if (path !== undefined) found.paths.add(path);
   };
   const rules = pack.rules.filter((rule) => ruleInput(rule.id) === "code");
+  const types = new Map(
+    rules
+      .flatMap((rule) => typeSpecs(rule.match).flatMap(singles))
+      .map(({ spec }) => [JSON.stringify(spec), spec]),
+  );
   for (const leaf of rules.flatMap((rule) => leaves(rule.match))) {
     if ("url-literal" in leaf) url(leaf["url-literal"]);
     else if ("literal-prefix" in leaf) found.prefixes.add(leaf["literal-prefix"]);
@@ -293,6 +328,7 @@ export function literalPatterns(pack: RulePack): LiteralPatterns {
     paths: [...found.paths],
     prefixes: [...found.prefixes],
     headers: [...found.headers],
+    types: [...types.values()],
   };
 }
 
@@ -304,10 +340,43 @@ interface Shape {
   confidence: Confidence;
   source: Finding["evidence"]["fact_source"];
   target: Finding["target"];
+  /** Where the finding stands, when the site as a whole has no one place. */
+  at?: { line: number; column: number };
+}
+
+/**
+ * What a rule says of a file: its own patterns that take a type declared there, sorted, and the first
+ * such declaration. No name of the file is kept (R9). Null when no pattern takes one, as under `not`.
+ */
+function fileShape(rule: Rule, site: FileSite): Shape | null {
+  const taken = typeSpecs(rule.match)
+    .flatMap(singles)
+    .flatMap(({ value, spec }) => {
+      const types = site.types.filter(({ name }) => valueMatches(spec, name));
+      return types.map(({ line, column }) => ({ value, line, column }));
+    });
+  taken.sort((a, b) => a.line - b.line || a.column - b.column);
+  const [first] = taken;
+  if (first === undefined) return null;
+  const call = [...new Set(taken.map(({ value }) => value))].sort(compareText).join(", ");
+  return {
+    kind: "source-file",
+    symbol: null,
+    call,
+    confidence: "certain",
+    source: "data-flow",
+    target: "static",
+    at: { line: first.line, column: first.column },
+  };
 }
 
 /** An environment name that is no identifier or may not be shown is told as `?` (R9). */
-function shapeOf(rule: Rule, site: Site, ask: Ask, refuses: CodeOptions["refuses"]): Shape {
+function shapeOf(
+  rule: Rule,
+  site: Exclude<Site, FileSite>,
+  ask: Ask,
+  refuses: CodeOptions["refuses"],
+): Shape {
   const fixed = { symbol: null, confidence: "certain", target: "static" } as const;
   // An import statement is read as it stands.
   if (isImport(site)) {
@@ -330,7 +399,8 @@ function shapeOf(rule: Rule, site: Site, ask: Ask, refuses: CodeOptions["refuses
 
 function finding(rule: Rule, site: Site, shape: Shape, ordinal: number): Finding {
   const { kind, symbol, call } = shape;
-  const { file, line, column } = site;
+  const { file } = site;
+  const { line, column } = shape.at ?? site;
   const subject: Subject = {
     kind,
     schema: null,
@@ -383,8 +453,9 @@ async function ofRule(
   }
   matched.sort((a, b) => compareText(a.file, b.file) || a.line - b.line || a.column - b.column);
   const seen = new Map<string, number>();
-  return matched.map((site) => {
-    const shape = shapeOf(rule, site, ask, options.refuses);
+  return matched.flatMap((site) => {
+    const shape = isFile(site) ? fileShape(rule, site) : shapeOf(rule, site, ask, options.refuses);
+    if (shape === null) return [];
     const { symbol, call } = shape;
     const key = JSON.stringify([site.file, symbol, call]);
     const ordinal = (seen.get(key) ?? 0) + 1;

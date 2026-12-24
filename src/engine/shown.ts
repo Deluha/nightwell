@@ -17,6 +17,20 @@ export function mayBeShown(text: string, keyShapes: readonly string[]): boolean 
   return !keyShapes.some((glob) => globMatches(glob, text));
 }
 
+const MAX_TARGET_LENGTH = 128;
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\//i;
+
+/**
+ * The one rule for the literal text of a project that may be shown: a target, a member name, a part of
+ * a symbol. Null for text that is too long, holds control characters, a URL or a connection string, or
+ * looks like a key.
+ */
+export function shownText(text: string, keyShapes: readonly string[]): string | null {
+  if (text.length > MAX_TARGET_LENGTH || /\p{Cc}/u.test(text) || URL_IN_TEXT.test(text))
+    return null;
+  return mayBeShown(text, keyShapes) ? text : null;
+}
+
 /** A key or directory name is one word, hyphens and underscores included, and nothing else is shown. */
 const WORD = /^[$\p{ID_Continue}-]+$/u;
 

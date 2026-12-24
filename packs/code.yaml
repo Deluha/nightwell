@@ -154,6 +154,30 @@ target_methods:
   - "storage.updateBucketLifecycle"
   - "storage.deleteBucketLifecycle"
   - "storage.purgeBucketCache"
+# Which calls name an object of the database, so that a finding of code can carry it. `relations`,
+# `functions` and `listeners.paths` are member paths as in `sdk-call`; the name is the first argument of
+# the path's last member, in the schema the first argument of `schema_member` gives, else
+# `default_schema`. `buckets` takes the `target_methods` under that member, whose first argument is a
+# bucket's id. A listener whose first argument is `event` names a relation by two properties of its
+# second argument. A client factory given one of `client_schema_options` may change the default schema.
+database_links:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/lib/constants.ts, read 2026-12-24: the default schema of a client is public.
+  default_schema: "public"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/postgrest-js/src/PostgrestClient.ts, read 2026-12-24: from takes a table or view, rpc a function, and schema selects the schema of either.
+  schema_member: "schema"
+  relations: ["from", "schema.from"]
+  functions: ["rpc", "schema.rpc"]
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/StorageClient.ts, read 2026-12-24: from takes a bucket's id.
+  buckets: "storage"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/realtime-js/src/RealtimeChannel.ts, read 2026-12-24: on("postgres_changes", filter, callback), the filter naming schema and table.
+  listeners:
+    paths: ["channel.on", "channel.*.on", "realtime.channel.on", "realtime.channel.*.on"]
+    event: "postgres_changes"
+    schema_key: "schema"
+    table_key: "table"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts, read 2026-12-24: the option db.schema selects the client's schema.
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/shared/src/createClient.ts, read 2026-12-23: the factories of the auth helpers pass the client's options on.
+  client_schema_options: ["db", "options"]
 # What a framework gives a client through without an import. The unit's manifest must declare `module`.
 accessors:
   # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-nuxt-3.mdx, read 2026-12-23: with the module @nuxtjs/supabase, useSupabaseClient() gives a client without an import.

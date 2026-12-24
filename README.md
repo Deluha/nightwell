@@ -110,6 +110,34 @@ The scan reads the source without running it, so it can miss a call or be unsure
   `code.env.project-variable`, and `SB_REGION`, `SB_EXECUTION_ID` and `DENO_DEPLOYMENT_ID` are not reported
   at all.
 
+## Code findings and database objects
+
+With a database or `--snapshot` and code in one audit, a code finding names the table, view, function or
+bucket its call names (`reaches` in the JSON report, and on the line of `--verbose`), when the name is
+written out or a constant of the project and the snapshot holds the object. Nothing is guessed, so some
+calls name none:
+
+- A call without a schema is not linked once any client factory is visibly given a `db` or `options`
+  property, as which client a call is made on is not tracked. An options object the scan cannot read, one
+  given by a spread, or a client a framework makes does not count, so such a client's other default schema
+  is not seen and the link can be to the object in `public`.
+- A realtime listener needs both its schema and its table written out. A filter with a spread or a computed
+  key that cannot be read names none, also where the schema and table are written after the spread.
+- Every finding of one listener chain names the table that chain listens to, a presence call included.
+- A value that can hold one of several queries the scan recognises names an object only where all of those
+  name the same one.
+  It names none where a `schema(x)` call is one of several receivers, where the receivers differ by a member
+  (`x ? db.storage : db`), or where more than about 1,000 calls would have to be looked back over.
+- A schema given only as a type argument of an annotation is not seen, so the link is to the default schema.
+- A call path that names two objects, and a call of confidence `possible`, name none. The destination bucket
+  of a copy is not linked.
+- A link can be wrong where an object is written to after it is made (`f.table = ...`, `Object.assign`),
+  where a subclass overrides a field the call reads through `this`, where one variable can hold more than
+  64 values (the report then shows a coverage gap), where a value can hold a recognised query or one made
+  on a client the scan does not recognise (the recognised one alone is linked), and for a call on a client
+  of another project, as which project a client belongs to is not tracked.
+- On a narrow terminal the object can be cut off with the rest of the line; the JSON report has it.
+
 ## Development
 
 ```sh

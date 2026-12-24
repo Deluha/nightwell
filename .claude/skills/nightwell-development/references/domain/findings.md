@@ -95,6 +95,26 @@ is one call; what their callbacks receive is not followed unless it is for anoth
 not written as an identifier, or looks like a key, is `?`, and a symbol with such a part is null or the
 enclosing named one.
 
+A code finding of an audit with a database, scanned or from a snapshot, can carry `reaches`: the subject of the
+object its call names, built as the database subject of that object is. The key is present only then, and
+changes no id, order, count, severity or confidence. Which calls name an object is the pack's `database_links`
+(`src/engine/database-links.ts`). The name and schema are literals or constants of the project; a relation is a
+table, view, materialized view, foreign or partitioned table (no sequence), a routine a function (`signature`
+null when overloaded), a bucket found by its id. There is no `reaches` for a name that is dynamic, may not be
+shown or is not in the snapshot, for a path naming more than one object, for confidence `possible`, or for a
+call without a schema when any factory call visibly passes a property of `client_schema_options`. An options
+object the scan cannot read does not count. A listener filter with a spread or a computed key that cannot be
+read names nothing that can be told. Every finding of one listener chain carries the table that chain listens
+to, a presence call too. A value that can hold one of several queries the scan recognises is linked only where
+all of those name the same object; there is none where a `schema_member` call is one of several receivers, where
+the receivers differ by a member, or behind more than 1,000 such calls. A schema given only as a type argument
+of an annotation is not seen, so the link is to the default schema. The verbose terminal line adds `reaches
+<kind> <name>`. A link can be wrong where an object is written to after it is made (`f.table = ...`,
+`Object.assign`), where a subclass overrides a field the call reads through `this`, where a place holds more
+than `MAX_VALUES` values (a coverage gap says so), where a value can hold a recognised query or one made on a
+client the scan does not recognise (the recognised one alone is linked), and for a call on a client of another
+project: which project a client belongs to is not tracked.
+
 ## Subject conventions
 
 A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of `SUBJECT_KINDS`;

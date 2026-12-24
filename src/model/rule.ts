@@ -223,6 +223,21 @@ export interface CodePack {
   }[];
   /** Member paths from a client whose first argument names an object of the project. */
   target_methods: string[];
+  /** Which calls name an object of the database; the paths are member paths, `*` as in `sdk-call`. */
+  database_links: {
+    /** The schema of a call that names none. */
+    default_schema: string;
+    /** The member whose first argument names the schema. */
+    schema_member: string;
+    relations: string[];
+    functions: string[];
+    /** The `target_methods` under this member take a bucket's id first. */
+    buckets: string;
+    /** A listener for `event` names a relation by two properties of its second argument. */
+    listeners: { paths: string[]; event: string; schema_key: string; table_key: string };
+    /** The properties of a factory's argument that may change the default schema. */
+    client_schema_options: string[];
+  };
   /** Names a value that could not be followed is taken for a client by, as globs. */
   receiver_names: string[];
   /** Globs for what a key of the platform looks like: text of a project that matches is not shown. */

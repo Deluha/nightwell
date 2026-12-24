@@ -336,3 +336,10 @@ Nothing is released yet. Entries are added phase by phase and become the release
   the location input `project-config` and the categories `project-config` and `edge-function`.
 - TOML files (`config.toml`, `Pipfile`, `pyproject.toml`) are read by `smol-toml`, bundled with the package.
   A TOML manifest that is not valid TOML is now reported as not checked where it names an SDK package.
+
+### Code findings and database objects (Phase 4)
+
+- With a database and code in one audit, a code finding carries `reaches`, the table, view, function or bucket
+  its call names, where that is static and in the snapshot; `audit --verbose` shows it. Finding ids, counts
+  and severities are unchanged, and `schema_version` stays 1.
+- The code data of a rule pack gains `database_links`.

@@ -86,6 +86,53 @@
       "type": "array",
       "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
     },
+    "database_links": {
+      "type": "object",
+      "properties": {
+        "default_schema": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+        "schema_member": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+        "relations": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^(?=.{1,200}$)[^.*\\s]+(\\.(\\*|[^.*\\s]+))*$" }
+        },
+        "functions": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^(?=.{1,200}$)[^.*\\s]+(\\.(\\*|[^.*\\s]+))*$" }
+        },
+        "buckets": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+        "listeners": {
+          "type": "object",
+          "properties": {
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?=.{1,200}$)[^.*\\s]+(\\.(\\*|[^.*\\s]+))*$"
+              }
+            },
+            "event": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+            "schema_key": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+            "table_key": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+          },
+          "required": ["paths", "event", "schema_key", "table_key"],
+          "additionalProperties": false
+        },
+        "client_schema_options": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+        }
+      },
+      "required": [
+        "default_schema",
+        "schema_member",
+        "relations",
+        "functions",
+        "buckets",
+        "listeners",
+        "client_schema_options"
+      ],
+      "additionalProperties": false
+    },
     "receiver_names": {
       "type": "array",
       "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
@@ -151,6 +198,7 @@
     "client_types",
     "accessors",
     "target_methods",
+    "database_links",
     "receiver_names",
     "key_shapes",
     "functions",

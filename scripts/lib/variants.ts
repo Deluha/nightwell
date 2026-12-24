@@ -41,13 +41,15 @@ export interface CodeFindings {
 /** The fixture's code joined to the primary snapshot's report, as a run over the project does. */
 export async function loadCodeFindings(pack: RulePack): Promise<CodeFindings> {
   const primary = SNAPSHOT_VARIANTS[PRIMARY_MAJOR];
-  const report = analyze(parseSnapshot(readFileSync(primary.snapshot, "utf8")), pack);
+  const snapshot = parseSnapshot(readFileSync(primary.snapshot, "utf8"));
+  const report = analyze(snapshot, pack);
   const { code } = loadCodePack();
   const patterns = literalPatterns(pack);
   const scan = await scanProject({ root: FIXTURE_DIR, pack: code, patterns, ignore: [] });
   const joined = await joinCode(report, pack, scan, {
     inline: true,
     refuses: (reason) => !mayBeShown(reason, code.key_shapes),
+    database: { snapshot, pack: code },
   });
   return {
     findings: joined.report.findings.filter(

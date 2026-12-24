@@ -3,7 +3,7 @@
 // on an unresolved value that is read by a client's name, gives one fact. Names of factories, types,
 // accessors and receivers come from the pack (R2); literal text leaves only as an admitted target (R9).
 import { globMatches } from "../engine/match.ts";
-import { isIdentifier, mayBeShown } from "../engine/shown.ts";
+import { isIdentifier, shownText } from "../engine/shown.ts";
 import { compareText } from "../model/canonical.ts";
 import type { Confidence, FactSource, Target } from "../model/enumerations.ts";
 import type { CodePack } from "../model/rule.ts";
@@ -19,7 +19,6 @@ export const MAX_PROJECT_NODES = 5_000_000;
 export const MAX_PATH = 32;
 /** Values handed on and members looked at, over all rounds. */
 export const MAX_TRACK_STEPS = 200_000_000;
-export const MAX_TARGET_LENGTH = 128;
 /** Objects, classes and modules looked into on behalf of one another. */
 const MAX_NESTED = 200;
 /** Nodes computed on behalf of one before the rest waits for the next round. */
@@ -47,10 +46,14 @@ export interface Segment {
   readonly values?: readonly ArgumentValue[];
 }
 
-/** `text` is the literal the argument is; `properties` those of an object written as the argument. */
+/**
+ * `text` is the literal the argument is; `properties` those of an object written as the argument,
+ * and `partial` is set where it may hold others: it has a spread or a key that cannot be read.
+ */
 export interface ArgumentValue {
   text: string | null;
   properties: ReadonlyMap<string, string | null> | null;
+  partial: boolean;
 }
 
 function segmentOf(
@@ -75,6 +78,11 @@ export interface SdkCall {
    * what a kept value was made with. Not enumerable, as each holds its own in turn.
    */
   readonly prior?: readonly { length: number; call: SdkCall }[];
+  /**
+   * Set where its path is not all that can stand behind it: here or behind an earlier call, more
+   * than one receiver reaches a call. Not enumerable, as `prior`.
+   */
+  readonly before?: Before;
   confidence: Confidence;
   source: CodeFactSource;
   /** Of the first segment that the pack names as taking a name; null without one. */
@@ -82,6 +90,13 @@ export interface SdkCall {
   targetName: string | null;
   /** The normalised call. */
   call: string;
+}
+
+export interface Before {
+  /** The calls that can stand directly before this one; null where none does. */
+  calls: readonly (SdkCall | null)[];
+  /** The members between them and this call differ, as in `x ? db.storage : db`. */
+  mixed: boolean;
 }
 
 /**
@@ -236,19 +251,6 @@ function membersOf(path: Path): Path[] {
   const members: Path[] = [];
   for (let one: Path | null = path; one; one = one.parent) members.unshift(one);
   return members;
-}
-
-const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\//i;
-
-/**
- * The one rule for the literal text of a project that may be shown: a target, a member name, a part of
- * a symbol. Null for text that is too long, holds control characters, a URL or a connection string, or
- * looks like a key.
- */
-function shownText(text: string, keyShapes: readonly string[]): string | null {
-  if (text.length > MAX_TARGET_LENGTH || /\p{Cc}/u.test(text) || URL_IN_TEXT.test(text))
-    return null;
-  return mayBeShown(text, keyShapes) ? text : null;
 }
 
 /** A name is shown only where it is also written as an identifier is. */
@@ -1065,7 +1067,24 @@ class Tracker {
     return node.arguments.map((argument) => ({
       text: this.argument(base + argument)?.text ?? null,
       properties: this.propertiesOf(base + argument),
+      partial: this.isPartial(base + argument),
     }));
+  }
+
+  private isPartial(id: number, depth = 0): boolean {
+    const node = this.nodeOf(id);
+    if (node.kind === "union") {
+      const [only] = node.values;
+      return (
+        only !== undefined &&
+        depth < MAX_CONSTANT_DEPTH &&
+        this.isPartial(this.blockOf(id).base + only, depth + 1)
+      );
+    }
+    return (
+      node.kind === "object" &&
+      (node.spreads.length > 0 || node.properties.some(({ name }) => name === null))
+    );
   }
 
   private shownSymbol(symbol: string | null): string | null {
@@ -1213,6 +1232,54 @@ class Tracker {
     return linked;
   }
 
+  /** What `Before` tells of one call, with its calls as nodes. */
+  private standing(id: number): { calls: Set<number | null>; mixed: boolean } {
+    const node = this.nodeOf(id) as ValueNode & { kind: "call" };
+    const calls = new Set<number | null>();
+    const members = new Set<string>();
+    for (const { kind, path } of this.values[this.blockOf(id).base + node.callee]?.values() ?? []) {
+      if (kind !== "client" || path?.call !== -1) continue;
+      const since: string[] = [];
+      let at: Path | null = path;
+      for (; at && at.call === -1; at = at.parent) since.push(at.name);
+      calls.add(at?.call ?? null);
+      members.add(JSON.stringify(since));
+    }
+    return { calls, mixed: members.size > 1 };
+  }
+
+  /** Sets `before` on the calls that need it, chained ones included. */
+  private async setBefore(found: readonly { id: number; call: SdkCall }[]): Promise<void> {
+    const told = new Map(found.map(({ id, call }) => [id, call]));
+    const standing = new Map<number, ReturnType<Tracker["standing"]>>();
+    const after = new Map<number, number[]>();
+    const unclear = new Set<number>();
+    for (const [index, { id }] of found.entries()) {
+      if (index % YIELD_EVERY === 0) await breathe(this.options.signal, this.options.check);
+      const one = this.standing(id);
+      standing.set(id, one);
+      for (const earlier of one.calls) {
+        if (earlier === null) continue;
+        const later = after.get(earlier);
+        if (later) later.push(id);
+        else after.set(earlier, [id]);
+      }
+      if (one.calls.size > 1 || one.mixed) unclear.add(id);
+    }
+    // A set also gives what is added while it is walked: every call after an unclear one.
+    for (const id of unclear) {
+      for (const later of after.get(id) ?? []) unclear.add(later);
+    }
+    for (const id of unclear) {
+      const { calls, mixed } = standing.get(id) as ReturnType<Tracker["standing"]>;
+      const before: Before = {
+        calls: [...calls].flatMap((one) => (one === null ? [null] : (told.get(one) ?? []))),
+        mixed,
+      };
+      Object.defineProperty(told.get(id), "before", { value: before });
+    }
+  }
+
   async result(): Promise<Tracked> {
     const found: { id: number; chain: readonly { call: number }[]; call: SdkCall }[] = [];
     const factories: FactoryCall[] = [];
@@ -1241,6 +1308,7 @@ class Tracker {
       found.push({ id, chain, call: this.fact(id, chain, client?.rank ?? null) });
       this.receivers(id, chained);
     }
+    await this.setBefore(found);
     return {
       calls: await this.withPrior(found.filter(({ id }) => !chained.has(id))),
       factories,

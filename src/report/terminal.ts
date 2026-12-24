@@ -251,7 +251,10 @@ function subjects(group: Group, { verbose, width }: Context): string[] {
     return group.findings.map((finding) => {
       const path =
         finding.evidence.path.length === 0 ? "" : `  via ${finding.evidence.path.join(" > ")}`;
-      const line = `${marked(finding)}  ${finding.confidence}${path}`;
+      const { reaches } = finding;
+      const object =
+        reaches === undefined ? "" : `  reaches ${reaches.kind} ${subjectDisplay(reaches)}`;
+      const line = `${marked(finding)}  ${finding.confidence}${path}${object}`;
       return `${indent}${encodeWithin(line, room)}`;
     });
   }

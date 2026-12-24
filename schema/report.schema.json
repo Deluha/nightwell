@@ -437,7 +437,8 @@
           },
           "required": ["reason", "expires", "expired"],
           "additionalProperties": false
-        }
+        },
+        "reaches": { "$ref": "#/$defs/Subject" }
       },
       "required": [
         "id",

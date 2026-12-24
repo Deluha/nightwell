@@ -110,6 +110,13 @@ the configuration's `directory` and `files` (`name`, `format`: `json`, `jsonc` o
 key path of the Data API's schema list) and `hooks` (`path`, `uri_prefix` of a Postgres hook, and `rule`, the
 database rule whose finding an enabled hook raises).
 
+`database_links` says which calls name an object of the database: `default_schema`; `schema_member`, whose
+first argument names a schema; `relations` and `functions`, member paths (`*` as in `sdk-call`) whose last
+member takes the name first; `buckets`, the member under which the `target_methods` take a bucket's id;
+`listeners` (`paths`, `event`, `schema_key`, `table_key`), for a listener that names a relation by two
+properties of its second argument; and `client_schema_options`, the properties of a factory's argument that
+may change the default schema. The strings are capped like the neighbouring ones.
+
 ## Code rules
 
 `joinCode` (`src/engine/code.ts`) runs each `code.` rule over the calls and factory calls of the scan, one

@@ -655,3 +655,59 @@ describe("findings of the project configuration", () => {
     ]);
   });
 });
+
+describe("what a code entry reaches", () => {
+  const PROBLEM = "the findings on the entry do not reach what reaches names";
+  const has = (messages: string[], text: string) => messages.some((m) => m.includes(text));
+
+  test("another object than the findings carry is a problem", () => {
+    const messages = run((input) => {
+      entry(input, "code.fn-restock-update")["reaches"] = {
+        object: "table",
+        schema: "public",
+        name: "cellars",
+      };
+    });
+    expect(has(messages, PROBLEM)).toBe(true);
+  });
+  test("an object where the findings carry none is a problem", () => {
+    const messages = run((input) => {
+      for (const { findings } of input.code) {
+        for (const finding of findings) delete finding.reaches;
+      }
+    });
+    expect(has(messages, PROBLEM)).toBe(true);
+  });
+  test("one finding that carries another object beside the named one is a problem", () => {
+    const messages = run((input) => {
+      for (const { findings } of input.code) {
+        for (const finding of [...findings]) {
+          if (!finding.reaches) continue;
+          const reaches = { ...finding.reaches, name: "casks" };
+          findings.push({ ...structuredClone(finding), reaches });
+        }
+      }
+    });
+    expect(has(messages, PROBLEM)).toBe(true);
+  });
+  test("a reaches that is no mapping is a problem of its own", () => {
+    const messages = run((input) => {
+      entry(input, "code.fn-restock-update")["reaches"] = "bottles";
+    });
+    expect(has(messages, "reaches is not a mapping")).toBe(true);
+    expect(has(messages, "reaches is on no code entry")).toBe(false);
+  });
+  test("reaches on an entry of no code is a problem", () => {
+    const messages = run((input) => {
+      const other = input.entries.find((one) => !String(one["id"]).startsWith("code."));
+      only(other)["reaches"] = { object: "bucket", name: "labels" };
+    });
+    expect(has(messages, "reaches is on no code entry")).toBe(true);
+  });
+  test("a finding that carries an object on an entry without reaches is a problem", () => {
+    const messages = run((input) => {
+      delete entry(input, "code.fn-restock-update")["reaches"];
+    });
+    expect(has(messages, "reaches is missing")).toBe(true);
+  });
+});

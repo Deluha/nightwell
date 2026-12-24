@@ -163,8 +163,9 @@ const finding: Schema = object(
     message: str,
     sources: list(ref("SourceRef")),
     suppression: findingSuppression,
+    reaches: ref("Subject"),
   },
-  ["suppression"],
+  ["suppression", "reaches"],
 );
 
 const stringOrList: Schema = {
@@ -610,6 +611,8 @@ const externalPackManifestBody = object({
 
 const packLines = list(packLine);
 
+const memberPaths = list({ type: "string", pattern: MEMBER_PATTERN });
+
 const codePackBody = object({
   schema_version: { const: 1 },
   ignore: packLines,
@@ -632,6 +635,20 @@ const codePackBody = object({
     ),
   ),
   target_methods: packLines,
+  database_links: object({
+    default_schema: packLine,
+    schema_member: packLine,
+    relations: memberPaths,
+    functions: memberPaths,
+    buckets: packLine,
+    listeners: object({
+      paths: memberPaths,
+      event: packLine,
+      schema_key: packLine,
+      table_key: packLine,
+    }),
+    client_schema_options: packLines,
+  }),
   receiver_names: packLines,
   key_shapes: packLines,
   functions: object({ parent: packLine, entries: packLines }),

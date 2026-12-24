@@ -31,6 +31,7 @@ const ENTRY_KEYS = [
   "oracle",
   "postgres_major",
   "expected_gap",
+  "reaches",
 ];
 const nonEmpty = (value: unknown): value is string => typeof value === "string" && value !== "";
 
@@ -175,6 +176,7 @@ function entryProblems(entry: Row): string[] {
   }
   if (typeof entry["pending"] !== "boolean") problems.push("pending is not a boolean");
   const major = entry["postgres_major"];
+  if (entry["reaches"] !== undefined && !id.startsWith("code.")) problems.push("reaches is for code entries");
   if (major !== undefined && !Number.isInteger(major)) problems.push("postgres_major is not an integer");
   const location = entry["location"];
   if (!isRow(location)) return [...problems, "location is not a mapping"];

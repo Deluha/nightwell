@@ -179,3 +179,31 @@ export function evaluate(matcher: Matcher, input: MatchInput): Match | null {
   if (kind === undefined || spec === undefined) return null;
   return factMatches(input, kind, (value) => valueMatches(spec, value));
 }
+
+/**
+ * Each `*` of a pattern, never its first part, stands for one or more members. The runs of names
+ * between them are placed from the left, each as early as it fits, so nothing is tried twice.
+ */
+export function pathMatches(pattern: string, segments: readonly { name: string }[]): boolean {
+  let run: string[] = [];
+  const runs = [run];
+  for (const part of pattern.split(".")) {
+    if (part === "*") runs.push((run = []));
+    else run.push(part);
+  }
+  const fits = (names: readonly string[], at: number): boolean =>
+    names.every((name, index) => segments[at + index]?.name === name);
+  const [first = [], ...rest] = runs;
+  const last = rest.pop();
+  if (!fits(first, 0)) return false;
+  if (last === undefined) return segments.length === first.length;
+  let end = first.length;
+  for (const names of rest) {
+    let at = end + 1;
+    while (at + names.length <= segments.length && !fits(names, at)) at++;
+    if (at + names.length > segments.length) return false;
+    end = at + names.length;
+  }
+  const at = segments.length - last.length;
+  return at > end && fits(last, at);
+}

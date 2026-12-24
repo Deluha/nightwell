@@ -481,6 +481,8 @@ export interface Finding {
   message: string;
   sources: SourceRef[];
   suppression?: FindingSuppression;
+  /** The database object the call of a code finding names, where the snapshot holds it. */
+  reaches?: Subject;
 }
 /** A suppression that matched the finding; the finding is kept, never removed. */
 export interface FindingSuppression {

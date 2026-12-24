@@ -1273,6 +1273,7 @@ entries:
     kind: tie
     description: "Select with an embedded members relation, an order and a range"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: listCellars }
+    reaches: { object: table, schema: public, name: cellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query, code.data.embedded-select]
@@ -1282,6 +1283,7 @@ entries:
     kind: tie
     description: "Select with in, gte, ilike and or filters and a limit modifier"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: findBottles }
+    reaches: { object: table, schema: public, name: bottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestFilterBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query, code.data.filter-string]
@@ -1291,6 +1293,7 @@ entries:
     kind: tie
     description: "Select ending in single()"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: getCellar }
+    reaches: { object: table, schema: public, name: cellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestTransformBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1300,6 +1303,7 @@ entries:
     kind: tie
     description: "Select ending in maybeSingle()"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: getMembership }
+    reaches: { object: table, schema: public, name: members }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestTransformBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1309,6 +1313,7 @@ entries:
     kind: tie
     description: "Insert through the data client, returning the row"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: addBottle }
+    reaches: { object: table, schema: public, name: bottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1318,6 +1323,7 @@ entries:
     kind: tie
     description: "Update filtered with match()"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: renameBottle }
+    reaches: { object: table, schema: public, name: bottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestFilterBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1327,6 +1333,7 @@ entries:
     kind: tie
     description: "Update filtered with eq()"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: setMemberRole }
+    reaches: { object: table, schema: public, name: members }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1336,6 +1343,7 @@ entries:
     kind: tie
     description: "Upsert with an onConflict target"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: saveTastingNote }
+    reaches: { object: table, schema: public, name: tasting_notes }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1345,6 +1353,7 @@ entries:
     kind: tie
     description: "Delete filtered with eq()"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: removeBottle }
+    reaches: { object: table, schema: public, name: bottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1354,6 +1363,7 @@ entries:
     kind: tie
     description: "Query through schema('public') on the client"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: listPublicCellars }
+    reaches: { object: table, schema: public, name: cellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/supabase-js/src/SupabaseClient.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1363,6 +1373,7 @@ entries:
     kind: tie
     description: "Select with an exact count and head: true"
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: countBottles }
+    reaches: { object: table, schema: public, name: bottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1372,6 +1383,7 @@ entries:
     kind: tie
     description: "rpc() call to the search_bottles function"
     location: { file: "fixture/app/web/src/app/cellars/rpc.ts", symbol: searchBottles }
+    reaches: { object: function, schema: public, name: search_bottles, args: "q text" }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestClient.ts", read: 2026-11-26 }
     expected_rules: [code.rpc.call]
@@ -1381,6 +1393,7 @@ entries:
     kind: tie
     description: "rpc() call to the cellar_summary function"
     location: { file: "fixture/app/web/src/app/cellars/rpc.ts", symbol: cellarSummary }
+    reaches: { object: function, schema: public, name: cellar_summary, args: "cellar uuid" }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestClient.ts", read: 2026-11-26 }
     expected_rules: [code.rpc.call]
@@ -1489,6 +1502,7 @@ entries:
     kind: tie
     description: "Storage upload to the labels bucket"
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: uploadLabel }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1498,6 +1512,7 @@ entries:
     kind: tie
     description: "Storage download from the labels bucket"
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: downloadLabel }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1507,6 +1522,7 @@ entries:
     kind: tie
     description: "Storage list in the labels bucket"
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: listLabels }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1516,6 +1532,7 @@ entries:
     kind: tie
     description: "Storage getPublicUrl call"
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: labelPublicUrl }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1525,6 +1542,7 @@ entries:
     kind: tie
     description: "Storage createSignedUrl call"
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: labelSignedUrl }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1534,6 +1552,7 @@ entries:
     kind: tie
     description: "Storage remove call"
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: removeLabels }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1543,6 +1562,7 @@ entries:
     kind: tie
     description: "Storage move call"
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: moveLabel }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1552,6 +1572,7 @@ entries:
     kind: tie
     description: "Channel subscribed to postgres_changes on a table"
     location: { file: "fixture/app/web/src/app/tasting-room/realtime.ts", symbol: watchNotes }
+    reaches: { object: table, schema: public, name: tasting_notes }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/realtime-js/src/RealtimeChannel.ts", read: 2026-11-26 }
     expected_rules: [code.realtime.postgres-changes]
@@ -1688,6 +1709,7 @@ entries:
     kind: tie
     description: "storage.createBucket call"
     location: { file: "fixture/app/worker/src/admin.ts", symbol: ensureLabelsBucket }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageBucketApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.bucket]
@@ -1735,6 +1757,7 @@ entries:
     kind: tie
     description: "Edge function updating the bottles table through the data client"
     location: { file: "fixture/supabase/functions/restock/index.ts", symbol: null, call: 'client.from("bottles").update.eq' }
+    reaches: { object: table, schema: public, name: bottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1763,6 +1786,7 @@ entries:
     kind: tie
     description: "Webhook receiver listing files in the labels bucket"
     location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: null, call: 'client.storage.from("labels").list' }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1799,6 +1823,7 @@ entries:
     kind: tie
     description: "Edge function downloading from the labels bucket"
     location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: null, call: 'client.storage.from("labels").download' }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
     expected_rules: [code.storage.object]
@@ -1826,6 +1851,7 @@ entries:
     kind: tie
     description: "Edge function selecting from the tasting_notes table through the data client"
     location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: null, call: 'client.from("tasting_notes").select.gte' }
+    reaches: { object: table, schema: public, name: tasting_notes }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1835,6 +1861,7 @@ entries:
     kind: tie
     description: "Query through a client re-exported by name from another module"
     location: { file: "fixture/app/web/src/app/cellars/reexport-use.ts", symbol: listCellarNames }
+    reaches: { object: table, schema: public, name: cellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1844,6 +1871,7 @@ entries:
     kind: tie
     description: "Query through a client re-exported with export *"
     location: { file: "fixture/app/web/src/app/cellars/reexport-use.ts", symbol: listCellarIds }
+    reaches: { object: table, schema: public, name: cellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1862,6 +1890,7 @@ entries:
     kind: tie
     description: "Auth and storage methods destructured from the client before use"
     location: { file: "fixture/app/web/src/app/auth/destructured.ts", symbol: leaveAndListLabels }
+    reaches: { object: bucket, name: labels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
@@ -1872,6 +1901,7 @@ entries:
     kind: tie
     description: "Query on a client held in a local variable, result destructured"
     location: { file: "fixture/app/web/src/app/auth/destructured.ts", symbol: loadCellars }
+    reaches: { object: table, schema: public, name: cellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1881,6 +1911,7 @@ entries:
     kind: tie
     description: "Query through a client held in a class field"
     location: { file: "fixture/app/web/src/lib/db/repository.ts", symbol: "BottleRepository.listByCellar" }
+    reaches: { object: table, schema: public, name: bottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1890,6 +1921,7 @@ entries:
     kind: tie
     description: "Query through a client returned by a useSupabase context hook"
     location: { file: "fixture/app/web/src/app/cellars/hook-use.tsx", symbol: MemberCount }
+    reaches: { object: table, schema: public, name: members }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]
@@ -1899,6 +1931,7 @@ entries:
     kind: tie
     description: "Query through a client from the auto-imported useSupabase composable in a Vue single-file component"
     location: { file: "fixture/app/nuxt/app/components/CellarList.vue", symbol: null }
+    reaches: { object: table, schema: public, name: cellars }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/quickstarts/nuxtjs.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
@@ -2118,6 +2151,7 @@ entries:
     kind: tie
     description: "Table name containing markup"
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: markup }
+    reaches: { object: table, schema: public, name: "<script>alert(1)</script>" }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
     expected_rules: [code.data.query]

@@ -4,7 +4,8 @@
 import { setImmediate } from "node:timers/promises";
 import { leaves, listOf } from "./pack.ts";
 import { configFindings, MAX_CONFIG_FINDINGS } from "./project-config.ts";
-import { valueMatches } from "./match.ts";
+import { databaseLinks, type LinkedDatabase } from "./database-links.ts";
+import { pathMatches, valueMatches } from "./match.ts";
 import { capped, compareFindings, renderMessage } from "./run.ts";
 import { isIdentifier, isPlainWord } from "./shown.ts";
 import { suppress } from "./suppress.ts";
@@ -69,6 +70,8 @@ export interface CodeOptions {
    * an abort is seen.
    */
   check?: (() => void) | undefined;
+  /** The database of the same audit; with it a finding of a call carries the object it names. */
+  database?: LinkedDatabase | undefined;
 }
 
 /** A directive that did not do what it says. */
@@ -99,34 +102,6 @@ const isLiteral = (site: Site): site is CodeLiteral => "hosts" in site;
 const isName = (site: Site): site is EnvironmentName => "variable" in site;
 const isCall = (site: Site): site is Call => "segments" in site;
 const isFactory = (call: Call): call is FactoryCall => "package" in call;
-
-/**
- * Each `*` of a pattern, never its first part, stands for one or more members. The runs of names
- * between them are placed from the left, each as early as it fits, so nothing is tried twice.
- */
-function pathMatches(pattern: string, segments: readonly Segment[]): boolean {
-  let run: string[] = [];
-  const runs = [run];
-  for (const part of pattern.split(".")) {
-    if (part === "*") runs.push((run = []));
-    else run.push(part);
-  }
-  const fits = (names: readonly string[], at: number): boolean =>
-    names.every((name, index) => segments[at + index]?.name === name);
-  const [first = [], ...rest] = runs;
-  const last = rest.pop();
-  if (!fits(first, 0)) return false;
-  if (last === undefined) return segments.length === first.length;
-  let end = first.length;
-  for (const names of rest) {
-    let at = end + 1;
-    while (at + names.length <= segments.length && !fits(names, at)) at++;
-    if (at + names.length > segments.length) return false;
-    end = at + names.length;
-  }
-  const at = segments.length - last.length;
-  return at > end && fits(last, at);
-}
 
 /** How many answers of a run are remembered. */
 const MAX_ANSWERS = 100_000;
@@ -477,6 +452,7 @@ async function ofRule(
   ask: Ask,
   options: CodeOptions,
   breathe: () => Promise<void>,
+  reachedBy: ReturnType<typeof databaseLinks> | undefined,
 ): Promise<Finding[]> {
   const matches = matcherOf(rule, ask, options.check);
   const matched: Site[] = [];
@@ -486,19 +462,28 @@ async function ofRule(
   }
   matched.sort((a, b) => compareText(a.file, b.file) || a.line - b.line || a.column - b.column);
   const seen = new Map<string, number>();
-  return matched.flatMap((site) => {
+  const findings: Finding[] = [];
+  for (const site of matched) {
+    // Linking a finding to its database object can take long: the deadline is looked at here too.
+    await breathe();
+    options.check?.();
     const shape = isDirectory(site)
       ? directoryShape(site, options.refuses)
       : isFile(site)
         ? fileShape(rule, site)
         : shapeOf(rule, site, ask, options.refuses);
-    if (shape === null) return [];
+    if (shape === null) continue;
     const { symbol, call } = shape;
     const key = JSON.stringify([site.file, symbol, call]);
     const ordinal = (seen.get(key) ?? 0) + 1;
     seen.set(key, ordinal);
-    return finding(rule, site, shape, ordinal);
-  });
+    const made = finding(rule, site, shape, ordinal);
+    // A receiver that is not known to be a client reaches nothing that can be told.
+    const linkable = made.confidence !== "possible" && isCall(site) && !isFactory(site);
+    const reaches = linkable ? reachedBy?.(site) : undefined;
+    findings.push(reaches === undefined ? made : { ...made, reaches });
+  }
+  return findings;
 }
 
 const REASON = new RegExp(REASON_PATTERN, "u");
@@ -565,9 +550,11 @@ export async function joinCode(
   const breathe = breather();
   const matched: Finding[][] = [];
   const gaps = new Gaps();
+  const { database } = options;
+  const reachedBy = database && databaseLinks(database, facts.factories);
   for (const rule of rules) {
     if (ruleInput(rule.id) === "code") {
-      matched.push(await ofRule(rule, facts, ask, options, breathe));
+      matched.push(await ofRule(rule, facts, ask, options, breathe, reachedBy));
       continue;
     }
     await breathe();

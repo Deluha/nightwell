@@ -264,6 +264,28 @@ function gapProblems(entry: ManifestEntry, scan: CodeFindings): string[] {
   return problems;
 }
 
+/**
+ * What is wrong with an entry's `reaches`: some finding at the entry's place carries the object, and
+ * none there carries another.
+ */
+function reachProblems(entry: ManifestEntry, scan: CodeFindings): string[] {
+  const expected = entry["reaches"];
+  if (codeFile(entry) === null) {
+    return expected === undefined ? [] : ["reaches is on no code entry"];
+  }
+  const reached = codeFindingsOn(entry, scan.findings).flatMap(({ reaches }) => reaches ?? []);
+  if (expected === undefined) {
+    return reached.length === 0
+      ? []
+      : ["the findings on the entry reach an object, reaches is missing"];
+  }
+  if (!isRecord(expected)) return ["reaches is not a mapping"];
+  const object = expected as LocationObject;
+  return reached.length > 0 && reached.every((one) => subjectMatchesObject(one, object))
+    ? []
+    : ["the findings on the entry do not reach what reaches names"];
+}
+
 /** Checks each entry against its findings; returns the rule ids that fired on some entry. */
 function checkEntries(
   input: RulesInput,
@@ -316,6 +338,7 @@ function checkEntries(
     for (const ruleId of unexpected) here(`finding of rule ${ruleId} is not in expected_rules`);
     const gap = entry["expected_gap"];
     for (const problem of gapProblems(entry, input.code[0])) here(problem);
+    for (const problem of reachProblems(entry, input.code[0])) here(problem);
     if (!pending) {
       for (const ruleId of expected.filter((ruleId) => !fired.has(ruleId))) {
         here(`expected rule ${ruleId} has no finding on the entry's objects`);

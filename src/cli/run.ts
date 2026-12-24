@@ -252,6 +252,7 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     inline: !args.noInlineSuppressions,
     refuses,
     check,
+    ...(snapshot === null ? {} : { database: { snapshot, pack: code } }),
   });
   if (loaded !== null) {
     const databaseRead = snapshot !== null;

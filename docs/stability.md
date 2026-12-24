@@ -190,6 +190,10 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   it a directive with a reason suppresses the findings of the named rules on the next line; warnings about
   directives go to standard error.
 
+A code finding can hold `reaches`, the database object its call names. The field is additive and optional,
+so `schema_version` stays 1: a report without it reads as before, and ids do not change. A rule pack's digest
+covers the code data, which gains `database_links`.
+
 ## Exit codes
 
 | Code | Meaning                                                                                     |

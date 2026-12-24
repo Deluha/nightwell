@@ -38,7 +38,7 @@ export interface Aliases {
   pathsBase: string;
 }
 
-export type ConfigProblem = "package" | "missing" | "limit";
+export type ConfigProblem = "missing" | "limit";
 
 function aliasesOf(value: unknown): Parsed<Alias[] | null> {
   const map = members(value);
@@ -53,7 +53,10 @@ function aliasesOf(value: unknown): Parsed<Alias[] | null> {
     aliases.push({
       prefix,
       suffix: suffix ?? null,
-      targets: (targets as unknown[]).filter((target) => typeof target === "string"),
+      // A target takes one `*` at most, as a key does.
+      targets: (targets as unknown[]).filter(
+        (target): target is string => typeof target === "string" && target.split("*").length <= 2,
+      ),
     });
   }
   // The longest prefix wins, and an exact key over any pattern.
@@ -84,13 +87,16 @@ export function parseTsConfig(text: string): Parsed<TsConfig> {
 }
 
 /**
- * The aliases of the file at `path`. `load` gives null for a listed file that was not read and
- * undefined for one that is not listed; `problem` is told what the chain could not follow.
+ * The aliases of the file at `path`. `load` gives null for a file that is there and was not read
+ * and undefined for one that is not there; `locate` gives the project file that a package specifier
+ * names, or null for a package from elsewhere, whose `paths` and `baseUrl` are relative to itself
+ * and so name no file of the project; `problem` is told what the chain could not follow.
  */
 export function effectiveAliases(
   path: string,
   load: (path: string) => TsConfig | null | undefined,
   problem: (kind: ConfigProblem) => void,
+  locate: (specifier: string) => string | null = () => null,
 ): Aliases {
   const result: Aliases = { baseUrl: null, paths: [], pathsBase: "" };
   const open = new Set<string>();
@@ -108,11 +114,9 @@ export function effectiveAliases(
     open.add(file);
     const directory = directoryOf(file);
     for (const extended of config.extends) {
-      if (!/^\.\.?(?:\/|$)/.test(extended)) {
-        problem("package");
-        continue;
-      }
-      const target = joinProjectPath(directory, extended);
+      const target = /^\.\.?(?:\/|$)/.test(extended)
+        ? joinProjectPath(directory, extended)
+        : locate(extended);
       if (target === null) continue;
       apply(load(target) === undefined ? `${target}.json` : target);
     }

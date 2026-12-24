@@ -26,6 +26,7 @@ import {
   directive,
   isNode,
   literalText,
+  isIdentifier,
   propertyName,
   TRANSPARENT,
   unwrapped,
@@ -69,6 +70,10 @@ const NOT_CODE = new Set([
 /** Declarations that make no value of their own, and may share a name with one that does. */
 const NO_VALUE = new Set(["TSTypeAliasDeclaration", "TSInterfaceDeclaration", "TSDeclareFunction"]);
 const LOGICAL_ASSIGNMENTS = new Set(["||=", "&&=", "??="]);
+
+/** The name a function or class without one is told by; none for text no identifier is written as. */
+const toldBy = (name: string | null): string | undefined =>
+  name !== null && isIdentifier(name) ? name : undefined;
 
 class Extraction extends Table {
   private readonly moduleExports: NodeId[] = [];
@@ -409,7 +414,7 @@ class Extraction extends Table {
     let assigned: string | undefined;
     if (left.type === "Identifier") assigned = left.name;
     else if (left.type === "MemberExpression") {
-      assigned = propertyName(left.property, left.computed) ?? undefined;
+      assigned = toldBy(propertyName(left.property, left.computed));
     }
     const value = this.visit(node.right, context, assigned);
     if (node.operator === "=") {
@@ -616,9 +621,9 @@ class Extraction extends Table {
       const name = propertyName(property.key, property.computed);
       let value: NodeId;
       if (property.type === "ObjectProperty") {
-        value = this.visit(property.value, context, name ?? undefined);
+        value = this.visit(property.value, context, toldBy(name));
       } else {
-        const method = this.function(property, own, name ?? undefined);
+        const method = this.function(property, own, toldBy(name));
         if (property.kind === "set") continue;
         value =
           property.kind === "get" ? this.union(this.node<"function">(method).returns) : method;
@@ -669,7 +674,9 @@ class Extraction extends Table {
       const isComputed = "computed" in member && member.computed;
       if (isComputed) this.visit(member.key, { ...context, scope });
       const name = propertyName(member.key, isComputed);
-      const qualified = name === null || own === undefined ? name : keptName(`${own}.${name}`);
+      const label = toldBy(name);
+      const qualified =
+        label === undefined ? null : own === undefined ? label : keptName(`${own}.${label}`);
       const slot = (): NodeId => {
         const found = name === null ? undefined : sides[side].get(name);
         if (found !== undefined) return found;

@@ -289,6 +289,40 @@ describe("probable", () => {
   });
 });
 
+describe("what a fact keeps", () => {
+  test("keeps no argument of a method the pack does not name as taking a name", async () => {
+    const result = await scan({
+      "a.ts": `${DB}await db.auth.getUser("canary-one");
+db.realtime.setAuth("canary-two");
+await db.auth.admin.unknownMethod("canary-three");
+await db.storage.from("cellar-bucket").upload("canary-four", body);`,
+    });
+    expect(told(result)).toEqual([
+      "a.ts certain client.auth.admin.unknownMethod",
+      "a.ts certain client.auth.getUser",
+      "a.ts certain client.realtime.setAuth",
+      'a.ts certain client.storage.from("cellar-bucket").upload',
+    ]);
+    expect(JSON.stringify(result)).not.toContain("canary");
+  });
+
+  test("records an accessor that gives no client as a probable fact", async () => {
+    const files = { "u.ts": `const user = useSupabaseUser();\nuser.value.from("a").select();` };
+    const declared = JSON.stringify({ dependencies: { "@nuxtjs/supabase": "1" } });
+    const result = await scan({ ...files, "package.json": declared });
+    expect(result.factories).toMatchObject([
+      {
+        package: "@nuxtjs/supabase",
+        call: "useSupabaseUser",
+        confidence: "probable",
+        source: "framework-convention",
+      },
+    ]);
+    expect(result.calls.filter((one) => one.confidence !== "possible")).toEqual([]);
+    expect((await scan({ ...files, "package.json": "{}" })).factories).toEqual([]);
+  });
+});
+
 describe("possible", () => {
   test.each([
     ["an unresolved parameter", `export const f = (supabase) => supabase.from("a").select();`],
@@ -397,18 +431,25 @@ describe("linking", () => {
     ).toEqual(['u.ts certain client.from("a").select', 'u.ts certain client.rpc("f")']);
   });
 
-  test("names the tsconfig that extends a package, and not a missing relative one", async () => {
+  test("is silent on an extended package from elsewhere and on a missing file", async () => {
     const result = await scan({
       "tsconfig.json": `{ "extends": ["@tsconfig/strictest", "./.generated/tsconfig"] }`,
     });
-    expect(result.coverage).toEqual([
-      {
-        query: "code-tracking",
-        status: "partial",
-        rows: 1,
-        detail: "it extends a package, whose path aliases are not read: tsconfig.json",
-      },
-    ]);
+    expect(result.coverage).toEqual([]);
+  });
+
+  test("reads an extended workspace package and a file of any .json name", async () => {
+    const result = await scan({
+      "package.json": `{ "workspaces": ["p/*"] }`,
+      "p/base/package.json": `{ "name": "@w/base" }`,
+      "p/base/tsconfig.json": `{ "extends": "./options.json" }`,
+      "p/base/options.json": `{ "compilerOptions": { "paths": { "@/*": ["../../src/*"] } } }`,
+      "tsconfig.json": `{ "extends": "@w/base" }`,
+      "src/lib/db.ts": DB,
+      "u.ts": uses("@/lib/db"),
+    });
+    expect(result.coverage).toEqual([]);
+    expect(result.calls).toMatchObject([{ confidence: "certain", targetName: "cellars" }]);
   });
 
   test("ends on import cycles and on a wrapper that calls itself", async () => {
@@ -445,7 +486,20 @@ describe("limits", () => {
     [{ nodes: 1 }, "over 1 nodes in the project"],
     [{ rounds: 1 }, "no fixed point in 1 rounds"],
   ])("says %j was reached", async (limits, reason) => {
-    expect((await tracked(source, limits)).limited).toContain(reason);
+    const { limited } = await tracked(source, limits);
+    expect(limited.map((one) => one.reason)).toContain(reason);
+    expect(limited.map((one) => one.file)).toEqual(limited.map(() => "a.ts"));
+  });
+
+  test("names the file in the detail of a gap", async () => {
+    const many = Array.from({ length: 70 }, (_, i) => `if (x) q = q.eq("c", ${i});`);
+    const result = await scan({
+      "ok.ts": DB,
+      "big.ts": `import { db } from "./ok";\nlet q = db.from("a").select();\n${many.join("\n")}`,
+    });
+    const limits = result.coverage.filter((one) => one.status === "limit-exceeded");
+    expect(limits.length).toBeGreaterThan(0);
+    for (const one of limits) expect(one.detail).toMatch(/: big\.ts(:\d+)?$/);
   });
 
   test("keeps what was found and reports none when none is reached", async () => {
@@ -499,4 +553,190 @@ export const run = () => new Repo(db).list();`,
   expect(performance.now() - started).toBeLessThan(20_000);
   expect(result.calls).toHaveLength(4998);
   expect(result.limited).toEqual([]);
+});
+
+describe("a variable that is reassigned from itself", () => {
+  const FIRST = `let q = db.from("cellars").select("*");`;
+  const step = (i: number) => `q = q.eq("c${i}", f.c${i});`;
+  const ten = Array.from({ length: 10 }, (_, i) => i);
+  const forms: [string, string, number][] = [
+    ["conditionally", ten.map((i) => `if (f.c${i}) ${step(i)}`).join("\n"), 10],
+    ["unconditionally", ten.map(step).join("\n"), 10],
+    [
+      "in a switch",
+      `switch (f.kind) {\n${ten.map((i) => `case ${i}: ${step(i)} break;`).join("\n")}\n}`,
+      10,
+    ],
+    ["in a loop", `for (const k of keys) { q = q.eq(k, 1); q = q.order(k); }`, 2],
+  ];
+  const source = (body: string) => `${DB}${FIRST}\n${body}\nawait q;`;
+
+  test.each(forms)("%s ends with no gap and tells each call once", async (_, body, many) => {
+    const result = await scan({ "a.ts": source(body) });
+    expect(result.coverage).toEqual([]);
+    expect(result.calls).toHaveLength(many + 1);
+    for (const one of result.calls) {
+      expect(one.call).toMatch(/^client\.from\("cellars"\)\.select(\.(eq|order))?$/);
+      expect(one).toMatchObject({ target: "static", targetName: "cellars" });
+    }
+  });
+
+  test("gives the same facts whatever order the files are listed in", async () => {
+    const sources: Files = {
+      "a.ts": `${DB}export let q = db.from("cellars").select("*");\nif (x) q = q.eq("a", 1);`,
+      "b.ts": `import { q } from "./a";\nlet r = q;\nif (y) r = r.order("b");\nif (z) r = r.limit(1);\nif (y) r = r.eq("c", 1);\nif (z) r = r.neq("d", 2);\nif (y) r = r.gt("e", 3);`,
+      "c.ts": `import { q } from "./a";\nlet s = q;\ns = s.range(0, 1);\ns = s.single();`,
+    };
+    const files = Object.entries(sources).map(([path, text]) => ({
+      path,
+      blocks: [extractFacts(parseSource(text, "ts"))],
+    }));
+    const run = async (listed: typeof files) => {
+      const resolve = createResolver({
+        files: new Set(Object.keys(sources)),
+        aliases: new Map(),
+        importMaps: new Map(),
+        packages: new Map(),
+      });
+      const result = await trackClients({ pack, files: listed, resolve, declares: () => false });
+      expect(result.limited).toEqual([]);
+      return result.calls.map((one) => `${one.file}:${one.line} ${one.call}`).sort();
+    };
+    const listed = await run(files);
+    expect(listed).toHaveLength(9);
+    expect(await run([...files].reverse())).toEqual(listed);
+  });
+});
+
+test("follows 30 levels of CommonJS re-exports that meet again", async () => {
+  const files: Files = { "db.ts": DB };
+  for (let i = 0; i < 30; i++) {
+    for (const side of "ab") {
+      files[`${side}${i}.js`] =
+        `module.exports = c ? require("./a${i + 1}") : require("./b${i + 1}");`;
+    }
+  }
+  files["a30.js"] = files["b30.js"] = `module.exports = { db: require("./db").db };`;
+  files["m.js"] = `const x = require("./a0");\nx.db.from("a");\nx.other.run();`;
+  const started = performance.now();
+  const result = await scan(files);
+  expect(performance.now() - started).toBeLessThan(2000);
+  expect(result.coverage).toEqual([]);
+  expect(told(result)).toEqual(['m.js certain client.from("a")']);
+});
+
+describe("then, catch and finally end the chain", () => {
+  test.each([
+    `db.auth.getSession().then(f);`,
+    `await db.auth.getSession();`,
+    `db.auth.getSession().then(f).catch(g).finally(h);`,
+    `db.auth.getSession().catch(g);`,
+    `const p = db.auth.getSession();\np.finally(h);`,
+  ])("in %j", async (use) => {
+    const result = await scan({ "a.ts": `${DB}${use}` });
+    expect(told(result)).toEqual(["a.ts certain client.auth.getSession"]);
+  });
+
+  test("on a chain and on a receiver known by its name", async () => {
+    expect(
+      await calls({
+        "a.ts": `${DB}db.from("a").select().then(f);`,
+        "b.ts": `supabase.from("b").select().then(f).catch(g);`,
+      }),
+    ).toEqual(['a.ts certain client.from("a").select', 'b.ts possible client.from("b").select']);
+  });
+});
+
+test("stops linking soon after it is aborted", async () => {
+  const controller = new AbortController();
+  const imports = Array.from(
+    { length: 5000 },
+    (_, i) => `import "m${i}";\nimport x${i} from "n${i}";`,
+  );
+  let asked = 0;
+  const linked = trackClients({
+    pack,
+    files: [{ path: "a.ts", blocks: [extractFacts(parseSource(imports.join("\n"), "ts"))] }],
+    resolve: () => {
+      if (++asked === 10) controller.abort();
+      return null;
+    },
+    declares: () => false,
+    signal: controller.signal,
+  });
+  await expect(linked).rejects.toThrow();
+  expect(asked).toBeLessThan(1000);
+});
+
+test("says which manifest has more export patterns than are read", async () => {
+  const many = 20_000;
+  const exports = Object.fromEntries(
+    Array.from({ length: many }, (_, i) => [`./k${i}/*`, "./*.js"]),
+  );
+  const result = await scan({
+    "package.json": `{ "workspaces": ["w"] }`,
+    "w/package.json": JSON.stringify({ name: "w", exports }),
+    "a.ts": Array.from({ length: many }, (_, i) => `import "w/z${i}";`).join("\n"),
+  });
+  expect(result.coverage).toMatchObject([
+    {
+      query: "code-tracking",
+      status: "limit-exceeded",
+      detail: "its exports have too many patterns: w/package.json",
+    },
+  ]);
+}, 20_000);
+
+describe("what the README says is not followed, and what is", () => {
+  const lost: [string, string][] = [
+    ["an array", `const all = [db];\nall[0].from("a");`],
+    ["an array pattern", `const [c] = [db];\nc.from("a");`],
+    ["a map", `const all = new Map([["k", db]]);\nall.get("k").from("a");`],
+    ["a rest parameter", `const f = (...[c]) => c.from("a");\nf(db);`],
+    ["a generator's return", `function* f() { return db; }\nf().from("a");`],
+    ["an enum", `enum E { C = db }\nE.C.from("a");`],
+    ["a loop binding", `for (const c of [db]) c.from("a");`],
+    ["a catch binding", `try { throw db; } catch (c) { c.from("a"); }`],
+    ["this as a value", `class R { c = db; me() { return this; } }\nnew R().me().c.from("a");`],
+    ["super", `class A { c() { return db; } }\nclass B extends A { d() { super.c().from("a"); } }`],
+    ["a computed method name", `db[method]("a");`],
+    ["a tag of a template", 'const f = (s, c) => c.from("a");\nf`x${db}`;'],
+    ["a write to a property of another object", `const o = {};\no.c = db;\no.c.from("a");`],
+  ];
+
+  test.each(lost)("is not followed through %s", async (_, use) => {
+    expect(await calls({ "a.ts": `${DB}${use}` })).toEqual([]);
+  });
+
+  test("does not read the `imports` of a package.json", async () => {
+    const files = {
+      "package.json": JSON.stringify({ name: "app", imports: { "#db": "./db.ts" } }),
+      "db.ts": DB,
+    };
+    const from = (specifier: string): Promise<string[]> =>
+      calls({ ...files, "a.ts": `import { db } from "${specifier}";\ndb.from("a");` });
+    expect(await from("#db")).toEqual([]);
+    expect(await from("./db")).toEqual(['a.ts certain client.from("a")']);
+  });
+
+  test("does not see the later call of a bound method", async () => {
+    const bound = `const from = db.from.bind(db);\nfrom("a").select();`;
+    // `bind` itself is a call of the client; what the bound method is called with is not read.
+    expect(await calls({ "a.ts": `${DB}${bound}` })).toEqual(["a.ts certain client.from.bind"]);
+  });
+
+  test("does not read the expressions of a component's template", async () => {
+    const vue = `<script setup lang="ts">\n${DB}</script>\n<template><a @click="db.from('a')" /></template>`;
+    expect(await calls({ "a.vue": vue })).toEqual([]);
+  });
+
+  test.each([
+    ["an object pattern", `const { c } = { c: db };\nc.from("a");`],
+    ["a parameter pattern", `const f = ({ c }) => c.from("a");\nf({ c: db });`],
+    ["a rest of an object pattern", `const { x, ...r } = { x: 1, c: db };\nr.c.from("a");`],
+    ["a method name written as a literal", `db["from"]("a");`],
+    ["a logical operator", `const c = first || db;\nc.from("a");`],
+  ])("is followed through %s", async (_, use) => {
+    expect(await calls({ "a.ts": `${DB}${use}` })).toEqual(['a.ts certain client.from("a")']);
+  });
 });

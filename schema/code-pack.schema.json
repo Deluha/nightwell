@@ -63,13 +63,22 @@
           "member": {
             "type": "array",
             "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
-          }
+          },
+          "gives": { "enum": ["client", "nothing"] }
         },
-        "required": ["module"],
+        "required": ["module", "gives"],
         "additionalProperties": false
       }
     },
+    "target_methods": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+    },
     "receiver_names": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+    },
+    "key_shapes": {
       "type": "array",
       "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
     }
@@ -82,7 +91,9 @@
     "factories",
     "client_types",
     "accessors",
-    "receiver_names"
+    "target_methods",
+    "receiver_names",
+    "key_shapes"
   ],
   "additionalProperties": false
 }

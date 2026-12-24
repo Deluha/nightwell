@@ -127,3 +127,209 @@ test("finds the nearest directory's value and a specifier's package", () => {
   expect(packageNameOf("./x")).toBeNull();
   expect(packageNameOf("@s")).toBeNull();
 });
+
+describe("framework aliases", () => {
+  const manifest = (name: string) => entry({ devDependencies: { [name]: "1" } });
+  const files = new Set([
+    "kit/src/lib/index.ts",
+    "kit/src/lib/db.ts",
+    "three/utils/a.ts",
+    "four/app/utils/a.ts",
+    "four/utils/a.ts",
+    "four/server/s.ts",
+    "bare/src/lib/db.ts",
+  ]);
+  const packages = new Map([
+    ["kit", manifest("@sveltejs/kit")],
+    ["three", manifest("nuxt")],
+    ["four", manifest("nuxt")],
+    ["bare", manifest("vite")],
+  ]);
+  const own: Aliases = {
+    baseUrl: null,
+    pathsBase: "four",
+    paths: [{ prefix: "~/", suffix: "", targets: ["utils/*"] }],
+  };
+  const resolved = createResolver({
+    files,
+    packages,
+    aliases: new Map(),
+    importMaps: new Map(),
+  });
+
+  test.each([
+    ["kit/src/p.ts", "$lib", module("kit/src/lib/index.ts")],
+    ["kit/src/p.ts", "$lib/db", module("kit/src/lib/db.ts")],
+    ["three/p.ts", "~/utils/a", module("three/utils/a.ts")],
+    ["three/p.ts", "@/utils/a", module("three/utils/a.ts")],
+    ["four/app/p.ts", "~/utils/a", module("four/app/utils/a.ts")],
+    ["four/app/p.ts", "~~/server/s", module("four/server/s.ts")],
+    ["four/app/p.ts", "@@/utils/a", module("four/utils/a.ts")],
+    ["bare/src/p.ts", "$lib/db", null],
+    ["kit/src/p.ts", "~/utils/a", null],
+    ["three/p.ts", "~//etc/passwd", null],
+  ])("from %s resolves %s", (from, specifier, expected) => {
+    const found = resolved(from, specifier);
+    expect(found?.kind === "module" ? found : null).toEqual(expected);
+  });
+
+  test("gives way to the paths of a configuration", () => {
+    const configured = createResolver({
+      files: new Set([...files, "four/utils/b.ts", "four/app/b.ts"]),
+      packages,
+      aliases: new Map([["four", own]]),
+      importMaps: new Map(),
+    });
+    expect(configured("four/p.ts", "~/b")).toEqual(module("four/utils/b.ts"));
+  });
+});
+
+describe("patterns of the project", () => {
+  const exporting = (target: string) =>
+    createResolver({
+      files: new Set(["pkg/a/a.ts"]),
+      packages: new Map([["pkg", entry({ name: "p", exports: { "./*": target } })]]),
+      aliases: new Map(),
+      importMaps: new Map(),
+    });
+
+  test("fill every `*` of an exports target", () => {
+    expect(exporting("./*/*.ts")("x.ts", "p/a")).toEqual(module("pkg/a/a.ts"));
+  });
+
+  test("leave a target that would be longer than a path unfilled", () => {
+    const resolved = exporting("*".repeat(1_000_000));
+    expect(resolved("x.ts", `p/${"m".repeat(190)}`)).toBeNull();
+    // Within the limit as written, beyond it once filled.
+    expect(exporting("*".repeat(4000))("x.ts", `p/${"m".repeat(190)}`)).toBeNull();
+  });
+});
+
+describe("exports patterns", () => {
+  const files = new Set(["pkg/any/a.ts", "pkg/features/a.ts", "pkg/scripts/a.ts", "pkg/b.ts"]);
+  const resolving = (exports: Record<string, unknown>, capped?: (manifest: string) => void) => {
+    const packages = new Map([["pkg", entry({ name: "p", exports })]]);
+    return createResolver({
+      files,
+      packages,
+      aliases: new Map(),
+      importMaps: new Map(),
+      ...(capped && { capped }),
+    });
+  };
+  const general = ["./*", "./b.ts"] as const;
+  const specific = ["./features/*", "./features/*.ts"] as const;
+  const longer = ["./features/*.js", "./scripts/*.ts"] as const;
+
+  test.each([[[general, specific]], [[specific, general]]])(
+    "take the most specific key, listed as %j",
+    (entries) => {
+      expect(resolving(Object.fromEntries(entries))("u.ts", "p/features/a")).toEqual(
+        module("pkg/features/a.ts"),
+      );
+    },
+  );
+
+  test("take the longer of two keys with one base", () => {
+    for (const entries of [
+      [specific, longer],
+      [longer, specific],
+    ]) {
+      expect(resolving(Object.fromEntries(entries))("u.ts", "p/features/a.js")).toEqual(
+        module("pkg/scripts/a.ts"),
+      );
+    }
+  });
+
+  test.each([
+    ["p/b", { "./*": "./*.ts", "./b": null }],
+    ["p/features/a", { "./*": "./*.ts", "./features/*": null }],
+    ["p/features/a", { "./features/*": null, "./*": "./*.ts" }],
+    ["p/b", { ".": "./b.ts", "./b": null }],
+    ["p", { ".": null, "./b": "./b.ts" }],
+  ])("resolve %s, which %j excludes, to nothing", (specifier, exports) => {
+    expect(resolving(exports)("u.ts", specifier)).toBeNull();
+  });
+
+  test("look in the package for a subpath that no key names", () => {
+    expect(resolving({ ".": "./x.ts" })("u.ts", "p/b")).toEqual(module("pkg/b.ts"));
+  });
+
+  const many = (count: number) =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [`./k${i}/*`, "./*.ts"]));
+
+  test("are cut at a limit that is said, and are read once", () => {
+    const cut: string[] = [];
+    const resolve = resolving(many(20_000), (manifest) => cut.push(manifest));
+    const started = performance.now();
+    for (let i = 0; i < 20_000; i++) resolve("u.ts", `p/z${i}`);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(new Set(cut)).toEqual(new Set(["pkg/package.json"]));
+    const whole: string[] = [];
+    resolving(many(1000), (manifest) => whole.push(manifest))("u.ts", "p/z");
+    expect(whole).toEqual([]);
+  });
+});
+
+// The expected values are what Node 22.24.0 gives: each `exports` was written to the manifest of a
+// package in a `node_modules`, and both `import.meta.resolve` and `require.resolve` were called for the
+// specifier. A path either of them gives is expected; null where both give
+// ERR_PACKAGE_PATH_NOT_EXPORTED.
+describe("exports, as Node resolves them", () => {
+  const files = new Set(
+    ["src/y", "src/x/y", "x/y", "d4/x", "d4/y", "d5/x", "d5/y", "d5/a", "index"].map(
+      (path) => `pkg/${path}.ts`,
+    ),
+  );
+  const under = { "./*": "./src/*.ts" };
+  const stars = { "./*.js": "./d4/*.ts", "./x*.js": "./d5/*.ts" };
+  const nothing = { import: null, default: null };
+  const only = (value: object): object => ({ ...under, "./x/*": value });
+  const resolves = (specifier: string, exports: object, expected: string | null): void => {
+    const resolve = createResolver({
+      files,
+      packages: new Map([["pkg", entry({ name: "p", exports })]]),
+      aliases: new Map(),
+      importMaps: new Map(),
+    });
+    expect(resolve("u.ts", specifier)).toEqual(
+      expected === null ? null : module(`pkg/${expected}.ts`),
+    );
+  };
+
+  test.each<[string, object, string | null]>([
+    ["p/x.js", stars, "d4/x"],
+    ["p/xa.js", stars, "d5/a"],
+    ["p/x/y", { ...under, "./x/*": nothing }, null],
+    ["p/y", { ...under, "./x/*": nothing }, "src/y"],
+    [
+      "p/x/y",
+      { ...under, "./x/*": { import: { browser: "./d5/*.ts" }, default: "./d4/*.ts" } },
+      "d4/y",
+    ],
+    ["p/x/y", { ...under, "./x/*": [null, "./d4/*.ts"] }, "d4/y"],
+    ["p/x/y", { ...under, "./x/*": [] }, null],
+    ["p/x/y", { ...under, "./x/y": { default: null } }, null],
+    ["p", nothing, null],
+    ["p/x/y", only({ node: "./d4/*.ts", default: null }), "d4/y"],
+    ["p/x/y", only({ require: "./d4/*.ts", default: null }), "d4/y"],
+    ["p/x/y", only({ import: null, require: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only({ require: null, default: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only({ node: { import: "./d4/*.ts" }, default: null }), "d4/y"],
+    ["p/x/y", only({ node: { import: null }, default: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only({ module: null, default: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only({ default: null, node: "./d4/*.ts" }), null],
+    ["p/x/y", only({ node: null, default: "./d4/*.ts" }), null],
+    ["p/x/y", only({ require: "./d5/*.ts", node: "./d4/*.ts" }), "d5/y"],
+    ["p/x/y", only({ import: null, default: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only({ import: [null], default: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only({ import: null, require: null, default: "./d4/*.ts" }), null],
+  ])("%s with %j", (specifier, exports, expected) => {
+    resolves(specifier, exports, expected);
+  });
+
+  // Node does not know these conditions, so it excludes both; they often name the sources.
+  test.each(["types", "module"])("links `%s` before a null, unlike Node", (name) => {
+    resolves("p/x/y", only({ [name]: "./d4/*.ts", default: null }), "d4/y");
+  });
+});

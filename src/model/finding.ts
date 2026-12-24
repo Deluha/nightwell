@@ -38,12 +38,24 @@ export interface FindingSuppression {
   expires: string | null;
   /** True when `expires` is before the analysis day; the finding then counts as unsuppressed. */
   expired: boolean;
+  /** Present for an inline directive; without it the configuration file suppressed the finding. */
+  by?: "inline";
 }
 
 export interface DatabaseLocation {
   input: "database";
 }
-export type Location = DatabaseLocation;
+export interface CodeLocation {
+  input: "code";
+  /** Relative to the scanned directory, POSIX separators. */
+  file: string;
+  line: number;
+  /** From 1. */
+  column: number;
+  /** The enclosing symbol; null at module level. */
+  symbol: string | null;
+}
+export type Location = DatabaseLocation | CodeLocation;
 
 export interface Finding {
   id: string;
@@ -105,6 +117,7 @@ export function subjectDisplay(subject: Subject): string {
   const { kind, parent, signature } = subject;
   if (TABLE_SCOPED_KINDS.includes(kind) && parent !== null) return `${parent}.${subject.name}`;
   if (kind === "extension") return subject.name;
+  if (kind === "code-call" && parent !== null) return `${subject.name} in ${parent}`;
   if (kind === "role-setting")
     return parent === null ? subject.name : `${subject.name} (${parent})`;
   if (kind === "user-mapping" && parent !== null) return `${subject.name} (${parent})`;
@@ -188,18 +201,27 @@ export function subjectKey(subject: Subject): string {
   ]);
 }
 
-const ID_DOMAIN = "nightwell-finding-v1";
+const ID_DOMAIN = "nightwell-finding-v2";
+
+// A JSON array keeps the parts apart whatever text they hold.
+const idOf = (parts: readonly (string | number | null)[]): string =>
+  createHash("sha256")
+    .update(JSON.stringify([ID_DOMAIN, ...parts]), "utf8")
+    .digest("hex")
+    .slice(0, 16);
 
 // Only what identifies the finding goes in, so the id survives a re-scan, a new pack version and
 // reworded messages.
 export function findingId(ruleId: string, subject: Subject): string {
-  const material = [
-    ID_DOMAIN,
-    ruleId,
-    subject.kind,
-    qualifiedName(subject),
-    subject.signature ?? "",
-    subject.parent ?? "",
-  ].join("\0");
-  return createHash("sha256").update(material, "utf8").digest("hex").slice(0, 16);
+  const { kind, schema, name, signature, parent } = subject;
+  return idOf([ruleId, kind, schema, name, signature, parent]);
+}
+
+/** No line or column: `ordinal` is the position, from 1 in source order, among equal other parts. */
+export function codeFindingId(
+  ruleId: string,
+  call: { file: string; symbol: string | null; call: string },
+  ordinal: number,
+): string {
+  return idOf([ruleId, "code-call", call.file, call.symbol, call.call, ordinal]);
 }

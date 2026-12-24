@@ -3,10 +3,13 @@
 // on an unresolved value that is read by a client's name, gives one fact. Names of factories, types,
 // accessors and receivers come from the pack (R2); literal text leaves only as an admitted target (R9).
 import { globMatches } from "../engine/match.ts";
-import type { Confidence, Target } from "../model/enumerations.ts";
+import { mayBeShown } from "../engine/shown.ts";
+import { compareText } from "../model/canonical.ts";
+import type { Confidence, FactSource, Target } from "../model/enumerations.ts";
 import type { CodePack } from "../model/rule.ts";
 import type { FileFacts, Member, NodeId, ValueNode } from "./facts.ts";
 import type { Module, Resolve } from "./resolve.ts";
+import { isIdentifier } from "./syntax.ts";
 import { breathe } from "./walk.ts";
 
 export const MAX_ROUNDS = 50;
@@ -24,15 +27,40 @@ const MAX_NESTED = 200;
 const MAX_PULL_DEPTH = 200;
 const MAX_CONSTANT_DEPTH = 16;
 const YIELD_EVERY = 20_000;
+const YIELD_LINKING = 256;
+/** The members of a promise: a path from a client ends before them. */
+const WAITING: ReadonlySet<string> = new Set(["then", "catch", "finally"]);
 
-export type CodeFactSource =
-  "data-flow" | "type-annotation" | "framework-convention" | "call-shape";
+export type CodeFactSource = Extract<
+  FactSource,
+  "data-flow" | "type-annotation" | "framework-convention" | "call-shape"
+>;
 
 export interface Segment {
   name: string;
   called: boolean;
   /** What each argument is as a name; null for an object, function or class. */
   arguments: (Target | null)[];
+  /**
+   * The literal text of the arguments, for the argument matcher alone: not enumerable, so that no
+   * copy or serialisation of a fact carries it (R9).
+   */
+  readonly values?: readonly ArgumentValue[];
+}
+
+/** `text` is the literal the argument is; `properties` those of an object written as the argument. */
+export interface ArgumentValue {
+  text: string | null;
+  properties: ReadonlyMap<string, string | null> | null;
+}
+
+function segmentOf(
+  name: string,
+  called: boolean,
+  args: (Target | null)[],
+  values: ArgumentValue[],
+): Segment {
+  return Object.defineProperty({ name, called, arguments: args }, "values", { value: values });
 }
 
 export interface SdkCall {
@@ -45,14 +73,17 @@ export interface SdkCall {
   segments: Segment[];
   confidence: Confidence;
   source: CodeFactSource;
-  /** Of the first called segment with an argument that can be a name; null without one. */
+  /** Of the first segment that the pack names as taking a name; null without one. */
   target: Target | null;
   targetName: string | null;
   /** The normalised call. */
   call: string;
 }
 
-/** A call of a factory: `segments` holds its exported name alone and no target is kept. */
+/**
+ * A call of a factory, or of a framework function that gives no client: `segments` holds its name
+ * alone and no target is kept.
+ */
 export interface FactoryCall extends SdkCall {
   package: string;
 }
@@ -71,7 +102,10 @@ export interface TrackLimits {
 }
 
 export interface TrackOptions {
-  pack: Pick<CodePack, "factories" | "client_types" | "accessors" | "receiver_names">;
+  pack: Pick<
+    CodePack,
+    "factories" | "client_types" | "accessors" | "receiver_names" | "target_methods" | "key_shapes"
+  >;
   files: readonly SourceFile[];
   resolve: Resolve;
   /** Whether the manifest of the file's unit declares the package. */
@@ -80,11 +114,18 @@ export interface TrackOptions {
   limits?: Partial<TrackLimits>;
 }
 
+/** A limit that was reached: which, in fixed wording, and where. */
+export interface Limited {
+  reason: string;
+  file: string;
+  /** Null unless it was reached at a call. */
+  line: number | null;
+}
+
 export interface Tracked {
   calls: SdkCall[];
   factories: FactoryCall[];
-  /** Which limits were reached, in fixed wording. */
-  limited: string[];
+  limited: Limited[];
 }
 
 /** How a value is known, the strongest first. */
@@ -130,6 +171,13 @@ interface Value {
   rank: number;
 }
 
+/** What an argument is as a name: `name` may be shown, `text` is for the argument matcher alone. */
+interface Argument {
+  target: Target;
+  name: string | null;
+  text: string | null;
+}
+
 interface Block {
   file: string;
   facts: FileFacts;
@@ -149,15 +197,61 @@ const value = (kind: Kind, ref: number, rank: number, text = "", path: Path | nu
   path,
 });
 
+/**
+ * What two values of one node have to share to be one. A path from a client is told apart only by its
+ * last call, the members read since, and whether it was awaited: a variable that is reassigned from
+ * itself would otherwise hold one path for each order of its calls.
+ */
+function placeOf({ kind, ref, text, path }: Value): string {
+  if (kind !== "client" || !path) return `${kind}:${ref}:${text}`;
+  const since: string[] = [];
+  let at: Path | null = path;
+  for (; at && at.call === -1; at = at.parent) since.push(at.name);
+  return `client:${at?.call ?? ""}:${JSON.stringify(since)}:${path.settled}`;
+}
+
+/**
+ * The modules and objects already looked into for one name, each with the best rank it was reached
+ * at. It is shared by all branches, so that ways that meet again are walked once and cycles end.
+ */
+type Visited = Map<string, number>;
+
+/** Whether to look into the value: not yet done, or now reached more strongly. */
+function enter(visited: Visited, { kind, ref }: Value, rank: number): boolean {
+  const key = `${kind}:${ref}`;
+  const before = visited.get(key);
+  if (before !== undefined && before <= rank) return false;
+  visited.set(key, rank);
+  return true;
+}
+
 function membersOf(path: Path): Path[] {
   const members: Path[] = [];
   for (let one: Path | null = path; one; one = one.parent) members.unshift(one);
   return members;
 }
 
-/** The text of a target that may be shown; null for any other. */
-export function targetName(text: string): string | null {
+/** Literal text that is kept as an argument, for the argument matcher; null for any other. */
+function keptText(text: string): string | null {
   return text.length <= MAX_TARGET_LENGTH && !/\p{Cc}/u.test(text) ? text : null;
+}
+
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\//i;
+
+/**
+ * The one rule for the literal text of a project that may be shown: a target, a member name, a part of
+ * a symbol. Null for text that is too long, holds control characters, a URL or a connection string, or
+ * looks like a key.
+ */
+function shownText(text: string, keyShapes: readonly string[]): string | null {
+  const kept = keptText(text);
+  if (kept === null || URL_IN_TEXT.test(kept)) return null;
+  return mayBeShown(kept, keyShapes) ? kept : null;
+}
+
+/** A name is shown only where it is also written as an identifier is. */
+function isShownName(name: string, keyShapes: readonly string[]): boolean {
+  return isIdentifier(name) && shownText(name, keyShapes) !== null;
 }
 
 class Tracker {
@@ -173,10 +267,18 @@ class Tracker {
   private readonly paths = new Map<string, Path>();
   private readonly members = new Map<string, Map<string, NodeId[]>>();
   private readonly exports = new Map<string, Export[]>();
-  private readonly factoryCalls = new Map<number, { factory: number; rank: number }>();
+  private readonly factoryCalls = new Map<
+    number,
+    { package: string; name: string; rank: number }
+  >();
+  private readonly targetMethods: Set<string>;
+  private readonly properties = new Map<number, Map<string, string | null>>();
   private readonly factories = new Map<string, number>();
   private readonly clientTypes: Set<string>;
-  private readonly limited = new Set<string>();
+  private readonly limited = new Map<string, Limited>();
+  /** The node being computed, and the last one whose values changed. */
+  private at = 0;
+  private changed = 0;
   private round = 0;
   private depth = 0;
   private nested = 0;
@@ -196,7 +298,7 @@ class Tracker {
     for (const { path, blocks } of options.files) {
       for (const facts of blocks) {
         if (total + facts.nodes.length > this.limits.nodes) {
-          this.limited.add(`over ${this.limits.nodes} nodes in the project`);
+          this.reached(`over ${this.limits.nodes} nodes in the project`, path);
           continue;
         }
         const block = { file: path, facts, base: total };
@@ -216,6 +318,7 @@ class Tracker {
     });
     this.seen = new Int32Array(total);
     this.values = new Array<Map<string, Value> | undefined>(total);
+    this.targetMethods = new Set(options.pack.target_methods);
     options.pack.factories.forEach((one, index) => {
       this.factories.set(JSON.stringify([one.package, one.name]), index);
     });
@@ -233,9 +336,19 @@ class Tracker {
     return facts.nodes[id - base] as ValueNode;
   }
 
+  private reached(reason: string, file: string, line: number | null = null): void {
+    const key = JSON.stringify([reason, file]);
+    if (!this.limited.has(key)) this.limited.set(key, { reason, file, line });
+  }
+
+  private reachedAt(reason: string, id: number): void {
+    const node = this.nodeOf(id);
+    this.reached(reason, this.blockOf(id).file, node.kind === "call" ? node.line : null);
+  }
+
   private spend(): boolean {
     if (++this.steps <= this.limits.steps) return true;
-    this.limited.add(`over ${this.limits.steps} steps`);
+    this.reachedAt(`over ${this.limits.steps} steps`, this.at);
     return false;
   }
 
@@ -251,16 +364,46 @@ class Tracker {
         found = { ...added, path: this.path(path.parent, path.name, path.call, true) };
       }
     }
-    const key = `${found.kind}:${found.ref}:${found.text}:${found.path?.id ?? ""}`;
+    const key = placeOf(found);
     const set = (this.values[id] ??= new Map<string, Value>());
     const before = set.get(key);
-    if (before && before.rank <= found.rank) return;
+    if (before && !this.better(found, before)) return;
     if (!before && set.size >= this.limits.values) {
-      this.limited.add(`over ${this.limits.values} values at one place`);
+      this.reachedAt(`over ${this.limits.values} values at one place`, id);
       return;
     }
     set.set(key, found);
     this.changes++;
+    this.changed = id;
+  }
+
+  /**
+   * One order over the values that share a place: the stronger, then the shorter path, then by the
+   * members and by where each call is written, so that no order of visits or files decides.
+   */
+  private better(one: Value, other: Value): boolean {
+    if (one.rank !== other.rank) return one.rank < other.rank;
+    if (!one.path || !other.path || one.path === other.path) return false;
+    if (one.path.length !== other.path.length) return one.path.length < other.path.length;
+    let a: Path | null = one.path;
+    let b: Path | null = other.path;
+    let order = 0;
+    // From the last member back, so that the difference nearest the client is the one that stays.
+    for (; a && b && a !== b; a = a.parent, b = b.parent) {
+      order = this.compareMembers(a, b) || order;
+    }
+    return order < 0;
+  }
+
+  private compareMembers(one: Path, other: Path): number {
+    const named = compareText(one.name, other.name);
+    if (named !== 0 || one.call === other.call) return named;
+    if (one.call === -1 || other.call === -1) return one.call === -1 ? -1 : 1;
+    // Within a file the numbers of the nodes follow the source; between files they do not.
+    return (
+      compareText(this.blockOf(one.call).file, this.blockOf(other.call).file) ||
+      one.call - other.call
+    );
   }
 
   /** The values of a node, computed once a round, on demand. */
@@ -268,7 +411,10 @@ class Tracker {
     if (this.seen[id] !== this.round && this.depth < MAX_PULL_DEPTH) {
       this.seen[id] = this.round;
       this.depth++;
+      const outer = this.at;
+      this.at = id;
       if (this.spend()) this.compute(id);
+      this.at = outer;
       this.depth--;
     }
     return this.values[id]?.values() ?? [];
@@ -295,7 +441,7 @@ class Tracker {
         break;
       case "member": {
         for (const object of this.get(base + node.object)) {
-          if (node.name !== null) this.member(id, object, node.name, object.rank, new Set());
+          if (node.name !== null) this.member(id, object, node.name, object.rank, new Map());
         }
         if (this.isAccessor(block, node)) this.add(id, value("client", 0, CONVENTION));
         break;
@@ -333,11 +479,11 @@ class Tracker {
         }
         break;
       case "global":
-        for (const accessor of this.options.pack.accessors) {
+        this.options.pack.accessors.forEach((accessor, index) => {
           if (accessor.global === node.name && this.options.declares(file, accessor.module)) {
-            this.add(id, value("accessor", 0, CONVENTION));
+            this.add(id, value("accessor", index, CONVENTION));
           }
-        }
+        });
         break;
       default:
     }
@@ -345,8 +491,8 @@ class Tracker {
   }
 
   private isAccessor({ file, facts }: Block, node: ValueNode & { kind: "member" }): boolean {
-    return this.options.pack.accessors.some(({ module, member }) => {
-      if (member?.[1] !== node.name) return false;
+    return this.options.pack.accessors.some(({ module, member, gives }) => {
+      if (gives !== "client" || member?.[1] !== node.name) return false;
       const object = facts.nodes[node.object] as ValueNode;
       const name = object.kind === "member" ? object.name : object.label;
       return name === member[0] && this.options.declares(file, module);
@@ -391,14 +537,14 @@ class Tracker {
     path: string,
     name: string,
     rank: number,
-    visited = new Set<number>(),
+    visited: Visited = new Map(),
   ): void {
     for (const one of this.sources(path, name, false)) {
       if (one.kind === "node") this.merge(id, one.id, rank);
       else if (one.kind === "package") this.factory(id, one.name, one.exported);
       else {
         for (const object of this.get(one.id)) {
-          this.member(id, object, one.name, Math.max(rank, object.rank), new Set(visited));
+          this.member(id, object, one.name, Math.max(rank, object.rank), visited);
         }
       }
     }
@@ -505,7 +651,7 @@ class Tracker {
   /** Runs one step of a recursion that the project's own structure drives, up to a depth. */
   private nest(step: () => void): void {
     if (this.nested >= MAX_NESTED) {
-      this.limited.add(`over ${MAX_NESTED} objects, classes or modules behind one another`);
+      this.reachedAt(`over ${MAX_NESTED} objects, classes or modules behind one another`, this.at);
       return;
     }
     this.nested++;
@@ -513,22 +659,14 @@ class Tracker {
     this.nested--;
   }
 
-  private member(
-    into: number,
-    object: Value,
-    name: string,
-    rank: number,
-    visited: Set<number>,
-  ): void {
+  private member(into: number, object: Value, name: string, rank: number, visited: Visited): void {
     if (!this.spend()) return;
     switch (object.kind) {
       case "package":
         this.factory(into, object.text, name);
         break;
       case "module":
-        // A module is told apart from a node, which is never negative.
-        if (visited.has(-1 - object.ref)) break;
-        visited.add(-1 - object.ref);
+        if (!enter(visited, object, rank)) break;
         this.nest(() => {
           this.exported(into, this.fileNames[object.ref] ?? "", name, rank, visited);
         });
@@ -538,9 +676,10 @@ class Tracker {
         break;
       case "client": {
         const { path } = object;
+        if (WAITING.has(name)) break;
         if (path && (path.settled || (path.call === -1 && path.parent?.called === true))) break;
         if ((path?.length ?? 0) >= MAX_PATH) {
-          this.limited.add(`over ${MAX_PATH} members from a client`);
+          this.reachedAt(`over ${MAX_PATH} members from a client`, this.at);
           break;
         }
         this.add(into, value("client", 0, rank, "", this.path(path, name, -1)));
@@ -549,8 +688,7 @@ class Tracker {
       case "object":
       case "class":
       case "instance": {
-        if (visited.has(object.ref)) break;
-        visited.add(object.ref);
+        if (!enter(visited, object, rank)) break;
         const node = this.nodeOf(object.ref);
         const { base } = this.blockOf(object.ref);
         let list: readonly Member[];
@@ -592,7 +730,7 @@ class Tracker {
         if (slot.type !== undefined) continue;
         for (const parent of this.get(base + superclass)) {
           if (parent.kind !== "class") continue;
-          this.member(base + held, { ...parent, kind: side }, name, parent.rank, new Set());
+          this.member(base + held, { ...parent, kind: side }, name, parent.rank, new Map());
         }
       }
     }
@@ -629,18 +767,23 @@ class Tracker {
     }
   }
 
+  private record(id: number, from: string, name: string, rank: number): void {
+    const before = this.factoryCalls.get(id);
+    if (!before || before.rank > rank) this.factoryCalls.set(id, { package: from, name, rank });
+  }
+
   private call(id: number, base: number, node: ValueNode & { kind: "call" }): void {
     const args = node.arguments.map((argument) => base + argument);
     for (const argument of args) this.get(argument);
     for (const callee of this.get(base + node.callee)) {
       if (callee.kind === "factory") {
         this.made(id, callee.ref, callee.rank);
-        const before = this.factoryCalls.get(id);
-        if (!before || before.rank > callee.rank) {
-          this.factoryCalls.set(id, { factory: callee.ref, rank: callee.rank });
-        }
+        const factory = this.options.pack.factories[callee.ref];
+        if (factory) this.record(id, factory.package, factory.name, callee.rank);
       } else if (callee.kind === "accessor") {
-        this.add(id, value("client", 0, callee.rank));
+        const accessor = this.options.pack.accessors[callee.ref];
+        if (accessor?.gives === "client") this.add(id, value("client", 0, callee.rank));
+        else if (accessor) this.record(id, accessor.module, accessor.global ?? "", callee.rank);
       } else if (callee.kind === "function") {
         const target = this.nodeOf(callee.ref);
         const start = this.blockOf(callee.ref).base;
@@ -662,6 +805,26 @@ class Tracker {
     }
   }
 
+  /**
+   * Resolves what the files import before any value is followed: linking can take long, and ends here
+   * soon after an abort. The answers are kept by the resolver.
+   */
+  async link(): Promise<void> {
+    let asked = 0;
+    for (const { file, facts } of this.blocks) {
+      const specifiers = [
+        ...facts.nodes.flatMap((node) =>
+          node.kind === "import" || node.kind === "instance" ? [node.specifier] : [],
+        ),
+        ...facts.stars.map((one) => one.specifier),
+      ];
+      for (const specifier of specifiers) {
+        if (asked++ % YIELD_LINKING === 0) await breathe(this.options.signal);
+        this.options.resolve(file, specifier);
+      }
+    }
+  }
+
   async solve(): Promise<void> {
     const total = this.owner.length;
     for (this.round = 1; this.round <= this.limits.rounds; this.round++) {
@@ -673,21 +836,21 @@ class Tracker {
       }
       if (this.changes === before) return;
     }
-    this.limited.add(`no fixed point in ${this.limits.rounds} rounds`);
+    this.reachedAt(`no fixed point in ${this.limits.rounds} rounds`, this.changed);
   }
 
   // Facts.
 
   /** The literal a node stands for: its text, or why it is none. Null for what is no name at all. */
-  private argument(id: number, depth = 0): { target: Target; name: string | null } | null {
-    const dynamic = { target: "dynamic" as const, name: null };
+  private argument(id: number, depth = 0): Argument | null {
+    const dynamic: Argument = { target: "dynamic", name: null, text: null };
     if (depth >= MAX_CONSTANT_DEPTH) return dynamic;
     const node = this.nodeOf(id);
     const { base } = this.blockOf(id);
     switch (node.kind) {
       case "string": {
-        const name = targetName(node.text);
-        return { target: name === null ? "unknown" : "static", name };
+        const name = shownText(node.text, this.options.pack.key_shapes);
+        return { target: name === null ? "unknown" : "static", name, text: keptText(node.text) };
       }
       case "object":
       case "function":
@@ -726,11 +889,11 @@ class Tracker {
     }
   }
 
-  private constant(sources: readonly Export[], depth: number) {
+  private constant(sources: readonly Export[], depth: number): Argument | null {
     const [only, more] = sources;
     return only?.kind === "node" && !more
       ? this.argument(only.id, depth + 1)
-      : { target: "dynamic" as const, name: null };
+      : { target: "dynamic", name: null, text: null };
   }
 
   private argumentsOf(call: number): (Target | null)[] {
@@ -738,6 +901,45 @@ class Tracker {
     const { base } = this.blockOf(call);
     if (node.kind !== "call") return [];
     return node.arguments.map((argument) => this.argument(base + argument)?.target ?? null);
+  }
+
+  /** The properties of the object a node is, followed through one value; null for no object. */
+  private propertiesOf(id: number, depth = 0): Map<string, string | null> | null {
+    const node = this.nodeOf(id);
+    const { base } = this.blockOf(id);
+    if (node.kind === "union") {
+      const [only, more] = node.values;
+      return only !== undefined && more === undefined && depth < MAX_CONSTANT_DEPTH
+        ? this.propertiesOf(base + only, depth + 1)
+        : null;
+    }
+    if (node.kind !== "object") return null;
+    let found = this.properties.get(id);
+    if (found === undefined) {
+      found = new Map();
+      this.properties.set(id, found);
+      for (const { name, value: held } of node.properties) {
+        if (name !== null && this.spend()) {
+          found.set(name, this.argument(base + held, depth + 1)?.text ?? null);
+        }
+      }
+    }
+    return found;
+  }
+
+  private valuesOf(call: number): ArgumentValue[] {
+    const node = this.nodeOf(call);
+    const { base } = this.blockOf(call);
+    if (node.kind !== "call") return [];
+    return node.arguments.map((argument) => ({
+      text: this.argument(base + argument)?.text ?? null,
+      properties: this.propertiesOf(base + argument),
+    }));
+  }
+
+  private shownSymbol(symbol: string | null): string | null {
+    const { key_shapes } = this.options.pack;
+    return symbol?.split(".").every((part) => isShownName(part, key_shapes)) ? symbol : null;
   }
 
   private fact(
@@ -750,12 +952,17 @@ class Tracker {
     let target: Target | null = null;
     let name: string | null = null;
     let normalised = "client";
+    let path = "";
     for (const segment of chain) {
       const called = segment.call !== -1;
       const args = called ? this.argumentsOf(segment.call) : [];
-      segments.push({ name: segment.name, called, arguments: args });
-      normalised += `.${segment.name}`;
-      if (target !== null || !called) continue;
+      const values = called ? this.valuesOf(segment.call) : [];
+      // A literal key can be any text; one that may not be shown is no method name.
+      const member = isShownName(segment.name, this.options.pack.key_shapes) ? segment.name : "?";
+      segments.push(segmentOf(member, called, args, values));
+      normalised += `.${member}`;
+      path = path === "" ? member : `${path}.${member}`;
+      if (target !== null || !called || !this.targetMethods.has(path)) continue;
       const made = this.nodeOf(segment.call) as ValueNode & { kind: "call" };
       const [first] = made.arguments;
       if (first === undefined) continue;
@@ -768,7 +975,7 @@ class Tracker {
       file: this.blockOf(call).file,
       line: node.line,
       column: node.column + 1,
-      symbol: node.symbol,
+      symbol: this.shownSymbol(node.symbol),
       segments,
       confidence: rank === null ? "possible" : rank === DATA_FLOW ? "certain" : "probable",
       source: rank === null ? "call-shape" : (SOURCES[rank] ?? "call-shape"),
@@ -778,16 +985,14 @@ class Tracker {
     };
   }
 
-  /** The strongest path on which this call node is the last member. */
+  /** The best path on which this call node is the last member. */
   private onClient(id: number): { path: Path; rank: number } | null {
-    let best: { path: Path; rank: number } | null = null;
-    for (const { kind, path, rank } of this.values[id]?.values() ?? []) {
-      if (kind !== "client" || path?.call !== id) continue;
-      if (!best || rank < best.rank || (rank === best.rank && path.length < best.path.length)) {
-        best = { path, rank };
-      }
+    let best: Value | null = null;
+    for (const one of this.values[id]?.values() ?? []) {
+      if (one.kind !== "client" || one.path?.call !== id) continue;
+      if (!best || this.better(one, best)) best = one;
     }
-    return best;
+    return best?.path ? { path: best.path, rank: best.rank } : null;
   }
 
   /** The chain of a call on an unresolved value that is read by a client's name. */
@@ -800,6 +1005,8 @@ class Tracker {
       if (node.kind === "call") {
         const callee = facts.nodes[node.callee] as ValueNode;
         if (callee.kind !== "member" || callee.name === null) return null;
+        // What waits for the result is no part of the chain.
+        if (WAITING.has(callee.name)) return null;
         if (node.awaited && chain.length > 0) return null;
         chain.unshift({ name: callee.name, call: base + at });
         at = callee.object;
@@ -853,31 +1060,30 @@ class Tracker {
     for (let id = 0; id < this.owner.length; id++) {
       const node = this.nodeOf(id);
       if (node.kind !== "call") continue;
+      this.at = id;
       const made = this.factoryCalls.get(id);
       if (made) {
-        const factory = this.options.pack.factories[made.factory];
-        if (!factory) continue;
         const fact = this.fact(id, [], made.rank);
-        const segment = { name: factory.name, called: true, arguments: this.argumentsOf(id) };
+        const args = this.argumentsOf(id);
+        const segment = segmentOf(made.name, true, args, this.valuesOf(id));
         factories.push({
           ...fact,
           segments: [segment],
-          call: factory.name,
-          package: factory.package,
+          call: made.name,
+          package: made.package,
         });
         continue;
       }
       const client = this.onClient(id);
       const chain = client ? membersOf(client.path) : this.onReceiver(id);
-      // A literal key can be any text; one that could not be shown as a target is no method name.
-      if (!chain || chain.some(({ name }) => targetName(name) === null)) continue;
+      if (!chain) continue;
       found.push({ id, call: this.fact(id, chain, client?.rank ?? null) });
       this.receivers(id, chained);
     }
     return {
       calls: found.filter(({ id }) => !chained.has(id)).map(({ call }) => call),
       factories,
-      limited: [...this.limited],
+      limited: [...this.limited.values()],
     };
   }
 }
@@ -885,6 +1091,7 @@ class Tracker {
 /** The calls on clients in the files, each with how it is known. */
 export async function trackClients(options: TrackOptions): Promise<Tracked> {
   const tracker = new Tracker(options);
+  await tracker.link();
   await tracker.solve();
   await breathe(options.signal);
   return tracker.result();

@@ -1,5 +1,6 @@
 import { FEATURE_AREAS, type FeatureArea } from "../model/areas.ts";
 import {
+  CONFIDENCES,
   INPUTS,
   SEVERITIES,
   TIE_KINDS,
@@ -36,7 +37,9 @@ const ADD_DATABASE = [`nightwell audit --db env:${DATABASE_VARIABLE}`];
 const NOTHING_SCANNED =
   "The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.";
 const ONLY_CODE_READ =
-  "No ties are counted or listed: the database was not scanned, and code files are read but not yet checked by any rule. This says nothing about whether the project has any.";
+  "No ties are counted or listed: the database was not scanned, and no rule matched the code that was read. This says nothing about whether the project has any.";
+const ONLY_CODE_COUNTED =
+  "The database was not scanned, so only ties found in the code are counted and listed.";
 
 const SEVERITY_COLUMN: Record<Severity, string> = {
   portable: "portable",
@@ -231,8 +234,15 @@ function groups(findings: readonly Finding[]): Group[] {
 }
 
 const EXPIRED_MARKER = " (suppression expired)";
+/** A call of the code is told apart from another of its shape by its place. */
+function placed({ subject, location }: Finding): string {
+  return location.input === "code"
+    ? `${subject.name} at ${location.file}:${location.line}:${location.column}`
+    : subjectDisplay(subject);
+}
+
 const marked = (finding: Finding): string =>
-  `${subjectDisplay(finding.subject)}${finding.suppression?.expired === true ? EXPIRED_MARKER : ""}`;
+  `${placed(finding)}${finding.suppression?.expired === true ? EXPIRED_MARKER : ""}`;
 
 function subjects(group: Group, { verbose, width }: Context): string[] {
   const indent = "      ";
@@ -303,6 +313,36 @@ function coverage({ report, width }: Context): string[] {
   ];
 }
 
+/** Matched by name and call shape alone, so listed apart and outside every total. */
+const isPossibleCode = (finding: Finding): boolean =>
+  finding.location.input === "code" && finding.confidence === "possible";
+
+/** How sure the counted findings are, shown once a finding of the code is among them. */
+function split(counted: readonly Finding[], width: number): string[] {
+  if (!counted.some((finding) => finding.location.input === "code")) return [];
+  const parts = CONFIDENCES.map((confidence) => ({
+    confidence,
+    found: counted.filter((finding) => finding.confidence === confidence).length,
+  }))
+    .filter(({ confidence, found }) => confidence !== "possible" || found > 0)
+    .map(({ confidence, found }) => `${found} ${confidence}`);
+  return wrap(`Counted findings: ${parts.join(", ")}`.split(" "), "", "", width);
+}
+
+function suppressedLines(suppressed: readonly Finding[], { report, width }: Context): string[] {
+  const inline = suppressed.filter((finding) => finding.suppression?.by === "inline").length;
+  const bySource: [number, string][] = [
+    [suppressed.length - inline, report.config?.path ?? "the configuration file"],
+    [inline, "inline directives"],
+  ];
+  return bySource
+    .filter(([count]) => count > 0)
+    .map(
+      ([count, source]) =>
+        `  ${count} ${count === 1 ? "finding" : "findings"} suppressed by ${encodeWithin(source, width - 40)}`,
+    );
+}
+
 /** The counts, the findings and the coverage gaps of what was scanned. */
 function results(context: Context): string[][] {
   const { report, width } = context;
@@ -312,18 +352,22 @@ function results(context: Context): string[][] {
   // A suppression that has not expired takes its finding out of the listing; the JSON report keeps it.
   const suppressed = report.findings.filter((finding) => finding.suppression?.expired === false);
   const shown = report.findings.filter((finding) => finding.suppression?.expired !== false);
-  const counted = shown.filter((finding) => !experimental.has(finding.rule_id));
+  const stable = shown.filter((finding) => !experimental.has(finding.rule_id));
+  const counted = stable.filter((finding) => !isPossibleCode(finding));
+  const possible = stable.filter(isPossibleCode);
   const separate = shown.filter((finding) => experimental.has(finding.rule_id));
   return [
-    counts(counted, width),
-    [
-      ...findingsSection("Findings", counted, context),
-      ...(suppressed.length === 0
-        ? []
-        : [
-            `  ${suppressed.length} ${suppressed.length === 1 ? "finding" : "findings"} suppressed by ${encodeWithin(report.config?.path ?? "the configuration file", width - 40)}`,
-          ]),
-    ],
+    [...counts(counted, width), ...split(counted, width)],
+    [...findingsSection("Findings", counted, context), ...suppressedLines(suppressed, context)],
+    ...(possible.length === 0
+      ? []
+      : [
+          findingsSection(
+            "Possible matches, by name and call shape (not counted above)",
+            possible,
+            context,
+          ),
+        ]),
     ...(separate.length === 0
       ? []
       : [
@@ -365,9 +409,11 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
     ],
     ...(!unscanned
       ? results(context)
-      : report.code === null
-        ? [wrap(NOTHING_SCANNED.split(" "), "", "", width)]
-        : [wrap(ONLY_CODE_READ.split(" "), "", "", width), coverage(context)]),
+      : report.findings.length > 0
+        ? [wrap(ONLY_CODE_COUNTED.split(" "), "", "", width), ...results(context)]
+        : report.code === null
+          ? [wrap(NOTHING_SCANNED.split(" "), "", "", width)]
+          : [wrap(ONLY_CODE_READ.split(" "), "", "", width), coverage(context)]),
     wrap(report.not_assessed.map(encode), ";", "", context.width - NOT_ASSESSED_LABEL.length).map(
       (line, index) =>
         index === 0

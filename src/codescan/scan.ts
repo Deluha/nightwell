@@ -1,6 +1,7 @@
 // The code scan of one directory: what is read of it, and what was skipped or missed. Everything it
 // returns is project text that a reader accepted as plain, a count or fixed wording (R9).
 import { globMatches } from "../engine/match.ts";
+import { mayBeShown } from "../engine/shown.ts";
 import { compareText } from "../model/canonical.ts";
 import type { CoverageStatus, InputStatus } from "../model/enumerations.ts";
 import { IGNORE_SOURCES } from "../model/enumerations.ts";
@@ -20,11 +21,12 @@ import {
   type UnitSources,
   type Units,
 } from "./manifests.ts";
-import type { FileFacts } from "./facts.ts";
+import type { Directive, FileFacts } from "./facts.ts";
 import { createParser, type Parser, type Source } from "./parse.ts";
 import {
   createResolver,
   nearest,
+  packageConfigLocator,
   readPackageEntry,
   type PackageEntry,
   type ResolveProject,
@@ -37,7 +39,13 @@ import {
   type SdkCall,
   type SourceFile,
 } from "./track.ts";
-import { effectiveAliases, parseTsConfig, type Aliases, type TsConfig } from "./tsconfig.ts";
+import {
+  effectiveAliases,
+  parseTsConfig,
+  type Aliases,
+  type ConfigProblem,
+  type TsConfig,
+} from "./tsconfig.ts";
 import { breathe, cancelled, Gaps, walkProject, type ProjectWalk } from "./walk.ts";
 
 /** How many of the platform's packages one unit lists. */
@@ -97,6 +105,8 @@ export interface Scan {
   calls: SdkCall[];
   /** The calls that make clients. */
   factories: FactoryCall[];
+  /** The inline directives of the files that parsed. */
+  directives: (Directive & { file: string })[];
 }
 
 interface State {
@@ -109,6 +119,8 @@ interface State {
   nodes: number;
   /** The manifests by their directory. */
   packages: Map<string, PackageEntry>;
+  /** The manifests whose `exports` were already said to be cut. */
+  capped: Set<string>;
 }
 
 const decode = (bytes: Buffer): string => new TextDecoder().decode(bytes);
@@ -211,10 +223,13 @@ function lockReader(state: State): NonNullable<UnitSources["lockedVersions"]> {
   };
 }
 
-function toCodeUnit(state: State, unit: Units["units"][number]): CodeUnit {
+/** A name, range or version of a manifest or lockfile can be any text, a key too (R9). */
+function toCodeUnit(state: State, pack: CodePack, unit: Units["units"][number]): CodeUnit {
+  const shown = (text: string | null): string | null =>
+    text !== null && mayBeShown(text, pack.key_shapes) ? text : null;
   const packages = new Map<string, CodeUnit["sdk_packages"][number]>();
   for (const { name, range, lockedVersion } of unit.dependencies) {
-    const entry = { name, range, locked: lockedVersion };
+    const entry = { name, range: shown(range), locked: shown(lockedVersion) };
     packages.set(JSON.stringify(entry), entry);
   }
   const sorted = [...packages].sort(([a], [b]) => compareText(a, b)).map(([, entry]) => entry);
@@ -223,7 +238,7 @@ function toCodeUnit(state: State, unit: Units["units"][number]): CodeUnit {
     const reason = `over ${MAX_UNIT_PACKAGES} platform packages in one unit`;
     state.gaps.add(MANIFEST_QUERY, "limit-exceeded", reason, path);
   }
-  return { path, name: unit.name, sdk_packages: sorted.slice(0, MAX_UNIT_PACKAGES) };
+  return { path, name: shown(unit.name), sdk_packages: sorted.slice(0, MAX_UNIT_PACKAGES) };
 }
 
 async function readUnits(state: State, pack: CodePack): Promise<CodeUnit[]> {
@@ -242,7 +257,7 @@ async function readUnits(state: State, pack: CodePack): Promise<CodeUnit[]> {
     const reason = "not every unit or workspace membership was worked out";
     state.gaps.add(MANIFEST_QUERY, "limit-exceeded", reason);
   }
-  return grouped.units.map((unit) => toCodeUnit(state, unit));
+  return grouped.units.map((unit) => toCodeUnit(state, pack, unit));
 }
 
 /** A platform SDK in a language whose code is not read is a gap, not silence. */
@@ -362,32 +377,34 @@ function configsOf(files: readonly string[], names: readonly string[]): [string,
 }
 
 async function readAliases(state: State): Promise<Map<string, Aliases>> {
-  const listed = new Set(state.walk.files);
   const configs = new Map<string, TsConfig | null>();
   const load = (path: string): TsConfig | null | undefined => {
-    if (!listed.has(path)) return undefined;
     let config = configs.get(path);
-    if (config === undefined) {
+    if (config !== undefined) return config;
+    const found = state.walk.find(path);
+    if (found === "absent") return undefined;
+    if (found === "blocked") {
+      const reason = "an extended configuration that is not a plain file is not read";
+      state.gaps.add(TRACKING_QUERY, "partial", reason, path);
+      config = null;
+    } else {
       const text = readText(state, path);
       config = text === null ? null : accept(state, path, parseTsConfig(text));
-      configs.set(path, config);
     }
+    configs.set(path, config);
     return config;
   };
+  const locate = packageConfigLocator(state.packages, capped(state));
   const aliases = new Map<string, Aliases>();
   for (const [directory, path] of configsOf(state.walk.files, ALIAS_CONFIGS)) {
     await breathe(state.signal);
-    const found = effectiveAliases(path, load, (problem) => {
+    const problem = (kind: ConfigProblem): void => {
       // A file that is not there is often generated; what it would name is then not followed.
-      if (problem === "missing") return;
-      if (problem === "package") {
-        const reason = "it extends a package, whose path aliases are not read";
-        state.gaps.add(TRACKING_QUERY, "partial", reason, path);
-      } else {
-        const reason = "its chain of extended files is too long";
-        state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
-      }
-    });
+      if (kind === "missing") return;
+      const reason = "its chain of extended files is too long";
+      state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
+    };
+    const found = effectiveAliases(path, load, problem, locate);
     aliases.set(directory, found);
   }
   return aliases;
@@ -420,6 +437,16 @@ async function readImportMaps(state: State): Promise<Map<string, ImportMap>> {
   return maps;
 }
 
+/** Says once for each manifest that its `exports` were cut. */
+function capped(state: State): (manifest: string) => void {
+  return (manifest) => {
+    if (state.capped.has(manifest)) return;
+    state.capped.add(manifest);
+    const reason = "its exports have too many patterns";
+    state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, manifest);
+  };
+}
+
 /** Links the files and follows the clients through them. */
 async function track(state: State, pack: CodePack) {
   const importable = state.walk.files.filter(
@@ -430,6 +457,7 @@ async function track(state: State, pack: CodePack) {
     aliases: await readAliases(state),
     importMaps: await readImportMaps(state),
     packages: state.packages,
+    capped: capped(state),
   };
   const files: SourceFile[] = [...state.sources].map(([path, blocks]) => ({ path, blocks }));
   const tracked = await trackClients({
@@ -439,8 +467,9 @@ async function track(state: State, pack: CodePack) {
     declares: (path, name) => nearest(state.packages, path)?.declared.has(name) === true,
     signal: state.signal,
   });
-  for (const reason of tracked.limited) {
-    state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason);
+  for (const { reason, file, line } of tracked.limited) {
+    const where = line === null ? file : `${file}:${line}`;
+    state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, where);
   }
   return { calls: tracked.calls, factories: tracked.factories };
 }
@@ -462,7 +491,7 @@ function isWanted(pack: CodePack): (path: string) => boolean {
 
 /**
  * Reads the manifests, lockfiles and source files below `root` and parses the sources. Nothing of the
- * project is executed, and no rule looks at the calls yet.
+ * project is executed.
  */
 export async function scanProject(options: ScanOptions): Promise<Scan> {
   const { pack, signal } = options;
@@ -474,6 +503,8 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     configDirectory: options.configDirectory,
     signal,
     wanted: isWanted(pack),
+    // A configuration may extend a file of any `.json` name.
+    linkable: (path) => path.endsWith(".json"),
   });
   const parser = createParser();
   const state: State = {
@@ -484,12 +515,18 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     sources: new Map(),
     nodes: 0,
     packages: new Map(),
+    capped: new Set(),
   };
   try {
     const units = await readUnits(state, pack);
     await readOtherSdks(state, pack);
     const files = await parseFiles(state);
-    const tracked = await track(state, pack);
+    const tracked = {
+      ...(await track(state, pack)),
+      directives: [...state.sources].flatMap(([file, blocks]) =>
+        blocks.flatMap(({ directives }) => directives.map((one) => ({ file, ...one }))),
+      ),
+    };
     // An abort during the last unit of work is seen only after one more turn.
     await breathe(signal);
     const coverage = [...walk.coverage(), ...state.gaps.entries()];

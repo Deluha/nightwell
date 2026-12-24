@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { findingId, subjectDisplay, type Subject } from "../../src/model/index.ts";
+import { codeFindingId, findingId, subjectDisplay, type Subject } from "../../src/model/index.ts";
 
 const subject: Subject = {
   kind: "policy",
@@ -11,7 +11,7 @@ const subject: Subject = {
 
 describe("findingId", () => {
   test("is stable for a fixed input", () => {
-    expect(findingId("db.auth.helper-call", subject)).toBe("25f6b9d82cf3f712");
+    expect(findingId("db.auth.helper-call", subject)).toBe("adee64405a1a7204");
   });
 
   test("is 16 lowercase hex characters", () => {
@@ -34,10 +34,10 @@ describe("findingId", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  test("does not confuse a schema-less name with a qualified one", () => {
+  test("tells a dot in a schema apart from one in a name", () => {
     const a = findingId("db.a.b", { ...subject, schema: null, name: "x.y" });
     const b = findingId("db.a.b", { ...subject, schema: "x", name: "y" });
-    expect(a).toBe(b);
+    expect(a).not.toBe(b);
   });
 });
 
@@ -95,5 +95,23 @@ describe("subjectDisplay", () => {
     ],
   ])("%s", (_, input, text) => {
     expect(subjectDisplay(input)).toBe(text);
+  });
+});
+
+describe("codeFindingId", () => {
+  const call = { file: "src/a.ts", symbol: "load", call: "client.from(notes)" };
+
+  test("changes with the rule, the file, the symbol, the call and the ordinal", () => {
+    const ids = [
+      codeFindingId("code.a.b", call, 1),
+      codeFindingId("code.a.c", call, 1),
+      codeFindingId("code.a.b", { ...call, file: "src/b.ts" }, 1),
+      codeFindingId("code.a.b", { ...call, symbol: null }, 1),
+      codeFindingId("code.a.b", { ...call, symbol: "" }, 1),
+      codeFindingId("code.a.b", { ...call, call: "client.from(?)" }, 1),
+      codeFindingId("code.a.b", call, 2),
+    ];
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every((id) => /^[0-9a-f]{16}$/.test(id))).toBe(true);
   });
 });

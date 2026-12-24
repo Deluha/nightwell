@@ -1,7 +1,7 @@
 # Rule files
 
 Contents (read the section the task needs): `#format`, `#loading-a-pack`, `#matching`, `#running`,
-`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`, `#platform-inventory`, `#code-scan-data`.
+`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`, `#platform-inventory`, `#code-scan-data`, `#code-rules`.
 
 The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
 the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
@@ -36,7 +36,7 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   rule's own checks. An `unknown` deployment keeps the hosted wording.
 - A component's `licence` is read from the project's LICENSE file: its SPDX id, or `PostgreSQL (by text)`
   when the file holds the PostgreSQL licence text and names no id.
-- A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). The family part is a short
+- A rule id matches `RULE_ID_PATTERN` (`db.`, `code.` or `config.`, then `<family>.<name>`, lower case). The family part is a short
   family name and need not equal the file's family: the `extensions` family holds `db.ext.*` rules and the
   `webhooks` family `db.webhook.*` rules. `tie_kind` is null exactly when
   the severity is `portable`.
@@ -44,6 +44,14 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `in-schema`, `calls-routine`, `references-relation`, `references-type`, `names-role`, `reads-setting`,
   `role-setting`, `extension`, `publication-member`, `privilege` and `exposed-schema`. `applies_when`
   uses the same kinds over database-wide facts.
+- A `code.` rule tests one call the code scan followed, with `all`, `any`, `not` and these kinds:
+  `sdk-factory` (`package` and `name`, each a value; a call that makes a client), `sdk-call` (a member path such
+  as `auth.signInWithOAuth`, exact and whole; a last part `*` stands for one or more further members) and
+  `sdk-argument` (a `position` from 1 or an option `key`, with a `value` or `present: true`, on any called
+  member of the call). A call is the longest chain written, so `from.select` does not match
+  `from.select.eq`; a rule that means both lists both.
+- The loader refuses a rule whose matchers belong to another input than its id, a `config.` rule with any of
+  the kinds above (no kind of that input exists yet), and `applies_when` or `self_hosted` outside `db.`.
 - A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
 - `confidence` (`certain`, `probable`, `possible`) is the most a finding of the rule may have; it is
   additive within `schema_version` 1. See `#confidence-ladder`.
@@ -74,9 +82,26 @@ scan knows by name: `ignore`, `.gitignore` patterns skipped in every project; `s
 packages listed per unit; and `other_sdks` (`language`, `manifests`, `packages`), whose declaration is an
 `unsupported-language` gap. For following clients it holds `factories` (`package`, `name`, and `client_in`
 where the client is a property of what is returned), `client_types`, `accessors` (`module` with `global` or
-`member`; counted only in a unit that declares the module) and `receiver_names` (globs for `possible`), each
+`member`, and `gives`: `client` or `nothing`; counted only in a unit that declares the module),
+`target_methods` (the member paths whose first argument names a project object) and `receiver_names` (globs for `possible`), each
 entry under a comment citing its source. `loadCodePack` (`src/engine/pack.ts`) reads it from the built-in pack only, and it
 is part of the pack's digest.
+
+## Code rules
+
+`joinCode` (`src/engine/code.ts`) runs each `code.` rule over the calls and factory calls of the scan, one
+finding per rule and call. A rule with `sdk-factory` and no `sdk-call` looks at factory calls only, one with
+`sdk-call` and no `sdk-factory` at the others only, any other rule at both. The subject is the call, the
+confidence is the call's, capped by the rule's, and `{matched}` is the normalised call. `rules_off` and
+suppressions of the configuration apply as for the database.
+
+An inline directive (`nightwell-ignore-next-line <rule ids, by commas> -- <reason>`) suppresses the findings
+of those rules on the next line. A directive with no reason that passes `REASON_PATTERN` and may be shown
+(`mayBeShown`: no connection string, no key of the pack's `key_shapes`), or that holds no
+rule id or one the pack does not have, suppresses nothing and is warned about with its file and line, as is one
+that matches no finding. A suppression of the configuration that applies wins. `--no-inline-suppressions`
+ignores every directive and says how many. A bare key prefix counts (`moves to sb_publishable_ keys` is
+refused), and so does any URL with a user name before the host (`ssh://git@github.com/x`).
 
 ## Loading a pack
 
@@ -190,6 +215,9 @@ the routine sets none.
 | `certain`  | The catalog, and deparsed expressions (policies, defaults, constraints, views, triggers) |
 | `probable` | A stored routine body, which is text the engine reads but the catalog did not resolve    |
 | `possible` | Dynamic SQL (target `dynamic`), and a bare name resolved through a `search_path`         |
+
+For code, `certain` is a client that data flow reaches from a factory, `probable` a type annotation or a
+framework's accessor, and `possible` a name and call shape alone.
 
 A rule's own `confidence` caps this: a finding has the lower of the match's confidence and the rule's, so
 it never raises a weaker match. A rule uses it where the database alone does not show the tie.

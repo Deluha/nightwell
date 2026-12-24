@@ -17,12 +17,12 @@ const WHOLE = { "a.js": "a();" };
 const BROKEN = { "a.js": "a();", "b.js": "const = 1;" };
 
 describe("audit scans the working directory", () => {
-  test("says no ties are counted and no rule checks the code, never zero counts", async () => {
+  test("says no ties are counted and no rule matched the code, never zero counts", async () => {
     const result = await capture(["audit"], { cwd: project(WHOLE), outIsTty: true });
     expect(result).toMatchObject({ code: 0, err: "" });
     const text = result.out.replaceAll("\n", " ");
-    expect(text).toContain("No ties are counted or listed: the database was not scanned, and code");
-    expect(text).toContain("read but not yet checked by any rule");
+    expect(text).toContain("No ties are counted or listed: the database was not scanned");
+    expect(text).toContain("no rule matched the code that was read");
     expect(result.out).toContain("Code      files: 1 parsed, 0 skipped, 0 failed");
     expect(result.out).toContain("ignored: 0 by default, 0 by .gitignore, 0 by the configuration");
     expect(result.out).toContain("Coverage gaps: none");

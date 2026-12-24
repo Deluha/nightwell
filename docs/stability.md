@@ -5,8 +5,7 @@
 - The command-line interface: commands, flags and exit codes.
 - The file formats: report, catalog snapshot, rule pack, gate baseline and configuration file. Each
   carries its own schema version.
-- Finding ids and rule ids. A finding id is not guaranteed unique: subjects whose qualified names
-  differ only in where a dot falls share one.
+- Finding ids and rule ids.
 - The exported API. It is pinned by `docs/api-report.d.ts`, and a change to that report is reviewed as an
   API change.
 
@@ -15,14 +14,14 @@ may change in any release.
 
 ## Commands and flags
 
-| Command                 | Does                                                          | Flags                                                                                                                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `audit`                 | Scans a database or reads a snapshot; writes the report       | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--config`, `--rules`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color` |
-| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--pseudonymize`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                         |
-| `rules list`            | Lists every rule in the pack, with its pack                   | `--rules`, `--format`                                                                                                                                                                                                    |
-| `rules explain <id>`    | Shows one rule's full text, including its self-hosted wording | `--rules`, `--format`                                                                                                                                                                                                    |
-| `reads`                 | Lists every relation, column and function a scan may read     | `--format`                                                                                                                                                                                                               |
-| `render <report.json>`  | Writes a saved report in another form, without scanning       | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                                                                          |
+| Command                 | Does                                                          | Flags                                                                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit`                 | Scans a database or reads a snapshot; writes the report       | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--config`, `--rules`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`, `--no-inline-suppressions` |
+| `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--pseudonymize`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                                                     |
+| `rules list`            | Lists every rule in the pack, with its pack                   | `--rules`, `--format`                                                                                                                                                                                                                                |
+| `rules explain <id>`    | Shows one rule's full text, including its self-hosted wording | `--rules`, `--format`                                                                                                                                                                                                                                |
+| `reads`                 | Lists every relation, column and function a scan may read     | `--format`                                                                                                                                                                                                                                           |
+| `render <report.json>`  | Writes a saved report in another form, without scanning       | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                                                                                                      |
 
 - `--format` is `terminal` or `json`. The default is `terminal` when standard output is a terminal and
   `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
@@ -90,7 +89,8 @@ may change in any release.
 `nightwell.config.json` is read by `audit` only; `snapshot` does not analyse, and `render` re-renders a saved
 report without analysis. Its format is `schema/config.schema.json`, `schema_version` 1.
 
-- Keys: `label` and `exposed_schemas` (checked as `--label` and `--exposed-schemas` are), `format`
+- Keys: `label` and `exposed_schemas` (of the forms `--label` and `--exposed-schemas` take; the file also refuses
+  a key of the platform in them, which the flags do not), `format`
   (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`), `ignore` (a list of `.gitignore` lines the code scan skips, at most 5000 of
   at most 1000 characters, without control characters) and `suppressions`. The `ignore` patterns are relative
   to the directory of the configuration file; the working directory is always scanned, even when a pattern from above names it or a directory that holds it, and only the entries below it are judged. A file that is neither at, above nor below
@@ -98,8 +98,7 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   `{ id, reason, expires? }` for one finding id, or `{ rule, object, reason, expires? }` for a rule and an
   `object` in the report's subject shape (`kind`, `schema`, `name`, `signature`, `parent`). `reason` is
   required, one line of 1 to 500 characters. `expires` is `YYYY-MM-DD`. An id suppression covers every
-  finding with that id; two subjects whose qualified names differ only in where a dot falls share one, so
-  use the `{ rule, object }` form to name exactly one.
+  finding with that id.
 - The file is strict: a key that is not listed is a schema error (exit 2). No key sets the rules directory,
   the connection, an output path or a severity. `paths` is not a key.
 - Discovery: from the working directory upward, stopping at and including the first directory that holds
@@ -117,8 +116,10 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   suppression that matches no finding gets one line on standard error naming its index and rule or id. Both
   lines are notes, which `--quiet` drops, and neither is given when no database was given. No exit code
   changes.
-- `label` and any `reason` may not hold a connection string: that is a configuration error (exit 2), and the
-  value is not echoed.
+- `label`, each `exposed_schemas` name and any `reason` may not hold a connection string or a key of the
+  platform (the pack's `key_shapes`): that is a configuration error (exit 2), and the value is not echoed.
+  A bare key prefix counts (`moves to sb_publishable_ keys` is refused), and so does any URL with a user name
+  before the host (`ssh://git@github.com/x`).
 - When several suppressions match a finding, the first unexpired one applies, else the first match, marked
   expired. The expired note is given only when a finding is not covered by another suppression, and says
   "its finding counts again".
@@ -158,6 +159,16 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
 - The exported API: `loadRulePack` takes `{ external?: string }`; `RulePack` gains `digest` and `external`;
   `EXPOSED_SCHEMA_SOURCES` gains `config`; `RULE_WORDINGS` and the types `RuleWording`, `ExternalPackInfo`,
   `ExternalPackManifest` and `SelfHostedOverride` are new.
+
+- Finding ids are now `nightwell-finding-v2` (rule id and the parts of the subject, or of the call, as a JSON
+  array), for every input: every earlier id changes once, so id suppressions must be written again.
+- A rule pack may hold `code.` and `config.` rule ids and the matcher kinds `sdk-factory`, `sdk-call` and
+  `sdk-argument`. Within `schema_version` 1 the report gains the location input `code`, the subject kind
+  `code-call`, the categories `client-creation` and `sdk-call`, four fact sources and `suppression.by`. The
+  built-in pack holds no code rule yet.
+- `--no-inline-suppressions` (on `audit`) ignores the inline directives of the code and says how many. Without
+  it a directive with a reason suppresses the findings of the named rules on the next line; warnings about
+  directives go to standard error.
 
 ## Exit codes
 

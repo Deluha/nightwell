@@ -46,7 +46,10 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$"
+                  },
                   "reason": { "type": "string" }
                 },
                 "required": ["id", "reason"],
@@ -180,7 +183,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+          "id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
           "title": { "type": "string" },
           "status": { "enum": ["experimental", "stable", "deprecated"] },
           "since": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
@@ -267,7 +270,8 @@
             "role",
             "event-trigger",
             "type",
-            "security-label"
+            "security-label",
+            "code-call"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -325,7 +329,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
-        "rule_id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+        "rule_id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
         "area": { "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"] },
         "category": {
           "enum": [
@@ -337,7 +341,9 @@
             "extension",
             "outbound-request",
             "api-exposure",
-            "role-setting"
+            "role-setting",
+            "client-creation",
+            "sdk-call"
           ]
         },
         "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -348,15 +354,41 @@
         "target": { "enum": ["static", "dynamic", "unknown"] },
         "subject": { "$ref": "#/$defs/Subject" },
         "location": {
-          "type": "object",
-          "properties": { "input": { "const": "database" } },
-          "required": ["input"],
-          "additionalProperties": false
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": { "input": { "const": "database" } },
+              "required": ["input"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "input": { "const": "code" },
+                "file": { "type": "string" },
+                "line": { "type": "integer", "minimum": 1 },
+                "column": { "type": "integer", "minimum": 1 },
+                "symbol": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+              },
+              "required": ["input", "file", "line", "column", "symbol"],
+              "additionalProperties": false
+            }
+          ]
         },
         "evidence": {
           "type": "object",
           "properties": {
-            "fact_source": { "enum": ["catalog-dependency", "token-stream", "transitive"] },
+            "fact_source": {
+              "enum": [
+                "catalog-dependency",
+                "token-stream",
+                "transitive",
+                "data-flow",
+                "type-annotation",
+                "framework-convention",
+                "call-shape"
+              ]
+            },
             "matched": { "type": "string" },
             "path": { "type": "array", "items": { "type": "string" } }
           },
@@ -375,7 +407,8 @@
                 { "type": "null" }
               ]
             },
-            "expired": { "type": "boolean" }
+            "expired": { "type": "boolean" },
+            "by": { "const": "inline" }
           },
           "required": ["reason", "expires", "expired"],
           "additionalProperties": false

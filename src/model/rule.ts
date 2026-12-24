@@ -11,8 +11,14 @@ import type {
 import type { SourceRef } from "./finding.ts";
 import type { PlatformInventory } from "./inventory.ts";
 
-// Database rules only; code rules extend the pattern when they exist.
-export const RULE_ID_PATTERN = "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$";
+// The first part names the input the rule reads.
+export const RULE_ID_PATTERN = "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$";
+export type RuleInput = "db" | "code" | "config";
+export const ruleInput = (id: string): RuleInput => id.slice(0, id.indexOf(".")) as RuleInput;
+
+// A member path of at most 200 characters, its parts joined by dots; `*` stands only for a whole
+// last part.
+export const MEMBER_PATTERN = "^(?=.{1,200}$)([^.*\\s]+\\.)*(\\*|[^.*\\s]+)$";
 
 // One line of pack data, such as a name or an ignore pattern, of a bounded length.
 export const PACK_LINE_PATTERN = "^[^\\r\\n]{1,200}$";
@@ -58,7 +64,14 @@ export type Matcher =
   | { extension: ValueSpec }
   | { "publication-member": ValueSpec }
   | { privilege: { role: ValueSpec; privilege: string[] } }
-  | { "exposed-schema": boolean };
+  | { "exposed-schema": boolean }
+  | { "sdk-factory": { package: ValueSpec; name: ValueSpec } }
+  | { "sdk-call": string }
+  | { "sdk-argument": ArgumentMatcher };
+
+/** An argument by its position, from 1, or a property of an object argument by its key. */
+export type ArgumentMatcher = ({ position: number } | { key: string }) &
+  ({ value: ValueSpec } | { present: true });
 
 /**
  * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording
@@ -169,9 +182,19 @@ export interface CodePack {
    * What a framework gives a client through without an import: a global function to call, or a member
    * path. Each counts in a unit whose manifest declares `module`.
    */
-  accessors: { module: string; global?: string; member?: string[] }[];
+  accessors: {
+    module: string;
+    global?: string;
+    member?: string[];
+    /** `nothing` for a function whose call is only recorded. */
+    gives: "client" | "nothing";
+  }[];
+  /** Member paths from a client whose first argument names an object of the project. */
+  target_methods: string[];
   /** Names a value that could not be followed is taken for a client by, as globs. */
   receiver_names: string[];
+  /** Globs for what a key of the platform looks like: text of a project that matches is not shown. */
+  key_shapes: string[];
 }
 
 /** The manifest of an external pack: detection rules only, nothing about the platform. */

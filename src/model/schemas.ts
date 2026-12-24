@@ -33,6 +33,7 @@ import {
   HOSTED_REFERENCE_PATTERN,
   PACK_LINE_PATTERN,
   PACK_NAME_PATTERN,
+  MEMBER_PATTERN,
   RULE_ID_PATTERN,
   VERSION_PATTERN,
 } from "./rule.ts";
@@ -123,7 +124,10 @@ const coverageEntry: Schema = object({
 
 const sourceRef: Schema = object({ url: str, read: date });
 
-const findingSuppression = object({ reason: str, expires: nullable(date), expired: bool });
+const findingSuppression = object(
+  { reason: str, expires: nullable(date), expired: bool, by: { const: "inline" } },
+  ["by"],
+);
 
 const finding: Schema = object(
   {
@@ -136,7 +140,18 @@ const finding: Schema = object(
     tie_kind: { enum: [...TIE_KINDS, null] },
     target: oneOf(TARGETS),
     subject: ref("Subject"),
-    location: object({ input: { const: "database" } }),
+    location: {
+      oneOf: [
+        object({ input: { const: "database" } }),
+        object({
+          input: { const: "code" },
+          file: str,
+          line: { type: "integer", minimum: 1 },
+          column: { type: "integer", minimum: 1 },
+          symbol: nullable(str),
+        }),
+      ],
+    },
     evidence: object({
       fact_source: oneOf(FACT_SOURCES),
       matched: str,
@@ -155,6 +170,14 @@ const stringOrList: Schema = {
 
 const valueSpec: Schema = {
   oneOf: ["exact", "prefix", "glob"].map((key) => object({ [key]: stringOrList })),
+};
+
+const argumentMatcher: Schema = {
+  oneOf: [{ position: { type: "integer", minimum: 1 } }, { key: str }].flatMap((where) =>
+    [{ value: ref("ValueSpec") }, { present: { const: true } }].map((test) =>
+      object({ ...where, ...test }),
+    ),
+  ),
 };
 
 const matcher: Schema = {
@@ -181,6 +204,14 @@ const matcher: Schema = {
       }),
     }),
     object({ "exposed-schema": bool }),
+    object({ "sdk-factory": object({ package: ref("ValueSpec"), name: ref("ValueSpec") }) }),
+    object({
+      "sdk-call": {
+        type: "string",
+        pattern: MEMBER_PATTERN,
+      },
+    }),
+    object({ "sdk-argument": argumentMatcher }),
   ],
 };
 
@@ -560,9 +591,19 @@ const codePackBody = object({
   ),
   client_types: list(object({ package: packLine, name: packLine })),
   accessors: list(
-    object({ module: packLine, global: packLine, member: packLines }, ["global", "member"]),
+    object(
+      {
+        module: packLine,
+        global: packLine,
+        member: packLines,
+        gives: oneOf(["client", "nothing"]),
+      },
+      ["global", "member"],
+    ),
   ),
+  target_methods: packLines,
   receiver_names: packLines,
+  key_shapes: packLines,
 });
 
 const inventoryBody = object({

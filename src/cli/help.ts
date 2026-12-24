@@ -53,6 +53,10 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     usage: "--allow-gaps",
     text: [`Exit ${EXIT_OK} although coverage is incomplete`],
   },
+  "no-inline-suppressions": {
+    usage: "--no-inline-suppressions",
+    text: ["Ignore the inline directives of the code; every finding they name is listed"],
+  },
   pseudonymize: {
     usage: "--pseudonymize",
     text: [

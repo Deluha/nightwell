@@ -42,6 +42,7 @@ export const MANIFEST_OBJECT: Record<SubjectKind, string | null> = {
   "event-trigger": null,
   type: null,
   "security-label": "security-label",
+  "code-call": null,
 };
 
 // The object type a default privilege's subject carries, by the plural the manifest writes.

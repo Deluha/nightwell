@@ -12,7 +12,9 @@ import {
   NightwellError,
   UsageError,
 } from "../model/errors.ts";
+import { joinCode, type DirectiveNote } from "../engine/code.ts";
 import { loadCodePack } from "../engine/pack.ts";
+import { mayBeShown } from "../engine/shown.ts";
 import { keepFromPack, pseudonymize } from "../engine/pseudonymize.ts";
 import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
@@ -145,11 +147,32 @@ function loadPack(args: Arguments, io: Io, api: Api): RulePack {
   }
 }
 
+const DIRECTIVE_PROBLEM: Record<DirectiveNote["why"], string> = {
+  "no-reason": "has no reason that can be shown, so it suppresses nothing",
+  "unknown-rule": "does not name rule ids of the pack, so it suppresses nothing",
+  unused: "matches no finding",
+};
+const MAX_DIRECTIVE_WARNINGS = 100;
+
+function directiveWarnings(notes: readonly DirectiveNote[], ignored: number): string[] {
+  const lines = notes.slice(0, MAX_DIRECTIVE_WARNINGS).map(({ file, line, why }) => {
+    const where = encodeForTerminal(`${file}:${line}`);
+    return `nightwell: warning: the inline directive at ${where} ${DIRECTIVE_PROBLEM[why]}.\n`;
+  });
+  const rest = notes.length - lines.length;
+  if (rest > 0) lines.push(`nightwell: warning: ${rest} more inline directives are like these.\n`);
+  if (ignored > 0) {
+    lines.push(`nightwell: ${ignored} inline directives ignored (--no-inline-suppressions).\n`);
+  }
+  return lines;
+}
+
 async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   if (given.out !== undefined) checkOutput(given.out, given.force);
   // The file is read and checked before any scan, so a mistake in it costs no connection.
   const pack = loadPack(given, io, api);
-  const loaded = loadConfig(given, io, api.parseConfig);
+  const { code } = loadCodePack();
+  const loaded = loadConfig(given, io, api.parseConfig, code.key_shapes);
   if (loaded !== null)
     assertKnownRules(
       loaded.config,
@@ -177,14 +200,10 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
   if (args.verbose && snapshot !== null) {
     io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
   }
-  // With no database there are no findings, so a suppression cannot be said to match none.
-  if (loaded !== null && snapshot !== null) {
-    for (const line of configWarnings(loaded.config, analysis.findings, day)) io.err(line);
-  }
   const root = resolve(io.cwd ?? process.cwd());
   const scan = await scanProject({
     root,
-    pack: loadCodePack().code,
+    pack: code,
     ignore: loaded?.config.ignore ?? [],
     configDirectory: loaded === null ? undefined : dirname(resolve(root, loaded.path)),
     signal: io.signal,
@@ -195,13 +214,25 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
       `nightwell: code scan done, ${parsed} files parsed, ${failed} failed, ${skipped} skipped\n`,
     );
   }
-  const report: AuditReport = {
+  const scanned: AuditReport = {
     ...analysis,
     label: args.label,
     inputs: { ...analysis.inputs, code: scan.status },
     code: scan.code,
     coverage: [...analysis.coverage, ...scan.coverage],
   };
+  const { report, notes, ignored } = joinCode(scanned, pack, scan, {
+    ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
+    inline: !args.noInlineSuppressions,
+    refuses: (reason) => !mayBeShown(reason, code.key_shapes),
+  });
+  if (loaded !== null) {
+    const databaseRead = snapshot !== null;
+    for (const line of configWarnings(loaded.config, report.findings, day, databaseRead)) {
+      io.err(line);
+    }
+  }
+  for (const line of directiveWarnings(notes, ignored)) io.err(line);
   return present(report, args, io, api);
 }
 

@@ -53,7 +53,7 @@ components are never summed with ties to the hosted platform (R11).
 ## Categories
 
 `function-call`, `role-reference`, `object-reference`, `policy-on-platform-table`, `publication`,
-`extension`, `outbound-request`, `api-exposure`, `role-setting`.
+`extension`, `outbound-request`, `api-exposure`, `role-setting`, `client-creation`, `sdk-call`.
 
 ## Feature areas
 
@@ -64,20 +64,27 @@ R2.
 
 Fields: `id`, `rule_id`, `area`, `category`, `severity`, `confidence`, `tie_kind`, `target`, `subject`,
 `location`, `evidence`, `message`, `sources`. The location of a database finding is `{ "input":
-"database" }`; code locations arrive with the code rules. Evidence holds the `fact_source`
-(`catalog-dependency`, `token-stream`, `transitive`), the matched text and, for transitive evidence
-only, the path of display names (`subjectDisplay`).
+"database" }`; that of a code finding is `{ "input": "code", "file", "line", "column", "symbol" }`, the file
+relative to the scanned directory, line and column from 1 and `symbol` the enclosing symbol, null at module
+level. Evidence holds the `fact_source` (for the database `catalog-dependency`, `token-stream`, `transitive`;
+for code `data-flow`, `type-annotation`, `framework-convention`, `call-shape`), the matched text and, for
+transitive evidence only, the path of display names (`subjectDisplay`). For code the matched text is the
+normalised call.
 
-The id is the first 16 lowercase hexadecimal characters of the SHA-256 of `nightwell-finding-v1`, the
-rule id, the subject kind, the qualified name, the signature and the parent, joined by NUL (an absent
-signature or parent is the empty string). The qualified name is `schema.name`, or the name when the
-schema is null. Object ids, line numbers, the message, the severity and the pack version are never
-part of it, so an id survives a re-scan and a new pack. Rule ids are dotted lower case
-(`db.<family>.<name>`) and never reused. One subject exists per identity
-(kind, qualified name, signature, parent), however many sources state it. The qualified name is joined
-unquoted, so two identities that differ only in where a dot falls (`"a.b".c` and `a."b.c"`) share an id;
-this is kept by owner decision (2026-12-11), and code that keys on the id (suppressions,
-`configWarnings`) must not assume ids are unique.
+The id is the first 16 lowercase hexadecimal characters of the SHA-256 of a JSON array: the domain
+`nightwell-finding-v2`, then for the database the rule id, subject kind, schema, name, signature and parent,
+and for code the rule id, `code-call`, file path, enclosing symbol, normalised call and ordinal. The ordinal
+counts from 1, in source order, the calls of one rule that share file, symbol and normalised call. Object ids,
+line numbers, the message, the severity and the pack version are never part of it, so an id survives a
+re-scan, a new pack, and inserted or reformatted lines. Rule ids are dotted lower case
+(`db.<family>.<name>`, `code.<family>.<name>`, `config.<family>.<name>`) and never reused. One database subject
+exists per identity (kind, qualified name, signature, parent), however many sources state it.
+
+The normalised call is `client`, then each member up to the matched call, with the target after the first
+member that takes one. `then`, `catch` and `finally` end the chain, so a call that is waited for in either way
+is one call; what their callbacks receive is not followed unless it is for another reason. A member that is
+not written as an identifier, or looks like a key, is `?`, and a symbol with such a part is null or the
+enclosing named one.
 
 ## Subject conventions
 
@@ -95,6 +102,7 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | security-label                                                             | `schema` is the object's schema or null; `name` is the label's object name without the schema (`table.column`)                                                                            |
 | type                                                                       | `schema` and `name` are the type; no parent or signature                                                                                                                                  |
 | role-setting                                                               | `schema` is null; `name` is the role; `parent` is the setting name                                                                                                                        |
+| code-call                                                                  | `schema` and `signature` are null; `name` is the normalised call; `parent` is the file path; displays as `<call> in <file>`                                                               |
 
 For a grant, `on` is one of table, column, function, schema, sequence, database, type.
 
@@ -126,10 +134,11 @@ applied), `tls` and `connecting_role` (copied from the snapshot), `platform` (`d
 external pack's name, and `wording`, present only for a rule with a self-hosted override), the findings
 (sorted by area, rule id, id) and what was not assessed. When no database was given (`analyze(null, ...)`),
 `tls`, `connecting_role`, `platform` and `exposed_schemas` are `null`, the database input is
-`not-provided`, `rules` and `findings` are empty, `coverage` holds only the code scan's gaps (empty from
-`analyze` itself) and `created_at` is the time of the run; which
+`not-provided`, `rules` and `findings` hold only what the code rules find, `coverage` holds only the code
+scan's gaps (all three empty from `analyze` itself) and `created_at` is the time of the run; which
 runs give none is decided by `databaseRequested` (`src/cli/db-source.ts`). A finding may carry `suppression` (`reason`,
-`expires`, `expired`); a suppressed finding stays in the report.
+`expires`, `expired`, and `by: "inline"` when an inline directive suppressed it rather than the configuration
+file); a suppressed finding stays in the report.
 The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
 `exposed_schemas` (`config`), else from a role or database setting of the pack's
 `exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
@@ -142,10 +151,11 @@ result, never an empty result.
 ### The code scan
 
 `scanProject` (`src/codescan/scan.ts`) reads the project of the working directory, with or without a
-database, and reads no rule: it says what was read, skipped and missed. `analyze` returns `code: null` and
-the code input `not-provided`; the CLI joins the scan to the report. The input is `not-provided`, with
-`code` `null`, when no file of interest, no gap, no ignored entry and no link is found, `incomplete` when there is any gap (exit 4
-without `--allow-gaps`), else `scanned`.
+database: it says what was read, skipped and missed, and what calls it followed. `analyze` returns
+`code: null` and the code input `not-provided`; the CLI joins the scan to the report, then the findings of the
+code rules (`joinCode` in `src/engine/code.ts`). The input is `not-provided`, with `code` `null`, when no file
+of interest, no gap, no ignored entry and no link is found, `incomplete` when there is any gap (exit 4 without
+`--allow-gaps`), else `scanned`.
 
 `code` holds `units` (`path`, `name`, `sdk_packages` as `name`, `range`, `locked`), `files` (`parsed`,
 `skipped`, `failed`, counting source files), `ignored` (the count skipped by each of `default`,
@@ -154,21 +164,42 @@ end in `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.vue`, `.s
 may hold JSX.
 
 The scan then links the files and follows clients through them (`src/codescan/resolve.ts`,
-`src/codescan/tsconfig.ts`, `src/codescan/track.ts`). `calls` and `factories` of the `Scan` hold what it finds;
-no rule or report reads them yet. A specifier is followed to a relative file, through `paths`, `baseUrl` and a
-relative `extends` chain of the nearest TypeScript or JavaScript project configuration, to a workspace package,
-or through the import map of the nearest Deno configuration; nothing is executed. Each call on a client is
-`certain` (the value comes from a factory), `probable` (an annotation, or an accessor of a framework that the
-unit declares) or `possible` (an unresolved receiver with one of the pack's names). Only the first argument of a
-call is ever kept as text, when it is a literal or a constant of the project of at most 128 characters with no
-control character.
+`src/codescan/tsconfig.ts`, `src/codescan/track.ts`). `calls`, `factories` and `directives` of the `Scan` hold
+what it finds; the code rules read them. A specifier is followed to a relative file; through `paths`,
+`baseUrl` and the `extends` chain of the nearest TypeScript or JavaScript project configuration; to a
+workspace package; to the alias a framework gives (`$lib` when the unit declares `@sveltejs/kit`; `~`, `@`,
+`~~`, `@@` when it declares `nuxt`, a `paths` entry winning); or through the import map of the nearest Deno
+configuration. Nothing is executed. An `extends` that is relative, or names a package of the workspace, is read
+whatever its `.json` name. An extended file that is ignored is treated as a missing one, so the result does not
+depend on whether the project was built; neither is a gap. A symbolic link, a non-regular file or a file that
+cannot be read is one. A configuration that extends a package from outside the project is not. Each call on a client is `certain` (the
+value comes from a factory), `probable` (an annotation, or an accessor of a framework that the unit declares)
+or `possible` (an unresolved receiver with one of the pack's names). An accessor that gives no client is itself
+recorded as a `probable` factory call.
 
-Not followed: arrays, computed method names, clients made through other packages (a state hook or a context then
-gives `possible` at most), generated configuration that is not in the project, the `references` of a project
-configuration, and URL specifiers. A name shared by two script blocks of one component is not linked.
+Of the literal arguments and member names of a call, only a target (the first argument of a method the pack
+lists in `target_methods`, a literal or a constant of the project), a member name and a part of a symbol are
+shown (R9). Each is at most 128 characters with no control character and holds no URL; a member name and a
+part of a symbol are written as identifiers are too. A target that may not be shown is `unknown` and has no
+name. No other argument text reaches a finding, a report, a coverage detail or a message; arguments stay in
+memory for the `sdk-argument` matcher.
+
+`mayBeShown` (`src/engine/shown.ts`) is the rule for these and for every other free text of the project that
+is shown: it holds no connection string and matches none of the pack's `key_shapes`. It applies to the reason
+of a directive (refused: the finding stays, with a warning), to the label, the exposed schemas and the reasons
+of the configuration file (the file is refused, exit 2), to the problems reported for that file (replaced by
+fixed words), and to a unit's name, a version range and a locked version (`null`). Paths of files and
+directories are not filtered: they locate what is reported.
+
+Not followed: arrays, method names computed from anything but a literal, clients made through other packages
+(a state hook or a context then gives `possible` at most), generated configuration that is not in the project
+or is ignored, the `references` of a project configuration, the source directory or aliases a framework's own
+configuration changes, the `imports` of a `package.json`, and URL specifiers. The later call of a bound method
+is not seen. A name shared by two script blocks of one component is not linked.
 
 Each gap is one coverage entry of the query `code-files`, `code-manifests`, `code-other-sdks` or `code-tracking`
-(a limit of the tracking reached, a configuration that extends a package, an import map that is not read), with
+(a limit of the tracking reached, an extended configuration that is a link, not a plain file or cannot be read, an import map
+that is not read), with
 the path, and the line and column (from 1) of a syntax error, in `detail`: `unsupported-language` (code in a
 language that is not read), `parse-failed` (a file that could not be read as what it is), `partial` or
 `limit-exceeded`. The parser recovers from errors it can continue past, so some invalid code, such as an `assert
@@ -209,6 +240,11 @@ listed with ` (suppression expired)` after its subject.
   that objects in the managed schemas were skipped. No such note is printed when it is `matched`, or when
   the deployment is `not-supabase` or `unknown`.
 - Rules whose status is `experimental` are listed in a separate section and are not in the counts.
+- Code findings of confidence `possible` are listed in their own section and are in no count. Once a code
+  finding is counted, a line under the counts splits them into `certain` and `probable`. Database findings are
+  counted whatever their confidence.
+- A code finding is listed as `<call> at <file>:<line>:<column>`. Inline suppressions are counted on a line of
+  their own, apart from those of the configuration file.
 - A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose`
   lists every subject with its confidence and evidence path. Severity is always a word; colour (SGR only)
   is decoration and is on only when `color` is set.
@@ -230,9 +266,10 @@ listed with ` (suppression expired)` after its subject.
 When code was scanned, two `Code` lines give the files parsed, skipped and failed, the count each ignore
 source skipped and the links skipped. When the database input is `not-provided`, one statement replaces
 the counts, the findings and the experimental section, the platform lines are absent and `Next:` holds only
-the command that adds the database. With no code either, the statement says the database was not scanned;
-with code, it says no ties are counted because the database was not scanned and no rule checks code yet,
-and the coverage gaps follow.
+the command that adds the database. With no code either, the statement says the database was not scanned.
+With code and no finding, it says no ties are counted because the database was not scanned and no rule matched
+the code that was read, and the coverage gaps follow. With code findings, a line says only ties found in the
+code are counted, and the sections follow as above.
 
 ## The catalog snapshot
 

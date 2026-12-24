@@ -238,10 +238,27 @@ Nothing is released yet. Entries are added phase by phase and become the release
   was not scanned and prints the command that adds it. Project configuration is not scanned yet. The exported types of the four fields include `null`, and `analyze`
   takes `null` in place of a snapshot.
 - `nightwell audit` reads and parses the JavaScript, TypeScript, Vue, Svelte and Astro files of the working
-  directory, with or without a database. No code rule exists yet: the report's new `code` field and the
-  terminal summary say what was read, skipped and missed, not what is tied.
-- The scan links the files it parsed, through relative imports, path aliases, workspaces and the import map of a
-  Deno configuration, and follows clients through them. No finding comes from this yet.
+  directory, with or without a database, links them and follows clients through them.
+- Followed: relative imports, `paths`, `baseUrl` and `extends` of a project configuration, workspaces, the
+  `$lib`, `~`, `@`, `~~` and `@@` aliases of SvelteKit and Nuxt projects, and the import map of a Deno
+  configuration. Not followed: clients kept in arrays or made through other packages, method names
+  computed from anything but a literal, the later call of a bound method, the `references` of a project
+  configuration, generated configuration that is not in the project or is ignored (such as under
+  `.nuxt/`), aliases set in a framework's own configuration, the `imports` of a `package.json` and URL
+  specifiers. README lists the known limits.
+- A rule pack may hold `code.` rules (matchers `sdk-factory`, `sdk-call`, `sdk-argument`), whose findings are
+  in the report with file, line, column and symbol; the built-in pack holds none yet. `possible` code findings
+  are listed apart and counted in no total.
+- Of the literal arguments and member names of a call, only a target (the first argument of a method the
+  pack names as taking a project object's name), a member name and a symbol are shown; none that holds a
+  URL, and a member or a symbol only when written as an identifier is.
+- No shown text of a project (those, a directive's reason, the configuration file's label, exposed schemas
+  and reasons, a unit's name and versions) holds a connection string or looks like a key of the platform. A
+  directive with such a reason suppresses nothing, a configuration file with such a value is refused, and a
+  name or version is left out. Paths of files and directories are shown as they are.
+- Breaking: finding ids are now `nightwell-finding-v2`; every earlier id changes once.
+- `nightwell-ignore-next-line <rule ids> -- <reason>` in the code suppresses the next line's findings;
+  `--no-inline-suppressions` ignores every directive.
 - A missed part is a coverage gap, with the new statuses `unsupported-language` and `parse-failed`, and
   `audit` then exits 4 unless `--allow-gaps` is given. Flow annotations and decorators after `export` do not
   parse.

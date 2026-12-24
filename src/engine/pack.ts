@@ -15,7 +15,14 @@ import type {
   RuleFile,
   RulePack,
 } from "../model/rule.ts";
-import { BUILT_IN_PACK_NAME, MAX_EXTERNAL_FILES, VERSION_PATTERN } from "../model/rule.ts";
+import {
+  BUILT_IN_PACK_NAME,
+  MAX_EXTERNAL_FILES,
+  ruleInput,
+  VERSION_PATTERN,
+  type RuleInput,
+} from "../model/rule.ts";
+import { MATCHER_KINDS } from "../model/enumerations.ts";
 import { INVENTORY_DIRECTORY, type PlatformInventory } from "../model/inventory.ts";
 import { validateDocument } from "../model/validate.ts";
 import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "./yaml.ts";
@@ -26,6 +33,13 @@ const MANIFEST_FILE = "manifest.yaml";
 const CODE_FILE = "code.yaml";
 const BUILT_IN_PACK = new URL("../../packs/", import.meta.url);
 const DATABASE_ONLY_KINDS: readonly string[] = ["subject-kind", "exposed-schema"];
+const CODE_KINDS: readonly string[] = ["sdk-factory", "sdk-call", "sdk-argument"];
+const INPUT_KINDS: Readonly<Record<RuleInput, readonly string[]>> = {
+  db: MATCHER_KINDS.filter((kind) => !CODE_KINDS.includes(kind)),
+  code: CODE_KINDS,
+  // No matcher reads the project configuration.
+  config: [],
+};
 
 const versionPattern = new RegExp(VERSION_PATTERN);
 
@@ -198,6 +212,18 @@ export function collectorInputs(pack: RulePack): {
 /** The checks of a rule that need no changelog: matchers, depth, placeholders, self-hosted wording. */
 function checkRule(rule: Rule, file: string): void {
   const here = (problem: string): never => fail(file, problem, rule.id);
+  const input = ruleInput(rule.id);
+  const foreign = kindsIn(rule.match).find((kind) => !INPUT_KINDS[input].includes(kind));
+  if (foreign !== undefined) here(`a ${input} rule cannot use ${foreign}`);
+  if (input !== "db" && (rule.applies_when !== undefined || rule.self_hosted !== undefined)) {
+    here(`a ${input} rule takes neither applies_when nor self_hosted`);
+  }
+  if (
+    rule.applies_when !== undefined &&
+    kindsIn(rule.applies_when).some((k) => CODE_KINDS.includes(k))
+  ) {
+    here("applies_when tests the database");
+  }
   const uses = rule.applies_when === undefined ? [] : kindsIn(rule.applies_when);
   const wrong = uses.find((kind) => DATABASE_ONLY_KINDS.includes(kind));
   if (wrong !== undefined) here(`applies_when cannot use ${wrong}`);

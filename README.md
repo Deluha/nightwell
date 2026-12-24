@@ -6,8 +6,8 @@ not see, and a plan for moving to plain PostgreSQL.
 
 > **Status: in development.** No release exists yet. This build scans a database and reports its ties
 > (`audit`, `snapshot`, `render`, `rules`, `reads`), and it reads and parses the JavaScript and TypeScript of the working
-> directory, which no rule checks yet. The code rules, the scan of project configuration and the migration plan
-> are not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
+> directory and follows its client calls, which no rule of the built-in pack checks yet. The built-in code
+> rules, the scan of project configuration and the migration plan are not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
 > [RELEASE_NOTES.md](RELEASE_NOTES.md) records what has been built so far.
 
 ## What it is
@@ -49,6 +49,26 @@ not see, and a plan for moving to plain PostgreSQL.
 - Run it off-peak, or against a read replica, to keep the scan away from the primary's workload. On a
   replica, a conflict with recovery can cancel the scan's statements
   ([Hot Standby](https://www.postgresql.org/docs/current/hot-standby.html#HOT-STANDBY-CONFLICT)).
+
+## Known limits of the code scan
+
+The scan reads the source without running it, so it can miss a call or be unsure of one.
+
+- A client made through another package, or held in a state hook or a context, is matched by name only
+  (`possible`) or not at all.
+- Clients are not followed through arrays (array patterns included), maps, rest parameters, generator
+  returns, enums, loop or catch bindings, `this` used as a value, `super`, method names computed from
+  anything but a literal, tag functions of templates or writes to properties of other objects. The
+  expressions in a component's template are not read.
+- The later call of a bound method is not seen: after `const from = supabase.from.bind(supabase)`,
+  `from("a")` is no finding.
+- Types are not followed through local namespaces, qualified names of an import, ambient globals, other
+  wrappers, or call, index and constructor signatures.
+- The `references` of a TypeScript configuration, generated configuration that is not in the project or
+  is ignored (such as under `.nuxt/`), URL specifiers, the `imports` of a `package.json` (such as `#db`),
+  Nuxt's `#imports` and aliases or source directories set in a framework's configuration are not read.
+- A name shared by two script blocks of one component is not linked, and a very long chain of parameters or a
+  very large project reaches a limit, which is reported as a coverage gap.
 
 ## Development
 

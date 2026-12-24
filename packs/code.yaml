@@ -120,13 +120,37 @@ client_types:
   - { package: "@supabase/auth-helpers-remix", name: "SupabaseClient" }
   # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/react/src/index.tsx, read 2026-12-23: re-exports the type SupabaseClient.
   - { package: "@supabase/auth-helpers-react", name: "SupabaseClient" }
+# The methods whose first argument names an object of the project, by member path from the client. No
+# other argument is ever kept as text.
+target_methods:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts, read 2026-12-23: from takes a table or view, schema a schema, channel a channel; rpc takes a function.
+  - "from"
+  - "schema"
+  - "rpc"
+  - "channel"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/functions-js/src/FunctionsClient.ts, read 2026-12-23: invoke takes a function's name.
+  - "functions.invoke"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/StorageClient.ts, read 2026-12-23: storage.from takes a bucket's id.
+  - "storage.from"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/packages/StorageBucketApi.ts, read 2026-12-23: each of these takes a bucket's id first.
+  - "storage.getBucket"
+  - "storage.createBucket"
+  - "storage.updateBucket"
+  - "storage.emptyBucket"
+  - "storage.deleteBucket"
+  - "storage.getBucketLifecycle"
+  - "storage.updateBucketLifecycle"
+  - "storage.deleteBucketLifecycle"
+  - "storage.purgeBucketCache"
 # What a framework gives a client through without an import. The unit's manifest must declare `module`.
 accessors:
   # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-nuxt-3.mdx, read 2026-12-23: with the module @nuxtjs/supabase, useSupabaseClient() gives a client without an import.
-  - { module: "@nuxtjs/supabase", global: "useSupabaseClient" }
+  - { module: "@nuxtjs/supabase", global: "useSupabaseClient", gives: "client" }
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-nuxt-3.mdx, read 2026-12-23: useSupabaseUser() gives the signed-in user, not a client.
+  - { module: "@nuxtjs/supabase", global: "useSupabaseUser", gives: "nothing" }
   # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-sveltekit.mdx, read 2026-12-23: event.locals.supabase holds the client a server hook creates.
   # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/package.json, read 2026-12-23: the framework package is @sveltejs/kit.
-  - { module: "@sveltejs/kit", member: ["locals", "supabase"] }
+  - { module: "@sveltejs/kit", member: ["locals", "supabase"], gives: "client" }
 # Globs for the names a client has in the sources. A value that cannot be followed and is read by one is
 # reported as possible.
 receiver_names:
@@ -136,3 +160,11 @@ receiver_names:
   - "supabaseClient"
   # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx, read 2026-12-23: the examples name the client supabaseAdmin.
   - "supabaseAdmin"
+# Globs for what a key of the platform looks like. Text read from the project's files that matches one is
+# never shown, as a name or as anything else, save the path of a file or directory.
+key_shapes:
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx, read 2026-12-24: publishable keys begin sb_publishable_ and secret keys sb_secret_.
+  - "*sb_publishable_*"
+  - "*sb_secret_*"
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx, read 2026-12-24: the legacy keys are JWTs and begin eyJ.
+  - "*eyJ*.*.*"

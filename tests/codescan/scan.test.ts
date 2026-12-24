@@ -55,6 +55,7 @@ describe("scanProject", () => {
     expect(await scan(root)).toEqual({
       status: "scanned",
       coverage: [],
+      directives: [],
       calls: [],
       factories: [],
       code: {
@@ -150,7 +151,14 @@ describe("scanProject", () => {
   });
 
   test("finds nothing in an empty directory or one with no file of interest", async () => {
-    const nothing = { status: "not-provided", code: null, coverage: [], calls: [], factories: [] };
+    const nothing = {
+      status: "not-provided",
+      code: null,
+      coverage: [],
+      directives: [],
+      calls: [],
+      factories: [],
+    };
     expect(await scan(tree())).toEqual(nothing);
     expect(await scan(tree({ "README.md": "x" }))).toEqual(nothing);
   });
@@ -202,6 +210,34 @@ describe("scanProject", () => {
     const pending = run(controller.signal);
     controller.abort();
     await expect(pending).rejects.toThrow(RuntimeError);
+  });
+
+  test("an ignored extended configuration reads as a missing one", async () => {
+    const config = (base: string) => json({ extends: base });
+    const built = json({ compilerOptions: { paths: { "~/*": ["./*"] } } });
+    for (const [directory, more, ignore] of [
+      [".nuxt", {}, []],
+      ["generated", { ".gitignore": "generated/" }, []],
+      ["generated", {}, ["generated/"]],
+    ] as const) {
+      const files = { ...more, "tsconfig.json": config(`./${directory}/tsconfig.json`) };
+      const without = await scan(tree(files), [...ignore]);
+      const present = tree({ ...files, [`${directory}/tsconfig.json`]: built });
+      expect((await scan(present, [...ignore])).coverage).toEqual(without.coverage);
+      expect(without.coverage).toEqual([]);
+    }
+  });
+
+  test.skipIf(WINDOWS)("an extended configuration that is a link is a gap", async () => {
+    const root = tree({ "tsconfig.json": json({ extends: "./base.json" }) });
+    symlinkSync(join(tree({ "base.json": "{}" }), "base.json"), join(root, "base.json"));
+    expect((await scan(root)).coverage).toEqual([
+      expect.objectContaining({
+        query: "code-tracking",
+        status: "partial",
+        detail: "an extended configuration that is not a plain file is not read: base.json",
+      }),
+    ]);
   });
 
   test("a root that cannot be read is a runtime error with a fixed message", async () => {

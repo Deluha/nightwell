@@ -84,6 +84,8 @@ export interface WalkOptions {
   signal?: AbortSignal | undefined;
   /** Whether a file, by its project-relative path, is one the caller reads. */
   wanted: (path: string) => boolean;
+  /** A file the caller may read later, when another one names it; it counts toward no gap. */
+  linkable?: (path: string) => boolean;
   limits?: Partial<WalkLimits>;
 }
 
@@ -94,7 +96,13 @@ export interface ProjectWalk {
   skipped: Readonly<Record<IgnoreSource, number>>;
   /** Symbolic links skipped that no ignore source matched. */
   links: number;
-  /** The content of a listed file; null when it was not read, which `coverage` then says. */
+  /**
+   * Whether a path below the root is a file that `read` takes (`listed`), is there and is not read,
+   * being a link, not a regular file or not reachable (`blocked`), or is no file or is ignored
+   * (`absent`).
+   */
+  find(path: string): "listed" | "blocked" | "absent";
+  /** The content of a file that `find` calls listed; null when it was not read, which `coverage` then says. */
   read(path: string): Buffer | null;
   /** What listing and reading left out so far. */
   coverage(): CoverageEntry[];
@@ -377,6 +385,8 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
   if (top === "over-entries") overEntries();
   const pending = typeof top === "string" ? [] : top.reverse();
   const files: string[] = [];
+  const linkable = new Set<string>();
+  const ignored = new Set<string>();
   const skipped: Record<IgnoreSource, number> = { default: 0, gitignore: 0, config: 0 };
   let links = 0;
   // The pack's default patterns are not hostile and do not draw on it.
@@ -390,6 +400,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     // project's `!` pattern cannot bring back what the defaults skip.
     if (matchesIgnore(defaults, path, isDirectory)) {
       skipped.default++;
+      ignored.add(path);
       continue;
     }
     const source: IgnoreSource | null = matchesIgnore(layers, path, isDirectory, budget)
@@ -406,8 +417,10 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
       yieldAt = budget.left - YIELD_STEPS;
       await breathe(options.signal);
     }
-    if (source !== null) skipped[source]++;
-    else if (kind === "link") links++;
+    if (source !== null) {
+      skipped[source]++;
+      ignored.add(path);
+    } else if (kind === "link") links++;
     else if (isDirectory) {
       const children = await list(root, path, layers, gaps, allowance);
       if (children === "over-total") {
@@ -427,6 +440,8 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
         gaps.add(FILES_QUERY, "limit-exceeded", `more than ${limits.files} files; listing stopped`);
         break;
       }
+    } else if (kind === "file" && linkable.size < limits.files && options.linkable?.(path)) {
+      linkable.add(path);
     }
   }
 
@@ -437,8 +452,30 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     files,
     skipped,
     links,
+    find(path) {
+      if (listed.has(path) || linkable.has(path)) return "listed";
+      // The path was made by joining names inside the root; a link on the way is not followed.
+      let at = root;
+      const names = path.split("/");
+      let below = "";
+      for (const [index, name] of names.entries()) {
+        below = index === 0 ? name : `${below}/${name}`;
+        if (ignored.has(below)) return "absent";
+        at = join(at, name);
+        let stat;
+        try {
+          stat = lstatSync(at);
+        } catch (error) {
+          const { code } = error as NodeJS.ErrnoException;
+          return code === "ENOENT" || code === "ENOTDIR" ? "absent" : "blocked";
+        }
+        if (stat.isSymbolicLink()) return "blocked";
+        if (index === names.length - 1) return stat.isDirectory() ? "absent" : "blocked";
+      }
+      return "absent";
+    },
     read(path) {
-      if (!listed.has(path)) {
+      if (!listed.has(path) && !linkable.has(path)) {
         throw new RuntimeError("A file that the walk did not list cannot be read.");
       }
       const remaining = limits.totalBytes - total;

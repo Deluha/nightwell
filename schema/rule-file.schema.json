@@ -10,7 +10,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+          "id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
           "title": { "type": "string" },
           "area": { "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"] },
           "category": {
@@ -23,7 +23,9 @@
               "extension",
               "outbound-request",
               "api-exposure",
-              "role-setting"
+              "role-setting",
+              "client-creation",
+              "sdk-call"
             ]
           },
           "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -231,7 +233,8 @@
                   "role",
                   "event-trigger",
                   "type",
-                  "security-label"
+                  "security-label",
+                  "code-call"
                 ]
               },
               "minItems": 1
@@ -314,6 +317,77 @@
           "type": "object",
           "properties": { "exposed-schema": { "type": "boolean" } },
           "required": ["exposed-schema"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-factory": {
+              "type": "object",
+              "properties": {
+                "package": { "$ref": "#/$defs/ValueSpec" },
+                "name": { "$ref": "#/$defs/ValueSpec" }
+              },
+              "required": ["package", "name"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["sdk-factory"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-call": {
+              "type": "string",
+              "pattern": "^(?=.{1,200}$)([^.*\\s]+\\.)*(\\*|[^.*\\s]+)$"
+            }
+          },
+          "required": ["sdk-call"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-argument": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "position": { "type": "integer", "minimum": 1 },
+                    "value": { "$ref": "#/$defs/ValueSpec" }
+                  },
+                  "required": ["position", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "position": { "type": "integer", "minimum": 1 },
+                    "present": { "const": true }
+                  },
+                  "required": ["position", "present"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": { "type": "string" },
+                    "value": { "$ref": "#/$defs/ValueSpec" }
+                  },
+                  "required": ["key", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": { "key": { "type": "string" }, "present": { "const": true } },
+                  "required": ["key", "present"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["sdk-argument"],
           "additionalProperties": false
         }
       ]

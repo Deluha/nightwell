@@ -16,7 +16,7 @@ import {
   VERSION_PATTERN,
   type SchemaName,
 } from "../../src/model/index.ts";
-import { PACK_LINE_PATTERN } from "../../src/model/rule.ts";
+import { MEMBER_PATTERN, PACK_LINE_PATTERN } from "../../src/model/rule.ts";
 import { seededRandom } from "../collect/random.ts";
 import { rule, samples } from "./samples.ts";
 
@@ -25,7 +25,8 @@ const COUNT = 2000;
 const schemas = buildSchemas("v0.0.0");
 
 const STRINGS: Record<string, string[]> = {
-  [RULE_ID_PATTERN]: ["db.auth.helper-call", "db.x-1.y2", "db.rest.exposed-routine"],
+  [RULE_ID_PATTERN]: ["db.auth.helper-call", "code.x-1.y2", "config.rest.exposed-routine"],
+  [MEMBER_PATTERN]: ["from", "auth.*", "storage.from.upload"],
   [VERSION_PATTERN]: ["0.1.0", "1.20.300"],
   [HOSTED_REFERENCE_PATTERN]: ["none", "2026-12-10"],
   [PACK_LINE_PATTERN]: ["node_modules/", "*.map"],
@@ -74,7 +75,7 @@ function generator(schema: Json, random: () => number) {
           ? pick(STRINGS[node["pattern"]] ?? [])
           : pick(WORDS);
       case "integer":
-        return Math.floor(random() * 1000);
+        return Number(node["minimum"] ?? 0) + Math.floor(random() * 1000);
       case "boolean":
         return random() < 0.5;
       case "null":

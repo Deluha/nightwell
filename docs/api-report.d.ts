@@ -64,6 +64,8 @@ export declare const CATEGORIES: readonly [
   "outbound-request",
   "api-exposure",
   "role-setting",
+  "client-creation",
+  "sdk-call",
 ];
 export declare const CONFIDENCES: readonly ["certain", "probable", "possible"];
 export declare const CONNECTION_FAILURES: readonly [
@@ -410,7 +412,15 @@ export interface ExternalPackManifest {
   pack_format_version: 1;
   files: string[];
 }
-export declare const FACT_SOURCES: readonly ["catalog-dependency", "token-stream", "transitive"];
+export declare const FACT_SOURCES: readonly [
+  "catalog-dependency",
+  "token-stream",
+  "transitive",
+  "data-flow",
+  "type-annotation",
+  "framework-convention",
+  "call-shape",
+];
 export declare const FEATURE_AREAS: readonly [
   "database",
   "auth",
@@ -463,6 +473,8 @@ export interface FindingSuppression {
   expires: string | null;
   /** True when `expires` is before the analysis day; the finding then counts as unsuppressed. */
   expired: boolean;
+  /** Present for an inline directive; without it the configuration file suppressed the finding. */
+  by?: "inline";
 }
 export declare const GRANT_TARGETS: readonly [
   "table",
@@ -495,7 +507,7 @@ export type InventoryState = (typeof INVENTORY_STATES)[number];
 /** The buckets a redacted string, a long number or a comment length falls into, shortest first. */
 export declare const LENGTH_BUCKETS: readonly ["0", "1-7", "8-31", "32-127", "128+"];
 export type LengthBucket = (typeof LENGTH_BUCKETS)[number];
-export type Location = DatabaseLocation;
+export type Location = DatabaseLocation | CodeLocation;
 export declare const MATCHER_KINDS: readonly [
   "subject-kind",
   "in-schema",
@@ -509,6 +521,9 @@ export declare const MATCHER_KINDS: readonly [
   "publication-member",
   "privilege",
   "exposed-schema",
+  "sdk-factory",
+  "sdk-call",
+  "sdk-argument",
 ];
 export type Matcher =
   | {
@@ -558,6 +573,18 @@ export type Matcher =
     }
   | {
       "exposed-schema": boolean;
+    }
+  | {
+      "sdk-factory": {
+        package: ValueSpec;
+        name: ValueSpec;
+      };
+    }
+  | {
+      "sdk-call": string;
+    }
+  | {
+      "sdk-argument": ArgumentMatcher;
     };
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 export declare abstract class NightwellError extends Error {
@@ -803,6 +830,7 @@ export declare const SUBJECT_KINDS: readonly [
   "event-trigger",
   "type",
   "security-label",
+  "code-call",
 ];
 /**
  * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording
@@ -940,7 +968,34 @@ export declare function render(
 ): string;
 
 // Referenced by the exports, not exported
-/** What the code scan read of the working directory. No rule checks it yet. */
+/** An argument by its position, from 1, or a property of an object argument by its key. */
+type ArgumentMatcher = (
+  | {
+      position: number;
+    }
+  | {
+      key: string;
+    }
+) &
+  (
+    | {
+        value: ValueSpec;
+      }
+    | {
+        present: true;
+      }
+  );
+interface CodeLocation {
+  input: "code";
+  /** Relative to the scanned directory, POSIX separators. */
+  file: string;
+  line: number;
+  /** From 1. */
+  column: number;
+  /** The enclosing symbol; null at module level. */
+  symbol: string | null;
+}
+/** What the code scan read of the working directory. */
 interface CodeReport {
   units: CodeUnit[];
   /** Source files. */

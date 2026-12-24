@@ -26,6 +26,8 @@ export const CATEGORIES = [
   "outbound-request",
   "api-exposure",
   "role-setting",
+  "client-creation",
+  "sdk-call",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -36,7 +38,16 @@ export const PROPAGATING_CATEGORIES = [
   "object-reference",
 ] as const satisfies readonly Category[];
 
-export const FACT_SOURCES = ["catalog-dependency", "token-stream", "transitive"] as const;
+// In the order of their strength: the database's sources, then those of the code.
+export const FACT_SOURCES = [
+  "catalog-dependency",
+  "token-stream",
+  "transitive",
+  "data-flow",
+  "type-annotation",
+  "framework-convention",
+  "call-shape",
+] as const;
 export type FactSource = (typeof FACT_SOURCES)[number];
 
 export const RULE_STATUSES = ["experimental", "stable", "deprecated"] as const;
@@ -64,7 +75,8 @@ export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 export const EXPOSED_SCHEMA_SOURCES = ["flag", "config", "setting", "assumed"] as const;
 export type ExposedSchemaSource = (typeof EXPOSED_SCHEMA_SOURCES)[number];
 
-// The kinds of database object a finding or a dependency can name; `function` is the routine kind.
+// What a finding or a dependency can name: database objects (`function` is the routine kind) and
+// `code-call`, a call in the project's code.
 export const SUBJECT_KINDS = [
   "schema",
   "table",
@@ -98,6 +110,7 @@ export const SUBJECT_KINDS = [
   "event-trigger",
   "type",
   "security-label",
+  "code-call",
 ] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
@@ -114,6 +127,9 @@ export const MATCHER_KINDS = [
   "publication-member",
   "privilege",
   "exposed-schema",
+  "sdk-factory",
+  "sdk-call",
+  "sdk-argument",
 ] as const;
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 

@@ -10,7 +10,7 @@ One direction of dependency: `cli` → everything; `model` ← everything; nothi
 | `src/index.ts`  | The public API                                                                                                            | Phase 0 (empty), Phase 2         |
 | `src/model/`    | Finding, enumerations, typed errors; the source of the JSON Schemas                                                       | Phase 1 (feature areas), Phase 2 |
 | `src/collect/`  | Connection, the fixed statement set, the redacted catalog snapshot                                                        | Phase 2                          |
-| `src/engine/`   | Rule-pack loader, matcher kinds, fact extraction                                                                          | Phase 2                          |
+| `src/engine/`   | Rule-pack loader, matcher kinds, fact extraction, the runners of database and code rules                                  | Phase 2                          |
 | `src/report/`   | One renderer per output form                                                                                              | Phase 2                          |
 | `src/codescan/` | Static analysis of JavaScript and TypeScript                                                                              | Phase 4                          |
 | `src/score/`    | Dependency score per feature area                                                                                         | Phase 5                          |

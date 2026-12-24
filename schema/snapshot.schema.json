@@ -579,7 +579,8 @@
             "role",
             "event-trigger",
             "type",
-            "security-label"
+            "security-label",
+            "code-call"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

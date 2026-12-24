@@ -81,8 +81,28 @@ describe("effectiveAliases", () => {
         compilerOptions: { baseUrl: "/abs" },
       },
     });
-    expect(problems).toEqual(["package", "missing"]);
+    expect(problems).toEqual(["missing"]);
     expect(aliases.baseUrl).toBeNull();
+  });
+
+  test("reads a package the locator places in the project, against its own directory", () => {
+    const files: Record<string, unknown> = {
+      "tsconfig.json": { extends: ["@x/elsewhere", "@w/base"] },
+      "p/base/tsconfig.json": { compilerOptions: { paths: { "@/*": ["./src/*"] } } },
+    };
+    const aliases = effectiveAliases(
+      "tsconfig.json",
+      (name) => (name in files ? config(files[name]) : undefined),
+      () => expect.unreachable(),
+      (specifier) => (specifier === "@w/base" ? "p/base/tsconfig.json" : null),
+    );
+    expect(aliases.pathsBase).toBe("p/base");
+    expect(aliases.paths).toHaveLength(1);
+  });
+
+  test("drops an alias target with more than one `*`", () => {
+    const read = parseTsConfig(`{ "compilerOptions": { "paths": { "a/*": ["*/*", "src/*"] } } }`);
+    expect(read).toMatchObject({ value: { paths: [{ targets: ["src/*"] }] } });
   });
 
   test("ends a loop and a chain that is too long", () => {

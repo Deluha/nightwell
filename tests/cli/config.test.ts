@@ -334,8 +334,9 @@ describe("a file that is wrong", () => {
     const firstSubject = subject("a.b", "c") as Subject;
     const secondSubject = subject("a", "b.c") as Subject;
     const first = { id: findingId(RULE, firstSubject), rule_id: RULE, subject: firstSubject };
-    const second = { id: findingId(RULE, secondSubject), rule_id: RULE, subject: secondSubject };
-    expect(first.id).toBe(second.id);
+    expect(findingId(RULE, secondSubject)).not.toBe(first.id);
+    // The shared id is forced: only a collision of the hash would give one now.
+    const second = { id: first.id, rule_id: RULE, subject: secondSubject };
     const findings = [first, second] as unknown as Finding[];
     const config = {
       schema_version: 1,

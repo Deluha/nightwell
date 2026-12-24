@@ -69,7 +69,7 @@ export interface CodeUnit {
   sdk_packages: { name: string; range: string | null; locked: string | null }[];
 }
 
-/** What the code scan read of the working directory. No rule checks it yet. */
+/** What the code scan read of the working directory. */
 export interface CodeReport {
   units: CodeUnit[];
   /** Source files. */

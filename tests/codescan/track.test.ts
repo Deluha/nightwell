@@ -504,6 +504,16 @@ describe("limits", () => {
     expect(limited.map((one) => one.file)).toEqual(limited.map(() => "a.ts"));
   });
 
+  test("counts the value a node holds alone toward the limit of values", async () => {
+    const two = {
+      "a.ts": `import { createClient } from "x";\nconst db = createClient();\nlet q = db;\nq = db.from("b");`,
+    };
+    const reasons = async (values: number) =>
+      (await tracked(two, { values })).limited.map((one) => one.reason);
+    expect(await reasons(1)).toEqual(["over 1 values at one place"]);
+    expect(await reasons(2)).toEqual([]);
+  });
+
   async function composed(sources: Files, limits: Partial<TrackLimits>) {
     const files = Object.entries(sources).map(([path, text]) => {
       return { path, blocks: [extractFacts(parseSource(text, "ts"))] };

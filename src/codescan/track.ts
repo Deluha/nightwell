@@ -206,6 +206,12 @@ interface Block {
   base: number;
 }
 
+/**
+ * The values of one node, by place. Most nodes have one, which is held alone: a map and a key for each
+ * cost more memory than the facts of the file.
+ */
+type Values = Value | Map<string, Value>;
+
 type Export =
   | { kind: "node"; id: number }
   | { kind: "package"; name: string; exported: string }
@@ -267,7 +273,7 @@ class Tracker {
   private readonly fileIds = new Map<string, number>();
   private readonly owner: Int32Array;
   private readonly seen: Int32Array;
-  private readonly values: (Map<string, Value> | undefined)[];
+  private readonly values: (Values | undefined)[];
   private readonly paths = new Map<string, Path>();
   private readonly members = new Map<string, Map<string, NodeId[]>>();
   private readonly exports = new Map<string, Export[]>();
@@ -335,7 +341,7 @@ class Tracker {
       this.owner.fill(index, base, base + facts.nodes.length);
     });
     this.seen = new Int32Array(total);
-    this.values = new Array<Map<string, Value> | undefined>(total);
+    this.values = new Array<Values | undefined>(total);
     this.targetMethods = new Set(options.pack.target_methods);
     options.pack.factories.forEach((one, index) => {
       this.factories.set(JSON.stringify([one.package, one.name]), index);
@@ -372,6 +378,28 @@ class Tracker {
 
   // Values.
 
+  /**
+   * The values of a node as they are now. One that is added while this is read is given too, as the
+   * iterator of a map gives it.
+   */
+  private *held(id: number): Generator<Value, void> {
+    const one = this.values[id];
+    if (one === undefined) return;
+    if (one instanceof Map) {
+      yield* one.values();
+      return;
+    }
+    yield one;
+    const now = this.values[id];
+    if (!(now instanceof Map)) return;
+    // The first is the one given above, or what took its place.
+    let first = true;
+    for (const later of now.values()) {
+      if (!first) yield later;
+      first = false;
+    }
+  }
+
   private add(id: number, added: Value): void {
     if (!this.spend()) return;
     let found = added;
@@ -383,14 +411,24 @@ class Tracker {
       }
     }
     const key = placeOf(found);
-    const set = (this.values[id] ??= new Map<string, Value>());
-    const before = set.get(key);
+    const held = this.values[id];
+    let before: Value | undefined;
+    if (held instanceof Map) before = held.get(key);
+    else if (held && placeOf(held) === key) before = held;
     if (before && !this.better(found, before)) return;
-    if (!before && set.size >= this.limits.values) {
+    const size = held instanceof Map ? held.size : held ? 1 : 0;
+    if (!before && size >= this.limits.values) {
       this.reachedAt(`over ${this.limits.values} values at one place`, id);
       return;
     }
-    set.set(key, found);
+    if (held instanceof Map) held.set(key, found);
+    else if (!held || before) this.values[id] = found;
+    else {
+      this.values[id] = new Map([
+        [placeOf(held), held],
+        [key, found],
+      ]);
+    }
     this.changes++;
     this.changed = id;
   }
@@ -435,11 +473,11 @@ class Tracker {
       this.at = outer;
       this.depth--;
     }
-    return this.values[id]?.values() ?? [];
+    return this.held(id);
   }
 
   private known(id: number): boolean {
-    return (this.values[id]?.size ?? 0) > 0;
+    return this.values[id] !== undefined;
   }
 
   private merge(into: number, from: number, rank: number): void {
@@ -1002,7 +1040,7 @@ class Tracker {
       }
       case "member": {
         if (node.name === null) return dynamic;
-        const [object, more] = [...(this.values[base + node.object]?.values() ?? [])];
+        const [object, more] = [...this.held(base + node.object)];
         if (!object || more) return dynamic;
         if (object.kind === "module") {
           const path = this.fileNames[object.ref] ?? "";
@@ -1138,7 +1176,7 @@ class Tracker {
   /** The best path on which this call node is the last member. */
   private onClient(id: number): { path: Path; rank: number } | null {
     let best: Value | null = null;
-    for (const one of this.values[id]?.values() ?? []) {
+    for (const one of this.held(id)) {
       if (one.kind !== "client" || one.path?.call !== id) continue;
       if (!best || this.better(one, best)) best = one;
     }
@@ -1151,7 +1189,7 @@ class Tracker {
    * as a mock beside a plugin's client.
    */
   private resolved(id: number): boolean {
-    for (const { kind, rank } of this.values[id]?.values() ?? []) {
+    for (const { kind, rank } of this.held(id)) {
       if (rank !== CONVENTION || kind === "client") return true;
     }
     return false;
@@ -1237,7 +1275,7 @@ class Tracker {
     const node = this.nodeOf(id) as ValueNode & { kind: "call" };
     const calls = new Set<number | null>();
     const members = new Set<string>();
-    for (const { kind, path } of this.values[this.blockOf(id).base + node.callee]?.values() ?? []) {
+    for (const { kind, path } of this.held(this.blockOf(id).base + node.callee)) {
       if (kind !== "client" || path?.call !== -1) continue;
       const since: string[] = [];
       let at: Path | null = path;

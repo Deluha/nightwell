@@ -186,6 +186,16 @@ interface State {
   /** What the parser said of each source file, up to the node limit. */
   sources: Map<string, FileFacts[]>;
   nodes: number;
+  /** What is kept of each file that parsed counts for, kept or not. */
+  sizes: Map<string, number>;
+  /** The files that did not fit in path order, with the specifiers of what was left of them. */
+  over: Map<string, Set<string>>;
+  /** The files counted as failed; the gaps of each are told. */
+  failed: Set<string>;
+  /** How many specifiers `over` took; the project's limit bounds them too. */
+  specifiers: number;
+  /** How the files link, read when first asked for. */
+  project?: ResolveProject;
   /** The manifests by their directory. */
   packages: Map<string, PackageEntry>;
   /** The manifests whose `exports` were already said to be cut. */
@@ -363,26 +373,56 @@ async function readOtherSdks(state: State, pack: CodePack): Promise<void> {
   }
 }
 
+function leftOut(state: State, path: string): void {
+  const reason = `over ${MAX_PROJECT_NODES} nodes in the project`;
+  state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
+}
+
 /** Counts what is kept of a file against the project's limit; false when it no longer fits. */
 function fits(state: State, path: string, count: number): boolean {
   state.nodes += count;
   if (state.nodes <= MAX_PROJECT_NODES) return true;
-  const reason = `over ${MAX_PROJECT_NODES} nodes in the project`;
-  state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
+  leftOut(state, path);
   return false;
 }
 
+/** Keeps the facts while they fit; of a file past the limit, only what it imports. */
 function keep(state: State, path: string, facts: FileFacts): void {
   const count =
     facts.nodes.length + facts.literals.length + facts.environment.length + facts.declared.length;
-  if (!fits(state, path, count)) return;
-  const blocks = state.sources.get(path);
-  if (blocks) blocks.push(facts);
-  else state.sources.set(path, [facts]);
+  state.sizes.set(path, (state.sizes.get(path) ?? 0) + count);
+  state.nodes += count;
+  if (state.nodes <= MAX_PROJECT_NODES) {
+    const blocks = state.sources.get(path);
+    if (blocks) blocks.push(facts);
+    else state.sources.set(path, [facts]);
+    return;
+  }
+  const specifiers = state.over.get(path) ?? new Set<string>();
+  state.over.set(path, specifiers);
+  for (const { specifier } of facts.imports) {
+    if (state.specifiers >= MAX_PROJECT_NODES) return;
+    state.specifiers++;
+    specifiers.add(specifier);
+  }
 }
 
-/** Whether the source parsed; a failure is a gap at its position. */
-async function parse(state: State, path: string, source: Source): Promise<boolean> {
+/**
+ * Adds the gap of a file, or of a part of one, that was not parsed. A second pass over a file that
+ * failed meets what the first one told; nothing is kept for each gap, as a file can hold very many.
+ */
+function unparsed(
+  state: State,
+  path: string,
+  status: CoverageStatus,
+  reason: string,
+  where = path,
+): void {
+  if (!state.failed.has(path)) state.gaps.add(FILES_QUERY, status, reason, where);
+}
+
+/** The facts of the source; null when it did not parse, which is a gap at its position. */
+async function parse(state: State, path: string, source: Source): Promise<FileFacts | null> {
   cancelled(state.signal, state.check);
   let result;
   try {
@@ -390,48 +430,142 @@ async function parse(state: State, path: string, source: Source): Promise<boolea
   } catch {
     throw new RuntimeError("The code scan cannot start its parser.");
   }
-  if (result.ok) {
-    keep(state, path, result.facts);
-    return true;
-  }
+  if (result.ok) return result.facts;
   const { reason, line, column } = result;
   const where = line === null || column === null ? path : at(path, { offset: 0, line, column });
   const failed = reason === "syntax" || reason === "internal-error";
   const status: CoverageStatus = failed ? "parse-failed" : "limit-exceeded";
   const wording = reason === "syntax" ? "syntax error" : `not parsed, ${reason}`;
-  state.gaps.add(FILES_QUERY, status, wording, where);
-  return false;
+  unparsed(state, path, status, wording, where);
+  return null;
 }
 
-/** Parses the script blocks of a component file; false when any part of its code was not read. */
-async function parseComponent(state: State, path: string, text: string): Promise<boolean> {
+function languageOf(path: string): ScriptLanguage | undefined {
+  const extension = SCRIPT_FILE.exec(path)?.[1]?.toLowerCase();
+  return extension === undefined ? undefined : LANGUAGES[extension];
+}
+
+/**
+ * Parses a script file, or the script blocks of a component file, and hands over the facts of each
+ * that parsed; false when any part of its code was not read.
+ */
+async function parseFile(
+  state: State,
+  path: string,
+  text: string,
+  take: (facts: FileFacts) => void,
+): Promise<boolean> {
+  const one = async (source: Source): Promise<boolean> => {
+    const facts = await parse(state, path, source);
+    if (facts !== null) take(facts);
+    return facts !== null;
+  };
+  const language = languageOf(path);
+  if (language !== undefined) return one({ text, language });
   const read = readScriptBlocks(text, path);
   if (!read.ok) {
-    state.gaps.add(FILES_QUERY, "limit-exceeded", `not parsed, ${read.reason}`, path);
+    unparsed(state, path, "limit-exceeded", `not parsed, ${read.reason}`);
     return false;
   }
   const { blocks, otherLanguages, unterminated } = read.value;
   let whole = otherLanguages.length === 0 && unterminated === null;
   for (const position of otherLanguages) {
     const reason = "a script block in another language is not read";
-    state.gaps.add(FILES_QUERY, "unsupported-language", reason, at(path, position));
+    unparsed(state, path, "unsupported-language", reason, at(path, position));
   }
   if (unterminated !== null) {
     const reason = "not read past a tag, comment or block that never closes";
-    state.gaps.add(FILES_QUERY, "parse-failed", reason, at(path, unterminated));
+    unparsed(state, path, "parse-failed", reason, at(path, unterminated));
   }
   for (const { content, language, start } of blocks) {
-    if (!(await parse(state, path, { text: content, language, start }))) whole = false;
+    if (!(await one({ text: content, language, start }))) whole = false;
   }
   return whole;
 }
 
-async function parseFiles(state: State): Promise<CodeReport["files"]> {
+/**
+ * The facts of a file that was parsed before. A file that no longer reads or parses is a gap and is
+ * counted so; one that had failed stays failed.
+ */
+async function parseAgain(
+  state: State,
+  path: string,
+  files: CodeReport["files"],
+): Promise<FileFacts[]> {
+  const blocks: FileFacts[] = [];
+  const counted = state.failed.has(path) ? "failed" : "parsed";
+  const text = readText(state, path);
+  if (text === null) {
+    files[counted]--;
+    files.skipped++;
+  } else if (!(await parseFile(state, path, text, (facts) => blocks.push(facts)))) {
+    files[counted]--;
+    files.failed++;
+  }
+  return blocks;
+}
+
+/**
+ * Spends the project's limit, when path order did not fit it, on the files that import a package that
+ * makes or types clients, then on those that import such a file, then on the rest, each group in path
+ * order. What is kept stays in path order.
+ */
+async function chooseKept(state: State, pack: CodePack, files: CodeReport["files"]): Promise<void> {
+  const resolve = createResolver(await projectOf(state, pack));
+  const packages = new Set([...pack.factories, ...pack.client_types].map((one) => one.package));
+  const paths = state.read.filter((path) => state.sizes.has(path));
+  const imports = async (path: string, wanted: (found: ReturnType<typeof resolve>) => boolean) => {
+    await breathe(state.signal, state.check);
+    const kept = state.sources.get(path) ?? [];
+    const specifiers = [
+      ...kept.flatMap((block) => block.imports.map(({ specifier }) => specifier)),
+      ...(state.over.get(path) ?? []),
+    ];
+    return specifiers.some((specifier) => wanted(resolve(path, specifier)));
+  };
+  const makers = new Set<string>();
+  for (const path of paths) {
+    const found = await imports(path, (to) => to?.kind === "package" && packages.has(to.name));
+    if (found) makers.add(path);
+  }
+  const users = new Set<string>();
+  for (const path of paths) {
+    if (makers.has(path)) continue;
+    const found = await imports(path, (to) => to?.kind === "module" && makers.has(to.path));
+    if (found) users.add(path);
+  }
+  const rest = paths.filter((path) => !makers.has(path) && !users.has(path));
+  const chosen = new Set<string>();
+  let total = 0;
+  for (const path of [...makers, ...users, ...rest]) {
+    const size = state.sizes.get(path) ?? 0;
+    if (total + size > MAX_PROJECT_NODES) break;
+    total += size;
+    chosen.add(path);
+  }
+  // What the environment files may still fill is counted from what is kept.
+  state.nodes = total;
+  // Dropped before anything is parsed again, so that no more than the limit is held.
+  for (const path of paths) {
+    if (chosen.has(path)) continue;
+    state.sources.delete(path);
+    leftOut(state, path);
+  }
+  const sources = new Map<string, FileFacts[]>();
+  for (const path of paths) {
+    if (!chosen.has(path)) continue;
+    await breathe(state.signal, state.check);
+    const again = state.over.has(path);
+    const kept = again ? await parseAgain(state, path, files) : state.sources.get(path);
+    sources.set(path, kept ?? []);
+  }
+  state.sources = sources;
+}
+
+async function parseFiles(state: State, pack: CodePack): Promise<CodeReport["files"]> {
   const files = { parsed: 0, skipped: 0, failed: 0 };
   for (const path of state.walk.files) {
-    const extension = SCRIPT_FILE.exec(path)?.[1]?.toLowerCase();
-    const language = extension === undefined ? undefined : LANGUAGES[extension];
-    if (language === undefined && !COMPONENT_FILE.test(path)) continue;
+    if (languageOf(path) === undefined && !COMPONENT_FILE.test(path)) continue;
     await breathe(state.signal, state.check);
     const text = readText(state, path);
     if (text === null) {
@@ -439,12 +573,13 @@ async function parseFiles(state: State): Promise<CodeReport["files"]> {
       continue;
     }
     state.read.push(path);
-    const whole =
-      language === undefined
-        ? await parseComponent(state, path, text)
-        : await parse(state, path, { text, language });
+    const whole = await parseFile(state, path, text, (facts) => {
+      keep(state, path, facts);
+    });
+    if (!whole) state.failed.add(path);
     files[whole ? "parsed" : "failed"]++;
   }
+  if (state.over.size > 0) await chooseKept(state, pack, files);
   return files;
 }
 
@@ -552,6 +687,13 @@ async function readAliases(state: State): Promise<Map<string, Aliases>> {
     const problem = (kind: ConfigProblem): void => {
       // A file that is not there is often generated; what it would name is then not followed.
       if (kind === "missing") return;
+      if (kind === "outside") {
+        const outside =
+          "its extends names a path that is not followed (outside the scanned directory, " +
+          "absolute, or with a backslash or NUL)";
+        state.gaps.add(TRACKING_QUERY, "partial", outside, path);
+        return;
+      }
       const reason = "its chain of extended files is too long";
       state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
     };
@@ -598,12 +740,12 @@ function capped(state: State): (manifest: string) => void {
   };
 }
 
-/** Links the files and follows the clients through them. */
-async function track(state: State, pack: CodePack) {
+async function projectOf(state: State, pack: CodePack): Promise<ResolveProject> {
+  if (state.project) return state.project;
   const importable = state.walk.files.filter(
     (path) => SCRIPT_FILE.test(path) || COMPONENT_FILE.test(path),
   );
-  const project: ResolveProject = {
+  state.project = {
     files: new Set(importable),
     aliases: await readAliases(state),
     importMaps: await readImportMaps(state),
@@ -611,6 +753,12 @@ async function track(state: State, pack: CodePack) {
     moduleUrls: pack.module_urls,
     capped: capped(state),
   };
+  return state.project;
+}
+
+/** Links the files and follows the clients through them. */
+async function track(state: State, pack: CodePack) {
+  const project = await projectOf(state, pack);
   const files: SourceFile[] = [...state.sources].map(([path, blocks]) => ({ path, blocks }));
   const resolve = createResolver(project);
   const tracked = await trackClients({
@@ -688,13 +836,17 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     environmentFiles: new Map(),
     sources: new Map(),
     nodes: 0,
+    sizes: new Map(),
+    over: new Map(),
+    specifiers: 0,
+    failed: new Set(),
     packages: new Map(),
     capped: new Set(),
   };
   try {
     const units = await readUnits(state, pack);
     await readOtherSdks(state, pack);
-    const files = await parseFiles(state);
+    const files = await parseFiles(state, pack);
     await readEnvironmentFiles(state);
     const projectConfig = await readProjectConfig(pack, walk, parser, signal, check);
     const tracked = {

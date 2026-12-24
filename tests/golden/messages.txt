@@ -34,3 +34,35 @@ db.webhook.http-request-trigger  public.bottles.new_bottle_webhook is a trigger 
 Through a call
 db.auth.helper-call  public.shelves.shelves_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).
 db.realtime.broadcast-call  public.bottles.broadcast_tasting_room reaches realtime.broadcast_changes through public.broadcast_tasting_room().
+
+In code and configuration
+code.auth.admin  client.auth.admin.listUsers in app/worker/src/admin.ts administers users through client.auth.admin.listUsers.
+code.auth.mfa  client.auth.mfa.enroll in app/web/src/app/auth/actions.ts manages multi-factor authentication through client.auth.mfa.enroll.
+code.auth.session  client.auth.onAuthStateChange in app/web/src/app/auth/actions.ts uses the auth session through client.auth.onAuthStateChange.
+code.auth.sign-in  client.auth.signInWithOAuth in app/web/src/app/auth/actions.ts signs users up or in, or recovers accounts, through client.auth.signInWithOAuth.
+code.client.create  createClient in supabase/functions/label-thumbnail/index.ts creates a client with createClient.
+code.client.ssr  createBrowserClient in app/web/src/lib/supabase/client.ts creates a client with createBrowserClient.
+code.client.superseded-helper  @supabase/auth-helpers-nextjs in app/web/src/lib/supabase/legacy.ts imports the package @supabase/auth-helpers-nextjs.
+code.data.embedded-select  client.from("cellars").select.order.range in app/web/src/app/cellars/queries.ts embeds related tables in the select string of client.from("cellars").select.order.range.
+code.data.filter-string  client.from("bottles").select.in.gte.ilike.or.limit in app/web/src/app/cellars/queries.ts passes a filter in REST syntax to client.from("bottles").select.in.gte.ilike.or.limit.
+code.data.query  client.from("bottles").delete.eq in app/web/src/app/cellars/queries.ts queries a table or view through client.from("bottles").delete.eq.
+code.edge.function  new-bottle-hook in supabase/functions/new-bottle-hook/index.ts is an edge function of the project.
+code.env.injected-variable  SUPABASE_URL in supabase/functions/label-thumbnail/index.ts is a variable that Edge Functions are given by the platform.
+code.env.project-variable  SUPABASE_SECRET_KEY in app/worker/src/admin.ts is an environment variable named for a project.
+code.functions.invoke  client.functions.invoke("restock") in app/web/src/app/restock/invoke.ts invokes an edge function through client.functions.invoke("restock").
+code.gateway.host  *.supabase.co in app/web/src/lib/endpoints/host.ts is a host of the hosted platform.
+code.gateway.key-prefix  sb_publishable_ in app/web/src/lib/nearmiss.ts is the start of an API key of the platform.
+code.gateway.path  /rest/v1 in app/web/src/lib/endpoints/path.ts is a path of the project's gateway.
+code.gateway.pooler-host  *.pooler.supabase.com in app/web/src/lib/endpoints/pooler.ts is a host of the shared connection pooler.
+code.portable.driver  pg in app/worker/src/ledger.ts imports the package pg.
+code.portable.generated-types  Database, Json in app/web/src/lib/database.types.ts: the file declares both types.
+code.realtime.broadcast  client.channel("pour").send in app/web/src/app/tasting-room/realtime.ts uses broadcast messages through client.channel("pour").send.
+code.realtime.postgres-changes  client.channel("notes-feed").on.subscribe in app/web/src/app/tasting-room/realtime.ts subscribes to table changes through client.channel("notes-feed").on.subscribe.
+code.realtime.presence  client.channel("tasting-room").track in app/web/src/app/tasting-room/realtime.ts uses presence through client.channel("tasting-room").track.
+code.rpc.call  client.rpc(?) in app/web/src/app/cellars/dynamic.ts calls a database function through client.rpc(?).
+code.storage.bucket  client.storage.createBucket("labels") in app/worker/src/admin.ts manages buckets through client.storage.createBucket("labels").
+code.storage.object  client.storage.from("labels").download in app/web/src/app/labels/storage.ts works with files in a bucket through client.storage.from("labels").download.
+config.auth.hook  auth.hook.custom_access_token in supabase/config.jsonc declares an Auth hook.
+config.functions.settings  functions.restock in supabase/config.jsonc holds the settings of an edge function.
+config.rest.exposed-schemas  api.schemas in supabase/config.jsonc lists the schemas of the Data API.
+config.storage.bucket  storage.buckets.labels in supabase/config.jsonc declares a Storage bucket.

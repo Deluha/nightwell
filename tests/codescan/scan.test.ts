@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { MAX_CONFIG_TOTAL_BYTES } from "../../src/codescan/project-config.ts";
 import { scanProject, type Scan } from "../../src/codescan/scan.ts";
 import { matchSdkManifest } from "../../src/codescan/manifests.ts";
 import { MAX_FILE_BYTES, MAX_LOCKFILE_BYTES } from "../../src/codescan/walk.ts";
@@ -34,6 +35,31 @@ const details = (result: Scan): string[] =>
 const json = (value: unknown): string => JSON.stringify(value);
 
 describe("scanProject", () => {
+  test("bounds the configuration files it keeps, all of them together", async () => {
+    // Each a little under half the bound, so the third does not fit and a small one still does.
+    const large = `# ${"x".repeat(MAX_CONFIG_TOTAL_BYTES / 2 - 100)}\n`;
+    const root = tree({
+      "a/supabase/config.toml": large,
+      "b/supabase/config.toml": large,
+      "c/supabase/config.toml": large,
+      "d/supabase/config.toml": 'project_id = "d"\n',
+    });
+    const { projectConfig } = await scan(root);
+    expect(projectConfig.files.map(({ file }) => file)).toEqual(
+      ["a", "b", "d"].map((name) => `${name}/supabase/config.toml`),
+    );
+    expect(projectConfig.status).toBe("incomplete");
+    const reason = `over ${MAX_CONFIG_TOTAL_BYTES} bytes of configuration files in the project`;
+    expect(projectConfig.coverage).toEqual([
+      {
+        query: "project-config",
+        status: "limit-exceeded",
+        rows: 1,
+        detail: `${reason}: c/supabase/config.toml`,
+      },
+    ]);
+  });
+
   test("reads a monorepo's units, their locked versions and its sources", async () => {
     const root = tree({
       "package.json": json({ name: "mono", workspaces: ["apps/*"] }),

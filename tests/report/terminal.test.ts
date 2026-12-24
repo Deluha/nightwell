@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { loadCodeReport } from "../../scripts/lib/variants.ts";
 import { analyze, loadRulePack, render, type AuditReport } from "../../src/index.ts";
 import { expectGolden } from "./golden.ts";
 import { primaryReport } from "./primary.ts";
@@ -29,6 +30,25 @@ describe("the terminal summary of the primary snapshot's report", () => {
     const report = analyze(null, loadRulePack());
     expectGolden("tests/golden/terminal-no-database.txt", render(report, "terminal"));
   });
+
+  test(
+    "joined with code, or of code alone, matches its golden files",
+    { timeout: 60_000 },
+    async () => {
+      const pack = loadRulePack();
+      const both = { ...(await loadCodeReport(pack)).report, label: "local" };
+      expectGolden(`${GOLDEN}-code.txt`, render(both, "terminal", { width: 100 }));
+      expectGolden(
+        `${GOLDEN}-code-verbose.txt`,
+        render(both, "terminal", { width: 100, verbose: true }),
+      );
+      const alone = (await loadCodeReport(pack, false)).report;
+      expectGolden(
+        "tests/golden/terminal-code-only.txt",
+        render(alone, "terminal", { width: 100 }),
+      );
+    },
+  );
 
   test("is the same text for the same report and options, and the defaults are width 100, no colour", () => {
     const report = primaryReport();

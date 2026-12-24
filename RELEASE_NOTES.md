@@ -318,6 +318,19 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `@babel/helper-validator-identifier`.
 - The supported Node.js minimums are 22.18 and 24.11.
 
+### Large projects and tests of the code scan (Phase 4)
+
+- The scan holds less memory: 5,000 files of about 200 lines are read in about 22 seconds and 1.3 GB
+  (measured 2026-12-24, 4 cores, 15 GB). Larger files, and a project past the node limit, take more.
+- A project past 5,000,000 syntax nodes keeps first the files that make a client, then the files that import
+  them, so that it still has findings; every file left out is counted in a coverage gap.
+- The configuration files of a project are kept up to 4 MiB in all; a file past that is a coverage gap.
+- A target in the code that holds an email address, such as a channel name built around one, is no longer
+  shown: it reads `?`, and the finding id changes with it. Reasons, package names and paths are as before.
+- A `tsconfig.json` or `jsconfig.json` that extends a file outside the scanned directory is now a coverage
+  gap, so `audit` exits 4 for it unless `--allow-gaps` is given. So is one whose `extends` is an absolute
+  path or holds a backslash or a NUL character.
+
 ### Lockfile limit (Phase 4)
 
 - A lockfile is read up to 16 MiB and 500,000 entries; every other file stays at 2 MiB. A lockfile between

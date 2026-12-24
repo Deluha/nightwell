@@ -1649,6 +1649,33 @@ entries:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
     expected_rules: [code.gateway.path]
     pending: false
+  - id: code.gateway-apikey-header
+    area: rest
+    kind: tie
+    description: "A request to a gateway path that sends the apikey header"
+    location: { file: "fixture/app/web/src/lib/gateway-headers.ts", symbol: listRacks }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
+    expected_rules: [code.gateway.path]
+    pending: false
+  - id: code.gateway-realtime-path
+    area: rest
+    kind: tie
+    description: "A literal holding the gateway path /realtime/v1"
+    location: { file: "fixture/app/web/src/lib/gateway-headers.ts", symbol: realtimeAddress }
+    sources:
+      - { url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts", read: 2026-12-24 }
+    expected_rules: [code.gateway.path]
+    pending: false
+  - id: code.client-by-name
+    area: database
+    kind: tie
+    description: "A query on a value that only its name shows to be a client"
+    location: { file: "fixture/app/web/src/lib/gateway-headers.ts", symbol: countRacks }
+    sources:
+      - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
+    expected_rules: [code.data.query]
+    pending: false
   - id: code.admin-client
     area: auth
     kind: tie

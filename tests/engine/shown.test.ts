@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { loadCodePack } from "../../src/engine/pack.ts";
-import { mayBeShown } from "../../src/engine/shown.ts";
+import { mayBeShown, shownText } from "../../src/engine/shown.ts";
 
 const keyShapes = loadCodePack().code.key_shapes;
 
@@ -27,5 +27,35 @@ describe("which reasons may be shown", () => {
     "reset password = by hand",
   ])("refused: %s", (reason) => {
     expect(mayBeShown(reason, keyShapes)).toBe(false);
+  });
+});
+
+// R9: a target is a name; a person's address in one is personal data.
+describe("which targets may be shown", () => {
+  test.each([
+    "owner@example.com",
+    "room:first.last+tag@mail.example.co.uk",
+    "inbox-o'neil@example.org-42",
+    "jos\u00e9@ex\u00e4mple.de",
+  ])("an address is not: %s", (text) => {
+    expect(shownText(text, keyShapes)).toBeNull();
+  });
+
+  test.each([
+    "a@b",
+    "@scope/pkg",
+    "npm:@scope/pkg.js",
+    "x@1.2.3",
+    "a@.com",
+    "@example.com",
+    "a @b.co",
+  ])("a near miss is: %s", (text) => {
+    expect(shownText(text, keyShapes)).toBe(text);
+  });
+
+  test("long hostile text is judged at once", () => {
+    const hostile = ["a@".repeat(64), `a@${"b.".repeat(60)}1`, `a@${"-".repeat(126)}`];
+    for (const text of hostile) expect(shownText(text, keyShapes)).toBe(text);
+    expect(shownText("a@b.".repeat(100_000), keyShapes)).toBeNull();
   });
 });

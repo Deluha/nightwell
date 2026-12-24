@@ -84,6 +84,21 @@ The scan reads the source without running it, so it can miss a call or be unsure
   hand in that shape are reported, and generated types split over files or edited out of it are not.
 - A name shared by two script blocks of one component is not linked, and a very long chain of parameters or a
   very large project reaches a limit, which is reported as a coverage gap.
+- At most 5,000,000 syntax nodes of a project are kept. Past that, the files that import a client factory or
+  client type are kept first, then the files that import those directly, then the rest, each in path order;
+  every file left out is counted in a coverage gap. A client used with no import of its own, such as an
+  auto-import, is in the last group.
+- Of the configuration files of a project, 4 MiB in all are kept; a file that would pass that is a coverage
+  gap.
+- A `tsconfig.json` or `jsconfig.json` that extends a file outside the scanned directory, as a package of a
+  monorepo scanned alone may, is a coverage gap: the file is not read, so the path aliases it declares are not
+  followed. Scan from the repository root to include it. The same gap stands for an
+  `extends` that is an absolute path, wherever it points, or that holds a backslash or a NUL character.
+- The budget is 5,000 files in under 60 seconds and 1.5 GB of memory. Measured on 2026-12-24 on Linux,
+  4 cores and 15 GB, with other load: 5,000 generated files of about 200 lines in about 22 seconds and
+  1.3 GB. That is for files of that size; a project past the node limit takes more time and memory. Measured
+  the same day, with other load and Node 22: 5,001 files of about 400 lines in 41 to 42 seconds and 1,971 MiB,
+  and 10,601 files of about 200 lines in 52.3 seconds and 2,119 MiB.
 - `--timeout` and a cancel take effect between steps: a single long step, such as parsing one file (up to
   10 s), runs to its end first.
 - Gateway requests: the GraphQL path is not looked for. A request header is not seen when it is set with

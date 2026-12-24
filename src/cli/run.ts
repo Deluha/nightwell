@@ -6,8 +6,6 @@ import { scanProject } from "../codescan/scan.ts";
 import { cancelled } from "../codescan/walk.ts";
 import { DEADLINE_DEFAULT_MS } from "../collect/statements.ts";
 import * as publicApi from "../index.ts";
-import { analyzeWith } from "../engine/analyze.ts";
-import { projectFacts } from "../engine/project-config.ts";
 import { canonicalJson } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
 import {
@@ -18,9 +16,9 @@ import {
   NightwellError,
   UsageError,
 } from "../model/errors.ts";
-import { joinCode, literalPatterns, type DirectiveNote } from "../engine/code.ts";
+import { literalPatterns, type DirectiveNote } from "../engine/code.ts";
 import { loadCodePack } from "../engine/pack.ts";
-import { mayBeShown } from "../engine/shown.ts";
+import { scannedReport } from "../engine/scanned.ts";
 import { keepFromPack, pseudonymize } from "../engine/pseudonymize.ts";
 import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
@@ -211,9 +209,8 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     signal: io.signal,
     check,
   });
-  const refuses = (text: string): boolean => !mayBeShown(text, code.key_shapes);
-  const project = projectFacts(scan.projectConfig.files, code, refuses);
-  const options = {
+  const { report, notes, ignored } = await scannedReport(snapshot, pack, code, scan, {
+    label: args.label,
     ...(args.exposedSchemas === undefined
       ? {}
       : {
@@ -222,37 +219,20 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
             given.exposedSchemas === undefined ? ("config" as const) : ("flag" as const),
         }),
     ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
-  };
-  const analysis =
-    project.exposedSchemas === undefined && project.hooks.length === 0
-      ? api.analyze(snapshot, pack, options)
-      : analyzeWith(snapshot, pack, options, project);
-  if (args.verbose && snapshot !== null) {
-    io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
-  }
-  if (args.verbose && scan.code !== null) {
-    const { parsed, failed, skipped } = scan.code.files;
-    io.err(
-      `nightwell: code scan done, ${parsed} files parsed, ${failed} failed, ${skipped} skipped\n`,
-    );
-  }
-  const scanned: AuditReport = {
-    ...analysis,
-    label: args.label,
-    inputs: {
-      ...analysis.inputs,
-      code: scan.status,
-      "project-config": scan.projectConfig.status,
-    },
-    code: scan.code,
-    coverage: [...analysis.coverage, ...scan.coverage, ...scan.projectConfig.coverage],
-  };
-  const { report, notes, ignored } = await joinCode(scanned, pack, scan, {
-    ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
     inline: !args.noInlineSuppressions,
-    refuses,
     check,
-    ...(snapshot === null ? {} : { database: { snapshot, pack: code } }),
+    analyze: api.analyze,
+    analysed: (analysis) => {
+      if (args.verbose && snapshot !== null) {
+        io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
+      }
+      if (args.verbose && scan.code !== null) {
+        const { parsed, failed, skipped } = scan.code.files;
+        io.err(
+          `nightwell: code scan done, ${parsed} files parsed, ${failed} failed, ${skipped} skipped\n`,
+        );
+      }
+    },
   });
   if (loaded !== null) {
     const databaseRead = snapshot !== null;

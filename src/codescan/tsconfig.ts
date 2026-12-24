@@ -38,7 +38,7 @@ export interface Aliases {
   pathsBase: string;
 }
 
-export type ConfigProblem = "missing" | "limit";
+export type ConfigProblem = "missing" | "outside" | "limit";
 
 function aliasesOf(value: unknown): Parsed<Alias[] | null> {
   const map = members(value);
@@ -114,10 +114,14 @@ export function effectiveAliases(
     open.add(file);
     const directory = directoryOf(file);
     for (const extended of config.extends) {
-      const target = /^\.\.?(?:\/|$)/.test(extended)
-        ? joinProjectPath(directory, extended)
-        : locate(extended);
-      if (target === null) continue;
+      // Every way to write a path, rooted ones too; anything else names a package.
+      const isPath = /^(?:\.\.?(?:[\\/]|$)|[\\/]|[A-Za-z]:)/.test(extended);
+      const target = isPath ? joinProjectPath(directory, extended) : locate(extended);
+      if (target === null) {
+        // A path with no target is rooted, leaves the root or holds what no project path may.
+        if (isPath) problem("outside");
+        continue;
+      }
       apply(load(target) === undefined ? `${target}.json` : target);
     }
     open.delete(file);

@@ -19,15 +19,18 @@ export function mayBeShown(text: string, keyShapes: readonly string[]): boolean 
 
 const MAX_TARGET_LENGTH = 128;
 const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\//i;
+// Linear: an `@` is tried once, and its domain labels cannot overlap. `@scope/name` has nothing before
+// the `@`, and no label of a version ends a domain.
+const EMAIL_IN_TEXT = /[^\s@/:]@(?:[\p{L}\p{M}\p{N}-]+\.)+\p{L}{2}/u;
 
 /**
  * The one rule for the literal text of a project that may be shown: a target, a member name, a part of
- * a symbol. Null for text that is too long, holds control characters, a URL or a connection string, or
- * looks like a key.
+ * a symbol. Null for text that is too long, holds control characters, a URL, an email address or a
+ * connection string, or looks like a key.
  */
 export function shownText(text: string, keyShapes: readonly string[]): string | null {
-  if (text.length > MAX_TARGET_LENGTH || /\p{Cc}/u.test(text) || URL_IN_TEXT.test(text))
-    return null;
+  if (text.length > MAX_TARGET_LENGTH || /\p{Cc}/u.test(text)) return null;
+  if (URL_IN_TEXT.test(text) || EMAIL_IN_TEXT.test(text)) return null;
   return mayBeShown(text, keyShapes) ? text : null;
 }
 

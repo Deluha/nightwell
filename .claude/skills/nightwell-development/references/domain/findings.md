@@ -229,9 +229,9 @@ something other than a client). An accessor that gives no client is itself recor
 
 Of the literal arguments and member names of a call, only a target (the first argument of a method the pack
 lists in `target_methods`, a literal or a constant of the project), a member name and a part of a symbol are
-shown (R9). Each is at most 128 characters with no control character and holds no URL; a member name and a
-part of a symbol are written as identifiers are too. A target that may not be shown is `unknown` and has no
-name. No other argument text reaches a finding, a report, a coverage detail or a message; arguments stay in
+shown (R9). Each is at most 128 characters with no control character and holds no URL and no email address;
+a member name and a part of a symbol are written as identifiers are too. A target that may not be shown is
+`unknown`, has no name and is `?` in the call. No other argument text reaches a finding, a report, a coverage detail or a message; arguments stay in
 memory for the `sdk-argument` matcher.
 
 `mayBeShown` (`src/engine/shown.ts`) is the rule for these and for every other free text of the project that
@@ -239,7 +239,8 @@ is shown: it holds no connection string and matches none of the pack's `key_shap
 of a directive (refused: the finding stays, with a warning), to the label, the exposed schemas and the reasons
 of the configuration file (the file is refused, exit 2), to the problems reported for that file (replaced by
 fixed words), and to a unit's name, a version range and a locked version (`null`). Paths of files and
-directories are not filtered: they locate what is reported.
+directories are not filtered: they locate what is reported. The email address is refused by `shownText`
+alone, the rule for the literals above, so a reason or a package name may hold one.
 
 Not followed: arrays, method names computed from anything but a literal, clients made through other packages
 (a state hook or a context then gives `possible` at most), generated configuration that is not in the project

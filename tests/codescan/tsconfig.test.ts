@@ -81,8 +81,35 @@ describe("effectiveAliases", () => {
         compilerOptions: { baseUrl: "/abs" },
       },
     });
-    expect(problems).toEqual(["missing"]);
+    expect(problems).toEqual(["missing", "outside"]);
     expect(aliases.baseUrl).toBeNull();
+  });
+
+  test.each([
+    "/repo/base.json",
+    "C:/x",
+    "C:\\x",
+    "c:x",
+    "\\\\host\\x",
+    "\\x",
+    "..\\base.json",
+    ".\\base.json",
+    "./a\\b",
+    "./a\0b",
+  ])("reports the path %j and neither opens nor locates it", (extended) => {
+    const opened: string[] = [];
+    const problems: ConfigProblem[] = [];
+    effectiveAliases(
+      "app/tsconfig.json",
+      (name) => {
+        opened.push(name);
+        return name === "app/tsconfig.json" ? config({ extends: extended }) : undefined;
+      },
+      (problem) => problems.push(problem),
+      () => expect.unreachable(),
+    );
+    expect(problems).toEqual(["outside"]);
+    expect(opened).toEqual(["app/tsconfig.json"]);
   });
 
   test("reads a package the locator places in the project, against its own directory", () => {

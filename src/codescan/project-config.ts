@@ -24,6 +24,9 @@ export interface ProjectConfig {
 
 const QUERY = "project-config";
 
+/** How many bytes of configuration files are kept, all of them together: their tables stay in memory. */
+export const MAX_CONFIG_TOTAL_BYTES = 4 * 1024 * 1024;
+
 export function isConfigFile(pack: CodePack, path: string): boolean {
   const { directory, files } = pack.project_config;
   return (
@@ -62,6 +65,7 @@ export async function readProjectConfig(
   const gaps = new Gaps();
   const files: ConfigurationFile[] = [];
   let present = false;
+  let kept = 0;
   const gap = (status: CoverageStatus, reason: string, path: string): void => {
     gaps.add(QUERY, status, reason, path);
   };
@@ -85,6 +89,11 @@ export async function readProjectConfig(
       gap("partial", "a configuration file is not read", chosen.path);
       continue;
     }
+    if (kept + bytes.length > MAX_CONFIG_TOTAL_BYTES) {
+      const reason = `over ${MAX_CONFIG_TOTAL_BYTES} bytes of configuration files in the project`;
+      gap("limit-exceeded", reason, chosen.path);
+      continue;
+    }
     let text: string;
     try {
       text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -93,8 +102,12 @@ export async function readProjectConfig(
       continue;
     }
     const read = await parser.parseConfig(text, chosen.format);
-    if (read.ok) files.push({ file: chosen.path, root: read.value });
-    else gap("parse-failed", `not read, ${read.reason}`, chosen.path);
+    if (read.ok) {
+      kept += bytes.length;
+      files.push({ file: chosen.path, root: read.value });
+    } else {
+      gap("parse-failed", `not read, ${read.reason}`, chosen.path);
+    }
   }
   const coverage = gaps.entries();
   const status = coverage.length > 0 ? "incomplete" : present ? "scanned" : "not-provided";

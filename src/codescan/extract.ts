@@ -3,15 +3,21 @@
 import type * as t from "@babel/types";
 import {
   MAX_DIRECTIVES,
+  NO_PATTERNS,
   UNKNOWN,
   type Directive,
   type Export,
   type FileFacts,
   type ImportSite,
+  type Literal,
+  type LiteralPatterns,
   type Member,
   type NodeId,
   type TypeExport,
 } from "./facts.ts";
+import { isIdentifier } from "../engine/shown.ts";
+import { environmentReads, STATIC_ENVIRONMENT, type Candidate } from "./environment.ts";
+import { matchLiteral, patternText } from "./literals.ts";
 import {
   declare,
   declareBlock,
@@ -27,7 +33,6 @@ import {
   directive,
   isNode,
   literalText,
-  isIdentifier,
   propertyName,
   TRANSPARENT,
   unwrapped,
@@ -83,6 +88,23 @@ class Extraction extends Table {
   private readonly moduleExports: NodeId[] = [];
   private readonly stars: FileFacts["stars"] = [];
   private readonly imports: ImportSite[] = [];
+  /** The literals that matched, by their node, so that one walked twice is one. */
+  private readonly literals = new Map<t.Node, Literal>();
+  private readonly reads = new Map<t.Node, Candidate>();
+  private readonly ambients = new Map<Binding, NodeId>();
+  private readonly requests: { literal: Literal; options: NodeId[] }[] = [];
+  /** What `addHeaders` has found, so that options that many requests share are read once. */
+  private readonly optionHeaders = new Map<NodeId, ReadonlySet<string>>();
+  private readonly valueHeaders = new Map<NodeId, ReadonlySet<string>>();
+  private readonly objectHeaders = new Map<NodeOf<"object">, ReadonlySet<string>>();
+  private readonly headerProperties = new Map<NodeOf<"object">["properties"], NodeId[]>();
+
+  private readonly patterns: LiteralPatterns;
+
+  constructor(patterns: LiteralPatterns) {
+    super();
+    this.patterns = patterns;
+  }
 
   run(program: t.Program): Omit<FileFacts, "directives"> {
     const exports: Export[] = [];
@@ -94,7 +116,124 @@ class Extraction extends Table {
     const moduleExports =
       first === undefined ? null : rest.length === 0 ? first : this.union(this.moduleExports);
     const { nodes, stars, imports } = this;
-    return { nodes, exports, types, stars, imports, moduleExports };
+    this.addHeaders();
+    const literals = [...this.literals.values()];
+    const environment = environmentReads([...this.reads.values()], (id) => this.reach(id));
+    return { nodes, exports, types, stars, imports, moduleExports, literals, environment };
+  }
+
+  // Literals and environment names.
+
+  private literal(node: t.Node, context: Context): void {
+    const text = patternText(node);
+    if (text === null) return;
+    const found = matchLiteral(text, this.patterns);
+    if (found === null) return;
+    const { line = 1, column = 0 } = node.loc?.start ?? {};
+    this.literals.set(node, { line, column, symbol: context.symbol, ...found, headers: [] });
+  }
+
+  /** The literal that is the address of a request: written there, or in `new URL` or `new Request`. */
+  private address(node: t.Node, context: Context): Literal | undefined {
+    const written = unwrapped(node);
+    if (written.type !== "NewExpression") return this.literals.get(written);
+    const {
+      callee,
+      arguments: [first],
+    } = written;
+    if (callee.type !== "Identifier" || !first) return undefined;
+    const { name } = callee;
+    if ((name !== "URL" && name !== "Request") || context.scope.lookup(name)) return undefined;
+    return this.address(first, context);
+  }
+
+  /** The names of an object's properties under `key`, or of the object itself, through spreads. */
+  private objects(id: NodeId): NodeOf<"object">[] {
+    const found = new Set<NodeOf<"object">>();
+    const open = [id];
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      for (const node of this.reach(next)) {
+        if (node.kind !== "object" || found.has(node)) continue;
+        found.add(node);
+        for (const spread of node.spreads) open.push(spread);
+      }
+    }
+    return [...found];
+  }
+
+  /** The headers looked for that an object written as headers holds. */
+  private heldBy(object: NodeOf<"object">): ReadonlySet<string> {
+    let held = this.objectHeaders.get(object);
+    if (held === undefined) {
+      const names = new Set(object.properties.map(({ name }) => name?.toLowerCase()));
+      held = new Set(this.patterns.headers.filter((header) => names.has(header)));
+      this.objectHeaders.set(object, held);
+    }
+    return held;
+  }
+
+  /** The headers looked for in a value of `headers`: an object, or `new Headers` of one. */
+  private headersIn(value: NodeId): ReadonlySet<string> {
+    let held = this.valueHeaders.get(value);
+    if (held === undefined) {
+      const written = this.reach(value).flatMap((node) => {
+        if (node.kind !== "call" || !node.new) return [];
+        const made = this.reach(node.callee).some(
+          (callee) => callee.kind === "global" && callee.name === "Headers",
+        );
+        const [first] = node.arguments;
+        return made && first !== undefined ? this.objects(first) : [];
+      });
+      const objects = [...this.objects(value), ...written];
+      held = new Set(objects.flatMap((object) => [...this.heldBy(object)]));
+      this.valueHeaders.set(value, held);
+    }
+    return held;
+  }
+
+  /** The headers looked for in the options of a request. */
+  private headersOf(option: NodeId): ReadonlySet<string> {
+    let held = this.optionHeaders.get(option);
+    if (held === undefined) {
+      const values = new Set<NodeId>();
+      for (const { properties } of this.objects(option)) {
+        for (const value of this.headerValues(properties)) values.add(value);
+      }
+      held = new Set([...values].flatMap((value) => [...this.headersIn(value)]));
+      this.optionHeaders.set(option, held);
+    }
+    return held;
+  }
+
+  /** The values of the `headers` properties; each list of properties is looked through once. */
+  private headerValues(properties: NodeOf<"object">["properties"]): readonly NodeId[] {
+    let values = this.headerProperties.get(properties);
+    if (values === undefined) {
+      values = properties.flatMap(({ name, value }) => (name === "headers" ? [value] : []));
+      this.headerProperties.set(properties, values);
+    }
+    return values;
+  }
+
+  private addHeaders(): void {
+    for (const { literal, options } of this.requests) {
+      for (const option of options) {
+        for (const header of this.headersOf(option)) {
+          if (!literal.headers.includes(header)) literal.headers.push(header);
+        }
+      }
+    }
+  }
+
+  private candidate(
+    node: t.Node,
+    from: Candidate["from"],
+    variable: string | null,
+    context: Context,
+  ): void {
+    if (variable === null) return;
+    const { line = 1, column = 0 } = node.loc?.start ?? {};
+    this.reads.set(node, { from, variable, line, column, symbol: context.symbol });
   }
 
   private importSite(node: t.Node, specifier: string, typeOnly: boolean): void {
@@ -144,8 +283,23 @@ class Extraction extends Table {
   /** The node a reference to `name` has. */
   private reference(name: string, context: Context): NodeId {
     const binding = context.scope.lookup(name);
-    if (binding) return binding.imported?.typeOnly === true ? UNKNOWN : binding.id;
-    return this.global(name);
+    if (!binding) return this.global(name);
+    if (binding.imported?.typeOnly === true) return UNKNOWN;
+    return binding.ambient === true ? this.ambient(binding, name) : binding.id;
+  }
+
+  /**
+   * `declare` makes no value: what reads such a name reads what the name stands for without the
+   * declaration, beside the declared type.
+   */
+  private ambient(binding: Binding, name: string): NodeId {
+    let id = this.ambients.get(binding);
+    if (id === undefined) {
+      id = this.union([binding.id, this.global(name)]);
+      this.label(id, name);
+      this.ambients.set(binding, id);
+    }
+    return id;
   }
 
   private assignName(name: string, value: NodeId, context: Context): void {
@@ -204,11 +358,15 @@ class Extraction extends Table {
       case "Identifier":
         return this.reference(node.name, context);
       case "StringLiteral":
+        this.literal(node, context);
         return this.string(node.value);
       case "TemplateLiteral": {
+        this.literal(node, context);
         const text = literalText(node);
         return text === null ? this.children(node, context) : this.string(text);
       }
+      case "MetaProperty":
+        return node.meta.name === "import" ? this.global("import.meta") : UNKNOWN;
       case "MemberExpression":
       case "OptionalMemberExpression":
         return this.memberExpression(node, context);
@@ -304,6 +462,12 @@ class Extraction extends Table {
               (one) => one.type === "ImportSpecifier" && isTypeKind(one.importKind),
             ));
         this.importSite(node, node.source.value, typeOnly);
+        if (!typeOnly && node.source.value.startsWith(STATIC_ENVIRONMENT)) {
+          for (const one of node.specifiers) {
+            if (one.type !== "ImportSpecifier" || isTypeKind(one.importKind)) continue;
+            this.candidate(one, "import", propertyName(one.imported, false), context);
+          }
+        }
         return UNKNOWN;
       }
       case "TSDeclareFunction":
@@ -371,7 +535,9 @@ class Extraction extends Table {
     const object = unwrapped(node.object);
     if (object.type === "ThisExpression") return this.ofThis(name, context);
     if (object.type === "Super" || this.isCommonJs(node, context)) return UNKNOWN;
-    return this.member(this.visit(node.object, context), name);
+    const value = this.visit(node.object, context);
+    this.candidate(node, { member: value }, name, context);
+    return this.member(value, name);
   }
 
   private ofThis(name: string | null, context: Context): NodeId {
@@ -427,6 +593,12 @@ class Extraction extends Table {
     for (const argument of node.arguments) {
       const value = this.visit(argument, context);
       this.link(args, argument.type === "SpreadElement" ? UNKNOWN : value);
+    }
+    const literal = first && this.address(first, context);
+    if (literal) this.requests.push({ literal, options: args.slice(1) });
+    const variable = first && literalText(first);
+    if (typeof variable === "string") {
+      this.candidate(node, { get: callee }, keptName(variable), context);
     }
     const start = node.loc?.start;
     return this.add({
@@ -492,6 +664,7 @@ class Extraction extends Table {
           } else {
             if (property.computed) this.visit(property.key, context);
             const name = propertyName(property.key, property.computed);
+            this.candidate(property, { member: whole }, name, context);
             this.bind(property.value, this.member(whole, name), context);
           }
         }
@@ -906,7 +1079,7 @@ class Extraction extends Table {
 }
 
 /** The facts of a parsed file; throws `LimitReached` at a cap. */
-export function extractFacts(file: t.File): FileFacts {
+export function extractFacts(file: t.File, patterns: LiteralPatterns = NO_PATTERNS): FileFacts {
   const directives: Directive[] = [];
   for (const comment of file.comments ?? []) {
     const found = directive(comment);
@@ -914,5 +1087,5 @@ export function extractFacts(file: t.File): FileFacts {
     if (directives.length >= MAX_DIRECTIVES) throw new LimitReached();
     directives.push(found);
   }
-  return { ...new Extraction().run(file.program), directives };
+  return { ...new Extraction(patterns).run(file.program), directives };
 }

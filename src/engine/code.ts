@@ -1,16 +1,24 @@
-// The rules of the code, over the calls the scan followed, and the inline directives that suppress
-// their findings. What a finding says of a call is its shape and place, never an argument (R9).
+// The rules of the code, over what the scan found, and the inline directives that suppress their
+// findings. What a finding says is a shape or a pattern of the pack and a place, never an argument or
+// a literal (R9).
 import { setImmediate } from "node:timers/promises";
 import { leaves } from "./pack.ts";
 import { valueMatches } from "./match.ts";
 import { capped, compareFindings, renderMessage } from "./run.ts";
+import { isIdentifier } from "./shown.ts";
 import { suppress } from "./suppress.ts";
-import type { Directive } from "../codescan/facts.ts";
-import type { PackageImport } from "../codescan/scan.ts";
+import type { Directive, LiteralPatterns } from "../codescan/facts.ts";
+import type { CodeLiteral, EnvironmentName, PackageImport } from "../codescan/scan.ts";
 import type { FactoryCall, SdkCall, Segment } from "../codescan/track.ts";
 import { compareText } from "../model/canonical.ts";
 import { REASON_PATTERN, type AnalysisConfig } from "../model/config.ts";
-import { codeFindingId, type Finding, type Subject } from "../model/finding.ts";
+import {
+  codeFindingId,
+  type CodeSubjectKind,
+  type Finding,
+  type Subject,
+} from "../model/finding.ts";
+import { confidenceRank, type Confidence } from "../model/enumerations.ts";
 import type { AuditReport, RuleSummary } from "../model/report.ts";
 import {
   packNameOf,
@@ -19,6 +27,7 @@ import {
   type Matcher,
   type Rule,
   type RulePack,
+  type UrlPattern,
   type ValueSpec,
 } from "../model/rule.ts";
 
@@ -28,6 +37,8 @@ export interface CodeFacts {
   calls: readonly SdkCall[];
   factories: readonly FactoryCall[];
   imports: readonly PackageImport[];
+  literals: readonly CodeLiteral[];
+  environment: readonly EnvironmentName[];
   directives: readonly FileDirective[];
 }
 
@@ -35,11 +46,15 @@ export interface CodeOptions {
   config?: AnalysisConfig | undefined;
   /** Whether inline directives suppress. */
   inline: boolean;
-  /** True for a reason that may not be shown; its directive then suppresses nothing. */
+  /**
+   * True for text that may not be shown: a directive with such a reason suppresses nothing, and such
+   * an environment name is told as `?`.
+   */
   refuses: (reason: string) => boolean;
   /**
-   * Asked before each call a rule looks at and once after the last; it throws to end a run that is
-   * cancelled or too long. Matching lets signals and timers run between calls, so an abort is seen.
+   * Asked before each call, literal or name a rule looks at and once after the last; it throws to
+   * end a run that is cancelled or too long. Matching lets signals and timers run between calls, so
+   * an abort is seen.
    */
   check?: (() => void) | undefined;
 }
@@ -53,10 +68,13 @@ export interface DirectiveNote {
 
 type Call = SdkCall | FactoryCall;
 
-/** What a rule is asked about: a call, or an import of a package. */
-type Site = Call | PackageImport;
+/** What a rule is asked about: a call, an import of a package, a literal or an environment name. */
+type Site = Call | PackageImport | CodeLiteral | EnvironmentName;
 
 const isImport = (site: Site): site is PackageImport => "typeOnly" in site;
+const isLiteral = (site: Site): site is CodeLiteral => "hosts" in site;
+const isName = (site: Site): site is EnvironmentName => "variable" in site;
+const isCall = (site: Site): site is Call => "segments" in site;
 const isFactory = (call: Call): call is FactoryCall => "package" in call;
 
 /**
@@ -129,6 +147,45 @@ function argumentMatches(matcher: ArgumentMatcher, chain: readonly Segment[], as
   });
 }
 
+const urlMatches = (url: UrlPattern, literal: CodeLiteral): boolean =>
+  (url.host === undefined || literal.hosts.includes(url.host)) &&
+  (url.path === undefined || literal.paths.includes(url.path));
+
+const urlShape = ({ host = "", path = "" }: UrlPattern): string => host + path;
+
+/** How sure one matcher is of a literal, and the pack's own pattern it found there. */
+interface Reading {
+  confidence: Confidence;
+  call: string;
+}
+
+/**
+ * The strongest of the leaves that hold for a literal, the first of equals: a path alone is
+ * `probable`, what names a host, a prefix or a header is `certain`. A `not` finds nothing.
+ */
+function readingOf(matcher: Matcher, literal: CodeLiteral, ask: Ask): Reading | null {
+  if ("not" in matcher || !holds(matcher, literal, 0, ask)) return null;
+  if ("all" in matcher || "any" in matcher) {
+    const children = "all" in matcher ? matcher.all : matcher.any;
+    const rank = (one: Reading): number => confidenceRank(one.confidence);
+    const readings = children.flatMap((child) => readingOf(child, literal, ask) ?? []);
+    const best = readings.sort((a, b) => rank(a) - rank(b));
+    return best[0] ?? null;
+  }
+  if ("url-literal" in matcher) {
+    const url = matcher["url-literal"];
+    const confidence = url.host === undefined ? "probable" : "certain";
+    return { confidence, call: urlShape(url) };
+  }
+  if ("request-header" in matcher) {
+    return { confidence: "certain", call: urlShape(matcher["request-header"].url) };
+  }
+  if ("literal-prefix" in matcher) {
+    return { confidence: "certain", call: matcher["literal-prefix"] };
+  }
+  return null;
+}
+
 /**
  * `own` is the first segment of the site whose arguments are its own to report. A `not` asks over the
  * whole chain: what an earlier call passed still holds for this one.
@@ -138,8 +195,20 @@ function holds(matcher: Matcher, site: Site, own: number, ask: Ask): boolean {
   if ("all" in matcher) return matcher.all.every(child);
   if ("any" in matcher) return matcher.any.some(child);
   if ("not" in matcher) return !holds(matcher.not, site, 0, ask);
+  if ("project-path" in matcher) return ask(matcher["project-path"], site.file);
   if (isImport(site)) {
     return "imports-package" in matcher && valueMatches(matcher["imports-package"], site.package);
+  }
+  if (isName(site)) {
+    return "environment-name" in matcher && ask(matcher["environment-name"], site.variable);
+  }
+  if (isLiteral(site)) {
+    if ("url-literal" in matcher) return urlMatches(matcher["url-literal"], site);
+    if ("request-header" in matcher) {
+      const { name, url } = matcher["request-header"];
+      return site.headers.includes(name.toLowerCase()) && urlMatches(url, site);
+    }
+    return "literal-prefix" in matcher && site.prefixes.includes(matcher["literal-prefix"]);
   }
   const call = site;
   if ("sdk-factory" in matcher) {
@@ -169,7 +238,7 @@ function matcherOf(rule: Rule, ask: Ask, check: CodeOptions["check"]): (site: Si
     let answer = known.get(site);
     if (answer === undefined) {
       check?.();
-      const prior = isImport(site) || isFactory(site) ? [] : (site.prior ?? []);
+      const prior = !isCall(site) || isFactory(site) ? [] : (site.prior ?? []);
       const own = prior.findLast(({ call }) => matches(call))?.length ?? 0;
       answer = holds(rule.match, site, own, ask);
       known.set(site, answer);
@@ -179,12 +248,16 @@ function matcherOf(rule: Rule, ask: Ask, check: CodeOptions["check"]): (site: Si
   return matches;
 }
 
+const LITERAL_KINDS = ["url-literal", "request-header", "literal-prefix"];
+
 /**
- * A rule about imports looks at imports; one that asks for factories alone or calls alone at those;
- * any other at both kinds of call.
+ * A rule about environment names or about literals looks at those; a rule about imports at imports;
+ * one that asks for factories alone or calls alone at those; any other at both kinds of call.
  */
 function looksAt(rule: Rule, facts: CodeFacts): readonly Site[] {
   const kinds = new Set(leaves(rule.match).flatMap((leaf) => Object.keys(leaf)));
+  if (kinds.has("environment-name")) return facts.environment;
+  if (LITERAL_KINDS.some((kind) => kinds.has(kind))) return facts.literals;
   if (kinds.has("imports-package")) {
     const calls = [...kinds].some((kind) => kind.startsWith("sdk-"));
     return calls ? [...facts.imports, ...facts.calls, ...facts.factories] : facts.imports;
@@ -194,14 +267,69 @@ function looksAt(rule: Rule, facts: CodeFacts): readonly Site[] {
   return [...facts.calls, ...facts.factories];
 }
 
-/** The place and shape of a site: an import is at module level and its shape is the package. */
-function shapeOf(site: Site): { symbol: string | null; call: string } {
-  return isImport(site) ? { symbol: null, call: site.package } : site;
+/** Every host, path, prefix and header name the pack's code rules look for in literals. */
+export function literalPatterns(pack: RulePack): LiteralPatterns {
+  const found = {
+    hosts: new Set<string>(),
+    paths: new Set<string>(),
+    prefixes: new Set<string>(),
+    headers: new Set<string>(),
+  };
+  const url = ({ host, path }: UrlPattern): void => {
+    if (host !== undefined) found.hosts.add(host);
+    if (path !== undefined) found.paths.add(path);
+  };
+  const rules = pack.rules.filter((rule) => ruleInput(rule.id) === "code");
+  for (const leaf of rules.flatMap((rule) => leaves(rule.match))) {
+    if ("url-literal" in leaf) url(leaf["url-literal"]);
+    else if ("literal-prefix" in leaf) found.prefixes.add(leaf["literal-prefix"]);
+    else if ("request-header" in leaf) {
+      url(leaf["request-header"].url);
+      found.headers.add(leaf["request-header"].name.toLowerCase());
+    }
+  }
+  return {
+    hosts: [...found.hosts],
+    paths: [...found.paths],
+    prefixes: [...found.prefixes],
+    headers: [...found.headers],
+  };
 }
 
-function finding(rule: Rule, site: Site, ordinal: number): Finding {
-  const kind = isImport(site) ? "code-import" : "code-call";
-  const { symbol, call } = shapeOf(site);
+/** What a finding says of a site: where it is, its shape and how it is known. */
+interface Shape {
+  kind: CodeSubjectKind;
+  symbol: string | null;
+  call: string;
+  confidence: Confidence;
+  source: Finding["evidence"]["fact_source"];
+  target: Finding["target"];
+}
+
+/** An environment name that is no identifier or may not be shown is told as `?` (R9). */
+function shapeOf(rule: Rule, site: Site, ask: Ask, refuses: CodeOptions["refuses"]): Shape {
+  const fixed = { symbol: null, confidence: "certain", target: "static" } as const;
+  // An import statement is read as it stands.
+  if (isImport(site)) {
+    return { ...fixed, kind: "code-import", call: site.package, source: "data-flow" };
+  }
+  const { symbol } = site;
+  if (isName(site)) {
+    const shown = isIdentifier(site.variable) && !refuses(site.variable);
+    const call = shown ? site.variable : "?";
+    return { ...fixed, symbol, call, kind: "environment-name", source: "literal" };
+  }
+  if (isLiteral(site)) {
+    // A site that matched has a reading: a rule of literals holds by one of its leaves.
+    const reading = readingOf(rule.match, site, ask) ?? { confidence: "probable", call: "?" };
+    return { ...fixed, ...reading, symbol, kind: "code-literal", source: "literal" };
+  }
+  const { call, confidence, source } = site;
+  return { kind: "code-call", symbol, call, confidence, source, target: site.target ?? "static" };
+}
+
+function finding(rule: Rule, site: Site, shape: Shape, ordinal: number): Finding {
+  const { kind, symbol, call } = shape;
   const { file, line, column } = site;
   const subject: Subject = {
     kind,
@@ -216,17 +344,12 @@ function finding(rule: Rule, site: Site, ordinal: number): Finding {
     area: rule.area,
     category: rule.category,
     severity: rule.severity,
-    // An import statement is read as it stands.
-    confidence: capped(isImport(site) ? "certain" : site.confidence, rule.confidence),
+    confidence: capped(shape.confidence, rule.confidence),
     tie_kind: rule.tie_kind,
-    target: isImport(site) ? "static" : (site.target ?? "static"),
+    target: shape.target,
     subject,
     location: { input: "code", file, line, column, symbol },
-    evidence: {
-      fact_source: isImport(site) ? "data-flow" : site.source,
-      matched: call,
-      path: [],
-    },
+    evidence: { fact_source: shape.source, matched: call, path: [] },
     message: renderMessage(rule.message, subject, call),
     sources: rule.sources,
   };
@@ -249,10 +372,10 @@ async function ofRule(
   rule: Rule,
   facts: CodeFacts,
   ask: Ask,
-  check: CodeOptions["check"],
+  options: CodeOptions,
   breathe: () => Promise<void>,
 ): Promise<Finding[]> {
-  const matches = matcherOf(rule, ask, check);
+  const matches = matcherOf(rule, ask, options.check);
   const matched: Site[] = [];
   for (const site of looksAt(rule, facts)) {
     await breathe();
@@ -261,11 +384,12 @@ async function ofRule(
   matched.sort((a, b) => compareText(a.file, b.file) || a.line - b.line || a.column - b.column);
   const seen = new Map<string, number>();
   return matched.map((site) => {
-    const { symbol, call } = shapeOf(site);
+    const shape = shapeOf(rule, site, ask, options.refuses);
+    const { symbol, call } = shape;
     const key = JSON.stringify([site.file, symbol, call]);
     const ordinal = (seen.get(key) ?? 0) + 1;
     seen.set(key, ordinal);
-    return finding(rule, site, ordinal);
+    return finding(rule, site, shape, ordinal);
   });
 }
 
@@ -330,8 +454,10 @@ export async function joinCode(
   const breathe = breather();
   const matched: Finding[][] = [];
   for (const rule of rules) {
-    matched.push(await ofRule(rule, facts, ask, options.check, breathe));
+    matched.push(await ofRule(rule, facts, ask, options, breathe));
   }
+  // A turn of the event loop, so that an abort during the last stretch of matching is seen.
+  await setImmediate();
   options.check?.();
   const found = suppress(matched.flat(), settings?.suppressions ?? [], options.config?.today ?? "");
   const { findings, notes } = options.inline

@@ -106,6 +106,18 @@ export function splitParent(
     : null;
 }
 
+/** The kinds of what is found in a project's files. */
+export type CodeSubjectKind = Extract<
+  Subject["kind"],
+  "code-call" | "code-import" | "code-literal" | "environment-name"
+>;
+const CODE_SUBJECT_KINDS: readonly Subject["kind"][] = [
+  "code-call",
+  "code-import",
+  "code-literal",
+  "environment-name",
+] satisfies CodeSubjectKind[];
+
 /**
  * The name a person reads: a table-scoped subject as `<table>.<name>` (the table's qualified name
  * is its parent), a grant as `<on> <object> to <grantee> (<privilege>)`, default privileges as
@@ -117,8 +129,7 @@ export function subjectDisplay(subject: Subject): string {
   const { kind, parent, signature } = subject;
   if (TABLE_SCOPED_KINDS.includes(kind) && parent !== null) return `${parent}.${subject.name}`;
   if (kind === "extension") return subject.name;
-  if ((kind === "code-call" || kind === "code-import") && parent !== null)
-    return `${subject.name} in ${parent}`;
+  if (CODE_SUBJECT_KINDS.includes(kind) && parent !== null) return `${subject.name} in ${parent}`;
   if (kind === "role-setting")
     return parent === null ? subject.name : `${subject.name} (${parent})`;
   if (kind === "user-mapping" && parent !== null) return `${subject.name} (${parent})`;
@@ -223,7 +234,7 @@ export function codeFindingId(
   ruleId: string,
   call: { file: string; symbol: string | null; call: string },
   ordinal: number,
-  kind: "code-call" | "code-import" = "code-call",
+  kind: CodeSubjectKind = "code-call",
 ): string {
   return idOf([ruleId, kind, call.file, call.symbol, call.call, ordinal]);
 }

@@ -49,6 +49,12 @@ export const MAX_EXTERNAL_FILES = 64;
 export type ValueSpec =
   { exact: string | string[] } | { prefix: string | string[] } | { glob: string | string[] };
 
+/** A host glob, a path that a literal's path is or goes on from, or both; at least one. */
+export interface UrlPattern {
+  host?: string;
+  path?: string;
+}
+
 export type Matcher =
   | { all: Matcher[] }
   | { any: Matcher[] }
@@ -68,7 +74,12 @@ export type Matcher =
   | { "sdk-factory": { package: ValueSpec; name: ValueSpec } }
   | { "sdk-call": string }
   | { "sdk-argument": ArgumentMatcher }
-  | { "imports-package": ValueSpec };
+  | { "imports-package": ValueSpec }
+  | { "environment-name": ValueSpec }
+  | { "url-literal": UrlPattern }
+  | { "request-header": { name: string; url: UrlPattern } }
+  | { "literal-prefix": string }
+  | { "project-path": ValueSpec };
 
 /**
  * An argument by its position, from 1, or a property of an object argument by its key; with `member`,

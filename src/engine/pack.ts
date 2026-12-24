@@ -38,6 +38,11 @@ const CODE_KINDS: readonly string[] = [
   "sdk-call",
   "sdk-argument",
   "imports-package",
+  "environment-name",
+  "url-literal",
+  "request-header",
+  "literal-prefix",
+  "project-path",
 ];
 const INPUT_KINDS: Readonly<Record<RuleInput, readonly string[]>> = {
   db: MATCHER_KINDS.filter((kind) => !CODE_KINDS.includes(kind)),

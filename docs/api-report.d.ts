@@ -67,6 +67,8 @@ export declare const CATEGORIES: readonly [
   "client-creation",
   "sdk-call",
   "superseded-package",
+  "environment-variable",
+  "gateway-request",
 ];
 export declare const CONFIDENCES: readonly ["certain", "probable", "possible"];
 export declare const CONNECTION_FAILURES: readonly [
@@ -421,6 +423,7 @@ export declare const FACT_SOURCES: readonly [
   "type-annotation",
   "framework-convention",
   "call-shape",
+  "literal",
 ];
 export declare const FEATURE_AREAS: readonly [
   "database",
@@ -526,6 +529,11 @@ export declare const MATCHER_KINDS: readonly [
   "sdk-call",
   "sdk-argument",
   "imports-package",
+  "environment-name",
+  "url-literal",
+  "request-header",
+  "literal-prefix",
+  "project-path",
 ];
 export type Matcher =
   | {
@@ -590,6 +598,24 @@ export type Matcher =
     }
   | {
       "imports-package": ValueSpec;
+    }
+  | {
+      "environment-name": ValueSpec;
+    }
+  | {
+      "url-literal": UrlPattern;
+    }
+  | {
+      "request-header": {
+        name: string;
+        url: UrlPattern;
+      };
+    }
+  | {
+      "literal-prefix": string;
+    }
+  | {
+      "project-path": ValueSpec;
     };
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 export declare abstract class NightwellError extends Error {
@@ -837,6 +863,8 @@ export declare const SUBJECT_KINDS: readonly [
   "security-label",
   "code-call",
   "code-import",
+  "code-literal",
+  "environment-name",
 ];
 /**
  * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording
@@ -1042,4 +1070,9 @@ interface Options {
   /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
   exposedSchemasSource?: "flag" | "config";
   config?: AnalysisConfig;
+}
+/** A host glob, a path that a literal's path is or goes on from, or both; at least one. */
+interface UrlPattern {
+  host?: string;
+  path?: string;
 }

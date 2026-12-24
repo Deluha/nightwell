@@ -39,6 +39,7 @@ const STRINGS: Record<string, string[]> = {
   [IGNORE_LINE_PATTERN]: ["generated/", "!keep.ts"],
   [PACK_NAME_PATTERN]: ["team-rules", "acme"],
   [EXTERNAL_FILE_PATTERN]: ["team.yaml", "sub/rules_1.yaml"],
+  "^/[^\\r\\n]{0,199}$": ["/rest/v1", "/a b"],
 };
 const WORDS = ["a", "", "x y", "public", "select", "ünï", "a/b", "~0", "__proto__", "q\u0000z"];
 

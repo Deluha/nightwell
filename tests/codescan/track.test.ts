@@ -37,6 +37,19 @@ export const db = createClient(process.env.URL, process.env.KEY);
 `;
 const USE = `await db.from("cellars").select("*");`;
 
+test("a check that throws while the calls are collected ends the tracking", async () => {
+  const ran = trackClients({
+    files: [{ path: "a.ts", blocks: [extractFacts(parseSource(`${DB}${USE}`, "ts"))] }],
+    pack,
+    resolve: () => ({ kind: "package", name: JS }),
+    declares: () => false,
+    check: () => {
+      if (new Error().stack?.includes("Tracker.result")) throw new Error("stop collecting");
+    },
+  });
+  await expect(ran).rejects.toThrow("stop collecting");
+});
+
 describe("certain", () => {
   test("direct use gives one fact for a chain, with its segments and target", async () => {
     const result = await scan({

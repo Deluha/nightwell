@@ -180,6 +180,18 @@ const argumentMatcher: Schema = {
   ),
 };
 
+const packLine: Schema = { type: "string", pattern: PACK_LINE_PATTERN };
+
+const urlPath: Schema = { ...packLine, pattern: "^/[^\\r\\n]{0,199}$" };
+// At least one of the two.
+const urlPattern: Schema = {
+  oneOf: [
+    object({ host: packLine }),
+    object({ path: urlPath }),
+    object({ host: packLine, path: urlPath }),
+  ],
+};
+
 const matcher: Schema = {
   oneOf: [
     object({ all: { type: "array", items: ref("Matcher"), minItems: 1 } }),
@@ -213,6 +225,11 @@ const matcher: Schema = {
     }),
     object({ "sdk-argument": argumentMatcher }),
     object({ "imports-package": ref("ValueSpec") }),
+    object({ "environment-name": ref("ValueSpec") }),
+    object({ "url-literal": urlPattern }),
+    object({ "request-header": object({ name: packLine, url: urlPattern }) }),
+    object({ "literal-prefix": packLine }),
+    object({ "project-path": ref("ValueSpec") }),
   ],
 };
 
@@ -579,7 +596,6 @@ const externalPackManifestBody = object({
   files: list({ type: "string", pattern: EXTERNAL_FILE_PATTERN }),
 });
 
-const packLine: Schema = { type: "string", pattern: PACK_LINE_PATTERN };
 const packLines = list(packLine);
 
 const codePackBody = object({

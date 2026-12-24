@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { scanProject } from "../../src/codescan/scan.ts";
 import { analyze } from "../../src/engine/analyze.ts";
-import { joinCode } from "../../src/engine/code.ts";
+import { joinCode, literalPatterns } from "../../src/engine/code.ts";
 import { loadCodePack } from "../../src/engine/pack.ts";
 import { mayBeShown } from "../../src/engine/shown.ts";
 import { parseSnapshot } from "../../src/model/parse.ts";
@@ -43,7 +43,8 @@ export async function loadCodeFindings(pack: RulePack): Promise<CodeFindings> {
   const primary = SNAPSHOT_VARIANTS[PRIMARY_MAJOR];
   const report = analyze(parseSnapshot(readFileSync(primary.snapshot, "utf8")), pack);
   const { code } = loadCodePack();
-  const scan = await scanProject({ root: FIXTURE_DIR, pack: code, ignore: [] });
+  const patterns = literalPatterns(pack);
+  const scan = await scanProject({ root: FIXTURE_DIR, pack: code, patterns, ignore: [] });
   const joined = await joinCode(report, pack, scan, {
     inline: true,
     refuses: (reason) => !mayBeShown(reason, code.key_shapes),

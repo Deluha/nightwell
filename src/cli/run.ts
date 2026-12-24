@@ -16,7 +16,7 @@ import {
   NightwellError,
   UsageError,
 } from "../model/errors.ts";
-import { joinCode, type DirectiveNote } from "../engine/code.ts";
+import { joinCode, literalPatterns, type DirectiveNote } from "../engine/code.ts";
 import { loadCodePack } from "../engine/pack.ts";
 import { mayBeShown } from "../engine/shown.ts";
 import { keepFromPack, pseudonymize } from "../engine/pseudonymize.ts";
@@ -214,6 +214,7 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
   const scan = await scanProject({
     root,
     pack: code,
+    patterns: literalPatterns(pack),
     ignore: loaded?.config.ignore ?? [],
     configDirectory: loaded === null ? undefined : dirname(resolve(root, loaded.path)),
     signal: io.signal,

@@ -169,6 +169,10 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
 - The built-in pack holds code rules. A rule pack may use the matcher kind `imports-package` and
   `sdk-argument`'s optional `member`; within `schema_version` 1 the report gains the subject kind
   `code-import` and the category `superseded-package`, and the exported types include them.
+- A rule pack may use the matcher kinds `environment-name`, `url-literal`, `request-header`, `literal-prefix`
+  and `project-path`; within `schema_version` 1 the report gains the categories `environment-variable` and
+  `gateway-request`, the fact source `literal` and the subject kinds `code-literal` and `environment-name`,
+  and the exported types include them.
 - `--no-inline-suppressions` (on `audit`) ignores the inline directives of the code and says how many. Without
   it a directive with a reason suppresses the findings of the named rules on the next line; warnings about
   directives go to standard error.

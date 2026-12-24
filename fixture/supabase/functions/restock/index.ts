@@ -27,3 +27,6 @@ Deno.serve(async (req) => {
     { status: error ? 500 : 200, headers: corsHeaders }
   )
 })
+// planted: code.fn-env-url (tie)
+// planted: code.fn-env-db-url (tie)
+// planted: code.fn-env-legacy-key (tie)

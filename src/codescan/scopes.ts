@@ -7,6 +7,8 @@ import { MAX_TEXT_LENGTH, UNKNOWN, type NodeId } from "./facts.ts";
 export interface Binding {
   id: NodeId;
   imported?: { specifier: string; name: string; typeOnly: boolean };
+  /** Declared with `declare const` or `declare let`: the file gives the name no value. */
+  ambient?: true;
 }
 
 /** A type declared in the file is its node; an imported one is the import. */
@@ -132,7 +134,11 @@ export function declareBlock(
       case "VariableDeclaration":
         if (node.kind === "var") break;
         for (const { id } of node.declarations) {
-          for (const name of patternNames(id)) declare(scope, name, binder);
+          for (const name of patternNames(id)) {
+            declare(scope, name, binder);
+            const binding = scope.lookup(name);
+            if (node.declare === true && binding) binding.ambient = true;
+          }
         }
         break;
       case "FunctionDeclaration":

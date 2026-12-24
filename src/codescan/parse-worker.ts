@@ -5,18 +5,18 @@ import type { ParseResult, Source } from "./parse.ts";
 import { parseSource } from "./syntax.ts";
 
 // Whatever stops the walk, a cap or a fault in it, costs the file and never the scan.
-function extract(file: Parameters<typeof extractFacts>[0]): ParseResult {
+function extract(...[file, patterns]: Parameters<typeof extractFacts>): ParseResult {
   try {
-    return { ok: true, facts: extractFacts(file) };
+    return { ok: true, facts: extractFacts(file, patterns) };
   } catch {
     return { ok: false, reason: "resource-limit", line: null, column: null };
   }
 }
 
-function check({ text, language, start }: Source): ParseResult {
+function check({ text, language, start, patterns }: Source): ParseResult {
   try {
     const file = parseSource(text, language, start);
-    return extract(file);
+    return extract(file, patterns);
   } catch (error) {
     // A stack overflow from deep nesting is a RangeError.
     if (error instanceof RangeError) {

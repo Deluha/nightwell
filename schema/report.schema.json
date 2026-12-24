@@ -272,7 +272,9 @@
             "type",
             "security-label",
             "code-call",
-            "code-import"
+            "code-import",
+            "code-literal",
+            "environment-name"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -345,7 +347,9 @@
             "role-setting",
             "client-creation",
             "sdk-call",
-            "superseded-package"
+            "superseded-package",
+            "environment-variable",
+            "gateway-request"
           ]
         },
         "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -388,7 +392,8 @@
                 "data-flow",
                 "type-annotation",
                 "framework-convention",
-                "call-shape"
+                "call-shape",
+                "literal"
               ]
             },
             "matched": { "type": "string" },

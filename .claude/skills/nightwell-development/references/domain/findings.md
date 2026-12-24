@@ -54,7 +54,7 @@ components are never summed with ties to the hosted platform (R11).
 
 `function-call`, `role-reference`, `object-reference`, `policy-on-platform-table`, `publication`,
 `extension`, `outbound-request`, `api-exposure`, `role-setting`, `client-creation`, `sdk-call`,
-`superseded-package`.
+`superseded-package`, `environment-variable`, `gateway-request`.
 
 ## Feature areas
 
@@ -68,14 +68,16 @@ Fields: `id`, `rule_id`, `area`, `category`, `severity`, `confidence`, `tie_kind
 "database" }`; that of a code finding is `{ "input": "code", "file", "line", "column", "symbol" }`, the file
 relative to the scanned directory, line and column from 1 and `symbol` the enclosing symbol, null at module
 level. Evidence holds the `fact_source` (for the database `catalog-dependency`, `token-stream`, `transitive`;
-for code `data-flow`, `type-annotation`, `framework-convention`, `call-shape`), the matched text and, for
+for code `data-flow`, `type-annotation`, `framework-convention`, `call-shape`, `literal`), the matched text and, for
 transitive evidence only, the path of display names (`subjectDisplay`). For code the matched text is the
-normalised call.
+normalised call, the package of an import, the pack's own host, path or prefix pattern for a literal, or the
+variable's name (`?` for one that may not be shown).
 
 The id is the first 16 lowercase hexadecimal characters of the SHA-256 of a JSON array: the domain
 `nightwell-finding-v2`, then for the database the rule id, subject kind, schema, name, signature and parent,
 and for code the rule id, `code-call`, file path, enclosing symbol, normalised call and ordinal (for an
-import, `code-import`, no symbol and the package in place of the call). The ordinal
+import, `code-import`, no symbol and the package in place of the call; for a literal or an environment name,
+`code-literal` or `environment-name` and the matched text in place of the call). The ordinal
 counts from 1, in source order, the calls of one rule that share file, symbol and normalised call. Object ids,
 line numbers, the message, the severity and the pack version are never part of it, so an id survives a
 re-scan, a new pack, and inserted or reformatted lines. Rule ids are dotted lower case
@@ -106,6 +108,8 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | role-setting                                                               | `schema` is null; `name` is the role; `parent` is the setting name                                                                                                                        |
 | code-call                                                                  | `schema` and `signature` are null; `name` is the normalised call; `parent` is the file path; displays as `<call> in <file>`                                                               |
 | code-import                                                                | `schema` and `signature` are null; `name` is the package; `parent` is the file path; displays as `<package> in <file>`                                                                    |
+| code-literal                                                               | `schema` and `signature` are null; `name` is the pack's pattern; `parent` is the file path; displays as `<pattern> in <file>`                                                             |
+| environment-name                                                           | `schema` and `signature` are null; `name` is the variable or `?`; `parent` is the file path; displays as `<name> in <file>`                                                               |
 
 For a grant, `on` is one of table, column, function, schema, sequence, database, type.
 

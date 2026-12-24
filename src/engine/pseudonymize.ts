@@ -69,7 +69,12 @@ function valueSpecs(matcher: Matcher): ValueSpec[] {
       "sdk-factory" in leaf ||
       "sdk-call" in leaf ||
       "sdk-argument" in leaf ||
-      "imports-package" in leaf
+      "imports-package" in leaf ||
+      "environment-name" in leaf ||
+      "url-literal" in leaf ||
+      "request-header" in leaf ||
+      "literal-prefix" in leaf ||
+      "project-path" in leaf
     ) {
       return [];
     }

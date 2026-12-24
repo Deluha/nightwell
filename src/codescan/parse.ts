@@ -2,7 +2,7 @@
 // too much memory costs that file and not the scan. The syntax tree never leaves the worker, which
 // answers with the facts of facts.ts. The parser's message stays there too: it quotes the file (R9).
 import { Worker, type ResourceLimits } from "node:worker_threads";
-import type { FileFacts } from "./facts.ts";
+import type { FileFacts, LiteralPatterns } from "./facts.ts";
 import type { Position, ScriptLanguage } from "./script-blocks.ts";
 
 export const PARSE_TIME_LIMIT_MS = 10_000;
@@ -17,6 +17,8 @@ export interface Source {
   language: ScriptLanguage;
   /** Where `text` starts in its file, when it is a block of one. */
   start?: Position;
+  /** What its literals are looked through for; none when absent. */
+  patterns?: LiteralPatterns | undefined;
 }
 
 export type ParseFailure = "syntax" | "time-limit" | "resource-limit";

@@ -3,13 +3,12 @@
 // on an unresolved value that is read by a client's name, gives one fact. Names of factories, types,
 // accessors and receivers come from the pack (R2); literal text leaves only as an admitted target (R9).
 import { globMatches } from "../engine/match.ts";
-import { mayBeShown } from "../engine/shown.ts";
+import { isIdentifier, mayBeShown } from "../engine/shown.ts";
 import { compareText } from "../model/canonical.ts";
 import type { Confidence, FactSource, Target } from "../model/enumerations.ts";
 import type { CodePack } from "../model/rule.ts";
 import type { FileFacts, Member, NodeId, ValueNode } from "./facts.ts";
 import type { Module, Resolve } from "./resolve.ts";
-import { isIdentifier } from "./syntax.ts";
 import { breathe } from "./walk.ts";
 
 export const MAX_ROUNDS = 50;
@@ -1198,24 +1197,28 @@ class Tracker {
   }
 
   /** The calls, each linked to the earlier ones on its path. */
-  private withPrior(
+  private async withPrior(
     found: readonly { id: number; chain: readonly { call: number }[]; call: SdkCall }[],
-  ): SdkCall[] {
+  ): Promise<SdkCall[]> {
     const told = new Map(found.map(({ id, call }) => [id, call]));
-    return found.map(({ chain, call }) => {
+    const linked: SdkCall[] = [];
+    for (const [index, { chain, call }] of found.entries()) {
+      if (index % YIELD_EVERY === 0) await breathe(this.options.signal, this.options.check);
       const prior = chain.slice(0, -1).flatMap((segment, index) => {
         const earlier = told.get(segment.call);
         return earlier === undefined ? [] : [{ length: index + 1, call: earlier }];
       });
-      return Object.defineProperty(call, "prior", { value: prior });
-    });
+      linked.push(Object.defineProperty(call, "prior", { value: prior }));
+    }
+    return linked;
   }
 
-  result(): Tracked {
+  async result(): Promise<Tracked> {
     const found: { id: number; chain: readonly { call: number }[]; call: SdkCall }[] = [];
     const factories: FactoryCall[] = [];
     const chained = new Set<number>();
     for (let id = 0; id < this.owner.length; id++) {
+      if (id % YIELD_EVERY === 0) await breathe(this.options.signal, this.options.check);
       const node = this.nodeOf(id);
       if (node.kind !== "call") continue;
       this.at = id;
@@ -1239,7 +1242,7 @@ class Tracker {
       this.receivers(id, chained);
     }
     return {
-      calls: this.withPrior(found.filter(({ id }) => !chained.has(id))),
+      calls: await this.withPrior(found.filter(({ id }) => !chained.has(id))),
       factories,
       limited: [...this.limited.values()],
     };
@@ -1251,6 +1254,5 @@ export async function trackClients(options: TrackOptions): Promise<Tracked> {
   const tracker = new Tracker(options);
   await tracker.link();
   await tracker.solve();
-  await breathe(options.signal, options.check);
   return tracker.result();
 }

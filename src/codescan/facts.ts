@@ -97,6 +97,40 @@ export interface ImportSite {
   column: number;
 }
 
+/** What the loaded rules look for in the literals of a source. */
+export interface LiteralPatterns {
+  /** Host globs. */
+  hosts: readonly string[];
+  paths: readonly string[];
+  prefixes: readonly string[];
+  /** Request header names, lower-cased. */
+  headers: readonly string[];
+}
+
+export const NO_PATTERNS: LiteralPatterns = { hosts: [], paths: [], prefixes: [], headers: [] };
+
+/** A literal that holds some of the patterns: which ones and where, never its text (R9). */
+export interface Literal {
+  line: number;
+  /** From 0. */
+  column: number;
+  symbol: string | null;
+  hosts: string[];
+  paths: string[];
+  prefixes: string[];
+  /** The looked-for headers of a request the literal is the address of. */
+  headers: string[];
+}
+
+/** A read of an environment variable by name; its value is nowhere. */
+export interface EnvironmentRead {
+  variable: string;
+  line: number;
+  /** From 0. */
+  column: number;
+  symbol: string | null;
+}
+
 export interface FileFacts {
   nodes: ValueNode[];
   exports: Export[];
@@ -107,4 +141,6 @@ export interface FileFacts {
   /** What is assigned to `module.exports` or by `export =`. */
   moduleExports: NodeId | null;
   directives: Directive[];
+  literals: Literal[];
+  environment: EnvironmentRead[];
 }

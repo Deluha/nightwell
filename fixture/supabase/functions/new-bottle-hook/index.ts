@@ -28,3 +28,4 @@ Deno.serve(async (req) => {
   const { error } = await admin.storage.from('labels').list(payload.record.id)
   return Response.json({ ok: !error }, { status: error ? 500 : 200 })
 })
+// planted: code.fn-hook-env-keys (tie)

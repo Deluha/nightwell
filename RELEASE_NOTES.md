@@ -257,7 +257,8 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - A rule pack may hold `code.` rules (matchers `sdk-factory`, `sdk-call`, `sdk-argument`, `imports-package`),
   whose findings are in the report with file, line, column and symbol. `possible` code findings are listed
   apart and counted in no total.
-- The built-in pack holds seventeen `code.` rules: client creation, the SSR factories and imports of the
+- The built-in pack holds twenty-three `code.` rules: environment variables of the project and those injected
+  into functions, gateway paths, hosts, key prefixes and pooler hosts, client creation, the SSR factories and imports of the
   superseded auth helper packages; table queries, embedded selects and filter strings; RPC calls; auth
   sessions, sign-in, MFA and admin calls; storage file and bucket calls; Realtime database changes,
   broadcast and presence; and function invocations. Known limit: a select string is not reported as embedding
@@ -271,6 +272,15 @@ Nothing is released yet. Entries are added phase by phase and become the release
   bucket's name is not shown. Not covered by any rule: `storage.vectors`, `storage.analytics`, `auth.oauth`
   and `new SupabaseClient(...)`. New with them: the subject kind `code-import`, the
   category `superseded-package` and `sdk-argument`'s `member`.
+- A rule pack may also use the matchers `environment-name`, `url-literal`, `request-header`, `literal-prefix` and
+  `project-path`. The scan looks at string literals and templates, and at environment names read in code or
+  set in `.env` and `.env.*` files that are not ignored. A finding shows the pack's own pattern or the variable's
+  name, never a literal's text or a variable's value. Within `schema_version` 1 the report gains the categories
+  `environment-variable` and `gateway-request`, the fact source `literal`, and the subject kinds `code-literal`
+  and `environment-name`. A literal over 8192 characters is not looked at.
+  An environment file is read only in part, and gives a gap, from a value that cannot be told from what
+  follows it, such as one that starts with an apostrophe and never closes, a single-quoted value ending in
+  a backslash, or an unquoted value ending in a single backslash with a line after it.
 - Of the literal arguments and member names of a call, only a target (the first argument of a method the
   pack names as taking a project object's name), a member name and a symbol are shown; none that holds a
   URL, and a member or a symbol only when written as an identifier is.

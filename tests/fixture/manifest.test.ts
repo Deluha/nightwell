@@ -1,7 +1,9 @@
 // Holds fixture/manifest.yaml to the fixture: its shape, and the `planted:` markers in both directions.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { describe, expect, test } from "vitest";
 import { acceptedSource } from "../../scripts/lib/accepted-sources.ts";
+import { ENVIRONMENT_FILE } from "../../src/codescan/env-files.ts";
 import { FEATURE_AREAS } from "../../src/model/areas.ts";
 import {
   isObjectKind,
@@ -136,6 +138,9 @@ function codeProblems(entry: Row, location: Row, id: string): string[] {
   }
   if (call !== undefined && !nonEmpty(call)) problems.push("the call is empty");
   if (!existsSync(file)) return [...problems, "the code file does not exist"];
+  // An environment file carries no marker and is not opened here: an entry with no finding on it
+  // fails in the rule checker.
+  if (isEnvironmentFile(file)) return problems;
   const text = readFileSync(file, "utf8");
   if (!text.includes(`planted: ${id} (`)) problems.push("the code file does not carry the marker");
   // A method is named Class.method, so each part is looked for.
@@ -144,6 +149,9 @@ function codeProblems(entry: Row, location: Row, id: string): string[] {
   }
   return problems;
 }
+
+const isEnvironmentFile = (file: unknown): boolean =>
+  typeof file === "string" && ENVIRONMENT_FILE.test(basename(file));
 
 function entryProblems(entry: Row): string[] {
   const problems: string[] = [];
@@ -256,7 +264,11 @@ describe("fixture/manifest.yaml", () => {
     const found = markers();
     const kinds = new Map(entries.map((entry) => [String(entry["id"]), String(entry["kind"])]));
     expect([...found].filter(([id]) => !kinds.has(id)).map(([id]) => id)).toEqual([]);
-    expect([...kinds.keys()].filter((id) => !found.has(id))).toEqual([]);
+    const unmarked = entries.filter(
+      (entry) => isRow(entry["location"]) && isEnvironmentFile(entry["location"]["file"]),
+    );
+    const exempt = new Set(unmarked.map((entry) => String(entry["id"])));
+    expect([...kinds.keys()].filter((id) => !found.has(id) && !exempt.has(id))).toEqual([]);
     expect([...found].filter(([id, kind]) => kinds.get(id) !== kind).map(([id]) => id)).toEqual([]);
   });
 });

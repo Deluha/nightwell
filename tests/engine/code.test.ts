@@ -149,6 +149,18 @@ describe("matchers", () => {
   });
 });
 
+test("an abort that arrives during the last stretch of matching ends the join", async () => {
+  const facts = await scan({ "a.ts": `${DB}await db.from("cellars").select("*");` });
+  const abort = new AbortController();
+  setImmediate(() => {
+    abort.abort(new Error("stop matching"));
+  });
+  const check = () => {
+    abort.signal.throwIfAborted();
+  };
+  await expect(join_(facts, packOf(), { check })).rejects.toThrow("stop matching");
+});
+
 const FROM = rule("code.sdk.from", { "sdk-call": "from.*" });
 
 describe("a run that is stopped while matching", () => {

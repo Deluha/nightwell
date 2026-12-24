@@ -29,6 +29,8 @@ export const CATEGORIES = [
   "client-creation",
   "sdk-call",
   "superseded-package",
+  "environment-variable",
+  "gateway-request",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -48,6 +50,7 @@ export const FACT_SOURCES = [
   "type-annotation",
   "framework-convention",
   "call-shape",
+  "literal",
 ] as const;
 export type FactSource = (typeof FACT_SOURCES)[number];
 
@@ -113,6 +116,8 @@ export const SUBJECT_KINDS = [
   "security-label",
   "code-call",
   "code-import",
+  "code-literal",
+  "environment-name",
 ] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
@@ -133,6 +138,11 @@ export const MATCHER_KINDS = [
   "sdk-call",
   "sdk-argument",
   "imports-package",
+  "environment-name",
+  "url-literal",
+  "request-header",
+  "literal-prefix",
+  "project-path",
 ] as const;
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 

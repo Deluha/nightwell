@@ -21,7 +21,15 @@ import {
   type UnitSources,
   type Units,
 } from "./manifests.ts";
-import type { Directive, FileFacts } from "./facts.ts";
+import { ENVIRONMENT_FILE, environmentNames } from "./env-files.ts";
+import {
+  NO_PATTERNS,
+  type Directive,
+  type EnvironmentRead,
+  type FileFacts,
+  type Literal,
+  type LiteralPatterns,
+} from "./facts.ts";
 import { createParser, type Parser, type Source } from "./parse.ts";
 import {
   createAutoImports,
@@ -97,7 +105,15 @@ export interface ScanOptions {
   signal?: AbortSignal | undefined;
   /** Asked wherever the signal is; it throws to end the scan, as past a deadline. */
   check?: Check;
+  /** What the loaded rules look for in literals; none when absent. */
+  patterns?: LiteralPatterns;
 }
+
+/** A literal that holds patterns of the rules, in its file. */
+export type CodeLiteral = Literal & { file: string };
+
+/** A read of an environment variable in code, or its name in an environment file. */
+export type EnvironmentName = EnvironmentRead & { file: string };
 
 /** An import or re-export of a package, however it is written. */
 export interface PackageImport {
@@ -120,6 +136,10 @@ export interface Scan {
   factories: FactoryCall[];
   /** The imports of packages in the files that parsed. */
   imports: PackageImport[];
+  /** The literals that hold patterns of the rules, their columns from 1. */
+  literals: CodeLiteral[];
+  /** The environment variables read or assigned by name, their columns from 1. */
+  environment: EnvironmentName[];
   /** The inline directives of the files that parsed. */
   directives: (Directive & { file: string })[];
 }
@@ -130,6 +150,9 @@ interface State {
   parser: Parser;
   signal: AbortSignal | undefined;
   check: Check;
+  patterns: LiteralPatterns;
+  /** The names of the environment files, by their path. */
+  environmentFiles: Map<string, EnvironmentRead[]>;
   /** What the parser said of each source file, up to the node limit. */
   sources: Map<string, FileFacts[]>;
   nodes: number;
@@ -302,13 +325,18 @@ async function readOtherSdks(state: State, pack: CodePack): Promise<void> {
   }
 }
 
+/** Counts what is kept of a file against the project's limit; false when it no longer fits. */
+function fits(state: State, path: string, count: number): boolean {
+  state.nodes += count;
+  if (state.nodes <= MAX_PROJECT_NODES) return true;
+  const reason = `over ${MAX_PROJECT_NODES} nodes in the project`;
+  state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
+  return false;
+}
+
 function keep(state: State, path: string, facts: FileFacts): void {
-  state.nodes += facts.nodes.length;
-  if (state.nodes > MAX_PROJECT_NODES) {
-    const reason = `over ${MAX_PROJECT_NODES} nodes in the project`;
-    state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
-    return;
-  }
+  const count = facts.nodes.length + facts.literals.length + facts.environment.length;
+  if (!fits(state, path, count)) return;
   const blocks = state.sources.get(path);
   if (blocks) blocks.push(facts);
   else state.sources.set(path, [facts]);
@@ -319,7 +347,7 @@ async function parse(state: State, path: string, source: Source): Promise<boolea
   cancelled(state.signal, state.check);
   let result;
   try {
-    result = await state.parser.parse(source);
+    result = await state.parser.parse({ ...source, patterns: state.patterns });
   } catch {
     throw new RuntimeError("The code scan cannot start its parser.");
   }
@@ -377,6 +405,40 @@ async function parseFiles(state: State): Promise<CodeReport["files"]> {
     files[whole ? "parsed" : "failed"]++;
   }
   return files;
+}
+
+async function readEnvironmentFiles(state: State): Promise<void> {
+  const pause = (): Promise<void> => breathe(state.signal, state.check);
+  for (const path of state.walk.files) {
+    if (!ENVIRONMENT_FILE.test(baseName(path))) continue;
+    await pause();
+    const text = readText(state, path);
+    if (text === null) continue;
+    const { names, stopped } = await environmentNames(text, pause);
+    if (stopped) {
+      const reason = "not read past a line whose value cannot be told apart";
+      state.gaps.add(FILES_QUERY, "parse-failed", reason, path);
+    }
+    if (fits(state, path, names.length)) state.environmentFiles.set(path, names);
+  }
+}
+
+/** What the scan says of literals and environment names, each with its file. */
+function placesOf(state: State): Pick<Scan, "literals" | "environment"> {
+  const placed = <T extends { column: number }>(file: string, all: readonly T[]) =>
+    all.map((one) => ({ ...one, column: one.column + 1, file }));
+  const sources = [...state.sources];
+  return {
+    literals: sources.flatMap(([file, blocks]) =>
+      blocks.flatMap(({ literals }) => placed(file, literals)),
+    ),
+    environment: [
+      ...sources.flatMap(([file, blocks]) =>
+        blocks.flatMap(({ environment }) => placed(file, environment)),
+      ),
+      ...[...state.environmentFiles].flatMap(([file, names]) => placed(file, names)),
+    ],
+  };
 }
 
 /** The first of `names` in each directory that has one. */
@@ -516,6 +578,7 @@ function isWanted(pack: CodePack): (path: string) => boolean {
       COMPONENT_FILE.test(name) ||
       LINKING_FILE.test(name) ||
       names.has(name) ||
+      ENVIRONMENT_FILE.test(name) ||
       patterns.some((pattern) => globMatches(pattern, name))
     );
   };
@@ -546,6 +609,8 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     parser,
     signal,
     check,
+    patterns: options.patterns ?? NO_PATTERNS,
+    environmentFiles: new Map(),
     sources: new Map(),
     nodes: 0,
     packages: new Map(),
@@ -555,8 +620,10 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     const units = await readUnits(state, pack);
     await readOtherSdks(state, pack);
     const files = await parseFiles(state);
+    await readEnvironmentFiles(state);
     const tracked = {
       ...(await track(state, pack)),
+      ...placesOf(state),
       directives: [...state.sources].flatMap(([file, blocks]) =>
         blocks.flatMap(({ directives }) => directives.map((one) => ({ file, ...one }))),
       ),

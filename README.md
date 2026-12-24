@@ -76,6 +76,27 @@ The scan reads the source without running it, so it can miss a call or be unsure
 - A channel or bucket handle on which no operation is called is not reported.
 - A name shared by two script blocks of one component is not linked, and a very long chain of parameters or a
   very large project reaches a limit, which is reported as a coverage gap.
+- `--timeout` and a cancel take effect between steps: a single long step, such as parsing one file (up to
+  10 s), runs to its end first.
+- Gateway requests: the GraphQL path is not looked for. A request header is not seen when it is set with
+  `headers.set`, given as pairs or returned from a function, or when the address is joined with `+`.
+- Hosts and paths: a host split over pieces joined with `+`, a host with a path or a port but no scheme,
+  and a host or path written as an object key are not seen. A project's own route under a path that is
+  looked for, such as `/auth/v1/login`, is reported as `probable`. A keyword connection string is not read
+  past an unquoted value holding a single quote, `;` or escaped blank before `host=`, nor inside a command
+  string; .NET forms with a spaced key before the host, or `Server=`, are not seen.
+- Environment names: not read through `globalThis.process.env`, `Deno.env.toObject()`, a copy such as
+  `{ ...process.env }` or a name held in a variable. An environment file is read only in part, and gives a
+  gap, from a value that cannot be told from what follows it: for example one that starts with an apostrophe
+  and has no closing one, a quoted value whose closing quote follows a backslash, an unquoted value ending in
+  a single backslash with a line after it, text after a closing quote, or a line that is neither a comment nor an
+  assignment. Lines such as `M: a` and `2FA=1`, valid for some readers, end the reading too. A double-quoted
+  value ending in a backslash (`"C:\data\"`) can hide the names up to the next double quote with no gap.
+  In an unquoted value that runs over several lines without a backslash, a later line that looks like an
+  assignment is read as a name.
+- A scan started inside `supabase/` reports the variables injected into functions as
+  `code.env.project-variable`, and `SB_REGION`, `SB_EXECUTION_ID` and `DENO_DEPLOYMENT_ID` are not reported
+  at all.
 
 ## Development
 

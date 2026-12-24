@@ -1247,7 +1247,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/examples/auth/nextjs/lib/supabase/client.ts", read: 2026-11-26 }
       - { url: "https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createBrowserClient.ts", read: 2026-11-26 }
-    expected_rules: [code.client.ssr]
+    expected_rules: [code.client.ssr, code.env.project-variable]
     pending: false
   - id: code.client-server
     area: auth
@@ -1257,7 +1257,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/examples/auth/nextjs/lib/supabase/server.ts", read: 2026-11-26 }
       - { url: "https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createServerClient.ts", read: 2026-11-26 }
-    expected_rules: [code.client.ssr]
+    expected_rules: [code.client.ssr, code.env.project-variable]
     pending: false
   - id: code.client-superseded-helper
     area: auth
@@ -1599,9 +1599,8 @@ entries:
     location: { file: "fixture/app/web/src/lib/gateway.ts", symbol: fetchBottles }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 4.
-    pending: true
+    expected_rules: [code.gateway.path]
+    pending: false
   - id: code.gateway-auth
     area: rest
     kind: tie
@@ -1609,9 +1608,8 @@ entries:
     location: { file: "fixture/app/web/src/lib/gateway.ts", symbol: fetchAuthUser }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 4.
-    pending: true
+    expected_rules: [code.gateway.path]
+    pending: false
   - id: code.gateway-storage
     area: rest
     kind: tie
@@ -1619,9 +1617,8 @@ entries:
     location: { file: "fixture/app/web/src/lib/gateway.ts", symbol: fetchLabel }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 4.
-    pending: true
+    expected_rules: [code.gateway.path]
+    pending: false
   - id: code.gateway-functions
     area: rest
     kind: tie
@@ -1629,9 +1626,8 @@ entries:
     location: { file: "fixture/app/web/src/lib/gateway.ts", symbol: callRestock }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 4.
-    pending: true
+    expected_rules: [code.gateway.path]
+    pending: false
   - id: code.admin-client
     area: auth
     kind: tie
@@ -1640,7 +1636,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/supabase-js/src/SupabaseClient.ts", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
-    expected_rules: [code.client.create]
+    expected_rules: [code.client.create, code.env.project-variable]
     pending: false
   - id: code.admin-client-legacy-key
     area: auth
@@ -1649,7 +1645,7 @@ entries:
     location: { file: "fixture/app/worker/src/admin.ts", symbol: legacyAdmin }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
-    expected_rules: [code.client.create]
+    expected_rules: [code.client.create, code.env.project-variable]
     pending: false
   - id: code.admin-create-user
     area: auth
@@ -1729,13 +1725,12 @@ entries:
   - id: code.fn-env-injected
     area: edge-functions
     kind: tie
-    description: "Edge function reading SUPABASE_URL, SUPABASE_DB_URL and SUPABASE_SECRET_KEYS from the injected environment"
+    description: "Edge function reading SUPABASE_SECRET_KEYS from the injected environment"
     location: { file: "fixture/supabase/functions/restock/index.ts", symbol: secretKeys }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/secrets.mdx", read: 2026-11-26 }
-    expected_rules: []
-    # Its rule arrives in Phase 4 commit 6.
-    pending: true
+    expected_rules: [code.env.injected-variable]
+    pending: false
   - id: code.fn-service-client
     area: auth
     kind: tie
@@ -1768,10 +1763,10 @@ entries:
     area: auth
     kind: tie
     description: "Webhook receiver creating a client with a secret key"
-    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: admin, call: 'createClient' }
+    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: admin }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/secrets.mdx", read: 2026-11-26 }
-    expected_rules: [code.client.create]
+    expected_rules: [code.client.create, code.env.injected-variable]
     pending: false
   - id: code.fn-hook-receiver
     area: edge-functions
@@ -1843,10 +1838,10 @@ entries:
     area: auth
     kind: tie
     description: "Edge function creating a client with a secret key"
-    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: admin, call: 'createClient' }
+    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: admin }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/secrets.mdx", read: 2026-11-26 }
-    expected_rules: [code.client.create]
+    expected_rules: [code.client.create, code.env.injected-variable]
     pending: false
   - id: code.fn-digest-select
     area: database
@@ -2105,11 +2100,12 @@ entries:
     pending: false
   - id: code.canary-publishable-key
     area: rest
-    kind: control
+    kind: tie
     description: "A canary string in the publishable-key format, with a body that fails the format check"
     location: { file: "fixture/app/web/src/lib/nearmiss.ts", symbol: embeddedKey }
-    sources: []
-    expected_rules: []
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-12-24 }
+    expected_rules: [code.gateway.key-prefix]
     pending: false
   - id: code.hostile-markup
     area: database
@@ -2230,3 +2226,147 @@ entries:
     expected_rules: [db.roles.grant-to-platform-role]
     pending: false
     oracle: { mode: not-in-dump }
+  - id: code.gateway-env-url
+    area: rest
+    kind: tie
+    description: "Project URL variable read for the direct gateway calls"
+    location: { file: "fixture/app/web/src/lib/gateway.ts", symbol: url }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/nextjs.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.project-variable]
+    pending: false
+  - id: code.gateway-env-key
+    area: rest
+    kind: tie
+    description: "Publishable key variable read for the direct gateway calls"
+    location: { file: "fixture/app/web/src/lib/gateway.ts", symbol: key }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/nextjs.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.project-variable]
+    pending: false
+  - id: code.nuxt-config-env
+    area: rest
+    kind: tie
+    description: "Project variables read in the Nuxt configuration"
+    location: { file: "fixture/app/nuxt/nuxt.config.ts", symbol: null }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/nuxtjs.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.project-variable]
+    pending: false
+  - id: code.env-file-web
+    area: rest
+    kind: tie
+    description: "Project variables named in the web app's example environment file"
+    location: { file: "fixture/app/web/.env.example", symbol: null }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/nextjs.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.project-variable]
+    pending: false
+  - id: code.env-file-worker
+    area: rest
+    kind: tie
+    description: "Project variables named in the worker's example environment file"
+    location: { file: "fixture/app/worker/.env.example", symbol: null }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.project-variable]
+    pending: false
+  - id: code.fn-env-url
+    area: edge-functions
+    kind: tie
+    description: "Edge function reading the injected project URL"
+    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: url }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.injected-variable]
+    pending: false
+  - id: code.fn-env-db-url
+    area: edge-functions
+    kind: tie
+    description: "Edge function reading the injected database URL"
+    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: dbUrl }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.injected-variable]
+    pending: false
+  - id: code.fn-env-legacy-key
+    area: edge-functions
+    kind: tie
+    description: "Edge function reading the injected legacy service role key"
+    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: serviceKey }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.injected-variable]
+    pending: false
+  - id: code.fn-thumbnail-env-keys
+    area: edge-functions
+    kind: tie
+    description: "Edge function reading the injected publishable keys"
+    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: publishableKeys }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.injected-variable]
+    pending: false
+  - id: code.fn-thumbnail-env-url
+    area: edge-functions
+    kind: tie
+    description: "Edge function reading the injected project URL at module level"
+    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: null, call: SUPABASE_URL }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.injected-variable]
+    pending: false
+  - id: code.fn-hook-env-keys
+    area: edge-functions
+    kind: tie
+    description: "Webhook receiver reading the injected secret keys"
+    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: secretKeys }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.injected-variable]
+    pending: false
+  - id: code.fn-digest-env-keys
+    area: edge-functions
+    kind: tie
+    description: "Edge function reading the injected secret keys"
+    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: secretKeys }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx", read: 2026-12-24 }
+    expected_rules: [code.env.injected-variable]
+    pending: false
+  - id: code.gateway-host-literal
+    area: rest
+    kind: tie
+    description: "A project URL written as a literal"
+    location: { file: "fixture/app/web/src/lib/endpoints/host.ts", symbol: projectUrl }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-12-24 }
+    expected_rules: [code.gateway.host]
+    pending: false
+  - id: code.gateway-key-literal
+    area: rest
+    kind: tie
+    description: "A publishable key written as a literal"
+    location: { file: "fixture/app/web/src/lib/endpoints/key-prefix.ts", symbol: publishableKey }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-12-24 }
+    expected_rules: [code.gateway.key-prefix]
+    pending: false
+  - id: code.gateway-pooler-literal
+    area: database
+    kind: tie
+    description: "A connection string to the shared pooler"
+    location: { file: "fixture/app/web/src/lib/endpoints/pooler.ts", symbol: databaseUrl }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/database/connecting-to-postgres.mdx", read: 2026-12-24 }
+    expected_rules: [code.gateway.pooler-host]
+    pending: false
+  - id: code.gateway-path-only
+    area: rest
+    kind: tie
+    description: "A request to a gateway path with no apikey header"
+    location: { file: "fixture/app/web/src/lib/endpoints/path.ts", symbol: listBottles }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/api.mdx", read: 2026-12-24 }
+    expected_rules: [code.gateway.path]
+    pending: false

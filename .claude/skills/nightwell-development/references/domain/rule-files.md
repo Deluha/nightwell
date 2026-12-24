@@ -12,7 +12,7 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
 
 - The built-in pack's families are `auth`, `roles`, `rest`, `storage`, `realtime`, `webhooks` and
   `extensions`, one file each at `packs/database/<family>.yaml`, and, for code, `client`, `data`, `rpc`,
-  `auth`, `storage`, `realtime` and `functions`, one file each at `packs/code/<family>.yaml`.
+  `auth`, `storage`, `realtime`, `functions`, `environment` and `gateway`, one file each at `packs/code/<family>.yaml`.
 - Rules are data in the pack, never code. The pack is one manifest with one version, split into files by
   family.
 - The engine offers a closed set of generic matcher kinds. A new kind is an ask-first item.
@@ -56,6 +56,10 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   the select string is matched on the first statement alone. Inside a `not`, arguments are read over the
   whole chain. A call is the longest chain written, so `from.select` does not match
   `from.select.eq`; a rule that means both lists both.
+  A `code.` rule may instead test an environment name, with `environment-name` (a value), or a literal, with
+  `url-literal` (`host`, a glob, and/or `path`, which matches itself and anything after a `/`, `?` or `#`),
+  `request-header` (`name`, `url`: a call to such a URL whose `headers` option holds the name) or
+  `literal-prefix` (a string). `project-path` (a value) tests the file's path, relative to the scanned directory.
 - The loader refuses a rule whose matchers belong to another input than its id, a `config.` rule with any of
   the kinds above (no kind of that input exists yet), and `applies_when` or `self_hosted` outside `db.`.
 - A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
@@ -108,6 +112,13 @@ suppressions of the configuration apply as for the database.
 `scripts/lib/variants.ts`). A manifest entry's `location` names a `file`, a `symbol` (the enclosing symbol, null at
 module level) and, where entries share both, the normalised `call`. An entry proven by a coverage gap and
 not by a finding has `expected_gap` (`query`, `status`, `file`).
+
+A rule with `environment-name` looks at environment names alone (read in code, or set in `.env` and `.env.*`
+files), and one with a literal kind at literals alone. A literal's confidence is `probable` for a path alone
+and `certain` for a host, a prefix or a header; the strongest leaf that holds gives the confidence and the
+matched pattern, so each rule reports a literal once. `literalPatterns` (`src/engine/code.ts`) collects what
+the rules look for and hands it to the parse worker, which returns the pattern and the place, never the
+literal (R9).
 
 An inline directive (`nightwell-ignore-next-line <rule ids, by commas> -- <reason>`) suppresses the findings
 of those rules on the next line. A directive with no reason that passes `REASON_PATTERN` and may be shown

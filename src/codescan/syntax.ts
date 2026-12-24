@@ -46,11 +46,6 @@ export function literalText(node: t.Node): string | null {
   return node.quasis[0]?.value.cooked ?? null;
 }
 
-const IDENTIFIER = /^#?[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
-
-/** Whether a name is written as an identifier is: no other text of a project is shown as a name. */
-export const isIdentifier = (name: string): boolean => IDENTIFIER.test(name);
-
 /** The name of a property or member; null when it is computed. */
 export function propertyName(key: t.Node, computed: boolean): string | null {
   if (key.type === "PrivateName") return keptName(`#${key.id.name}`);

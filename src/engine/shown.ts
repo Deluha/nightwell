@@ -2,6 +2,11 @@
 import { globMatches } from "./match.ts";
 import { containsConnectionString } from "../model/secrets.ts";
 
+const IDENTIFIER = /^#?[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
+
+/** Whether a name is written as an identifier is: no other text of a project is shown as a name. */
+export const isIdentifier = (name: string): boolean => IDENTIFIER.test(name);
+
 /**
  * False for text that holds a connection string, or that matches one of the pack's `key_shapes`: each
  * stands for a key anywhere in the text.

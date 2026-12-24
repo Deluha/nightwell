@@ -131,6 +131,8 @@ files:
   - code/storage.yaml
   - code/realtime.yaml
   - code/functions.yaml
+  - code/environment.yaml
+  - code/gateway.yaml
 changelog:
   - version: "0.1.0"
     added:
@@ -182,4 +184,10 @@ changelog:
       - code.realtime.broadcast
       - code.realtime.presence
       - code.functions.invoke
+      - code.env.project-variable
+      - code.env.injected-variable
+      - code.gateway.path
+      - code.gateway.host
+      - code.gateway.key-prefix
+      - code.gateway.pooler-host
     retired: []

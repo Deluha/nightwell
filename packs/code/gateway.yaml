@@ -1,0 +1,115 @@
+schema_version: 1
+family: gateway
+rules:
+  - id: code.gateway.path
+    title: "Raw request to a path of the project's gateway"
+    area: rest
+    category: gateway-request
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase API gateway", licence: not assessed }
+    rationale: "The path is one that the client library requests on the address of a project."
+    resolution: "The destination has to serve the interface at this path, or the request has to be changed."
+    message: "{subject} is a path of the project's gateway."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/lib/fetch.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/api.mdx",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - url-literal: { path: "/rest/v1" }
+        - url-literal: { path: "/auth/v1" }
+        - url-literal: { path: "/storage/v1" }
+        - url-literal: { path: "/functions/v1" }
+        - url-literal: { path: "/realtime/v1" }
+        - request-header: { name: apikey, url: { path: "/rest/v1" } }
+        - request-header: { name: apikey, url: { path: "/auth/v1" } }
+        - request-header: { name: apikey, url: { path: "/storage/v1" } }
+        - request-header: { name: apikey, url: { path: "/functions/v1" } }
+        - request-header: { name: apikey, url: { path: "/realtime/v1" } }
+  - id: code.gateway.host
+    title: "Host of a hosted project in a literal"
+    area: rest
+    category: gateway-request
+    severity: needs-replacement
+    tie_kind: hosted-platform
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase API gateway", licence: not assessed }
+    rationale: "A host below supabase.co is given to a project by the hosted platform."
+    resolution: "The address has to be changed to one at the destination."
+    message: "{subject} is a host of the hosted platform."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/api.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/database/connecting-to-postgres.mdx",
+          read: 2026-12-24,
+        }
+    match:
+      url-literal: { host: "*.supabase.co" }
+  - id: code.gateway.key-prefix
+    title: "API key format of the platform in a literal"
+    area: rest
+    category: gateway-request
+    severity: needs-replacement
+    tie_kind: hosted-platform
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase API gateway", licence: not assessed }
+    rationale: "The literal starts as the publishable and secret API keys of a project do."
+    resolution: "A credential that the destination accepts has to take its place."
+    message: "{subject} is the start of an API key of the platform."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/lib/fetch.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - literal-prefix: "sb_publishable_"
+        - literal-prefix: "sb_secret_"
+  - id: code.gateway.pooler-host
+    title: "Host of the shared connection pooler"
+    area: database
+    category: gateway-request
+    severity: needs-replacement
+    tie_kind: hosted-platform
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase connection pooler", licence: not assessed }
+    rationale: "A host below pooler.supabase.com is the hosted platform's shared connection pooler."
+    resolution: "The connection string has to name a host at the destination."
+    message: "{subject} is a host of the shared connection pooler."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/database/connecting-to-postgres.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/ai/google-colab.mdx",
+          read: 2026-12-24,
+        }
+    match:
+      url-literal: { host: "*.pooler.supabase.com" }

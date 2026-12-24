@@ -21,6 +21,7 @@ export class Table {
   private readonly shared = new Map<string, NodeId>();
   private readonly unionValues = new Map<NodeId, Set<NodeId>>();
   private links = 0;
+  private reaches = MAX_LINKS;
   private depth = 0;
 
   /** One level deeper into the tree; `leave` undoes it. */
@@ -52,6 +53,23 @@ export class Table {
 
   node<K extends ValueShape["kind"]>(id: NodeId): NodeOf<K> {
     return this.nodes[id] as NodeOf<K>;
+  }
+
+  /** The nodes a node may be, through unions; all asking in one file is capped. */
+  reach(id: NodeId): ValueNode[] {
+    const seen = new Set([id]);
+    const open = [id];
+    const found: ValueNode[] = [];
+    for (let next = open.pop(); next !== undefined; next = open.pop()) {
+      const node = this.nodes[next] as ValueNode;
+      if (node.kind !== "union") found.push(node);
+      for (const value of node.kind === "union" ? node.values : []) {
+        if (--this.reaches < 0) throw new LimitReached();
+        if (!seen.has(value)) open.push(value);
+        seen.add(value);
+      }
+    }
+    return found;
   }
 
   emptyUnion(): NodeId {

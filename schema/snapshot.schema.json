@@ -581,7 +581,9 @@
             "type",
             "security-label",
             "code-call",
-            "code-import"
+            "code-import",
+            "code-literal",
+            "environment-name"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

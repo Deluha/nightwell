@@ -217,6 +217,27 @@ describe("groupUnits", () => {
     expect(result.units[0]?.dependencies.map((d) => d.lockedVersion)).toEqual(["2.3.4", null]);
   });
 
+  test("asks for the units of one lockfile in a row and keeps the units' order", async () => {
+    const { dependencies } = read({ dependencies: { "@acme/sdk": "^2" } });
+    const asked: string[] = [];
+    const result = await groupUnits({
+      manifests: ["a", "b", "c", "d"].map((directory) => ({
+        path: `${directory}/package.json`,
+        manifest: { ...read({}), dependencies },
+      })),
+      pnpmWorkspaces: [],
+      lockfileOf: (directory) => (directory === "a" || directory === "c" ? "one" : "two"),
+      lockedVersions: (directory) => {
+        asked.push(directory);
+        return new Map([["@acme/sdk", directory]]);
+      },
+    });
+    expect(asked).toEqual(["a", "c", "b", "d"]);
+    expect(result.units.map((unit) => unit.dependencies[0]?.lockedVersion)).toEqual(
+      result.units.map((unit) => unit.directory),
+    );
+  });
+
   test("hostile patterns end in time and are reported", async () => {
     const deep = "a/".repeat(200);
     const started = performance.now();

@@ -318,6 +318,11 @@ Nothing is released yet. Entries are added phase by phase and become the release
   `@babel/helper-validator-identifier`.
 - The supported Node.js minimums are 22.18 and 24.11.
 
+### Lockfile limit (Phase 4)
+
+- A lockfile is read up to 16 MiB and 500,000 entries; every other file stays at 2 MiB. A lockfile between
+  2 and 16 MiB no longer leaves the scan incomplete for its size.
+
 ### Edge functions and project configuration (Phase 4)
 
 - Five rules: `code.edge.function` (one finding for each function directory), `config.auth.hook`,

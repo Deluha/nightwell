@@ -76,6 +76,8 @@ The scan reads the source without running it, so it can miss a call or be unsure
   file included) is not. Files under `server/` get none. What `utils/` and `app/utils/` give is not
   followed.
 - A channel or bucket handle on which no operation is called is not reported.
+- A file over 2 MiB, or a lockfile over 16 MiB or 500,000 entries, is not read, which is reported as a
+  coverage gap. Lockfiles are read before the source and count toward the 512 MiB a scan reads in total.
 - PostgreSQL drivers are the packages the rule names, by their registry names: an import through a
   `deno.land/x/` URL is not seen, and an import does not show which database is used. Generated types are
   known by their shape alone, `Database` and `Json` declared and exported by one file, so types written by

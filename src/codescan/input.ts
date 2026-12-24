@@ -1,12 +1,17 @@
 // What every text parser of the code scan shares: its result, its caps, the JSON reader and
 // project-relative paths. A reason is fixed wording and never repeats text of the file (R9).
 import { DEFAULT_MAX_DEPTH } from "../model/validate.ts";
-import { MAX_FILE_BYTES } from "./walk.ts";
+import { MAX_FILE_BYTES, MAX_LOCKFILE_BYTES } from "./walk.ts";
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; reason: string };
 
 export const MAX_ENTRIES = 200_000;
+// Real lockfiles hold one counted entry per about 30 to 55 bytes, so `MAX_ENTRIES` would refuse one
+// from about 6 MiB, and a dense one, as a bun.lock, meets this cap at about 14 MiB, before its byte
+// limit.
+export const MAX_LOCKFILE_ENTRIES = 500_000;
 export const MAX_DEPTH = DEFAULT_MAX_DEPTH;
+export const TOO_MANY_ENTRIES = "it has too many entries";
 
 export function refused(reason: string): { ok: false; reason: string } {
   return { ok: false, reason };
@@ -16,11 +21,23 @@ export function parsed<T>(value: T): Parsed<T> {
   return { ok: true, value };
 }
 
-export function tooLarge(text: string): boolean {
-  return text.length > MAX_FILE_BYTES || Buffer.byteLength(text, "utf8") > MAX_FILE_BYTES;
+/** The limits in force for one text. */
+export interface TextLimits {
+  bytes: number;
+  entries: number;
+}
+const FILE_LIMITS: TextLimits = { bytes: MAX_FILE_BYTES, entries: MAX_ENTRIES };
+export const LOCKFILE_LIMITS: TextLimits = {
+  bytes: MAX_LOCKFILE_BYTES,
+  entries: MAX_LOCKFILE_ENTRIES,
+};
+
+export function tooLarge(text: string, bytes = MAX_FILE_BYTES): boolean {
+  return text.length > bytes || Buffer.byteLength(text, "utf8") > bytes;
 }
 
-export const TOO_LARGE = `the file is over ${MAX_FILE_BYTES / (1024 * 1024)} MiB`;
+export const overLimit = (bytes: number): string => `the file is over ${bytes / (1024 * 1024)} MiB`;
+export const TOO_LARGE = overLimit(MAX_FILE_BYTES);
 
 /** The index after the string that opens at `start`, or the text's length when it never closes. */
 export function stringEnd(text: string, start: number): number {
@@ -64,7 +81,7 @@ export function blankComments(text: string, quotes = '"'): string | null {
 }
 
 // Counts nesting and entries without parsing, and with `lenient` drops trailing commas.
-function inspect(text: string, lenient: boolean): Parsed<string> {
+function inspect(text: string, lenient: boolean, maxEntries: number): Parsed<string> {
   const parts: string[] = [];
   let copied = 0;
   let depth = 0;
@@ -91,7 +108,7 @@ function inspect(text: string, lenient: boolean): Parsed<string> {
         }
       }
     }
-    if (entries > MAX_ENTRIES) return refused("it has too many entries");
+    if (entries > maxEntries) return refused(TOO_MANY_ENTRIES);
     previous = char;
   }
   parts.push(text.slice(copied));
@@ -99,13 +116,17 @@ function inspect(text: string, lenient: boolean): Parsed<string> {
 }
 
 /** Reads one JSON document; `comments` also allows comments and trailing commas. */
-export function readJson(text: string, options: { comments?: boolean } = {}): Parsed<unknown> {
-  if (tooLarge(text)) return refused(TOO_LARGE);
+export function readJson(
+  text: string,
+  options: { comments?: boolean; limits?: TextLimits } = {},
+): Parsed<unknown> {
+  const { bytes, entries } = options.limits ?? FILE_LIMITS;
+  if (tooLarge(text, bytes)) return refused(overLimit(bytes));
   const lenient = options.comments === true;
   const body = text.startsWith("\uFEFF") ? text.slice(1) : text;
   const bare = lenient ? blankComments(body) : body;
   if (bare === null) return refused("a comment is not closed");
-  const inspected = inspect(bare, lenient);
+  const inspected = inspect(bare, lenient, entries);
   if (!inspected.ok) return inspected;
   try {
     return parsed(JSON.parse(inspected.value) as unknown);

@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { scanProject, type Scan } from "../../src/codescan/scan.ts";
 import { matchSdkManifest } from "../../src/codescan/manifests.ts";
-import { MAX_FILE_BYTES } from "../../src/codescan/walk.ts";
+import { MAX_FILE_BYTES, MAX_LOCKFILE_BYTES } from "../../src/codescan/walk.ts";
 import { loadCodePack } from "../../src/engine/pack.ts";
 import { RuntimeError } from "../../src/model/errors.ts";
 
@@ -670,4 +670,162 @@ describe("forms that are not seen", () => {
     symlinkSync(outside, join(root, "package.json"));
     expect((await scan(root)).coverage).toEqual([]);
   });
+});
+
+describe("lockfiles over the limit of other files", () => {
+  const COUNT = 70_000;
+  const each = (line: (i: number) => string, between = ""): string =>
+    Array.from({ length: COUNT }, (_, i) => line(i)).join(between);
+  const integrity = "x".repeat(60);
+  // Each is over 2 MiB and holds more than 200,000 entries.
+  const LOCKFILES: [string, () => string][] = [
+    [
+      "package-lock.json",
+      () =>
+        `{"lockfileVersion":3,"packages":{"":{},"node_modules/${SDK}":{"version":"2.4.1"},${each(
+          (i) => `"node_modules/p${i}":{"version":"1.0.0","integrity":"${integrity}","dev":true}`,
+          ",",
+        )}}}`,
+    ],
+    [
+      "yarn.lock",
+      () =>
+        `__metadata:\n  version: 8\n"${SDK}@npm:^2":\n  version: 2.4.1\n${each(
+          (i) => `"p${i}@npm:^1":\n  version: 1.0.0\n  checksum: ${integrity}\n`,
+        )}`,
+    ],
+    [
+      "pnpm-lock.yaml",
+      () =>
+        `lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      '${SDK}':\n` +
+        `        version: 2.4.1\npackages:\n${each(
+          (i) => `  p${i}@1.0.0:\n    resolution: {integrity: ${integrity}}\n    dev: true\n`,
+        )}`,
+    ],
+    [
+      "bun.lock",
+      () =>
+        `{"lockfileVersion":1,"workspaces":{"":{}},"packages":{"${SDK}":["${SDK}@2.4.1"],${each(
+          (i) => `"p${i}":["p${i}@1.0.0","",{},"${integrity}"]`,
+          ",",
+        )}}}`,
+    ],
+  ];
+  const manifest = json({ dependencies: { [SDK]: "^2" } });
+  const locked = (result: Scan) => result.code?.units[0]?.sdk_packages[0]?.locked;
+  /** A small package-lock.json padded with blanks to a size. */
+  const padded = (bytes: number): string =>
+    json({
+      lockfileVersion: 3,
+      packages: { "": {}, [`node_modules/${SDK}`]: { version: "2.4.1" } },
+    }).padEnd(bytes);
+
+  test.each(LOCKFILES)(
+    "reads the locked version of a large %s",
+    async (name, make) => {
+      const text = make();
+      expect(text.length).toBeGreaterThan(MAX_FILE_BYTES);
+      const result = await scan(tree({ "package.json": manifest, [name]: text }));
+      expect(result.coverage).toEqual([]);
+      expect(locked(result)).toBe("2.4.1");
+    },
+    30_000,
+  );
+
+  test("accepts a lockfile at its limit and names that limit one byte over", async () => {
+    const at = tree({ "package.json": manifest, "package-lock.json": padded(MAX_LOCKFILE_BYTES) });
+    const accepted = await scan(at);
+    expect(accepted.coverage).toEqual([]);
+    expect(locked(accepted)).toBe("2.4.1");
+
+    const over = tree({
+      "package.json": manifest,
+      "package-lock.json": padded(MAX_LOCKFILE_BYTES + 1),
+    });
+    expect(details(await scan(over))).toEqual([
+      `limit-exceeded over ${MAX_LOCKFILE_BYTES} bytes: package-lock.json`,
+    ]);
+  }, 30_000);
+
+  test("gives a nested lockfile the limit of lockfiles", async () => {
+    const root = tree({
+      "apps/web/package.json": manifest,
+      "apps/web/package-lock.json": padded(MAX_FILE_BYTES + 1),
+    });
+    const result = await scan(root);
+    expect(result.coverage).toEqual([]);
+    expect(locked(result)).toBe("2.4.1");
+  });
+
+  test("keeps the limit of every other file, a look-alike's included", async () => {
+    const large = " ".repeat(MAX_FILE_BYTES + 1);
+    const root = tree({
+      "package.json": manifest + large,
+      "src/clock.ts": large,
+      // Read as the file that the configuration extends.
+      "tsconfig.json": json({ extends: "./my-package-lock.json" }),
+      "my-package-lock.json": large,
+    });
+    const result = await scan(root);
+    expect(details(result)).toEqual([
+      `limit-exceeded over ${MAX_FILE_BYTES} bytes: package.json`,
+      `limit-exceeded over ${MAX_FILE_BYTES} bytes: src/clock.ts`,
+      `limit-exceeded over ${MAX_FILE_BYTES} bytes: my-package-lock.json`,
+    ]);
+  });
+
+  // Units of the root's lockfile stand between those with their own.
+  test("reads a lockfile once for all its units", async () => {
+    const own = `lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      '${SDK}':\n        version: 2.4.1\n`;
+    const files: Record<string, string> = {
+      "package.json": json({ workspaces: ["*"] }),
+      // A version that is not supported, so that every read of it would be a gap.
+      "pnpm-lock.yaml": "lockfileVersion: '1.0'\n",
+    };
+    for (const name of ["a", "b", "c", "d", "e"]) files[`${name}/package.json`] = manifest;
+    for (const name of ["b", "d"]) files[`${name}/pnpm-lock.yaml`] = own;
+    const result = await scan(tree(files));
+    expect(details(result)).toEqual([
+      "parse-failed not read, its lockfile version is not supported: pnpm-lock.yaml",
+    ]);
+    const versions = result.code?.units.map((unit) => unit.sdk_packages[0]?.locked ?? null);
+    expect(versions?.filter((version) => version === "2.4.1")).toHaveLength(2);
+  });
+
+  // In a child process with a small heap, which every parsed lockfile held at once would exceed. Units
+  // of the root's lockfile stand between those with their own.
+  test("holds one parsed lockfile at a time", () => {
+    const blocks = Array.from({ length: 30_000 }, (_, i) => `  p${i}:\n`).join("");
+    const lock = (importers: string): string =>
+      `lockfileVersion: '9.0'\nimporters:\n${importers}packages:\n${blocks}`;
+    const importer = (key: string): string =>
+      `  ${key}:\n    dependencies:\n      '${SDK}':\n        version: 2.4.1\n`;
+    const names = Array.from({ length: 24 }, (_, i) => `p${String(i).padStart(2, "0")}`);
+    const files: Record<string, string> = {
+      "package.json": json({ workspaces: ["*"] }),
+      "pnpm-lock.yaml": lock(names.map((name) => importer(`${name}x`)).join("")),
+    };
+    for (const name of names) {
+      files[`${name}/package.json`] = manifest;
+      files[`${name}/pnpm-lock.yaml`] = lock(importer("."));
+      files[`${name}x/package.json`] = manifest;
+    }
+    const module = (path: string): string => JSON.stringify(new URL(path, import.meta.url).href);
+    const script = `
+      const { scanProject } = await import(${module("../../src/codescan/scan.ts")});
+      const { loadCodePack } = await import(${module("../../src/engine/pack.ts")});
+      const pack = loadCodePack().code;
+      const result = await scanProject({ root: ${JSON.stringify(tree(files))}, pack, ignore: [] });
+      const locked = result.code.units.map((unit) => unit.sdk_packages[0]?.locked);
+      console.log(JSON.stringify([result.coverage, locked.filter((one) => one === "2.4.1").length]));`;
+    const args = ["--max-old-space-size=96", "--input-type=module", "-e", script];
+    const output = execFileSync(process.execPath, args, {
+      encoding: "utf8",
+      env: { ...process.env, NODE_OPTIONS: "" },
+      // A failure then shows what the child wrote.
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 50_000,
+    });
+    expect(JSON.parse(output)).toEqual([[], 2 * names.length]);
+  }, 60_000);
 });

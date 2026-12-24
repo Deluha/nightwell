@@ -57,7 +57,15 @@ import {
   type ConfigProblem,
   type TsConfig,
 } from "./tsconfig.ts";
-import { breathe, cancelled, Gaps, walkProject, type Check, type ProjectWalk } from "./walk.ts";
+import {
+  breathe,
+  cancelled,
+  Gaps,
+  MAX_LOCKFILE_BYTES,
+  walkProject,
+  type Check,
+  type ProjectWalk,
+} from "./walk.ts";
 
 /** How many of the platform's packages one unit lists. */
 export const MAX_UNIT_PACKAGES = 100;
@@ -191,7 +199,8 @@ const at = (path: string, { line, column }: Position): string => `${path}:${line
 /** The text of a listed file; null when it was not read, which the walk's coverage says. */
 function readText({ walk, signal, check }: State, path: string): string | null {
   cancelled(signal, check);
-  const bytes = walk.read(path);
+  const limit = LOCKFILES.includes(baseName(path)) ? MAX_LOCKFILE_BYTES : undefined;
+  const bytes = walk.read(path, limit);
   return bytes === null ? null : decode(bytes);
 }
 
@@ -251,26 +260,32 @@ async function readManifests(state: State, pack: CodePack): Promise<UnitSources>
 }
 
 /** Reads and parses each lockfile once, when a unit that depends on the platform's packages asks. */
-function lockReader(state: State): NonNullable<UnitSources["lockedVersions"]> {
+function lockReader(state: State): Pick<UnitSources, "lockfileOf" | "lockedVersions"> {
   const listed = new Set(state.walk.files);
-  const opened = new Map<string, Lockfile | null>();
+  // Parsed lockfiles are large, so one is held: `groupUnits` asks for the units of one in a row.
+  let held: { path: string; lockfile: Lockfile | null } | undefined;
   const refusals = new Set<string>();
   const open = (path: string): Lockfile | null => {
-    let lockfile = opened.get(path);
-    if (lockfile === undefined) {
-      const text = readText(state, path);
-      lockfile = text === null ? null : accept(state, path, openLockfile(text, path));
-      opened.set(path, lockfile);
-    }
+    if (held?.path === path) return held.lockfile;
+    // Released before the next is parsed.
+    held = undefined;
+    const text = readText(state, path);
+    const lockfile = text === null ? null : accept(state, path, openLockfile(text, path));
+    held = { path, lockfile };
     return lockfile;
   };
-  return async (directory, workspaceRoot, dependencies: readonly LockedDependency[]) => {
-    await breathe(state.signal, state.check);
-    const none = new Map<string, string>();
-    const directories = [directory, ...(workspaceRoot === null ? [] : [workspaceRoot])];
-    const path = directories
+  const lockfileOf = (directory: string, workspaceRoot: string | null): string | undefined =>
+    [directory, ...(workspaceRoot === null ? [] : [workspaceRoot])]
       .flatMap((base) => LOCKFILES.map((file) => (base === "" ? file : `${base}/${file}`)))
       .find((candidate) => listed.has(candidate));
+  const lockedVersions = async (
+    directory: string,
+    workspaceRoot: string | null,
+    dependencies: readonly LockedDependency[],
+  ): Promise<ReadonlyMap<string, string>> => {
+    await breathe(state.signal, state.check);
+    const none = new Map<string, string>();
+    const path = lockfileOf(directory, workspaceRoot);
     if (path === undefined) return none;
     const read = open(path)?.(directory, dependencies);
     if (read === undefined) return none;
@@ -282,6 +297,7 @@ function lockReader(state: State): NonNullable<UnitSources["lockedVersions"]> {
     }
     return none;
   };
+  return { lockfileOf, lockedVersions };
 }
 
 /** A name, range or version of a manifest or lockfile can be any text, a key too (R9). */
@@ -305,7 +321,7 @@ function toCodeUnit(state: State, pack: CodePack, unit: Units["units"][number]):
 async function readUnits(state: State, pack: CodePack): Promise<CodeUnit[]> {
   const grouped = await groupUnits({
     ...(await readManifests(state, pack)),
-    lockedVersions: lockReader(state),
+    ...lockReader(state),
   });
   const unsettled = grouped.units.some((unit) =>
     unit.dependencies.some((dependency) => dependency.lockedVersion === null),

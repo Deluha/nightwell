@@ -886,9 +886,9 @@ Signed off (owner, 2026-12-23), before the first commit:
   `.nuxt`, `.output`, `.svelte-kit`, `.astro`, `.turbo`, `.vercel`, `.netlify`, `.cache`;
   `supabase/.temp`, `supabase/.branches`; `*.min.js` and source maps; what the project's `.gitignore`
   ignores; paths under the configuration's `ignore`. Tests are scanned. The report names the ignore
-  sources used and how many files each skipped. Limits, each a coverage gap: 2 MiB per file, 50,000
-  files, 512 MiB in total, 10 seconds of parsing per file in a worker that can be stopped. A link out of
-  the project is never followed.
+  sources used and how many files each skipped. Limits, each a coverage gap: 2 MiB per file (16 MiB for
+  a lockfile, changed by the owner on 2026-12-24), 50,000 files, 512 MiB in total, 10 seconds of parsing
+  per file in a worker that can be stopped. A link out of the project is never followed.
 - Inline directive: `// nightwell-ignore-next-line code.data.query -- replaced in the March release`;
   several ids are separated by commas and no form suppresses everything. A missing reason or an unknown
   rule id leaves the finding visible with a warning.

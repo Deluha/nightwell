@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { readLockedVersions, type LockedDependency } from "../../src/codescan/lockfiles.ts";
-import { MAX_FILE_BYTES } from "../../src/codescan/walk.ts";
-import { fuzzed, timed } from "./fuzzing.ts";
+import { MAX_LOCKFILE_ENTRIES } from "../../src/codescan/input.ts";
+import { MAX_FILE_BYTES, MAX_LOCKFILE_BYTES } from "../../src/codescan/walk.ts";
+import { FULL_SIZE_LIMIT_MS, fuzzed, timed } from "./fuzzing.ts";
 
 // The inputs follow the shapes that npm, pnpm, yarn and bun write; every name, host and hash is
 // invented.
@@ -286,4 +287,65 @@ describe("readLockedVersions", () => {
       }
     }
   }, 30_000);
+});
+
+/** A text of exactly the lockfile limit: the head, the piece repeated, the tail and blanks. */
+function full(head: string, piece: (i: number) => string, tail = ""): string {
+  const parts = [head];
+  let size = head.length + tail.length;
+  for (let i = 0; size + piece(i).length <= MAX_LOCKFILE_BYTES; i++) {
+    parts.push(piece(i));
+    size += piece(i).length;
+  }
+  return parts.join("") + tail + " ".repeat(MAX_LOCKFILE_BYTES - size);
+}
+
+describe("the limits of a lockfile", () => {
+  test("one byte over 16 MiB is refused", () => {
+    const text = " ".repeat(MAX_LOCKFILE_BYTES + 1);
+    for (const file of ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock"]) {
+      expect(versions(text, file, "", ROOT)).toBe("the file is over 16 MiB");
+    }
+  });
+
+  test.each([
+    ["package-lock.json", `[${"1,".repeat(MAX_LOCKFILE_ENTRIES)}1]`],
+    ["bun.lock", `[${"1,".repeat(MAX_LOCKFILE_ENTRIES)}1]`],
+    ["pnpm-lock.yaml", "a:\n".repeat(MAX_LOCKFILE_ENTRIES + 1)],
+    ["yarn.lock", "a:\n".repeat(MAX_LOCKFILE_ENTRIES + 1)],
+  ])("%s: too many entries are refused", (file, text) => {
+    expect(versions(text, file, "", ROOT)).toBe("it has too many entries");
+  });
+
+  test("counts the descriptors of a header against the entries", () => {
+    const names = (count: number): string =>
+      `__metadata:\n  version: 8\n"${"a@1, ".repeat(count - 2)}a@1":\n  version: 1.0.0\n`;
+    // The header of `__metadata` is counted too.
+    expect(versions(names(MAX_LOCKFILE_ENTRIES + 1), "yarn.lock", "", ROOT)).toBe(
+      "it has too many entries",
+    );
+    expect(versions(names(MAX_LOCKFILE_ENTRIES), "yarn.lock", "", ROOT)).toEqual({});
+  }, 30_000);
+
+  const header = `__metadata:\n  version: 10\n"`;
+  test.each<[string, () => string]>([
+    ["package-lock.json", () => full("", () => "[")],
+    ["package-lock.json", () => full("[", () => "1,", "1]")],
+    ["package-lock.json", () => full('{"a":"', () => "\\\\", '"}')],
+    ["bun.lock", () => full("", () => "{,")],
+    ["bun.lock", () => full("", () => "/**/")],
+    ["bun.lock", () => full('{"a":[', () => "[1,],", "]}")],
+    ["pnpm-lock.yaml", () => full("", () => "a:\n")],
+    ["pnpm-lock.yaml", () => full("", () => ": ")],
+    ["yarn.lock", () => full(header, () => "a@b, ", '":\n  version: 1.0.0\n')],
+    ["yarn.lock", () => full("", () => "a")],
+    ["yarn.lock", () => full(header, (i) => `a${i.toString(36)}@1, `, `z@1":\n  version: 1.0.0\n`)],
+  ])(
+    "%s: hostile input of the full size ends in time (%#)",
+    (file, make) => {
+      const text = make();
+      timed(() => readLockedVersions(text, file, "", ROOT), FULL_SIZE_LIMIT_MS);
+    },
+    30_000,
+  );
 });

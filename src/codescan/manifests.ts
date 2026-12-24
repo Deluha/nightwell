@@ -237,6 +237,8 @@ export interface UnitSources {
     workspaceRoot: string | null,
     dependencies: readonly SdkDependency[],
   ) => ReadonlyMap<string, string> | Promise<ReadonlyMap<string, string>>;
+  /** The lockfile of a unit. `lockedVersions` is asked for the units of one lockfile in a row. */
+  lockfileOf?: (directory: string, workspaceRoot: string | null) => string | undefined;
 }
 
 interface Pattern {
@@ -323,24 +325,39 @@ export async function groupUnits(sources: UnitSources): Promise<Units> {
     return null;
   };
 
-  const units: Unit[] = [];
-  for (const { path, manifest } of sources.manifests.slice(0, MAX_UNITS)) {
+  const members = sources.manifests.slice(0, MAX_UNITS).map(({ path, manifest }) => {
     const directory = directoryOf(path);
-    const workspaceRoot = rootOf(directory);
-    const locked =
-      manifest.dependencies.length === 0
-        ? undefined
-        : await sources.lockedVersions?.(directory, workspaceRoot, manifest.dependencies);
-    units.push({
-      directory,
-      name: manifest.name,
-      dependencies: manifest.dependencies.map((dependency) => ({
-        ...dependency,
-        lockedVersion: locked?.get(dependency.declaredAs) ?? null,
-      })),
-      workspaceRoot,
-    });
+    return { directory, manifest, workspaceRoot: rootOf(directory) };
+  });
+  // A group stands where its first unit does, so lockfiles are first read in the units' order.
+  const groups = new Map<string, typeof members>();
+  for (const member of members) {
+    const { directory, manifest, workspaceRoot } = member;
+    if (manifest.dependencies.length === 0) continue;
+    const key = sources.lockfileOf?.(directory, workspaceRoot) ?? directory;
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [member]);
+    else group.push(member);
   }
+  const locked = new Map<(typeof members)[number], ReadonlyMap<string, string> | undefined>();
+  for (const member of [...groups.values()].flat()) {
+    const { directory, manifest, workspaceRoot } = member;
+    const versions = await sources.lockedVersions?.(
+      directory,
+      workspaceRoot,
+      manifest.dependencies,
+    );
+    locked.set(member, versions);
+  }
+  const units: Unit[] = members.map((member) => ({
+    directory: member.directory,
+    name: member.manifest.name,
+    dependencies: member.manifest.dependencies.map((dependency) => ({
+      ...dependency,
+      lockedVersion: locked.get(member)?.get(dependency.declaredAs) ?? null,
+    })),
+    workspaceRoot: member.workspaceRoot,
+  }));
   return { units, unsupportedPatterns, complete };
 }
 

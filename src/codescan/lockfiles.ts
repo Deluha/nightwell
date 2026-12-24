@@ -4,14 +4,15 @@ import {
   baseName,
   directoryOf,
   MAX_DEPTH,
-  MAX_ENTRIES,
+  LOCKFILE_LIMITS,
   members,
+  overLimit,
   parsed,
   pathWithin,
   readJson,
   refused,
-  TOO_LARGE,
   tooLarge,
+  TOO_MANY_ENTRIES,
   type Parsed,
 } from "./input.ts";
 import type { SdkDependency } from "./manifests.ts";
@@ -155,7 +156,7 @@ function outline(text: string, classic: boolean): Parsed<Outline> {
     while (line.charAt(indent) === " ") indent++;
     const content = line.slice(indent);
     if (content === "" || content.startsWith("#") || content === "---") continue;
-    if (++count > MAX_ENTRIES) return refused("it has too many entries");
+    if (++count > LOCKFILE_LIMITS.entries) return refused(TOO_MANY_ENTRIES);
     while ((stack.at(-1)?.indent ?? -1) >= indent) stack.pop();
     const parent = stack.at(-1)?.node ?? null;
     if (parent === null) continue;
@@ -218,6 +219,15 @@ function yarnLock(text: string): Parsed<UnitVersions> {
     if (typeof format !== "string" || !/^(?:[4-9]|10)$/.test(format)) {
       return refused(UNKNOWN_VERSION);
     }
+  }
+  // A header names any number of descriptors, so they are counted before one is split off.
+  let count = 0;
+  for (const header of read.value.keys()) {
+    let at = -2;
+    do {
+      if (++count > LOCKFILE_LIMITS.entries) return refused(TOO_MANY_ENTRIES);
+      at = header.indexOf(", ", at + 2);
+    } while (at !== -1);
   }
   const byDescriptor = new Map<string, string>();
   const byName = new Map<string, Set<string>>();
@@ -302,7 +312,7 @@ function bunLock(root: Map<string, unknown>): Parsed<UnitVersions> {
 }
 
 function parseLock(text: string, file: string): Parsed<UnitVersions> {
-  if (tooLarge(text)) return refused(TOO_LARGE);
+  if (tooLarge(text, LOCKFILE_LIMITS.bytes)) return refused(overLimit(LOCKFILE_LIMITS.bytes));
   if (file === "yarn.lock") return yarnLock(text);
   if (file === "pnpm-lock.yaml") {
     const read = outline(text, false);
@@ -311,7 +321,7 @@ function parseLock(text: string, file: string): Parsed<UnitVersions> {
   if (file !== "package-lock.json" && file !== "bun.lock") {
     return refused("its format is not supported");
   }
-  const document = readJson(text, { comments: file === "bun.lock" });
+  const document = readJson(text, { comments: file === "bun.lock", limits: LOCKFILE_LIMITS });
   if (!document.ok) return document;
   const root = members(document.value);
   if (root === null) return refused(UNKNOWN_SHAPE);

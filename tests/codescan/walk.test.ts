@@ -269,6 +269,20 @@ describe("the project walk", () => {
     ]);
   });
 
+  it("takes a file's own limit, under the total limit", async () => {
+    const found = await walk(tree({ big: "123456", lock: "123456", other: "123456" }), {
+      limits: { fileBytes: 4, totalBytes: 10 },
+    });
+    // A file refused for its size is not read, so it costs nothing of the total.
+    expect(found.read("big")).toBeNull();
+    expect(found.read("lock", 8)?.toString()).toBe("123456");
+    expect(found.read("other", 8)).toBeNull();
+    expect(found.coverage().map(({ detail }) => detail)).toEqual([
+      "over 4 bytes: big",
+      "not read: over 10 bytes in total",
+    ]);
+  });
+
   it("bounds the number of coverage entries", async () => {
     const names = Array.from({ length: MAX_NAMED_GAPS + 5 }, (_, i) => [`f${i}`, "xx"]);
     const found = await walk(tree(Object.fromEntries(names) as Record<string, string>), {

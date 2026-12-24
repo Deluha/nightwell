@@ -27,6 +27,8 @@ import {
 } from "./ignore.ts";
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+/** A lockfile is larger than any file written by hand, so it has its own limit. */
+export const MAX_LOCKFILE_BYTES = 16 * 1024 * 1024;
 export const MAX_WANTED_FILES = 50_000;
 export const MAX_TOTAL_BYTES = 512 * 1024 * 1024;
 /**
@@ -112,8 +114,11 @@ export interface ProjectWalk {
    * (`absent`).
    */
   find(path: string): "listed" | "blocked" | "absent";
-  /** The content of a file that `find` calls listed; null when it was not read, which `coverage` then says. */
-  read(path: string): Buffer | null;
+  /**
+   * The content of a file that `find` calls listed; null when it was not read, which `coverage` then says.
+   * `fileBytes` is the limit of this file where it is not the walk's own.
+   */
+  read(path: string, fileBytes?: number): Buffer | null;
   /** What listing and reading left out so far. */
   coverage(): CoverageEntry[];
 }
@@ -158,10 +163,13 @@ export class Gaps {
   }
 }
 
-type Outcome = { bytes: Buffer } | "unreadable" | "changed";
+type Outcome = { bytes: Buffer } | "too-large" | "unreadable" | "changed";
 
-/** At most `maxBytes` and one more byte of a regular file below the root. */
-function readBounded(path: string, maxBytes: number): Outcome {
+/**
+ * At most `maxBytes` and one more byte of a regular file below the root; none of a file that is
+ * already over `refusedOver` when it is opened.
+ */
+function readBounded(path: string, maxBytes: number, refusedOver = Infinity): Outcome {
   let fd: number;
   try {
     // A parent that was swapped for a link since the listing shows here. One swapped between this
@@ -174,7 +182,9 @@ function readBounded(path: string, maxBytes: number): Outcome {
     return (error as NodeJS.ErrnoException).code === "ELOOP" ? "changed" : "unreadable";
   }
   try {
-    if (!fstatSync(fd).isFile()) return "changed";
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) return "changed";
+    if (stat.size > refusedOver) return "too-large";
     const chunks: Buffer[] = [];
     let length = 0;
     while (length <= maxBytes) {
@@ -490,12 +500,18 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
       }
       return "absent";
     },
-    read(path) {
+    read(path, fileBytes = limits.fileBytes) {
       if (!listed.has(path) && !linkable.has(path)) {
         throw new RuntimeError("A file that the walk did not list cannot be read.");
       }
       const remaining = limits.totalBytes - total;
-      const outcome = readBounded(join(root, path), Math.min(limits.fileBytes, remaining));
+      const most = Math.min(fileBytes, remaining);
+      const outcome = readBounded(join(root, path), most, fileBytes);
+      const tooLarge = (): null => {
+        gaps.add(FILES_QUERY, "limit-exceeded", `over ${fileBytes} bytes`, path);
+        return null;
+      };
+      if (outcome === "too-large") return tooLarge();
       if (outcome === "unreadable") {
         gaps.add(FILES_QUERY, "no-privilege", "cannot be read", path);
         return null;
@@ -506,10 +522,8 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
       }
       const { bytes } = outcome;
       total = Math.min(limits.totalBytes, total + bytes.length);
-      if (bytes.length > limits.fileBytes) {
-        gaps.add(FILES_QUERY, "limit-exceeded", `over ${limits.fileBytes} bytes`, path);
-        return null;
-      }
+      // A file that grew after it was opened.
+      if (bytes.length > fileBytes) return tooLarge();
       if (bytes.length > remaining) {
         gaps.add(
           FILES_QUERY,

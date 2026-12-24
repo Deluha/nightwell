@@ -108,6 +108,8 @@ export interface TrackOptions {
   >;
   files: readonly SourceFile[];
   resolve: Resolve;
+  /** The files whose exports a file may call without importing them. */
+  autoImports?: ((path: string) => readonly string[]) | undefined;
   /** Whether the manifest of the file's unit declares the package. */
   declares: (path: string, name: string) => boolean;
   signal?: AbortSignal | undefined;
@@ -274,6 +276,14 @@ class Tracker {
   private readonly targetMethods: Set<string>;
   private readonly properties = new Map<number, Map<string, string | null>>();
   private readonly factories = new Map<string, number>();
+  /** The global nodes that are called. */
+  private readonly calledGlobals = new Set<number>();
+  /** For each list of files that give globals: the one that exports a name, null where several do. */
+  private readonly autoIndexes = new Map<readonly string[], ReadonlyMap<string, string | null>>();
+  /** What `export *` in a file stands for. */
+  private readonly starred = new Map<string, readonly NonNullable<Module>[]>();
+  /** The block of a file that a name is read by, null where several are. */
+  private readonly labels = new Map<string, Map<string, Block | null>>();
   private readonly clientTypes: Set<string>;
   private readonly limited = new Map<string, Limited>();
   /** The node being computed, and the last one whose values changed. */
@@ -310,6 +320,12 @@ class Tracker {
           this.files.set(path, [block]);
           this.fileIds.set(path, this.fileNames.push(path) - 1);
         }
+      }
+    }
+    for (const { base, facts } of this.blocks) {
+      for (const node of facts.nodes) {
+        if (node.kind !== "call" || node.new) continue;
+        if (facts.nodes[node.callee]?.kind === "global") this.calledGlobals.add(base + node.callee);
       }
     }
     this.owner = new Int32Array(total);
@@ -479,15 +495,113 @@ class Tracker {
         }
         break;
       case "global":
-        this.options.pack.accessors.forEach((accessor, index) => {
-          if (accessor.global === node.name && this.options.declares(file, accessor.module)) {
-            this.add(id, value("accessor", index, CONVENTION));
-          }
-        });
+        this.global(id, block, node.name);
         break;
       default:
     }
     if (node.type !== undefined) this.merge(id, base + node.type, ANNOTATION);
+  }
+
+  /**
+   * A name that nothing in the file binds: what a framework gives it, if anything. That is both its own
+   * accessor and the export of a project file of that name, so that values only ever grow.
+   */
+  private global(id: number, block: Block, name: string): void {
+    const { file } = block;
+    this.options.pack.accessors.forEach((accessor, index) => {
+      if (accessor.global === name && this.options.declares(file, accessor.module)) {
+        this.add(id, value("accessor", index, CONVENTION));
+      }
+    });
+    if (!this.calledGlobals.has(id)) return;
+    const from = this.autoImport(file, name);
+    if (from === null || this.isBoundElsewhere(block, name)) return;
+    this.exported(id, from, name, CONVENTION);
+  }
+
+  /** Whether another script block of the file has the name. */
+  private isBoundElsewhere(block: Block, name: string): boolean {
+    const blocks = this.files.get(block.file) ?? [];
+    if (blocks.length < 2) return false;
+    let labels = this.labels.get(block.file);
+    if (labels === undefined) {
+      labels = new Map();
+      this.labels.set(block.file, labels);
+      for (const one of blocks) {
+        for (const { label } of one.facts.nodes) {
+          if (label === undefined) continue;
+          const before = labels.get(label);
+          labels.set(label, before === undefined || before === one ? one : null);
+        }
+      }
+    }
+    const holder = labels.get(name);
+    return holder !== undefined && holder !== block;
+  }
+
+  private autoImport(file: string, name: string): string | null {
+    const files = this.options.autoImports?.(file) ?? [];
+    if (files.length === 0) return null;
+    let index = this.autoIndexes.get(files);
+    if (index === undefined) {
+      const built = this.exportersOf(files);
+      // A part of the index could name one file where several export the name.
+      if (built === null) return null;
+      index = built;
+      this.autoIndexes.set(files, index);
+    }
+    return index.get(name) ?? null;
+  }
+
+  /**
+   * The one file of these that exports each name, itself or through `export *`; null for a name that
+   * several do. Built once, so that the work does not grow with the names that are asked for. Null
+   * where the steps ran out, which is a coverage gap.
+   */
+  private exportersOf(files: readonly string[]): Map<string, string | null> | null {
+    const index = new Map<string, string | null>();
+    for (const path of files) {
+      const claim = (name: string): void => {
+        const before = index.get(name);
+        index.set(name, before === undefined || before === path ? path : null);
+      };
+      const visited = new Set([path]);
+      const pending = [path];
+      for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+        for (const { facts } of this.files.get(file) ?? []) {
+          for (const one of facts.exports) {
+            if (!this.spend()) return null;
+            if (!one.typeOnly && one.name !== "default") claim(one.name);
+          }
+        }
+        for (const module of this.starsOf(file)) {
+          if (!this.spend()) return null;
+          if (module.kind === "package") {
+            // What `export *` of a package passes on is known only for the pack's factories.
+            for (const one of this.options.pack.factories) {
+              if (one.package === module.name) claim(one.name);
+            }
+          } else if (!visited.has(module.path)) {
+            visited.add(module.path);
+            pending.push(module.path);
+          }
+        }
+      }
+    }
+    return index;
+  }
+
+  private starsOf(file: string): readonly NonNullable<Module>[] {
+    let found = this.starred.get(file);
+    if (found === undefined) {
+      found = (this.files.get(file) ?? []).flatMap(({ facts }) =>
+        facts.stars.flatMap(({ specifier, typeOnly }) =>
+          typeOnly ? [] : (this.options.resolve(file, specifier) ?? []),
+        ),
+      );
+      this.starred.set(file, found);
+    }
+    return found;
   }
 
   private isAccessor({ file, facts }: Block, node: ValueNode & { kind: "member" }): boolean {
@@ -506,9 +620,9 @@ class Tracker {
 
   // Modules.
 
-  private factory(id: number, name: string, exported: string): void {
+  private factory(id: number, name: string, exported: string, rank = DATA_FLOW): void {
     const index = this.factories.get(JSON.stringify([name, exported]));
-    if (index !== undefined) this.add(id, value("factory", index, DATA_FLOW));
+    if (index !== undefined) this.add(id, value("factory", index, rank));
   }
 
   private commonJs(id: number, path: string): void {
@@ -541,7 +655,7 @@ class Tracker {
   ): void {
     for (const one of this.sources(path, name, false)) {
       if (one.kind === "node") this.merge(id, one.id, rank);
-      else if (one.kind === "package") this.factory(id, one.name, one.exported);
+      else if (one.kind === "package") this.factory(id, one.name, one.exported, rank);
       else {
         for (const object of this.get(one.id)) {
           this.member(id, object, one.name, Math.max(rank, object.rank), visited);
@@ -736,17 +850,32 @@ class Tracker {
     }
   }
 
-  private pass(parameters: readonly NodeId[], base: number, args: readonly number[]): void {
+  /**
+   * Gives the parameters what a call passes. Through a callee that is only reached by a convention, an
+   * argument is no surer than the callee.
+   */
+  private pass(
+    parameters: readonly NodeId[],
+    base: number,
+    args: readonly number[],
+    callee: number,
+  ): void {
+    const rank = callee === CONVENTION ? CONVENTION : DATA_FLOW;
     parameters.forEach((parameter, index) => {
       const argument = args[index];
       // Node 0 of a table stands for a rest parameter and takes nothing.
       if (argument !== undefined && parameter !== 0) {
-        this.merge(base + parameter, argument, DATA_FLOW);
+        this.merge(base + parameter, argument, rank);
       }
     });
   }
 
-  private construct(classId: number, args: readonly number[], visited: Set<number>): void {
+  private construct(
+    classId: number,
+    args: readonly number[],
+    visited: Set<number>,
+    rank: number,
+  ): void {
     if (visited.has(classId) || !this.spend()) return;
     visited.add(classId);
     const node = this.nodeOf(classId);
@@ -755,13 +884,13 @@ class Tracker {
     if (node.constructorFunction !== null) {
       const constructorFunction = this.nodeOf(base + node.constructorFunction);
       if (constructorFunction.kind === "function") {
-        this.pass(constructorFunction.parameters, base, args);
+        this.pass(constructorFunction.parameters, base, args, rank);
       }
     } else if (node.superclass !== null) {
       for (const parent of this.get(base + node.superclass)) {
         if (parent.kind !== "class") continue;
         this.nest(() => {
-          this.construct(parent.ref, args, visited);
+          this.construct(parent.ref, args, visited, Math.max(rank, parent.rank));
         });
       }
     }
@@ -788,11 +917,11 @@ class Tracker {
         const target = this.nodeOf(callee.ref);
         const start = this.blockOf(callee.ref).base;
         if (target.kind !== "function") continue;
-        this.pass(target.parameters, start, args);
+        this.pass(target.parameters, start, args, callee.rank);
         for (const one of target.returns) this.merge(id, start + one, callee.rank);
       } else if (callee.kind === "class" && node.new) {
         this.add(id, value("instance", callee.ref, callee.rank));
-        this.construct(callee.ref, args, new Set());
+        this.construct(callee.ref, args, new Set(), callee.rank);
       } else if (callee.kind === "client") {
         const { path } = callee;
         if (!path || path.call !== -1) continue;
@@ -817,6 +946,7 @@ class Tracker {
           node.kind === "import" || node.kind === "instance" ? [node.specifier] : [],
         ),
         ...facts.stars.map((one) => one.specifier),
+        ...facts.imports.map((one) => one.specifier),
       ];
       for (const specifier of specifiers) {
         if (asked++ % YIELD_LINKING === 0) await breathe(this.options.signal);
@@ -995,6 +1125,18 @@ class Tracker {
     return best?.path ? { path: best.path, rank: best.rank } : null;
   }
 
+  /**
+   * Whether what a receiver holds says what it is, so that its name alone does not. Of what is only
+   * known by a convention, a client does: anything else can stand beside what is not followed, such
+   * as a mock beside a plugin's client.
+   */
+  private resolved(id: number): boolean {
+    for (const { kind, rank } of this.values[id]?.values() ?? []) {
+      if (rank !== CONVENTION || kind === "client") return true;
+    }
+    return false;
+  }
+
   /** The chain of a call on an unresolved value that is read by a client's name. */
   private onReceiver(id: number): { name: string; call: number }[] | null {
     const { base, facts } = this.blockOf(id);
@@ -1025,7 +1167,7 @@ class Tracker {
           if (index < chain.length - 1 && segment.call === -1 && called) return null;
           called ||= segment.call !== -1;
         }
-        return this.known(base + at) ? null : chain;
+        return this.resolved(base + at) ? null : chain;
       }
       if (node.kind === "member" && node.name !== null) {
         chain.unshift({ name: node.name, call: -1 });

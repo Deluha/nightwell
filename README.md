@@ -65,8 +65,15 @@ The scan reads the source without running it, so it can miss a call or be unsure
 - Types are not followed through local namespaces, qualified names of an import, ambient globals, other
   wrappers, or call, index and constructor signatures.
 - The `references` of a TypeScript configuration, generated configuration that is not in the project or
-  is ignored (such as under `.nuxt/`), URL specifiers, the `imports` of a `package.json` (such as `#db`),
-  Nuxt's `#imports` and aliases or source directories set in a framework's configuration are not read.
+  is ignored (such as under `.nuxt/`), URL specifiers other than those of `esm.sh` and `cdn.skypack.dev`, or
+  with a build or registry prefix before the name (such as `v135/`),
+  the `imports` of a `package.json` (such as `#db`), Nuxt's `#imports` and aliases or source directories
+  set in a framework's configuration are not read.
+- Of what Nuxt imports by itself, a named export of a file directly in `composables/` or `app/composables/`
+  is followed; a default export, a file in a subdirectory or a name that two such files export (a barrel
+  file included) is not. Files under `server/` get none. What `utils/` and `app/utils/` give is not
+  followed.
+- A channel or bucket handle on which no operation is called is not reported.
 - A name shared by two script blocks of one component is not linked, and a very long chain of parameters or a
   very large project reaches a limit, which is reported as a coverage gap.
 

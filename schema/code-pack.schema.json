@@ -9,6 +9,18 @@
       "type": "array",
       "items": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
     },
+    "module_urls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+          "path": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+        },
+        "required": ["host", "path"],
+        "additionalProperties": false
+      }
+    },
     "other_sdks": {
       "type": "array",
       "items": {
@@ -87,6 +99,7 @@
     "schema_version",
     "ignore",
     "sdk_packages",
+    "module_urls",
     "other_sdks",
     "factories",
     "client_types",

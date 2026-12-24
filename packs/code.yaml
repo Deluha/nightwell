@@ -49,6 +49,13 @@ sdk_packages:
   - "@supabase/auth-helpers-shared"
   # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/package.json, read 2026-12-23: the package name.
   - "@supabase/auth-helpers-sveltekit"
+# The hosts that a module URL names a package on, each with the path that comes before the name. An
+# `https` URL of any other host names no package.
+module_urls:
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/auth/auth-hooks/before-user-created-hook.mdx, read 2026-12-24: imports createClient from the package @supabase/supabase-js on the host esm.sh.
+  - { host: "esm.sh", path: "/" }
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/dependencies.mdx, read 2026-12-24: an import map names the package lodash on the host cdn.skypack.dev, directly after the host.
+  - { host: "cdn.skypack.dev", path: "/" }
 # SDKs in other languages. The sources name the packages. Which files declare them follows each
 # ecosystem's convention, except pubspec.yaml and build.gradle.kts, which their pages name.
 other_sdks:

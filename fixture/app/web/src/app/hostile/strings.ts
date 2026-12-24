@@ -12,16 +12,16 @@ export const escape = supabase.from('\u001b[31mred').select()
 export const annotation = supabase.from('::error file=x::nightwell').select()
 
 // planted: code.hostile-ci-group (tie)
-export const group = supabase.storage.from('##[group]labels')
+export const group = supabase.storage.from('##[group]labels').list()
 
 // planted: code.hostile-quotes (tie)
 export const quotes = supabase.from(`it's "quoted" \`ticked\``).select()
 
 // planted: code.hostile-newline (tie)
-export const newline = supabase.channel('first\nsecond')
+export const newline = supabase.channel('first\nsecond').on('broadcast', { event: 'x' }, () => {})
 
 // planted: code.hostile-path-traversal (tie)
-export const traversal = supabase.storage.from('../../etc/passwd')
+export const traversal = supabase.storage.from('../../etc/passwd').list()
 
 // planted: code.hostile-backslash (tie)
 export const backslash = supabase.from('a\\b').select()

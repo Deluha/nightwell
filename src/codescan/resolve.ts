@@ -6,6 +6,7 @@ import {
   resolveSpecifier,
   type ImportMap,
 } from "./import-maps.ts";
+import type { CodePack } from "../model/rule.ts";
 import { directoryOf, joinProjectPath, members, readJson } from "./input.ts";
 import type { Aliases } from "./tsconfig.ts";
 import { DEPENDENCY_FIELDS } from "./manifests.ts";
@@ -29,6 +30,8 @@ export interface ResolveProject {
   aliases: ReadonlyMap<string, Aliases>;
   importMaps: ReadonlyMap<string, ImportMap>;
   packages: ReadonlyMap<string, PackageEntry>;
+  /** Where an `https` URL names a package; no other URL names one. */
+  moduleUrls?: CodePack["module_urls"] | undefined;
   /** Told the manifest whose `exports` have more patterns than are read. */
   capped?: ((manifest: string) => void) | undefined;
 }
@@ -70,6 +73,16 @@ const FRAMEWORK_ALIASES = [
   { declares: "nuxt", alias: "@@", directories: [""] },
 ] as const;
 
+/**
+ * Where a framework takes the functions from that a unit calls without importing them: the files that
+ * are directly in one of these directories of the unit. The files under `outside` get none of them.
+ * Nuxt: `server/` has its own utilities only (2.directory-structure/1.app/1.utils.md of the npm
+ * package @nuxt/docs 4.7.1, read 2026-12-24).
+ */
+const FRAMEWORK_AUTO_IMPORTS = [
+  { declares: "nuxt", directories: ["app/composables", "composables"], outside: "server" },
+] as const;
+
 export function readPackageEntry(text: string): PackageEntry | null {
   const document = readJson(text);
   const root = document.ok ? members(document.value) : null;
@@ -104,6 +117,23 @@ export function packageNameOf(specifier: string): string | null {
   const [first = "", second = ""] = specifier.split("/", 2);
   const name = first.startsWith("@") ? `${first}/${second}` : first;
   return isPackageName(name) ? name : null;
+}
+
+/**
+ * The package that a module URL names under one of the hosts, read as an `npm:` specifier is; its
+ * query is no part of the name. Null for any other text.
+ */
+function urlPackageName(moduleUrls: CodePack["module_urls"], specifier: string): string | null {
+  for (const { host, path } of moduleUrls) {
+    const prefix = `https://${host}${path}`;
+    if (!specifier.startsWith(prefix)) continue;
+    const [rest = ""] = specifier.slice(prefix.length).split(/[?#]/, 1);
+    // A build prefix such as `v135/` is no package.
+    return rest.startsWith("/") || /^v\d+\//.test(rest)
+      ? null
+      : (parsePackageSpecifier(`npm:${rest}`)?.name ?? null);
+  }
+  return null;
 }
 
 function fileAt({ files }: ResolveProject, base: string | null): string | null {
@@ -307,6 +337,51 @@ function byAlias(project: ResolveProject, from: string, specifier: string): stri
   return fileAt(project, joinProjectPath(aliases.baseUrl, specifier));
 }
 
+/** The directory of the nearest manifest, else the root. */
+function unitOf({ packages }: ResolveProject, from: string): string {
+  let unit = directoryOf(from);
+  while (!packages.has(unit) && unit !== "") unit = directoryOf(unit);
+  return unit;
+}
+
+/**
+ * The files whose exports a file may call without importing them. The files of one unit are answered
+ * with one and the same list.
+ */
+export function createAutoImports(project: ResolveProject): (from: string) => readonly string[] {
+  let directories: Map<string, string[]> | undefined;
+  const filesIn = (directory: string): string[] => {
+    if (directories === undefined) {
+      directories = new Map();
+      for (const file of project.files) {
+        const found = directories.get(directoryOf(file));
+        if (found) found.push(file);
+        else directories.set(directoryOf(file), [file]);
+      }
+    }
+    return directories.get(directory) ?? [];
+  };
+  const units = new Map<string, readonly string[]>();
+  const none: readonly string[] = [];
+  return (from) => {
+    const unit = unitOf(project, from);
+    const declared = project.packages.get(unit)?.declared;
+    const given = FRAMEWORK_AUTO_IMPORTS.filter((one) => declared?.has(one.declares) === true);
+    const outside = given.some((one) =>
+      from.startsWith(`${joinProjectPath(unit, one.outside) ?? one.outside}/`),
+    );
+    if (outside) return none;
+    let found = units.get(unit);
+    if (found === undefined) {
+      found = given.flatMap((one) =>
+        one.directories.flatMap((directory) => filesIn(joinProjectPath(unit, directory) ?? unit)),
+      );
+      units.set(unit, found);
+    }
+    return found;
+  };
+}
+
 /** A framework alias, against the directory of the nearest manifest. */
 function byFramework(project: ResolveProject, from: string, specifier: string): string | null {
   const slash = specifier.indexOf("/");
@@ -314,8 +389,7 @@ function byFramework(project: ResolveProject, from: string, specifier: string): 
   const rest = slash === -1 ? "" : specifier.slice(slash + 1);
   const named = FRAMEWORK_ALIASES.find((one) => one.alias === alias);
   if (named === undefined) return null;
-  let unit = directoryOf(from);
-  while (!project.packages.has(unit) && unit !== "") unit = directoryOf(unit);
+  const unit = unitOf(project, from);
   if (project.packages.get(unit)?.declared.has(named.declares) !== true) return null;
   for (const directory of named.directories) {
     const path = joinProjectPath(unit, [directory, rest].filter((part) => part !== "").join("/"));
@@ -362,7 +436,7 @@ export function createResolver(project: ResolveProject): Resolve {
   const workspaces = workspacesOf(project.packages);
   const module = (path: string | null): Module => (path === null ? null : { kind: "module", path });
   const named = (specifier: string): Module => {
-    const name = packageNameOf(specifier);
+    const name = packageNameOf(specifier) ?? urlPackageName(project.moduleUrls ?? [], specifier);
     return name === null ? null : { kind: "package", name };
   };
   const bare = (from: string, specifier: string): Module => {

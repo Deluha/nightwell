@@ -7,6 +7,7 @@ import {
   type Directive,
   type Export,
   type FileFacts,
+  type ImportSite,
   type Member,
   type NodeId,
   type TypeExport,
@@ -71,6 +72,9 @@ const NOT_CODE = new Set([
 const NO_VALUE = new Set(["TSTypeAliasDeclaration", "TSInterfaceDeclaration", "TSDeclareFunction"]);
 const LOGICAL_ASSIGNMENTS = new Set(["||=", "&&=", "??="]);
 
+const isTypeKind = (kind: string | null | undefined): boolean =>
+  kind === "type" || kind === "typeof";
+
 /** The name a function or class without one is told by; none for text no identifier is written as. */
 const toldBy = (name: string | null): string | undefined =>
   name !== null && isIdentifier(name) ? name : undefined;
@@ -78,6 +82,7 @@ const toldBy = (name: string | null): string | undefined =>
 class Extraction extends Table {
   private readonly moduleExports: NodeId[] = [];
   private readonly stars: FileFacts["stars"] = [];
+  private readonly imports: ImportSite[] = [];
 
   run(program: t.Program): Omit<FileFacts, "directives"> {
     const exports: Export[] = [];
@@ -88,7 +93,14 @@ class Extraction extends Table {
     const [first, ...rest] = this.moduleExports;
     const moduleExports =
       first === undefined ? null : rest.length === 0 ? first : this.union(this.moduleExports);
-    return { nodes: this.nodes, exports, types, stars: this.stars, moduleExports };
+    const { nodes, stars, imports } = this;
+    return { nodes, exports, types, stars, imports, moduleExports };
+  }
+
+  private importSite(node: t.Node, specifier: string, typeOnly: boolean): void {
+    if (keptName(specifier) === null) return;
+    const { line = 1, column = 0 } = node.loc?.start ?? {};
+    this.link(this.imports, { specifier, typeOnly, line, column });
   }
 
   private annotation(node: t.Node, context: Context): NodeId {
@@ -208,6 +220,7 @@ class Extraction extends Table {
         const specifier = literalText(node.source);
         if (specifier === null) return this.children(node, context);
         if (node.options) this.visit(node.options, context);
+        this.importSite(node, specifier, false);
         return this.imported(specifier, "*", false);
       }
       case "ConditionalExpression":
@@ -283,7 +296,16 @@ class Extraction extends Table {
         this.visit(node.body, inner);
         return UNKNOWN;
       }
-      case "ImportDeclaration":
+      case "ImportDeclaration": {
+        const typeOnly =
+          isTypeKind(node.importKind) ||
+          (node.specifiers.length > 0 &&
+            node.specifiers.every(
+              (one) => one.type === "ImportSpecifier" && isTypeKind(one.importKind),
+            ));
+        this.importSite(node, node.source.value, typeOnly);
+        return UNKNOWN;
+      }
       case "TSDeclareFunction":
         return UNKNOWN;
       case "TSTypeAliasDeclaration":
@@ -300,12 +322,18 @@ class Extraction extends Table {
         const specifier = keptName(node.source.value);
         const typeOnly = node.exportKind === "type";
         if (specifier !== null) this.link(this.stars, { specifier, typeOnly });
+        this.importSite(node, node.source.value, typeOnly);
         return UNKNOWN;
       }
       case "TSExportAssignment":
         this.link(this.moduleExports, this.visit(node.expression, context));
         return UNKNOWN;
       case "TSImportEqualsDeclaration": {
+        const { moduleReference } = node;
+        if (moduleReference.type === "TSExternalModuleReference") {
+          const typeOnly = node.importKind === "type";
+          this.importSite(node, moduleReference.expression.value, typeOnly);
+        }
         let entity: t.Node = node.moduleReference;
         const names: (string | null)[] = [];
         while (entity.type === "TSQualifiedName") {
@@ -383,7 +411,10 @@ class Extraction extends Table {
       first
     ) {
       const specifier = literalText(first);
-      if (specifier !== null) return this.imported(specifier, "*", false);
+      if (specifier !== null) {
+        this.importSite(node, specifier, false);
+        return this.imported(specifier, "*", false);
+      }
     }
     if (node.callee.type === "Super") {
       callee = context.self?.superclass ?? UNKNOWN;
@@ -786,6 +817,12 @@ class Extraction extends Table {
   private exportNamed(node: t.ExportNamedDeclaration, context: Context): void {
     const typeOnly = node.exportKind === "type";
     const { declaration, source } = node;
+    if (source) {
+      const onlyTypes =
+        node.specifiers.length > 0 &&
+        node.specifiers.every((one) => one.type === "ExportSpecifier" && one.exportKind === "type");
+      this.importSite(node, source.value, typeOnly || onlyTypes);
+    }
     if (declaration && !NO_VALUE.has(declaration.type)) {
       this.visit(declaration, context);
       let names: string[] = [];

@@ -58,6 +58,7 @@ describe("scanProject", () => {
       directives: [],
       calls: [],
       factories: [],
+      imports: [],
       code: {
         units: [
           {
@@ -158,6 +159,7 @@ describe("scanProject", () => {
       directives: [],
       calls: [],
       factories: [],
+      imports: [],
     };
     expect(await scan(tree())).toEqual(nothing);
     expect(await scan(tree({ "README.md": "x" }))).toEqual(nothing);

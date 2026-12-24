@@ -136,6 +136,7 @@ export const codePack = {
   schema_version: 1,
   ignore: ["node_modules/"],
   sdk_packages: ["a-package"],
+  module_urls: [{ host: "a.example", path: "/" }],
   other_sdks: [{ language: "Dart", manifests: ["pubspec.yaml"], packages: ["a_package"] }],
   factories: [{ package: "a-package", name: "make", client_in: "client" }],
   client_types: [{ package: "a-package", name: "Client" }],

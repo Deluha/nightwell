@@ -656,3 +656,37 @@ describe("limits", () => {
     expect((await parse(line)).ok).toBe(true);
   }, 30_000);
 });
+
+describe("import sites", () => {
+  test("records every form that names a module, with where it stands", () => {
+    const { imports } = factsOf(`import a from "a";
+import "b";
+  const c = await import("c");
+const d = require("d");
+export { x } from "e";
+export * from "f";
+export * as g from "g";
+import h = require("h");`);
+    expect(imports.map((one) => `${one.specifier} ${one.line}:${one.column}`)).toEqual([
+      ...["a 1:0", "b 2:0", "c 3:18", "d 4:10"],
+      ...["e 5:0", "f 6:0", "g 7:0", "h 8:0"],
+    ]);
+    expect(imports.filter((one) => one.typeOnly)).toEqual([]);
+  });
+
+  test("marks the imports that bring types only", () => {
+    const { imports } = factsOf(`import type { A } from "a";
+import { type B } from "b";
+export type { C } from "c";
+export type * from "d";
+import { type E, f } from "e";
+import {} from "f";`);
+    expect(imports.map((one) => `${one.specifier}${one.typeOnly ? "?" : ""}`)).toEqual([
+      ...["a?", "b?", "c?", "d?", "e", "f"],
+    ]);
+  });
+
+  test("records no specifier that is not a literal", () => {
+    expect(factsOf(`await import(name); require(\`a\${b}\`);`).imports).toEqual([]);
+  });
+});

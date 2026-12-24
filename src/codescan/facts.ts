@@ -85,12 +85,22 @@ export interface Directive {
   reason: string | null;
 }
 
+/** A place that imports or re-exports: a statement, `import()` or `require` of a literal. */
+export interface ImportSite {
+  specifier: string;
+  typeOnly: boolean;
+  line: number;
+  /** From 0. */
+  column: number;
+}
+
 export interface FileFacts {
   nodes: ValueNode[];
   exports: Export[];
   types: TypeExport[];
   /** `export * from`, for values and for types. */
   stars: { specifier: string; typeOnly: boolean }[];
+  imports: ImportSite[];
   /** What is assigned to `module.exports` or by `export =`. */
   moduleExports: NodeId | null;
   directives: Directive[];

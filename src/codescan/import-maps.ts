@@ -22,10 +22,16 @@ export interface PackageSpecifier {
 }
 
 const PACKAGE_NAME = /^(?:@[^/\s@:\\]+\/)?[^/\s@:\\]+$/;
+const REGISTRY_NAME = /^(?:@[A-Za-z0-9][A-Za-z0-9._-]*\/)?[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const PLAIN_RANGE = /^[0-9A-Za-z .^~<>=|*+-]+$/;
 
 export function isPackageName(name: string): boolean {
   return name.length <= 214 && PACKAGE_NAME.test(name);
+}
+
+/** A name as a package registry writes one; an alias, a virtual module or a loader string is none. */
+export function isRegistryName(name: string): boolean {
+  return isPackageName(name) && REGISTRY_NAME.test(name);
 }
 
 /** A version range or tag that can hold no URL, path or credential. */

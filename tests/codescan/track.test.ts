@@ -491,6 +491,42 @@ describe("limits", () => {
     expect(limited.map((one) => one.file)).toEqual(limited.map(() => "a.ts"));
   });
 
+  async function composed(sources: Files, limits: Partial<TrackLimits>) {
+    const files = Object.entries(sources).map(([path, text]) => {
+      return { path, blocks: [extractFacts(parseSource(text, "ts"))] };
+    });
+    const composables = files.map(({ path }) => path).filter((path) => path.startsWith("c/"));
+    return trackClients({
+      pack,
+      files,
+      resolve: (_, specifier) => ({ kind: "module", path: `c/${specifier.slice(2)}.ts` }),
+      declares: () => false,
+      autoImports: () => composables,
+      limits,
+    });
+  }
+  const numbered = (length: number, line: (i: number) => string): string =>
+    Array.from({ length }, (_, i) => line(i)).join("\n");
+
+  test("looks up composables without trying every global against every file", async () => {
+    const sources: Files = { "a.ts": numbered(1_000, (i) => `g${i}();`) };
+    for (let i = 0; i < 100; i++) {
+      sources[`c/c${i}.ts`] = `export * from "./base";\nexport const useC${i} = () => 1;`;
+    }
+    sources["c/base.ts"] = "";
+    const { limited } = await composed(sources, { steps: 30_000 });
+    expect(limited).toEqual([]);
+  });
+
+  test("bounds composables that all export * from one another, and says so", async () => {
+    const sources: Files = { "a.ts": numbered(100, (i) => `g${i}();`) };
+    const stars = numbered(100, (i) => `export * from "./c${i}";`);
+    for (let i = 0; i < 100; i++) sources[`c/c${i}.ts`] = stars;
+    expect((await composed(sources, { steps: 5_000_000 })).limited).toEqual([]);
+    const { limited } = await composed(sources, { steps: 10_000 });
+    expect(limited.map((one) => one.reason)).toEqual(["over 10000 steps"]);
+  });
+
   test("names the file in the detail of a gap", async () => {
     const many = Array.from({ length: 70 }, (_, i) => `if (x) q = q.eq("c", ${i});`);
     const result = await scan({
@@ -738,5 +774,330 @@ describe("what the README says is not followed, and what is", () => {
     ["a logical operator", `const c = first || db;\nc.from("a");`],
   ])("is followed through %s", async (_, use) => {
     expect(await calls({ "a.ts": `${DB}${use}` })).toEqual(['a.ts certain client.from("a")']);
+  });
+});
+
+describe("a held channel reached through an alias of the configuration", () => {
+  const files = {
+    "web/src/lib/db.ts": DB,
+    "web/src/room.ts": `import { db } from "@/lib/db";
+const channel = db.channel("room");
+channel.on("broadcast", { event: "e" }, () => {}).subscribe();
+await channel.send({});`,
+  };
+
+  test("is followed to its later calls", async () => {
+    const paths = JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } });
+    expect(await calls({ ...files, "web/tsconfig.json": paths })).toEqual([
+      'web/src/room.ts certain client.channel("room")',
+      'web/src/room.ts certain client.channel("room").on.subscribe',
+      'web/src/room.ts certain client.channel("room").send',
+    ]);
+  });
+});
+
+describe("a package named by a module URL", () => {
+  const made = (url: string): string =>
+    `import { createClient } from "${url}";\nconst db = createClient();\ndb.from("a");`;
+  const followed = ['a.ts certain client.from("a")'];
+
+  test.each([
+    `https://esm.sh/${JS}`,
+    `https://esm.sh/${JS}@2.45.0?target=deno&token=canary-query`,
+    `https://cdn.skypack.dev/${JS}@2`,
+  ])("is the package of %s", async (url) => {
+    const result = await scan({ "a.ts": made(url) });
+    expect(told(result)).toEqual(followed);
+    expect(result.imports).toEqual([
+      { file: "a.ts", line: 1, column: 1, package: JS, typeOnly: false },
+    ]);
+    expect(JSON.stringify(result)).not.toContain("canary");
+  });
+
+  test.each([
+    `http://esm.sh/${JS}`,
+    `https://esm.sh.example.com/${JS}`,
+    `https://cdn.example.com/${JS}`,
+    `https://example.com/https://esm.sh/${JS}`,
+    `https://esm.sh//${JS}`,
+  ])("is not read from %s", async (url) => {
+    const result = await scan({ "a.ts": made(url) });
+    expect(told(result)).toEqual([]);
+    expect(result.imports).toEqual([]);
+  });
+
+  test.each([`https://esm.sh/${JS}?bundle`, `https://esm.sh/${JS}#part`])(
+    "is the package of %s, which names no version",
+    async (url) => {
+      expect(await calls({ "a.ts": made(url) })).toEqual(followed);
+    },
+  );
+
+  test.each([`https://esm.sh/v135/${JS}@2`, "https://esm.sh/sb_secret_abcdefgh"])(
+    "records no import for %s",
+    async (url) => {
+      expect((await scan({ "a.ts": made(url) })).imports).toEqual([]);
+    },
+  );
+
+  test("is read through an import map", async () => {
+    const result = await scan({
+      "deno.json": JSON.stringify({ imports: { sb: `https://esm.sh/${JS}@2` } }),
+      "a.ts": made("sb"),
+    });
+    expect(told(result)).toEqual(followed);
+    expect(result.imports).toMatchObject([{ package: JS }]);
+  });
+});
+
+describe("what an import records", () => {
+  test.each([
+    "$env/static/canary",
+    "$app/canary",
+    "~/canary",
+    "#imports/canary",
+    "lib?token=canary",
+    "!!raw-loader!./canary",
+  ])("is nothing for %s, which is no package name", async (specifier) => {
+    const result = await scan({
+      "package.json": JSON.stringify({ dependencies: { "@sveltejs/kit": "2" } }),
+      "a.ts": `import x from "${specifier}";`,
+    });
+    expect(result.imports).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain("canary");
+  });
+});
+
+describe("a receiver that a composable gives", () => {
+  const nuxt = JSON.stringify({ dependencies: { nuxt: "4" } });
+  const made = `import { createClient } from "${JS}";\nconst c = createClient();\n`;
+  const extended = `import { SupabaseClient } from "${JS}";\nclass Sb extends SupabaseClient {}\n`;
+  const page = `const supabase = useSb();\nsupabase.from("a").select();`;
+  const onPage = async (composable: string, use: string): Promise<string[]> =>
+    (
+      await calls({ "package.json": nuxt, "composables/c.ts": composable, "pages/a.ts": use })
+    ).filter((one) => !one.startsWith("composables/"));
+
+  test.each([
+    [
+      "a mock or the client",
+      `export const useSb = () => useRuntimeConfig().mock ? { from: () => mock } : useNuxtApp().$sb;`,
+    ],
+    [
+      "nothing or the client",
+      `export const useSb = () => import.meta.server ? {} : useNuxtApp().$sb;`,
+    ],
+    ["a copy of the client", `export const useSb = () => ({ ...useNuxtApp().$sb });`],
+    [
+      "bound methods",
+      `${made}export const useSb = () => ({ from: c.from.bind(c), storage: c.storage });`,
+    ],
+    ["a subclass of the client", `${extended}export const useSb = () => new Sb();`],
+    [
+      "a string or the client",
+      `export const useSb = () => import.meta.server ? "" : useNuxtApp().$sb;`,
+    ],
+  ])("still tells the call on %s", async (_, composable) => {
+    expect(await onPage(composable, page)).toEqual(['pages/a.ts possible client.from("a").select']);
+  });
+
+  test("still tells the call on a parameter that a mock and the client are passed to", async () => {
+    const result = await calls({
+      "package.json": nuxt,
+      "composables/c.ts": `export const useSb = (supabase) => supabase.from("x").select();`,
+      "pages/a.ts": `useSb({ from: () => 1 });\nuseSb(useNuxtApp().$sb);`,
+    });
+    expect(result).toEqual(['composables/c.ts possible client.from("x").select']);
+  });
+
+  test("still tells the call on a namespace or the client", async () => {
+    const result = await calls({
+      "package.json": nuxt,
+      "lib/mock.ts": `export const from = (table) => ({ select: () => [] });`,
+      "composables/c.ts": `import * as mock from "../lib/mock";
+export const useDb = () => useRuntimeConfig().public.mock ? mock : useNuxtApp().$supabase;`,
+      "pages/a.ts": `const supabase = useDb();\nawait supabase.from("bottles").select();`,
+    });
+    expect(result).toEqual(['pages/a.ts possible client.from("bottles").select']);
+  });
+
+  test("still tells the call on a parameter that is also passed a string", async () => {
+    const result = await calls({
+      "package.json": nuxt,
+      "composables/c.ts": `export const useRows = async (supabase, table) => supabase.from(table).select();`,
+      "pages/a.ts": `useRows("bottles");\nuseRows(useNuxtApp().$sb, "x");`,
+    });
+    expect(result).toEqual(["composables/c.ts possible client.from(?).select"]);
+  });
+
+  test("tells nothing on an object that is imported by name", async () => {
+    const composable = `export const useSb = () => ({});`;
+    const use = `import { useSb } from "~/composables/c";\n${page}`;
+    expect(await onPage(composable, use)).toEqual([]);
+  });
+});
+
+describe("an alias that nothing resolves", () => {
+  test("is recorded where it has the shape of a package name", async () => {
+    const specifiers = ["@components/Canary", "db/canary", "virtual-x"];
+    const result = await scan({ "a.ts": specifiers.map((one) => `import "${one}";`).join("\n") });
+    expect(result.imports.map((one) => one.package)).toEqual([
+      "@components/Canary",
+      "db",
+      "virtual-x",
+    ]);
+  });
+});
+
+describe("a composable that Nuxt imports by itself", () => {
+  const nuxt = JSON.stringify({ dependencies: { nuxt: "4" } });
+  const composable = `import { createClient } from "${JS}";
+export const useDb = () => createClient();`;
+  const page = `const db = useDb();\ndb.from("a");`;
+  const files = { "package.json": nuxt, "composables/db.ts": composable, "pages/a.ts": page };
+  const found = ['pages/a.ts probable client.from("a")'];
+
+  test.each(["composables", "app/composables"])("is found in %s/", async (directory) => {
+    const result = await scan({
+      "package.json": nuxt,
+      [`${directory}/db.ts`]: composable,
+      "pages/a.ts": page,
+    });
+    expect(told(result)).toEqual(found);
+    expect(result.calls[0]).toMatchObject({ source: "framework-convention" });
+  });
+
+  test("is not given to the files of server/", async () => {
+    const result = await calls({
+      ...files,
+      "server/utils/db.ts": `export const useDb = () => makeSomethingElse();`,
+      "server/api/a.ts": page,
+    });
+    expect(result).toEqual(found);
+  });
+
+  test("leaves an accessor of the same name what it gives", async () => {
+    const result = await scan({
+      "package.json": JSON.stringify({ dependencies: { nuxt: "4", "@nuxtjs/supabase": "1" } }),
+      "composables/s.ts": `import { createClient } from "${JS}";
+export const useSupabaseClient = () => createClient();`,
+      "pages/a.ts": `useSupabaseClient().from("a");`,
+    });
+    expect(result.coverage).toEqual([]);
+    expect(told(result)).toEqual(found);
+  });
+
+  test("leaves the client of an accessor that it wraps", async () => {
+    const result = await scan({
+      "package.json": JSON.stringify({ dependencies: { nuxt: "4", "@nuxtjs/supabase": "1" } }),
+      "composables/s.ts": `export const useSupabaseClient = () => useNuxtApp().$supabase;`,
+      "pages/a.ts": `useSupabaseClient().from("a");
+const db = useSupabaseClient();
+db.from("b");`,
+    });
+    expect(result.coverage).toEqual([]);
+    expect(told(result)).toEqual([
+      'pages/a.ts probable client.from("a")',
+      'pages/a.ts probable client.from("b")',
+    ]);
+  });
+
+  test.each([
+    [
+      "a client passed to it",
+      `export const useRows = (db) => db.from("x");`,
+      `import { createClient } from "${JS}";
+useRows(createClient());`,
+      'composables/c.ts probable client.from("x")',
+    ],
+    [
+      "a client it passes to a callback",
+      `import { createClient } from "${JS}";
+export const withDb = (cb) => cb(createClient());`,
+      `withDb((db) => db.from("x"));`,
+      'pages/a.ts probable client.from("x")',
+    ],
+    [
+      "a client passed to a class it gives",
+      `class Rows { constructor(db) { db.from("x"); } }
+export const useRows = () => Rows;`,
+      `import { createClient } from "${JS}";
+const Made = useRows();
+new Made(createClient());`,
+      'composables/c.ts probable client.from("x")',
+    ],
+    [
+      "a client passed to a subclass of a class it gives",
+      `class Rows { constructor(db) { db.from("x"); } }\nexport const useRows = () => Rows;`,
+      `import { createClient } from "${JS}";\nclass Own extends useRows() {}\nnew Own(createClient());`,
+      'composables/c.ts probable client.from("x")',
+    ],
+  ])("is no surer of %s than of itself", async (_, composableText, use, call) => {
+    const result = await calls({
+      "package.json": nuxt,
+      "composables/c.ts": composableText,
+      "pages/a.ts": use,
+    });
+    expect(result).toEqual([call]);
+  });
+
+  test("is followed through `export *` of the package of a factory, and of no other", async () => {
+    const through = (from: string): Promise<string[]> =>
+      calls({
+        "package.json": nuxt,
+        "composables/i.ts": `export * from "${from}";`,
+        "pages/a.ts": `createClient().from("a");`,
+      });
+    expect(await through(JS)).toEqual(found);
+    expect(await through("another-package")).toEqual([]);
+  });
+
+  test("is not found where a barrel file exports it too", async () => {
+    expect(await calls({ ...files, "composables/index.ts": `export * from "./db";` })).toEqual([]);
+  });
+
+  test("is found from a component", async () => {
+    const vue = `<script setup lang="ts">\n${page}\n</script>`;
+    const result = await calls({ ...files, "pages/a.ts": "", "pages/b.vue": vue });
+    expect(result).toEqual(['pages/b.vue probable client.from("a")']);
+  });
+
+  test.each([
+    ["no manifest names the framework", { "package.json": "{}" }],
+    ["two files export the name", { "composables/other.ts": composable }],
+    ["a local name wins", { "pages/a.ts": `const useDb = () => null;\n${page}` }],
+    ["an imported name wins", { "pages/a.ts": `import { useDb } from "elsewhere";\n${page}` }],
+    [
+      "a name of another script block wins",
+      {
+        "pages/a.ts": "",
+        "pages/b.vue": `<script>\nimport { useDb } from "elsewhere";\n</script>\n<script setup>\n${page}\n</script>`,
+      },
+    ],
+    [
+      "a nested directory is not read",
+      { "composables/db.ts": "", "composables/deep/db.ts": composable },
+    ],
+  ])("is not found where %s", async (_, change) => {
+    expect(await calls({ ...files, ...change })).toEqual([]);
+  });
+});
+
+describe("the fixture", () => {
+  test("follows each planted channel and bucket call that has an operation", async () => {
+    const root = join(import.meta.dirname, "../../fixture");
+    const result = await scanProject({ root, pack, ignore: [] });
+    expect(told(result)).toEqual(
+      expect.arrayContaining(
+        [
+          'tasting-room/realtime.ts certain client.channel("pour").send',
+          'tasting-room/realtime.ts certain client.channel("tasting-room").track',
+          "tasting-room/realtime.ts certain client.channel(?).on.subscribe",
+          'hostile/strings.ts certain client.storage.from("##[group]labels").list',
+          'hostile/strings.ts certain client.storage.from("../../etc/passwd").list',
+          "hostile/strings.ts certain client.channel(?).on",
+        ].map((call) => `app/web/src/app/${call}`),
+      ),
+    );
   });
 });

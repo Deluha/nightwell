@@ -585,6 +585,7 @@ const codePackBody = object({
   schema_version: { const: 1 },
   ignore: packLines,
   sdk_packages: packLines,
+  module_urls: list(object({ host: packLine, path: packLine })),
   other_sdks: list(object({ language: packLine, manifests: packLines, packages: packLines })),
   factories: list(
     object({ package: packLine, name: packLine, client_in: packLine }, ["client_in"]),

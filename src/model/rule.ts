@@ -172,6 +172,8 @@ export interface CodePack {
   ignore: string[];
   /** The npm names of the platform's JavaScript SDK packages. */
   sdk_packages: string[];
+  /** Where an `https` module URL names a package: its host, and the path before the name. */
+  module_urls: { host: string; path: string }[];
   /** SDKs in other languages: the manifest files that declare one and its package names. */
   other_sdks: { language: string; manifests: string[]; packages: string[] }[];
   /** Exports that make a client: the call returns it, or holds it in the property `client_in`. */

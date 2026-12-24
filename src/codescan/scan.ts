@@ -9,7 +9,7 @@ import { RuntimeError } from "../model/errors.ts";
 import type { CodeReport, CodeUnit } from "../model/report.ts";
 import type { CodePack } from "../model/rule.ts";
 import type { CoverageEntry } from "../model/snapshot.ts";
-import { parseImportMap, type ImportMap } from "./import-maps.ts";
+import { isRegistryName, parseImportMap, type ImportMap } from "./import-maps.ts";
 import { baseName, directoryOf, type Parsed } from "./input.ts";
 import { openLockfile, type LockedDependency, type Lockfile } from "./lockfiles.ts";
 import {
@@ -24,6 +24,7 @@ import {
 import type { Directive, FileFacts } from "./facts.ts";
 import { createParser, type Parser, type Source } from "./parse.ts";
 import {
+  createAutoImports,
   createResolver,
   nearest,
   packageConfigLocator,
@@ -96,6 +97,16 @@ export interface ScanOptions {
   signal?: AbortSignal | undefined;
 }
 
+/** An import or re-export of a package, however it is written. */
+export interface PackageImport {
+  file: string;
+  line: number;
+  /** From 1. */
+  column: number;
+  package: string;
+  typeOnly: boolean;
+}
+
 export interface Scan {
   status: InputStatus;
   /** Null when the status is "not-provided". */
@@ -105,6 +116,8 @@ export interface Scan {
   calls: SdkCall[];
   /** The calls that make clients. */
   factories: FactoryCall[];
+  /** The imports of packages in the files that parsed. */
+  imports: PackageImport[];
   /** The inline directives of the files that parsed. */
   directives: (Directive & { file: string })[];
 }
@@ -457,13 +470,16 @@ async function track(state: State, pack: CodePack) {
     aliases: await readAliases(state),
     importMaps: await readImportMaps(state),
     packages: state.packages,
+    moduleUrls: pack.module_urls,
     capped: capped(state),
   };
   const files: SourceFile[] = [...state.sources].map(([path, blocks]) => ({ path, blocks }));
+  const resolve = createResolver(project);
   const tracked = await trackClients({
     pack,
     files,
-    resolve: createResolver(project),
+    resolve,
+    autoImports: createAutoImports(project),
     declares: (path, name) => nearest(state.packages, path)?.declared.has(name) === true,
     signal: state.signal,
   });
@@ -471,7 +487,19 @@ async function track(state: State, pack: CodePack) {
     const where = line === null ? file : `${file}:${line}`;
     state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, where);
   }
-  return { calls: tracked.calls, factories: tracked.factories };
+  const imports = files.flatMap(({ path, blocks }) =>
+    blocks.flatMap((block) =>
+      block.imports.flatMap(({ specifier, typeOnly, line, column }): PackageImport[] => {
+        const found = resolve(path, specifier);
+        if (found?.kind !== "package") return [];
+        // What has no shape of a package name is left out, as a loader string, which can be any text (R9).
+        // An unresolved alias shaped like a package name cannot be told from one and is recorded.
+        if (!isRegistryName(found.name) || !mayBeShown(found.name, pack.key_shapes)) return [];
+        return [{ file: path, line, column: column + 1, package: found.name, typeOnly }];
+      }),
+    ),
+  );
+  return { calls: tracked.calls, factories: tracked.factories, imports };
 }
 
 function isWanted(pack: CodePack): (path: string) => boolean {

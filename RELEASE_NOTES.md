@@ -245,7 +245,15 @@ Nothing is released yet. Entries are added phase by phase and become the release
   computed from anything but a literal, the later call of a bound method, the `references` of a project
   configuration, generated configuration that is not in the project or is ignored (such as under
   `.nuxt/`), aliases set in a framework's own configuration, the `imports` of a `package.json` and URL
-  specifiers. README lists the known limits.
+  specifiers other than those below. README lists the known limits.
+- A package named by an `https://esm.sh/` or `https://cdn.skypack.dev/` URL, imported directly or through an
+  import map, is followed as that package; the hosts are data of the rule pack. A URL with a build or registry
+  prefix before the name (such as `v135/`) is not followed.
+- In a Nuxt project, a composable of `composables/` or `app/composables/` that is called without an import is
+  followed; its calls are `probable`, also where a client is passed through it. A name that two such files
+  export, a barrel file included, is not followed, and files under `server/` get no composables.
+- The scan records where each package is imported (file, line, column, whether types only).
+- Known limit: a channel or bucket handle on which no operation is called is not reported.
 - A rule pack may hold `code.` rules (matchers `sdk-factory`, `sdk-call`, `sdk-argument`), whose findings are
   in the report with file, line, column and symbol; the built-in pack holds none yet. `possible` code findings
   are listed apart and counted in no total.

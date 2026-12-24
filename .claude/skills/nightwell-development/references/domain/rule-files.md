@@ -79,7 +79,8 @@ pseudonymizer reads the pack's values through them.
 
 `packs/code.yaml` (`CodePack` in `src/model/rule.ts`, `schema/code-pack.schema.json`) holds what the code
 scan knows by name: `ignore`, `.gitignore` patterns skipped in every project; `sdk_packages`, the JavaScript
-packages listed per unit; and `other_sdks` (`language`, `manifests`, `packages`), whose declaration is an
+packages listed per unit; `module_urls` (`host`, `path`), the `https` URL prefixes after which a specifier names a
+package; and `other_sdks` (`language`, `manifests`, `packages`), whose declaration is an
 `unsupported-language` gap. For following clients it holds `factories` (`package`, `name`, and `client_in`
 where the client is a property of what is returned), `client_types`, `accessors` (`module` with `global` or
 `member`, and `gives`: `client` or `nothing`; counted only in a unit that declares the module),

@@ -164,18 +164,32 @@ end in `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.vue`, `.s
 may hold JSX.
 
 The scan then links the files and follows clients through them (`src/codescan/resolve.ts`,
-`src/codescan/tsconfig.ts`, `src/codescan/track.ts`). `calls`, `factories` and `directives` of the `Scan` hold
-what it finds; the code rules read them. A specifier is followed to a relative file; through `paths`,
+`src/codescan/tsconfig.ts`, `src/codescan/track.ts`). `calls`, `factories`, `directives` and `imports` of the `Scan`
+hold what it finds; the code rules read `calls`, `factories` and `directives`. An entry of `imports` is a place that
+names a package (`file`, `line`, `column` from 1, `package`, `typeOnly`): a static, side-effect or re-export form, or
+an `import x = require()`, or an `import()` or `require` of a literal. It holds the package name, not the specifier,
+and only a name of the shape a registry writes: of the unresolved aliases and virtual modules, only those without
+the shape of a package name give no entry.
+
+A specifier is followed to a relative file; through `paths`,
 `baseUrl` and the `extends` chain of the nearest TypeScript or JavaScript project configuration; to a
 workspace package; to the alias a framework gives (`$lib` when the unit declares `@sveltejs/kit`; `~`, `@`,
 `~~`, `@@` when it declares `nuxt`, a `paths` entry winning); or through the import map of the nearest Deno
-configuration. Nothing is executed. An `extends` that is relative, or names a package of the workspace, is read
+configuration. An `https` module URL under one of the pack's `module_urls` is the package its path names; the
+version and query are not kept. A URL with a build or registry prefix before the name, such as v135, is not
+followed. A URL with the prefix gh, jsr, pr or stable (esm.sh) or pin (Skypack) can give an import entry under the
+prefix's name. In a unit that declares `nuxt`, a call of a name that nothing binds is the export of that name by
+one file directly in the unit's composables directory, at the unit's root or under its app directory; a name that
+two such files export, a barrel file included, gives nothing. The files under the unit's server directory get none,
+and an argument passed through such a function is no surer than the function. A framework's accessor of the same
+name still counts.
+Nothing is executed. An `extends` that is relative, or names a package of the workspace, is read
 whatever its `.json` name. An extended file that is ignored is treated as a missing one, so the result does not
 depend on whether the project was built; neither is a gap. A symbolic link, a non-regular file or a file that
 cannot be read is one. A configuration that extends a package from outside the project is not. Each call on a client is `certain` (the
-value comes from a factory), `probable` (an annotation, or an accessor of a framework that the unit declares)
-or `possible` (an unresolved receiver with one of the pack's names). An accessor that gives no client is itself
-recorded as a `probable` factory call.
+value comes from a factory), `probable` (an annotation, or an accessor or composable of a framework that the unit declares)
+or `possible` (an unresolved receiver with one of the pack's names, or one that only a composable resolves, to
+something other than a client). An accessor that gives no client is itself recorded as a `probable` factory call.
 
 Of the literal arguments and member names of a call, only a target (the first argument of a method the pack
 lists in `target_methods`, a literal or a constant of the project), a member name and a part of a symbol are
@@ -194,7 +208,7 @@ directories are not filtered: they locate what is reported.
 Not followed: arrays, method names computed from anything but a literal, clients made through other packages
 (a state hook or a context then gives `possible` at most), generated configuration that is not in the project
 or is ignored, the `references` of a project configuration, the source directory or aliases a framework's own
-configuration changes, the `imports` of a `package.json`, and URL specifiers. The later call of a bound method
+configuration changes, the `imports` of a `package.json`, and URL specifiers of other hosts. The later call of a bound method
 is not seen. A name shared by two script blocks of one component is not linked.
 
 Each gap is one coverage entry of the query `code-files`, `code-manifests`, `code-other-sdks` or `code-tracking`

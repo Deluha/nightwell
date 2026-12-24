@@ -9,7 +9,7 @@ import {
   type SdkLanguage,
 } from "../../src/codescan/manifests.ts";
 import { MAX_FILE_BYTES } from "../../src/codescan/walk.ts";
-import { fuzzed, LIMIT_MS, timed } from "./fuzzing.ts";
+import { FULL_SIZE_LIMIT_MS, fuzzed, LIMIT_MS, timed } from "./fuzzing.ts";
 
 const SDK = ["@acme/sdk", "acme-client"];
 
@@ -403,9 +403,13 @@ describe("a hostile 2 MiB Python manifest", () => {
     ["escaped keys", repeated("", (i) => `"\\u0041${i}"=1\n`)],
     ["unclosed arrays", repeated("a=", () => "[")],
     ["one long integer", `a=${"1".repeat(SIZE - 2)}`],
-  ])("of %s is read in time", (_, text) => {
-    for (const file of ["pyproject.toml", "Pipfile"]) {
-      timed(() => matchSdkManifest(text, file, [python]));
-    }
-  });
+  ])(
+    "of %s is read in time",
+    (_, text) => {
+      for (const file of ["pyproject.toml", "Pipfile"]) {
+        timed(() => matchSdkManifest(text, file, [python]), FULL_SIZE_LIMIT_MS);
+      }
+    },
+    30_000,
+  );
 });

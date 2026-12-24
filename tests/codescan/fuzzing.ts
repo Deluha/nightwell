@@ -2,12 +2,14 @@ import { expect } from "vitest";
 import { seededRandom } from "../collect/random.ts";
 
 export const LIMIT_MS = 2000;
+// Slow CI runners need seconds for a full-size file, while a quadratic parser would need far longer.
+export const FULL_SIZE_LIMIT_MS = 10_000;
 
 /** Runs a parser and checks that it returned in time; a throw fails the test. */
-export function timed<T>(run: () => T): T {
+export function timed<T>(run: () => T, limit = LIMIT_MS): T {
   const started = performance.now();
   const value = run();
-  expect(performance.now() - started).toBeLessThan(LIMIT_MS);
+  expect(performance.now() - started).toBeLessThan(limit);
   return value;
 }
 

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { parseReport, parseSnapshot } from "../../src/index.ts";
 import type { AuditReport, Finding } from "../../src/index.ts";
 import { loadRulePack } from "../../src/engine/pack.ts";
@@ -16,6 +16,9 @@ import { capture, tempDir } from "./harness.ts";
 const SNAPSHOT = resolve(SNAPSHOT_VARIANTS[17].snapshot);
 const HOOK_RULE = "db.auth.hook-function";
 const WINDOWS = process.platform === "win32";
+
+// Each test runs whole audits, which slow CI runners take seconds over.
+vi.setConfig({ testTimeout: 30_000 });
 
 function project(files: Record<string, string>): string {
   const root = tempDir();

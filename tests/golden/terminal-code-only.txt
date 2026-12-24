@@ -3,7 +3,7 @@ Inputs    database: not provided   code: incomplete   project config: scanned
 Code      files: 45 parsed, 0 skipped, 0 failed
           ignored: 0 by default, 0 by .gitignore, 0 by the configuration; links skipped: 0
 
-The database was not scanned, so only ties found in the code are counted and listed.
+The database was not scanned, so only ties found in the project's files are counted and listed.
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
   database               0           28  |          0           27            1  |         5

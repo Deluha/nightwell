@@ -9,7 +9,7 @@ import { RuntimeError } from "../model/errors.ts";
 import type { CodeReport, CodeUnit } from "../model/report.ts";
 import type { CodePack } from "../model/rule.ts";
 import type { CoverageEntry } from "../model/snapshot.ts";
-import { isRegistryName, parseImportMap, type ImportMap } from "./import-maps.ts";
+import { isRegistryName, mayNameWhole, parseImportMap, type ImportMap } from "./import-maps.ts";
 import { baseName, directoryOf, type Parsed } from "./input.ts";
 import { openLockfile, type LockedDependency, type Lockfile } from "./lockfiles.ts";
 import {
@@ -24,8 +24,11 @@ import {
 import { ENVIRONMENT_FILE, environmentNames } from "./env-files.ts";
 import { isConfigFile, readProjectConfig, type ProjectConfig } from "./project-config.ts";
 import {
+  sizeOf,
+  MAX_TEXT_LENGTH,
   NO_PATTERNS,
   type DeclaredType,
+  type Size,
   type Directive,
   type EnvironmentRead,
   type FileFacts,
@@ -44,7 +47,10 @@ import {
 } from "./resolve.ts";
 import { readScriptBlocks, type Position, type ScriptLanguage } from "./script-blocks.ts";
 import {
+  MAX_PROJECT_MEMBERS,
   MAX_PROJECT_NODES,
+  overEntries,
+  overMembers,
   trackClients,
   type FactoryCall,
   type SdkCall,
@@ -183,11 +189,12 @@ interface State {
   read: string[];
   /** The names of the environment files, by their path. */
   environmentFiles: Map<string, EnvironmentRead[]>;
-  /** What the parser said of each source file, up to the node limit. */
+  /** What the parser said of each source file, up to the project's limit. */
   sources: Map<string, FileFacts[]>;
-  nodes: number;
+  /** What was counted against the project's limits. */
+  kept: Size;
   /** What is kept of each file that parsed counts for, kept or not. */
-  sizes: Map<string, number>;
+  sizes: Map<string, Size>;
   /** The files that did not fit in path order, with the specifiers of what was left of them. */
   over: Map<string, Set<string>>;
   /** The files counted as failed; the gaps of each are told. */
@@ -373,26 +380,37 @@ async function readOtherSdks(state: State, pack: CodePack): Promise<void> {
   }
 }
 
-function leftOut(state: State, path: string): void {
-  const reason = `over ${MAX_PROJECT_NODES} nodes in the project`;
+const NOTHING: Size = { entries: 0, members: 0 };
+
+const plus = (a: Size, b: Size): Size => ({
+  entries: a.entries + b.entries,
+  members: a.members + b.members,
+});
+
+/** The gap's wording for the first of the project's limits that `size` passes; null for none. */
+function passed({ entries, members }: Size): string | null {
+  if (entries > MAX_PROJECT_NODES) return overEntries(MAX_PROJECT_NODES);
+  return members > MAX_PROJECT_MEMBERS ? overMembers(MAX_PROJECT_MEMBERS) : null;
+}
+
+function leftOut(state: State, path: string, reason: string): void {
   state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
 }
 
-/** Counts what is kept of a file against the project's limit; false when it no longer fits. */
-function fits(state: State, path: string, count: number): boolean {
-  state.nodes += count;
-  if (state.nodes <= MAX_PROJECT_NODES) return true;
-  leftOut(state, path);
-  return false;
+/** Counts what is kept of a file against the project's limits; false when it no longer fits. */
+function fits(state: State, path: string, size: Size): boolean {
+  state.kept = plus(state.kept, size);
+  const reason = passed(state.kept);
+  if (reason !== null) leftOut(state, path, reason);
+  return reason === null;
 }
 
-/** Keeps the facts while they fit; of a file past the limit, only what it imports. */
+/** Keeps the facts while they fit; of a file past a limit, only what it imports. */
 function keep(state: State, path: string, facts: FileFacts): void {
-  const count =
-    facts.nodes.length + facts.literals.length + facts.environment.length + facts.declared.length;
-  state.sizes.set(path, (state.sizes.get(path) ?? 0) + count);
-  state.nodes += count;
-  if (state.nodes <= MAX_PROJECT_NODES) {
+  const size = sizeOf(facts);
+  state.sizes.set(path, plus(state.sizes.get(path) ?? NOTHING, size));
+  state.kept = plus(state.kept, size);
+  if (passed(state.kept) === null) {
     const blocks = state.sources.get(path);
     if (blocks) blocks.push(facts);
     else state.sources.set(path, [facts]);
@@ -401,6 +419,8 @@ function keep(state: State, path: string, facts: FileFacts): void {
   const specifiers = state.over.get(path) ?? new Set<string>();
   state.over.set(path, specifiers);
   for (const { specifier } of facts.imports) {
+    // One written many times takes one place, so that it cannot spend what later files need.
+    if (specifiers.has(specifier)) continue;
     if (state.specifiers >= MAX_PROJECT_NODES) return;
     state.specifiers++;
     specifiers.add(specifier);
@@ -506,7 +526,7 @@ async function parseAgain(
 }
 
 /**
- * Spends the project's limit, when path order did not fit it, on the files that import a package that
+ * Spends the project's limits, when path order did not fit them, on the files that import a package that
  * makes or types clients, then on those that import such a file, then on the rest, each group in path
  * order. What is kept stays in path order.
  */
@@ -536,20 +556,26 @@ async function chooseKept(state: State, pack: CodePack, files: CodeReport["files
   }
   const rest = paths.filter((path) => !makers.has(path) && !users.has(path));
   const chosen = new Set<string>();
-  let total = 0;
+  let total = NOTHING;
+  // The limit that ended the choosing, which is why each other file is left out.
+  let reason = "";
   for (const path of [...makers, ...users, ...rest]) {
-    const size = state.sizes.get(path) ?? 0;
-    if (total + size > MAX_PROJECT_NODES) break;
-    total += size;
+    const next = plus(total, state.sizes.get(path) ?? NOTHING);
+    const over = passed(next);
+    if (over !== null) {
+      reason = over;
+      break;
+    }
+    total = next;
     chosen.add(path);
   }
   // What the environment files may still fill is counted from what is kept.
-  state.nodes = total;
+  state.kept = total;
   // Dropped before anything is parsed again, so that no more than the limit is held.
   for (const path of paths) {
     if (chosen.has(path)) continue;
     state.sources.delete(path);
-    leftOut(state, path);
+    leftOut(state, path, reason);
   }
   const sources = new Map<string, FileFacts[]>();
   for (const path of paths) {
@@ -560,6 +586,23 @@ async function chooseKept(state: State, pack: CodePack, files: CodeReport["files
     sources.set(path, kept ?? []);
   }
   state.sources = sources;
+}
+
+/**
+ * Whether the file imports something too long to follow: what was not kept, or a URL that was cut and
+ * that the file's import map may name, with or without what was cut.
+ */
+async function losesImport(
+  state: State,
+  pack: CodePack,
+  path: string,
+  blocks: readonly FileFacts[],
+): Promise<boolean> {
+  if (blocks.some((facts) => facts.longSpecifier)) return true;
+  const cut = blocks.flatMap((facts) => facts.cutSpecifiers);
+  if (cut.length === 0) return false;
+  const map = nearest((await projectOf(state, pack)).importMaps, path);
+  return map !== undefined && mayNameWhole(map, path, cut);
 }
 
 async function parseFiles(state: State, pack: CodePack): Promise<CodeReport["files"]> {
@@ -573,9 +616,14 @@ async function parseFiles(state: State, pack: CodePack): Promise<CodeReport["fil
       continue;
     }
     state.read.push(path);
-    const whole = await parseFile(state, path, text, (facts) => {
-      keep(state, path, facts);
-    });
+    const blocks: FileFacts[] = [];
+    const whole = await parseFile(state, path, text, (facts) => blocks.push(facts));
+    for (const facts of blocks) keep(state, path, facts);
+    // Told here and not on a second pass, so once for a file.
+    if (await losesImport(state, pack, path, blocks)) {
+      const reason = `an import specifier or imported name over ${MAX_TEXT_LENGTH} characters is not followed`;
+      state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
+    }
     if (!whole) state.failed.add(path);
     files[whole ? "parsed" : "failed"]++;
   }
@@ -595,7 +643,8 @@ async function readEnvironmentFiles(state: State): Promise<void> {
       const reason = "not read past a line whose value cannot be told apart";
       state.gaps.add(FILES_QUERY, "parse-failed", reason, path);
     }
-    if (fits(state, path, names.length)) state.environmentFiles.set(path, names);
+    if (fits(state, path, { entries: names.length, members: 0 }))
+      state.environmentFiles.set(path, names);
   }
 }
 
@@ -709,7 +758,6 @@ function readImportMap(state: State, path: string): ImportMap | null {
 }
 
 async function readImportMaps(state: State): Promise<Map<string, ImportMap>> {
-  const listed = new Set(state.walk.files);
   const maps = new Map<string, ImportMap>();
   for (const [directory, path] of configsOf(state.walk.files, DENO_CONFIGS)) {
     await breathe(state.signal, state.check);
@@ -718,7 +766,7 @@ async function readImportMaps(state: State): Promise<Map<string, ImportMap>> {
     // Deno reads the file named by `importMap` only where the configuration has no map of its own.
     const pointer = map.importMap;
     if (pointer !== null && map.imports.size === 0 && map.scopes.size === 0) {
-      if (pointer.kind === "project" && listed.has(pointer.path)) {
+      if (pointer.kind === "project" && state.walk.find(pointer.path) === "listed") {
         map = readImportMap(state, pointer.path) ?? map;
       } else {
         const reason = "the import map it names is not read";
@@ -835,7 +883,7 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     read: [],
     environmentFiles: new Map(),
     sources: new Map(),
-    nodes: 0,
+    kept: { entries: 0, members: 0 },
     sizes: new Map(),
     over: new Map(),
     specifiers: 0,

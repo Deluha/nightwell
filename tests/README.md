@@ -2,20 +2,20 @@
 
 `tests/` is the only place tests live; a checker fails on a test file anywhere else.
 
-| Path                   | Holds                                                                                                                                                      |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/setup/`         | The offline harness, loaded before every test file                                                                                                         |
-| `tests/api/`           | The public API and its committed report                                                                                                                    |
-| `tests/cli/`           | The command-line interface                                                                                                                                 |
-| `tests/codescan/`      | The code scan, with its performance budget on a corpus generated in a temporary directory                                                                  |
-| `tests/report/`        | The renderers: the terminal summary, its encoding and its hostile-content tests                                                                            |
-| `tests/golden/`        | Golden files: the terminal summary and the JSON report of the primary snapshot; the terminal summary with the fixture's code joined, and of the code alone |
-| `tests/proofs/`        | Live proofs of what a scan does to the scanned database and what it may print (R1, R9, R10)                                                                |
-| `tests/checkers/`      | The repository checkers in `scripts/checkers/`                                                                                                             |
-| `tests/hooks/`         | The session hooks in `.claude/hooks/`: the output cap and the fail-open paths                                                                              |
-| `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                                                                                   |
-| `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture                                                                 |
-| `tests/snapshots/`     | The fixture snapshots (17 primary, 15), their provenance and their tests                                                                                   |
+| Path                   | Holds                                                                                                                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/setup/`         | The offline harness, loaded before every test file                                                                                                                                    |
+| `tests/api/`           | The public API and its committed report                                                                                                                                               |
+| `tests/cli/`           | The command-line interface                                                                                                                                                            |
+| `tests/codescan/`      | The code scan, with its performance budget on a corpus generated in a temporary directory                                                                                             |
+| `tests/report/`        | The renderers: the terminal summary, its encoding and its hostile-content tests                                                                                                       |
+| `tests/golden/`        | Golden files: the terminal summary and the JSON report of the primary snapshot; the terminal summary with the fixture's code joined, and of the code alone; the JSON report with code |
+| `tests/proofs/`        | Live proofs of what a scan does to the scanned database and what it may print (R1, R9, R10)                                                                                           |
+| `tests/checkers/`      | The repository checkers in `scripts/checkers/`                                                                                                                                        |
+| `tests/hooks/`         | The session hooks in `.claude/hooks/`: the output cap and the fail-open paths                                                                                                         |
+| `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                                                                                                              |
+| `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture                                                                                            |
+| `tests/snapshots/`     | The fixture snapshots (17 primary, 15), their provenance and their tests                                                                                                              |
 
 ## Running
 

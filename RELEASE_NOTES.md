@@ -231,11 +231,11 @@ Nothing is released yet. Entries are added phase by phase and become the release
 
 ### Application code scan (Phase 4)
 
-- `nightwell audit` with no database input writes a report instead of failing, and exits 0: no `--db`,
+- `nightwell audit` with no database input writes a report instead of failing, and exits 0, or 4 on a coverage gap: no `--db`,
   `--snapshot`, `--ssl-ca`, `--tls-no-verify` or `--exposed-schemas`, and `NIGHTWELL_DATABASE_URL` not set.
   The report's `tls`, `connecting_role`, `platform` and `exposed_schemas` are then `null`, within
   `schema_version` 1, the database input reads `not-provided`, and the terminal summary says the database
-  was not scanned and prints the command that adds it. Project configuration is not scanned yet. The exported types of the four fields include `null`, and `analyze`
+  was not scanned and prints the command that adds it. The exported types of the four fields include `null`, and `analyze`
   takes `null` in place of a snapshot.
 - `nightwell audit` reads and parses the JavaScript, TypeScript, Vue, Svelte and Astro files of the working
   directory, with or without a database, links them and follows clients through them.
@@ -261,7 +261,7 @@ Nothing is released yet. Entries are added phase by phase and become the release
   query builders and ORMs, and files that declare and export types named `Database` and `Json`. Within
   `schema_version` 1 the report gains the categories `data-access-path` and `generated-artefact` and the
   subject kind `source-file`, and rule packs the matcher `declares-type`.
-- The built-in pack holds twenty-five `code.` rules: environment variables of the project and those injected
+- The built-in pack holds `code.` rules for: environment variables of the project and those injected
   into functions, gateway paths, hosts, key prefixes and pooler hosts, client creation, the SSR factories and imports of the
   superseded auth helper packages; table queries, embedded selects and filter strings; RPC calls; auth
   sessions, sign-in, MFA and admin calls; storage file and bucket calls; Realtime database changes,
@@ -321,9 +321,16 @@ Nothing is released yet. Entries are added phase by phase and become the release
 ### Large projects and tests of the code scan (Phase 4)
 
 - The scan holds less memory: 5,000 files of about 200 lines are read in about 22 seconds and 1.3 GB
-  (measured 2026-12-24, 4 cores, 15 GB). Larger files, and a project past the node limit, take more.
-- A project past 5,000,000 syntax nodes keeps first the files that make a client, then the files that import
-  them, so that it still has findings; every file left out is counted in a coverage gap.
+  (measured 2026-12-24, 4 cores, 15 GB). Larger files, and a project past the entry or member limit, take more.
+- A project past 5,000,000 entries (syntax nodes and the other kept facts, such as imports and exports) or
+  10,000,000 members of their lists (such as object members and call arguments) keeps first the files that make a
+  client, then the files that import them, so that it still has findings; every file left out is counted in a
+  coverage gap.
+- At most 10,000,000 values are followed in a project, and an import specifier or imported name over 200
+  characters is not followed; both are coverage gaps. The imported name meant is one in an `import` or re-export
+  statement or an `import()` type; a long name destructured from `require` is not told. The query and fragment of
+  an `https` or `http` URL that long are not counted, unless an import map that applies to the file has a key that
+  is that URL, with or without a query or fragment.
 - The configuration files of a project are kept up to 4 MiB in all; a file past that is a coverage gap.
 - A target in the code that holds an email address, such as a channel name built around one, is no longer
   shown: it reads `?`, and the finding id changes with it. Reasons, package names and paths are as before.
@@ -358,6 +365,8 @@ Nothing is released yet. Entries are added phase by phase and become the release
 ### Code findings and database objects (Phase 4)
 
 - With a database and code in one audit, a code finding carries `reaches`, the table, view, function or bucket
-  its call names, where that is static and in the snapshot; `audit --verbose` shows it. Finding ids, counts
-  and severities are unchanged, and `schema_version` stays 1.
+  its call names, where that is static and in the snapshot; `audit --verbose` shows it on a line under
+  the finding. Finding ids, counts and severities are unchanged, and `schema_version` stays 1.
 - The code data of a rule pack gains `database_links`.
+- Known limit: a report over 64 MiB is refused by `render`, though `audit` writes it: about 48,000 findings reach
+  that size.

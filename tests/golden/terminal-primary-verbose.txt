@@ -64,7 +64,7 @@ database
     severity: needs-replacement   tie kind: open-source-service   count: 3
       schema public to supabase_auth_admin (USAGE)  certain
       table public.members to supabase_auth_admin (SELECT)  certain
-      function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE)  ce…
+      function extensions.cellar_label_checksum(… text) to supabase_storage_admin (EXECUTE)  certain
   pgsodium security label (db.seclabel.pgsodium)
     severity: needs-redesign   tie kind: postgres-extension   count: 1
       private.sealed_notes.note  certain
@@ -107,7 +107,7 @@ auth
       public.cellar_summary(cellar uuid)  probable  via public.cellar_summary(cellar uuid) > app_pr…
   Function granted to the Auth hook role (db.auth.hook-function)
     severity: needs-redesign   tie kind: open-source-service   count: 1
-      function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)  proba…
+      function public.custom_access_token_hook(e…t jsonb) to supabase_auth_admin (EXECUTE)  probable
   Read of a JWT claim session setting (db.auth.jwt-claim-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 1
       public.members.members_select_own_setting  certain
@@ -235,7 +235,7 @@ rest
       table public.partner_feed to service_role (REFERENCES)  certain
       table public.grape_varieties to service_role (MAINTAIN)  certain
       function public.::error file=x::fn() to anon (EXECUTE)  certain
-      function public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) to authenti…
+      function public.add_bottle(cellar uuid, bo…intage integer) to authenticated (EXECUTE)  certain
       function public.canary_text_equals(text, text) to service_role (EXECUTE)  certain
       default privileges of postgres in public on table to authenticated (MAINTAIN)  certain
       default privileges of postgres in public on function to authenticated (EXECUTE)  certain
@@ -286,7 +286,7 @@ rest
       function public.handle_new_user() to anon (EXECUTE)  certain
       table public.cellars to service_role (TRUNCATE)  certain
       default privileges of postgres in public on table to service_role (MAINTAIN)  certain
-      function public.bottle_age(vintage integer, in_year integer) to service_role (EXECUTE)  certa…
+      function public.bottle_age(vintage integer…in_year integer) to service_role (EXECUTE)  certain
       sequence public.tasting_notes_id_seq to anon (USAGE)  certain
       default privileges of supabase_admin in public on sequence to service_role (UPDATE)  certain
       table public.tasting_notes to service_role (INSERT)  certain
@@ -399,7 +399,7 @@ rest
       table public.bottle_embeddings to service_role (UPDATE)  certain
       sequence public.grape_varieties_id_seq to service_role (UPDATE)  certain
       default privileges of supabase_admin in public on function to anon (EXECUTE)  certain
-      function public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) to service_…
+      function public.add_bottle(cellar uuid, bo…vintage integer) to service_role (EXECUTE)  certain
       function public.request_restock(bottle bigint) to service_role (EXECUTE)  certain
       default privileges of postgres in public on sequence to anon (USAGE)  certain
       table public.##[group]nightwell to service_role (MAINTAIN)  certain
@@ -425,7 +425,7 @@ rest
       table public.my_bottles to service_role (SELECT)  certain
       default privileges of supabase_admin in public on table to authenticated (MAINTAIN)  certain
       table public.members to service_role (TRIGGER)  certain
-      function public.bottle_age(vintage integer, in_year integer) to authenticated (EXECUTE)  cert…
+      function public.bottle_age(vintage integer…n_year integer) to authenticated (EXECUTE)  certain
       table public.my_bottles to service_role (UPDATE)  certain
       function public.hostile_text() to authenticated (EXECUTE)  certain
       table public.archived_bottles to service_role (TRUNCATE)  certain

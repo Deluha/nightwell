@@ -6,16 +6,20 @@ import { NO_PATTERNS } from "../../src/codescan/facts.ts";
 import { scanProject } from "../../src/codescan/scan.ts";
 import { loadCodePack } from "../../src/engine/pack.ts";
 
-const limit = vi.hoisted(() => ({ nodes: 0 }));
+const limit = vi.hoisted(() => ({ nodes: 0, members: 1_000_000 }));
 vi.mock("../../src/codescan/track.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/codescan/track.ts")>()),
   get MAX_PROJECT_NODES() {
     return limit.nodes;
   },
+  get MAX_PROJECT_MEMBERS() {
+    return limit.members;
+  },
 }));
 
 const root = mkdtempSync(join(tmpdir(), "nightwell-limit-"));
 afterEach(() => {
+  limit.members = 1_000_000;
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -65,7 +69,7 @@ test(
       limit.nodes = nodes;
       const result = await scanProject({ root, pack: loadCodePack().code, ignore: [] });
       const left = result.coverage.flatMap((entry) =>
-        entry.detail?.includes("nodes in the project: ") ? [entry.detail.split(": ")[1]] : [],
+        entry.detail?.includes(" in the project: ") ? [entry.detail.split(": ")[1]] : [],
       );
       return { result, left, called: result.calls.map((call) => call.file) };
     };
@@ -99,7 +103,7 @@ type Extra = Partial<Parameters<typeof scanProject>[0]>;
 
 const omitted = (result: Scanned): string[] =>
   result.coverage.flatMap((entry) =>
-    entry.detail?.includes("nodes in the project: ") ? [entry.detail.split(": ")[1] ?? ""] : [],
+    entry.detail?.includes(" in the project: ") ? [entry.detail.split(": ")[1] ?? ""] : [],
   );
 
 /** The scan under the least limit that leaves out no more than these files. */
@@ -128,6 +132,72 @@ test(
     const client_types = [{ package: "typed-only", name: "SupabaseClient" }];
     const result = await under(["a.ts"], { pack: { ...loadCodePack().code, client_types } });
     expect(omitted(result)).toEqual(["a.ts"]);
+  },
+);
+
+test.each([
+  ["imports", 'import "lodash";'],
+  ["stars", 'export * from "lodash";'],
+  ["directives", "// nightwell-ignore-next-line some-rule"],
+])("%s count toward the project's limit", { timeout: 60_000 }, async (_, line) => {
+  mkdirSync(root, { recursive: true });
+  writeText(
+    "a.ts",
+    Array.from({ length: 60 }, () => line),
+  );
+  writeText("z.ts", CLIENT);
+  limit.nodes = 50;
+  const result = await scanProject({ root, pack: loadCodePack().code, ignore: [] });
+  expect(omitted(result)).toEqual(["a.ts"]);
+});
+
+const sixty = (item: (i: number) => string, separator = ","): string =>
+  Array.from({ length: 60 }, (_, i) => item(i)).join(separator);
+
+/**
+ * A name, a source with sixty of a list, a limit of entries that only the list could pass, and a limit
+ * of members that only the list passes.
+ */
+const LISTS: [string, string, number, number][] = [
+  ["the members of an object", `let x;\nconst o = {${sixty((i) => `a${i}: x`)}};`, 40, 50],
+  // The union's sixty strings are nodes, and so entries; its sixty values are not.
+  ["the values of a union", `let u = 0;\n${sixty((i) => `u = "s${i}";`, "")}`, 100, 50],
+  ["the arguments of a call", `let x;\nf(${sixty(() => "x")});`, 40, 50],
+  // Each parameter is a node, and a union that holds it: 123 entries, and 60 more members in the unions.
+  ["the parameters of a function", `function f(${sixty((i) => `a${i}`)}) {}`, 150, 100],
+  // Each member's value is a union, a node, that holds it: 66 entries, and 60 more members in the unions.
+  ["the members of a class", `let x;\nclass C {${sixty((i) => `a${i} = x;`, "")}}`, 100, 100],
+];
+
+/** `a.ts` with a long list, before a client. */
+async function scanList(text: string): Promise<Scanned> {
+  mkdirSync(root, { recursive: true });
+  writeText("a.ts", [text]);
+  writeText("z.ts", [...CLIENT, 'db.from("orders");']);
+  return scanProject({ root, pack: loadCodePack().code, ignore: [] });
+}
+
+test.each(LISTS)(
+  "%s count toward the project's limit of members",
+  { timeout: 60_000 },
+  async (_, text, __, members) => {
+    limit.nodes = 1000;
+    limit.members = members;
+    const result = await scanList(text);
+    expect(result.coverage.map((entry) => entry.detail)).toEqual([
+      `over ${members} members in the project: a.ts`,
+    ]);
+    expect(result.calls.map((one) => one.file)).toEqual(["z.ts"]);
+  },
+);
+
+test.each(LISTS)(
+  "%s spend nothing of the limit of entries",
+  { timeout: 60_000 },
+  async (_, text, entries) => {
+    limit.nodes = entries;
+    const result = await scanList(text);
+    expect(result.coverage).toEqual([]);
   },
 );
 

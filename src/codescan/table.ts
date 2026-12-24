@@ -23,6 +23,33 @@ export class Table {
   private links = 0;
   private reaches = MAX_LINKS;
   private depth = 0;
+  protected longSpecifier = false;
+  protected readonly cutSpecifiers = new Set<string>();
+
+  /**
+   * The specifier as it is kept; null where it is too long, which is noted. A URL that its query or
+   * fragment makes too long is cut before them and noted too: its package is read without them, and
+   * only an import map, which matches the whole specifier, can need them.
+   */
+  protected specifier(written: string): string | null {
+    let kept = written;
+    if (kept.length > MAX_TEXT_LENGTH && /^https?:\/\//i.test(kept)) {
+      [kept = ""] = kept.split(/[?#]/, 1);
+    }
+    if (kept.length <= MAX_TEXT_LENGTH) {
+      if (kept !== written) this.cutSpecifiers.add(kept);
+      return kept;
+    }
+    this.longSpecifier = true;
+    return null;
+  }
+
+  /** Whether an imported name is too long to keep, which is noted. */
+  private tooLong(name: string): boolean {
+    const long = name.length > MAX_TEXT_LENGTH;
+    this.longSpecifier ||= long;
+    return long;
+  }
 
   /** One level deeper into the tree; `leave` undoes it. */
   enter(): void {
@@ -121,15 +148,17 @@ export class Table {
   }
 
   /** UNKNOWN when a name in it is too long to keep. */
-  imported(specifier: string, name: string, typeOnly: boolean): NodeId {
-    return specifier.length > MAX_TEXT_LENGTH || name.length > MAX_TEXT_LENGTH
+  imported(written: string, name: string, typeOnly: boolean): NodeId {
+    const specifier = this.specifier(written);
+    return specifier === null || this.tooLong(name)
       ? UNKNOWN
       : this.once({ kind: "import", specifier, name, typeOnly });
   }
 
   /** What the type exported as `name` from `specifier` denotes. */
-  instance(specifier: string, name: string): NodeId {
-    return specifier.length > MAX_TEXT_LENGTH || name.length > MAX_TEXT_LENGTH
+  instance(written: string, name: string): NodeId {
+    const specifier = this.specifier(written);
+    return specifier === null || this.tooLong(name)
       ? UNKNOWN
       : this.once({ kind: "instance", specifier, name });
   }

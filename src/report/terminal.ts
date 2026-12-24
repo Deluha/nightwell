@@ -12,7 +12,7 @@ import { subjectDisplay, type Finding } from "../model/finding.ts";
 import { postureWarning } from "../model/posture.ts";
 import { DATABASE_VARIABLE, type AuditReport, type RenderOptions } from "../model/report.ts";
 import { paint, visibleLength, type Style } from "./ansi.ts";
-import { encodeForTerminal as encode, encodeWithin } from "./encode.ts";
+import { encodeForTerminal as encode, encodeWithin, encodeWithinMiddle } from "./encode.ts";
 
 const DEFAULT_WIDTH = 100;
 const MIN_WIDTH = 80;
@@ -39,7 +39,7 @@ const NOTHING_SCANNED =
 const ONLY_CODE_READ =
   "No ties are counted or listed: the database was not scanned, and no rule matched the code that was read. This says nothing about whether the project has any.";
 const ONLY_CODE_COUNTED =
-  "The database was not scanned, so only ties found in the code are counted and listed.";
+  "The database was not scanned, so only ties found in the project's files are counted and listed.";
 
 const SEVERITY_COLUMN: Record<Severity, string> = {
   portable: "portable",
@@ -244,20 +244,36 @@ function placed({ subject, location }: Finding): string {
 const marked = (finding: Finding): string =>
   `${placed(finding)}${finding.suppression?.expired === true ? EXPIRED_MARKER : ""}`;
 
+/** What tells subjects of one rule apart at their end: the place of a call, the grantee of a grant. */
+function distinctEnd({ location }: Finding, subject: string): string {
+  if (location.input === "code") return `${location.file}:${location.line}:${location.column}`;
+  const at = subject.lastIndexOf(" to ");
+  return at < 0 ? "" : subject.slice(at);
+}
+
+/** One subject in full: the path is cut first, the subject only to leave room for the confidence. */
+function listed(finding: Finding, indent: string, width: number): string[] {
+  const room = width - indent.length;
+  const marker = finding.suppression?.expired === true ? EXPIRED_MARKER : "";
+  const confidence = `  ${finding.confidence}`;
+  const name = placed(finding);
+  const left = room - marker.length - confidence.length;
+  const subject = encodeWithinMiddle(name, left, distinctEnd(finding, name));
+  const head = `${subject}${marker}${confidence}`;
+  const { path } = finding.evidence;
+  const via = path.length === 0 ? "" : `  via ${path.join(" > ")}`;
+  const spare = room - head.length;
+  const line = `${indent}${head}${spare > 0 ? encodeWithin(via, spare) : ""}`;
+  const { reaches } = finding;
+  if (reaches === undefined) return [line];
+  const object = `reaches ${reaches.kind} ${subjectDisplay(reaches)}`;
+  return [line, `${indent}  ${encodeWithin(object, room - 2)}`];
+}
+
 function subjects(group: Group, { verbose, width }: Context): string[] {
   const indent = "      ";
   const room = width - indent.length;
-  if (verbose) {
-    return group.findings.map((finding) => {
-      const path =
-        finding.evidence.path.length === 0 ? "" : `  via ${finding.evidence.path.join(" > ")}`;
-      const { reaches } = finding;
-      const object =
-        reaches === undefined ? "" : `  reaches ${reaches.kind} ${subjectDisplay(reaches)}`;
-      const line = `${marked(finding)}  ${finding.confidence}${path}${object}`;
-      return `${indent}${encodeWithin(line, room)}`;
-    });
-  }
+  if (verbose) return group.findings.flatMap((finding) => listed(finding, indent, width));
   const rest = group.findings.length - FIRST_SUBJECTS;
   const shown = group.findings.slice(0, FIRST_SUBJECTS).map((finding, index, all) => {
     // The suffix and the separator that wrap adds count against the room of the line.
@@ -361,7 +377,7 @@ function results(context: Context): string[][] {
   const separate = shown.filter((finding) => experimental.has(finding.rule_id));
   return [
     [...counts(counted, width), ...split(counted, width)],
-    [...findingsSection("Findings", counted, context), ...suppressedLines(suppressed, context)],
+    findingsSection("Findings", counted, context),
     ...(possible.length === 0
       ? []
       : [
@@ -380,6 +396,9 @@ function results(context: Context): string[][] {
             context,
           ),
         ]),
+    ...(suppressed.length === 0
+      ? []
+      : [["Suppressed (not listed or counted above)", ...suppressedLines(suppressed, context)]]),
     coverage(context),
   ];
 }
@@ -415,7 +434,12 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
       : report.findings.length > 0
         ? [wrap(ONLY_CODE_COUNTED.split(" "), "", "", width), ...results(context)]
         : report.code === null
-          ? [wrap(NOTHING_SCANNED.split(" "), "", "", width)]
+          ? [
+              wrap(NOTHING_SCANNED.split(" "), "", "", width),
+              ...(report.coverage.some((entry) => entry.status !== "complete")
+                ? [coverage(context)]
+                : []),
+            ]
           : [wrap(ONLY_CODE_READ.split(" "), "", "", width), coverage(context)]),
     wrap(report.not_assessed.map(encode), ";", "", context.width - NOT_ASSESSED_LABEL.length).map(
       (line, index) =>

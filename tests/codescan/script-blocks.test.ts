@@ -22,9 +22,9 @@ describe("readScriptBlocks", () => {
       `<script lang="ts">export default {}</script>\n<template><a b="</a>"/></template>\n` +
         `<script setup lang='tsx'>\nconst a = 1;\n</script>\n<style>a{}</style>\n`,
     );
-    expect(blocks.map((b) => [b.kind, b.language, b.content])).toEqual([
-      ["script", "ts", "export default {}"],
-      ["setup", "tsx", "\nconst a = 1;\n"],
+    expect(blocks.map((b) => [b.language, b.content])).toEqual([
+      ["ts", "export default {}"],
+      ["tsx", "\nconst a = 1;\n"],
     ]);
   });
 
@@ -34,10 +34,10 @@ describe("readScriptBlocks", () => {
         `<button on:click={() => d > 1} title={"<script>"}>x</button>`,
       "A.svelte",
     );
-    expect(blocks.map((b) => [b.kind, b.language])).toEqual([
-      ["module", "js"],
-      ["module", "js"],
-      ["instance", "ts"],
+    expect(blocks.map((b) => [b.content, b.language])).toEqual([
+      ["a", "js"],
+      ["b", "js"],
+      ["c", "ts"],
     ]);
   });
 
@@ -46,10 +46,10 @@ describe("readScriptBlocks", () => {
       `---\nconst a = "<script>";\n---\n<p/>\n<script>b</script>\n<script is:inline>c</script>\n`,
       "a.astro",
     );
-    expect(blocks.map((b) => [b.kind, b.language, b.content])).toEqual([
-      ["frontmatter", "ts", 'const a = "<script>";\n'],
-      ["script", "ts", "b"],
-      ["script", "js", "c"],
+    expect(blocks.map((b) => [b.language, b.content])).toEqual([
+      ["ts", 'const a = "<script>";\n'],
+      ["ts", "b"],
+      ["js", "c"],
     ]);
     expect(contents("\uFEFF\r\n---\r\nx\r\n---\r\n", "a.astro")).toEqual(["x\r\n"]);
     expect(contents("<p>\n---\nx\n---\n", "a.astro")).toEqual([]);
@@ -81,6 +81,9 @@ describe("readScriptBlocks", () => {
     ["{{ a<b }}<p title='x'></p><script>b</script>", ["b"]],
     ['<script>const s = "</scripting>";</script>', ['const s = "</scripting>";']],
     ['<script type="module">x</script>', ["x"]],
+    ['<script type="application/x-javascript">x</script>', ["x"]],
+    ['<script type="Text/JavaScript; charset=utf-8">x</script>', ["x"]],
+    ['<script type="text/babel; x=1">x</script>', []],
     ['<script type="application/ld+json">{}</script>', []],
     ['<script lang="coffee">x</script>', []],
     ["<script />", []],
@@ -88,16 +91,16 @@ describe("readScriptBlocks", () => {
     expect(contents(text)).toEqual(expected);
   });
 
-  test("reports skipped and external scripts", () => {
+  test("takes no block from a script of another type or one with a source", () => {
     const result = read(
       '<script type="x/y">a</script>\n<script src="./logic.ts"></script>\n' +
         '<script src=../../../up.js /><script src="https://host.invalid/a.js?k=secret"></script>',
     );
     expect(result.blocks).toEqual([]);
-    expect(result.skipped).toEqual([{ offset: 0, line: 1, column: 0 }]);
     expect(result.otherLanguages).toEqual([]);
-    expect(read('<script lang="coffee">x</script>').otherLanguages).toHaveLength(1);
-    expect(result.external.map((e) => e.path)).toEqual(["src/logic.ts", null, null]);
+    expect(read('<p/>\n<script lang="coffee">x</script>').otherLanguages).toEqual([
+      { offset: 5, line: 2, column: 0 },
+    ]);
     expect(JSON.stringify(result)).not.toContain("secret");
   });
 

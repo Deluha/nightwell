@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { readLockedVersions, type LockedDependency } from "../../src/codescan/lockfiles.ts";
+import { openLockfile, type LockedDependency } from "../../src/codescan/lockfiles.ts";
 import { MAX_LOCKFILE_ENTRIES } from "../../src/codescan/input.ts";
 import { MAX_FILE_BYTES, MAX_LOCKFILE_BYTES } from "../../src/codescan/walk.ts";
 import { FULL_SIZE_LIMIT_MS, fuzzed, timed } from "./fuzzing.ts";
@@ -12,6 +12,17 @@ const dep = (
   name = declaredAs,
   source: LockedDependency["source"] = name === declaredAs ? "registry" : "alias",
 ): LockedDependency => ({ name, declaredAs, range, source });
+
+/** What the scan asks of one lockfile for one unit. */
+const readLockedVersions = (
+  text: string,
+  path: string,
+  unit: string,
+  wanted: readonly LockedDependency[],
+) => {
+  const lockfile = openLockfile(text, path);
+  return lockfile.ok ? lockfile.value(unit, wanted) : lockfile;
+};
 
 const WANTED = [dep("@acme/sdk", "^4.0.0"), dep("db", "^3.0.0", "acme-odd"), dep("tool", "^6.0.0")];
 const ROOT = [dep("tool", "^7.0.0")];
@@ -178,7 +189,7 @@ describe.each([
   });
 });
 
-describe("readLockedVersions", () => {
+describe("openLockfile", () => {
   test("a unit without a range takes the only locked version", () => {
     const wanted = [dep("@acme/sdk", null, "@acme/sdk", "git")];
     expect(versions(classic, "yarn.lock", "", wanted)).toEqual({ "@acme/sdk": "4.6.0" });

@@ -23,33 +23,53 @@ Findings
 database
   Table query through a client (code.data.query)
     severity: needs-replacement   tie kind: open-source-service   count: 27
-      client.from("bottles").delete.eq at app/web/src/app/cellars/queries.ts:80:10  certain  reache…
-      client.from("cellars").select at app/web/src/app/cellars/reexport-use.ts:7:10  certain  reach…
+      client.from("bottles").delete.eq at app/web/src/app/cellars/queries.ts:80:10  certain
+        reaches table public.bottles
+      client.from("cellars").select at app/web/src/app/cellars/reexport-use.ts:7:10  certain
+        reaches table public.cellars
       client.from("wishlist_items").select at app/web/src/app/cellars/wrapper-use.ts:6:10  certain
       client.from(?).select.limit at app/web/src/app/cellars/dynamic.ts:7:10  certain
-      client.from("cellars").select at app/web/src/app/auth/destructured.ts:13:26  certain  reaches…
+      client.from("cellars").select at app/web/src/app/auth/destructured.ts:13:26  certain
+        reaches table public.cellars
       client.from(?).select at app/web/src/app/hostile/strings.ts:9:23  certain
-      client.from("members").select at app/web/src/app/cellars/hook-use.tsx:9:17  probable  reaches…
-      client.from("cellars").select at app/nuxt/app/components/CellarList.vue:5:26  probable  reach…
-      client.from("tasting_notes").select.gte at supabase/functions/tasting-digest/index.ts:13:34  …
-      client.from("members").update.eq.eq at app/web/src/app/cellars/queries.ts:62:10  certain  rea…
-      client.from("cellars").select at app/web/src/app/cellars/reexport-use.ts:13:10  certain  reac…
-      client.from("bottles").update.eq at supabase/functions/restock/index.ts:22:27  certain  reach…
-      client.from("tasting_notes").upsert at app/web/src/app/cellars/queries.ts:72:10  certain  rea…
-      client.from("bottles").select.eq at app/web/src/lib/db/repository.ts:8:12  certain  reaches t…
+      client.from("members").select at app/web/src/app/cellars/hook-use.tsx:9:17  probable
+        reaches table public.members
+      client.from("cellars").select at app/nuxt/app/components/CellarList.vue:5:26  probable
+        reaches table public.cellars
+      client.from("tasting_notes").select.…supabase/functions/tasting-digest/index.ts:13:34  certain
+        reaches table public.tasting_notes
+      client.from("members").update.eq.eq at app/web/src/app/cellars/queries.ts:62:10  certain
+        reaches table public.members
+      client.from("cellars").select at app/web/src/app/cellars/reexport-use.ts:13:10  certain
+        reaches table public.cellars
+      client.from("bottles").update.eq at supabase/functions/restock/index.ts:22:27  certain
+        reaches table public.bottles
+      client.from("tasting_notes").upsert at app/web/src/app/cellars/queries.ts:72:10  certain
+        reaches table public.tasting_notes
+      client.from("bottles").select.eq at app/web/src/lib/db/repository.ts:8:12  certain
+        reaches table public.bottles
       client.from(?).select at app/web/src/app/hostile/strings.ts:30:29  certain
-      client.from("bottles").insert.select.single at app/web/src/app/cellars/queries.ts:46:10  cert…
-      client.from("bottles").update.match at app/web/src/app/cellars/queries.ts:56:10  certain  rea…
-      client.schema("public").from.select at app/web/src/app/cellars/queries.ts:86:10  certain  rea…
-      client.from("cellars").select.eq.single at app/web/src/app/cellars/queries.ts:29:10  certain …
-      client.from("::error file=x::nightwell").select at app/web/src/app/hostile/strings.ts:12:27  …
-      client.from("cellars").select.order.range at app/web/src/app/cellars/queries.ts:6:10  certain…
-      client.from("it's \\"quoted\\" `ticked`").select at app/web/src/app/hostile/strings.ts:18:23 …
+      client.from("bottles").insert.select.singl…t app/web/src/app/cellars/queries.ts:46:10  certain
+        reaches table public.bottles
+      client.from("bottles").update.match at app/web/src/app/cellars/queries.ts:56:10  certain
+        reaches table public.bottles
+      client.schema("public").from.select at app/web/src/app/cellars/queries.ts:86:10  certain
+        reaches table public.cellars
+      client.from("cellars").select.eq.single at app/web/src/app/cellars/queries.ts:29:10  certain
+        reaches table public.cellars
+      client.from("::error file=x::nightwell").s…t app/web/src/app/hostile/strings.ts:12:27  certain
+      client.from("cellars").select.order.range at app/web/src/app/cellars/queries.ts:6:10  certain
+        reaches table public.cellars
+      client.from("it's \\"quoted\\" `ticked`").…t app/web/src/app/hostile/strings.ts:18:23  certain
       client.from("a\\\\b").select at app/web/src/app/hostile/strings.ts:27:26  certain
-      client.from("bottles").select.eq at app/web/src/app/cellars/queries.ts:92:27  certain  reache…
-      client.from("bottles").select.in.gte.ilike.or.limit at app/web/src/app/cellars/queries.ts:16:…
-      client.from("members").select.eq.eq.maybeSingle at app/web/src/app/cellars/queries.ts:35:10  …
-      client.from("<script>alert(1)</script>").select at app/web/src/app/hostile/strings.ts:6:23  c…
+      client.from("bottles").select.eq at app/web/src/app/cellars/queries.ts:92:27  certain
+        reaches table public.bottles
+      client.from("bottles").select.in.gte.ilike…t app/web/src/app/cellars/queries.ts:16:10  certain
+        reaches table public.bottles
+      client.from("members").select.eq.eq.maybeS…t app/web/src/app/cellars/queries.ts:35:10  certain
+        reaches table public.members
+      client.from("<script>alert(1)</script>").s…at app/web/src/app/hostile/strings.ts:6:23  certain
+        reaches table public.<script>alert(1)</script>
   Host of the shared connection pooler (code.gateway.pooler-host)
     severity: needs-replacement   tie kind: hosted-platform   count: 1
       *.pooler.supabase.com at app/web/src/lib/endpoints/pooler.ts:3:3  certain
@@ -108,7 +128,7 @@ database
     severity: needs-replacement   tie kind: open-source-service   count: 3
       schema public to supabase_auth_admin (USAGE)  certain
       table public.members to supabase_auth_admin (SELECT)  certain
-      function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE)  ce…
+      function extensions.cellar_label_checksum(… text) to supabase_storage_admin (EXECUTE)  certain
   pgsodium security label (db.seclabel.pgsodium)
     severity: needs-redesign   tie kind: postgres-extension   count: 1
       private.sealed_notes.note  certain
@@ -196,7 +216,7 @@ auth
       public.cellar_summary(cellar uuid)  probable  via public.cellar_summary(cellar uuid) > app_pr…
   Function granted to the Auth hook role (db.auth.hook-function)
     severity: needs-redesign   tie kind: open-source-service   count: 1
-      function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)  certa…
+      function public.custom_access_token_hook(e…nt jsonb) to supabase_auth_admin (EXECUTE)  certain
   Read of a JWT claim session setting (db.auth.jwt-claim-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 1
       public.members.members_select_own_setting  certain
@@ -212,21 +232,32 @@ auth
 storage
   Storage bucket administration (code.storage.bucket)
     severity: needs-redesign   tie kind: open-source-service   count: 1
-      client.storage.createBucket("labels") at app/worker/src/admin.ts:39:10  certain  reaches buck…
+      client.storage.createBucket("labels") at app/worker/src/admin.ts:39:10  certain
+        reaches bucket labels
   File call on a storage bucket (code.storage.object)
     severity: needs-redesign   tie kind: open-source-service   count: 12
-      client.storage.from("labels").download at app/web/src/app/labels/storage.ts:12:10  certain  r…
-      client.storage.from("labels").list at app/web/src/app/auth/destructured.ts:7:10  certain  rea…
-      client.storage.from("labels").download at supabase/functions/label-thumbnail/index.ts:25:39  …
-      client.storage.from("labels").list at supabase/functions/new-bottle-hook/index.ts:27:27  cert…
-      client.storage.from("labels").list at app/web/src/app/labels/storage.ts:18:10  certain  reach…
-      client.storage.from("../../etc/passwd").list at app/web/src/app/hostile/strings.ts:24:26  cer…
-      client.storage.from("labels").move at app/web/src/app/labels/storage.ts:42:10  certain  reach…
-      client.storage.from("labels").remove at app/web/src/app/labels/storage.ts:36:10  certain  rea…
-      client.storage.from("labels").createSignedUrl at app/web/src/app/labels/storage.ts:30:10  cer…
-      client.storage.from("##[group]labels").list at app/web/src/app/hostile/strings.ts:15:22  cert…
-      client.storage.from("labels").upload at app/web/src/app/labels/storage.ts:6:10  certain  reac…
-      client.storage.from("labels").getPublicUrl at app/web/src/app/labels/storage.ts:24:10  certai…
+      client.storage.from("labels").download at app/web/src/app/labels/storage.ts:12:10  certain
+        reaches bucket labels
+      client.storage.from("labels").list at app/web/src/app/auth/destructured.ts:7:10  certain
+        reaches bucket labels
+      client.storage.from("labels").downl…supabase/functions/label-thumbnail/index.ts:25:39  certain
+        reaches bucket labels
+      client.storage.from("labels").list …supabase/functions/new-bottle-hook/index.ts:27:27  certain
+        reaches bucket labels
+      client.storage.from("labels").list at app/web/src/app/labels/storage.ts:18:10  certain
+        reaches bucket labels
+      client.storage.from("../../etc/passwd").li…t app/web/src/app/hostile/strings.ts:24:26  certain
+      client.storage.from("labels").move at app/web/src/app/labels/storage.ts:42:10  certain
+        reaches bucket labels
+      client.storage.from("labels").remove at app/web/src/app/labels/storage.ts:36:10  certain
+        reaches bucket labels
+      client.storage.from("labels").createSigned…at app/web/src/app/labels/storage.ts:30:10  certain
+        reaches bucket labels
+      client.storage.from("##[group]labels").lis…t app/web/src/app/hostile/strings.ts:15:22  certain
+      client.storage.from("labels").upload at app/web/src/app/labels/storage.ts:6:10  certain
+        reaches bucket labels
+      client.storage.from("labels").getPublicUrl at app/web/src/app/labels/storage.ts:24:10  certain
+        reaches bucket labels
   Storage bucket declared in the configuration (config.storage.bucket)
     severity: needs-redesign   tie kind: open-source-service   count: 1
       storage.buckets.labels in supabase/config.jsonc  certain
@@ -253,11 +284,12 @@ realtime
       client.channel(?).on at app/web/src/app/hostile/strings.ts:21:24  certain
   Subscription to table changes (code.realtime.postgres-changes)
     severity: needs-redesign   tie kind: open-source-service   count: 1
-      client.channel("notes-feed").on.subscribe at app/web/src/app/tasting-room/realtime.ts:6:19  c…
+      client.channel("notes-feed").on.subscri…app/web/src/app/tasting-room/realtime.ts:6:19  certain
+        reaches table public.tasting_notes
   Realtime presence (code.realtime.presence)
     severity: needs-redesign   tie kind: open-source-service   count: 2
-      client.channel("tasting-room").track at app/web/src/app/tasting-room/realtime.ts:39:15  certa…
-      client.channel("tasting-room").on.subscribe at app/web/src/app/tasting-room/realtime.ts:35:3 …
+      client.channel("tasting-room").track a…app/web/src/app/tasting-room/realtime.ts:39:15  certain
+      client.channel("tasting-room").on.subsc…app/web/src/app/tasting-room/realtime.ts:35:3  certain
   Call to a realtime broadcast function (db.realtime.broadcast-call)
     severity: needs-redesign   tie kind: open-source-service   count: 3
       public.broadcast_tasting_room()  probable
@@ -310,10 +342,12 @@ edge-functions
 rest
   Embedded resources in a select string (code.data.embedded-select)
     severity: needs-replacement   tie kind: open-source-service   count: 1
-      client.from("cellars").select.order.range at app/web/src/app/cellars/queries.ts:6:10  certain…
+      client.from("cellars").select.order.range at app/web/src/app/cellars/queries.ts:6:10  certain
+        reaches table public.cellars
   Filter passed in REST filter syntax (code.data.filter-string)
     severity: needs-replacement   tie kind: open-source-service   count: 1
-      client.from("bottles").select.in.gte.ilike.or.limit at app/web/src/app/cellars/queries.ts:16:…
+      client.from("bottles").select.in.gte.ilike…t app/web/src/app/cellars/queries.ts:16:10  certain
+        reaches table public.bottles
   Environment variable named for a project (code.env.project-variable)
     severity: needs-replacement   tie kind: open-source-service   count: 18
       SUPABASE_SECRET_KEY at app/worker/src/admin.ts:6:3  probable
@@ -353,8 +387,10 @@ rest
   Database function called through a client (code.rpc.call)
     severity: needs-replacement   tie kind: open-source-service   count: 3
       client.rpc(?) at app/web/src/app/cellars/dynamic.ts:13:10  certain
-      client.rpc("cellar_summary") at app/web/src/app/cellars/rpc.ts:12:10  certain  reaches functi…
-      client.rpc("search_bottles") at app/web/src/app/cellars/rpc.ts:6:10  certain  reaches functio…
+      client.rpc("cellar_summary") at app/web/src/app/cellars/rpc.ts:12:10  certain
+        reaches function public.cellar_summary(cellar uuid)
+      client.rpc("search_bottles") at app/web/src/app/cellars/rpc.ts:6:10  certain
+        reaches function public.search_bottles(q text)
   Schemas of the Data API set in the configuration (config.rest.exposed-schemas)
     severity: needs-replacement   tie kind: open-source-service   count: 1
       api.schemas in supabase/config.jsonc  certain
@@ -434,7 +470,7 @@ rest
       table public.partner_feed to service_role (REFERENCES)  certain
       table public.grape_varieties to service_role (MAINTAIN)  certain
       function public.::error file=x::fn() to anon (EXECUTE)  certain
-      function public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) to authenti…
+      function public.add_bottle(cellar uuid, bo…intage integer) to authenticated (EXECUTE)  certain
       function public.canary_text_equals(text, text) to service_role (EXECUTE)  certain
       default privileges of postgres in public on table to authenticated (MAINTAIN)  certain
       default privileges of postgres in public on function to authenticated (EXECUTE)  certain
@@ -485,7 +521,7 @@ rest
       function public.handle_new_user() to anon (EXECUTE)  certain
       table public.cellars to service_role (TRUNCATE)  certain
       default privileges of postgres in public on table to service_role (MAINTAIN)  certain
-      function public.bottle_age(vintage integer, in_year integer) to service_role (EXECUTE)  certa…
+      function public.bottle_age(vintage integer…in_year integer) to service_role (EXECUTE)  certain
       sequence public.tasting_notes_id_seq to anon (USAGE)  certain
       default privileges of supabase_admin in public on sequence to service_role (UPDATE)  certain
       table public.tasting_notes to service_role (INSERT)  certain
@@ -598,7 +634,7 @@ rest
       table public.bottle_embeddings to service_role (UPDATE)  certain
       sequence public.grape_varieties_id_seq to service_role (UPDATE)  certain
       default privileges of supabase_admin in public on function to anon (EXECUTE)  certain
-      function public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) to service_…
+      function public.add_bottle(cellar uuid, bo…vintage integer) to service_role (EXECUTE)  certain
       function public.request_restock(bottle bigint) to service_role (EXECUTE)  certain
       default privileges of postgres in public on sequence to anon (USAGE)  certain
       table public.##[group]nightwell to service_role (MAINTAIN)  certain
@@ -624,7 +660,7 @@ rest
       table public.my_bottles to service_role (SELECT)  certain
       default privileges of supabase_admin in public on table to authenticated (MAINTAIN)  certain
       table public.members to service_role (TRIGGER)  certain
-      function public.bottle_age(vintage integer, in_year integer) to authenticated (EXECUTE)  cert…
+      function public.bottle_age(vintage integer…n_year integer) to authenticated (EXECUTE)  certain
       table public.my_bottles to service_role (UPDATE)  certain
       function public.hostile_text() to authenticated (EXECUTE)  certain
       table public.archived_bottles to service_role (TRUNCATE)  certain

@@ -496,12 +496,21 @@ describe("limits", () => {
   test.each([
     [{ values: 0 }, "over 0 values at one place"],
     [{ steps: 5 }, "over 5 steps"],
-    [{ nodes: 1 }, "over 1 nodes in the project"],
+    [{ held: 0 }, "over 0 values in the project"],
+    [{ nodes: 1 }, "over 1 entries in the project"],
     [{ rounds: 1 }, "no fixed point in 1 rounds"],
   ])("says %j was reached", async (limits, reason) => {
     const { limited } = await tracked(source, limits);
     expect(limited.map((one) => one.reason)).toContain(reason);
     expect(limited.map((one) => one.file)).toEqual(limited.map(() => "a.ts"));
+  });
+
+  test("counts the values held in all nodes toward one limit", async () => {
+    // No node holds more than one value, and several hold one.
+    const reasons = async (held: number) =>
+      (await tracked(source, { held })).limited.map((one) => one.reason);
+    expect(await reasons(1)).toEqual(["over 1 values in the project"]);
+    expect(await reasons(100)).toEqual([]);
   });
 
   test("counts the value a node holds alone toward the limit of values", async () => {
@@ -1122,5 +1131,135 @@ describe("the fixture", () => {
         ].map((call) => `app/web/src/app/${call}`),
       ),
     );
+  });
+});
+
+describe("long specifiers", () => {
+  const query = `?deps=${"left-pad@1.0.0,".repeat(20)}#part`;
+  const url = `https://esm.sh/${JS}@2.45.0`;
+
+  test.each([
+    ["an import", (at: string) => `import { createClient } from "${at}";`, "createClient"],
+    ["import()", (at: string) => `const all = await import("${at}");`, "all.createClient"],
+    ["require", (at: string) => `const all = require("${at}");`, "all.createClient"],
+  ])("a URL cut at its query is followed through %s", async (_, line, callee) => {
+    const files = (at: string) => ({
+      "a.ts": `${line(at)}\nconst db = ${callee}("u", "k");\nawait db.from("cellars").select();`,
+    });
+    const short = await scan(files(url));
+    const long = await scan(files(url + query));
+    expect(short.calls).toHaveLength(1);
+    expect(told(long)).toEqual(told(short));
+    expect(long.imports).toEqual(short.imports);
+    expect(long.coverage).toEqual([]);
+  });
+
+  test("a URL cut at its query is followed through re-exports and type imports", async () => {
+    const at = url + query;
+    const result = await scan({
+      "a.ts": `export * from "${at}";`,
+      "b.ts": `export { createClient as make } from "${at}";`,
+      "c.ts": `import { createClient } from "./a";\ncreateClient("u", "k").from("cellars");`,
+      "d.ts": `import { make } from "./b";\nmake("u", "k").from("barrels");`,
+      "e.ts": `import type { SupabaseClient } from "${at}";\nexport const run = (db: SupabaseClient) => db.from("racks");`,
+      "f.ts": `export const run = (db: import("${at}").SupabaseClient) => db.from("corks");`,
+    });
+    expect(result.calls.map((one) => one.file).sort()).toEqual(["c.ts", "d.ts", "e.ts", "f.ts"]);
+    expect(result.imports.map((one) => one.file).sort()).toEqual(["a.ts", "b.ts", "e.ts"]);
+    expect(result.coverage).toEqual([]);
+  });
+
+  const gap = (path: string) => ({
+    query: "code-tracking",
+    status: "limit-exceeded",
+    rows: 1,
+    detail: `an import specifier or imported name over 200 characters is not followed: ${path}`,
+  });
+  const long = "x".repeat(201);
+
+  test.each([
+    ["an import", `import "${long}";`],
+    ["import()", `await import("${long}");`],
+    ["require", `require("${long}");`],
+    ["a re-export of all", `export * from "${long}";`],
+    ["a re-export by name", `export { a } from "${long}";`],
+    ["a type of import()", `let a: import("${long}").A;`],
+    ["a URL still long without its query", `import "https://example.supabase.co/${long}";`],
+    ["an imported name", `import { ${long} } from "x";`],
+    ["a re-exported name", `export { ${long} } from "x";`],
+    ["the name of an imported type", `let a: import("x").${long};`],
+  ])("one too long to keep is a gap: %s", async (_, line) => {
+    const result = await scan({ "a.ts": line });
+    expect(result.coverage).toEqual([gap("a.ts")]);
+    expect(result.status).toBe("incomplete");
+  });
+
+  test("a file with many is told once", async () => {
+    const lines = `import "${long}";\nimport a from "${long}y";\nrequire("${long}");`;
+    const block = `<script>\n${lines}\n</script>\n`;
+    const result = await scan({ "a.ts": lines, "b.vue": block + block });
+    expect(result.coverage).toEqual([gap("a.ts"), gap("b.vue")]);
+    expect(result.code?.files).toEqual({ parsed: 2, failed: 0, skipped: 0 });
+  });
+
+  const mapped = `https://example.supabase.co/x.js?v=${"1".repeat(210)}`;
+  const config = (imports: Record<string, string>) => JSON.stringify({ imports });
+
+  test.each([
+    ["at the top level", config({ [mapped]: "./db.ts" })],
+    ["in a scope", JSON.stringify({ scopes: { "./": { [mapped]: "./db.ts" } } })],
+    ["without the query", config({ "https://example.supabase.co/x.js": "./db.ts" })],
+  ])("a URL cut at its query is a gap where an import map names it %s", async (_, map) => {
+    const result = await scan({ "deno.json": map, "a.ts": `import "${mapped}";` });
+    expect(result.coverage).toEqual([gap("a.ts")]);
+  });
+
+  test.each([
+    ["there is no import map", {}],
+    [
+      "the map names another URL",
+      { "deno.json": config({ [`${mapped}0`.replace("x.js", "y.js")]: "./db.ts" }) },
+    ],
+    ["the map is of another directory", { "sub/deno.json": config({ [mapped]: "./db.ts" }) }],
+  ])("a URL cut at its query is no gap where %s", async (_, files: Files) => {
+    const result = await scan({ ...files, "a.ts": `import "${mapped}";` });
+    expect(result.coverage).toEqual([]);
+  });
+
+  test("a URL cut at its query is no gap where the key is a prefix key equal to what is kept", async () => {
+    const kept = "https://example.supabase.co/lib/";
+    const result = await scan({
+      "deno.json": config({ [kept]: "./lib/" }),
+      "a.ts": `import "${kept}?v=${"1".repeat(210)}";`,
+    });
+    expect(result.coverage).toEqual([]);
+  });
+
+  test("one of 200 characters is kept", async () => {
+    const name = "x".repeat(200);
+    const result = await scan({ "a.ts": `import "${name}";\nimport { ${name} } from "y";` });
+    expect(result.coverage).toEqual([]);
+  });
+});
+
+describe("the import map a configuration names", () => {
+  const files = {
+    "deno.json": '{ "importMap": "./maps.json" }',
+    "maps.json": `{ "imports": { "db": "npm:${JS}" } }`,
+    "a.ts": `import { createClient } from "db";\ncreateClient("u", "k").from("cellars");`,
+  };
+
+  test("is read under any .json name", async () => {
+    const result = await scan(files);
+    expect(result.calls.map((one) => one.file)).toEqual(["a.ts"]);
+    expect(result.coverage).toEqual([]);
+  });
+
+  test("is not read where it is ignored", async () => {
+    const result = await scan({ ...files, ".gitignore": "maps.json\n" });
+    expect(result.calls).toEqual([]);
+    expect(result.coverage.map((entry) => entry.detail)).toEqual([
+      "the import map it names is not read: deno.json",
+    ]);
   });
 });

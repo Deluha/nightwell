@@ -102,7 +102,9 @@ await db.from("cellars").eq("secret", "canary-token-four");
       "client.realtime.setAuth",
     ]);
     expect(asText.out).toContain("client.auth.getUser at a.ts:3:");
-    expect(asText.out).toContain("The database was not scanned, so only ties found in the code");
+    expect(asText.out).toContain(
+      "The database was not scanned, so only ties found in the project's",
+    );
     expect(asText.out).toContain("Counted findings: 7 certain, 0 probable");
     expect(asText.out).toContain("Ties by area");
   });

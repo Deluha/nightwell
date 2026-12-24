@@ -27,6 +27,7 @@ may change in any release.
   `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
 - `--out <file>` writes a new file with mode 600 and never overwrites one. `--force` replaces an existing
   regular file atomically; a symbolic link is never replaced or followed.
+- A report over 64 MiB is refused by `render`, though `audit` writes it: about 48,000 findings reach that size.
 - Results go to standard output; everything else goes to standard error. `--quiet` leaves only errors on
   standard error; `--verbose` adds progress lines and lists every subject in the terminal summary.
 - Colour is on when standard output is a terminal and neither `NO_COLOR` (non-empty) nor `TERM=dumb` is
@@ -44,11 +45,12 @@ may change in any release.
   `AuditReport.connecting_role`. `sql/scanner-role.sql` ships with the package.
 - When `audit` is given no database, the report's `tls`, `connecting_role`, `platform` and
   `exposed_schemas` are `null`, the database input reads `not-provided`, `rules` and
-  `findings` are empty, and `coverage` holds only the code scan's gaps, within `schema_version` 1. The exported types of the four fields include `null`,
+  `findings` hold what the code and configuration rules find, and `coverage` holds the gaps of the code scan and of
+  the project configuration, within `schema_version` 1. The exported types of the four fields include `null`,
   and `analyze` takes `null` in place of a snapshot. No database is given when `--db`, `--snapshot`,
   `--ssl-ca`, `--tls-no-verify` and `--exposed-schemas` are all absent and `NIGHTWELL_DATABASE_URL` is not
-  set; a configuration file's `exposed_schemas` does not count. The exit code is then 0, or 4 when the code
-  input is `incomplete`.
+  set; a configuration file's `exposed_schemas` does not count. The exit code is then 0, or 4 when any input
+  is `incomplete` and `--allow-gaps` is not given.
 - `audit` scans the code of the working directory, with or without a database. The report gains `code`
   (`units`, `files`, `ignored`, `links_skipped`; `null` when not scanned) and the coverage statuses
   `unsupported-language` and `parse-failed`, within `schema_version` 1. A code gap makes the code input

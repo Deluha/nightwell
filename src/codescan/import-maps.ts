@@ -155,6 +155,46 @@ function longestFirst(map: ImportMap): string[] {
   return scopes;
 }
 
+/** The entries that apply to `referrer`: the scopes that cover it, most specific first, then the top. */
+function entriesFor(map: ImportMap, referrer: string): Map<string, string>[] {
+  const covering = longestFirst(map).filter((scope) =>
+    scope === "" || scope.endsWith("/")
+      ? pathWithin(scope.slice(0, -1), referrer) !== null
+      : referrer === scope,
+  );
+  return [...covering.flatMap((scope) => map.scopes.get(scope) ?? []), map.imports];
+}
+
+const keyStems = new WeakMap<Map<string, string>, Set<string>>();
+
+/**
+ * Each key up to its query or fragment, read once, as every file asks. A key with neither that ends in
+ * `/` is left out: as a prefix it matches a URL the same with or without them.
+ */
+function stemsOf(entries: Map<string, string>): Set<string> {
+  let stems = keyStems.get(entries);
+  if (stems === undefined) {
+    stems = new Set();
+    for (const key of entries.keys()) {
+      const [stem = ""] = key.split(/[?#]/, 1);
+      if (stem !== key || !key.endsWith("/")) stems.add(stem);
+    }
+    keyStems.set(entries, stems);
+  }
+  return stems;
+}
+
+/**
+ * Whether a key that applies to `referrer` is one of these URLs, with or without a query or fragment,
+ * so that the map may not treat the whole specifier as it does the URL that was kept of it.
+ */
+export function mayNameWhole(map: ImportMap, referrer: string, urls: readonly string[]): boolean {
+  return entriesFor(map, referrer).some((entries) => {
+    const stems = stemsOf(entries);
+    return urls.some((url) => stems.has(url));
+  });
+}
+
 /**
  * Maps a bare specifier written in `referrer` (a project-relative path): the scopes that cover the
  * referrer, most specific first, then the top level. Null when the map does not mention it.
@@ -165,13 +205,8 @@ export function resolveSpecifier(
   referrer: string,
 ): Resolution | null {
   if (specifier.length > MAX_SPECIFIER_LENGTH || isRelative(specifier)) return null;
-  const covering = longestFirst(map).filter((scope) =>
-    scope === "" || scope.endsWith("/")
-      ? pathWithin(scope.slice(0, -1), referrer) !== null
-      : referrer === scope,
-  );
-  for (const entries of [...covering.map((scope) => map.scopes.get(scope)), map.imports]) {
-    const target = entries === undefined ? null : targetIn(entries, specifier);
+  for (const entries of entriesFor(map, referrer)) {
+    const target = targetIn(entries, specifier);
     if (target === null) continue;
     if (!isRelative(target)) return { kind: "external", target };
     const path = joinProjectPath(map.directory, target);

@@ -15,6 +15,13 @@ export const MAX_ROUNDS = 50;
 /** Abstract values of one node. */
 export const MAX_VALUES = 64;
 export const MAX_PROJECT_NODES = 5_000_000;
+/** Of the lists within nodes and other entries, which are counted apart from them. */
+export const MAX_PROJECT_MEMBERS = 10_000_000;
+export const overMembers = (limit: number): string => `over ${limit} members in the project`;
+/** The gap past the project's limit, here on nodes and where the facts are kept on all entries. */
+export const overEntries = (limit: number): string => `over ${limit} entries in the project`;
+/** Abstract values of all nodes together, which bounds the memory they take. */
+export const MAX_HELD_VALUES = 10_000_000;
 /** Members of one path from a client. */
 export const MAX_PATH = 32;
 /** Values handed on and members looked at, over all rounds. */
@@ -118,6 +125,7 @@ export interface TrackLimits {
   values: number;
   nodes: number;
   steps: number;
+  held: number;
 }
 
 export interface TrackOptions {
@@ -302,6 +310,8 @@ class Tracker {
   private nested = 0;
   private steps = 0;
   private changes = 0;
+  /** The values that all nodes hold. */
+  private total = 0;
 
   constructor(options: TrackOptions) {
     this.options = options;
@@ -310,13 +320,14 @@ class Tracker {
       values: MAX_VALUES,
       nodes: MAX_PROJECT_NODES,
       steps: MAX_TRACK_STEPS,
+      held: MAX_HELD_VALUES,
       ...options.limits,
     };
     let total = 0;
     for (const { path, blocks } of options.files) {
       for (const facts of blocks) {
         if (total + facts.nodes.length > this.limits.nodes) {
-          this.reached(`over ${this.limits.nodes} nodes in the project`, path);
+          this.reached(overEntries(this.limits.nodes), path);
           continue;
         }
         const block = { file: path, facts, base: total };
@@ -420,6 +431,13 @@ class Tracker {
     if (!before && size >= this.limits.values) {
       this.reachedAt(`over ${this.limits.values} values at one place`, id);
       return;
+    }
+    if (!before) {
+      if (this.total >= this.limits.held) {
+        this.reachedAt(`over ${this.limits.held} values in the project`, id);
+        return;
+      }
+      this.total++;
     }
     if (held instanceof Map) held.set(key, found);
     else if (!held || before) this.values[id] = found;

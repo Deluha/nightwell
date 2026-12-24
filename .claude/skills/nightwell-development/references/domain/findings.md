@@ -108,8 +108,8 @@ read names nothing that can be told. Every finding of one listener chain carries
 to, a presence call too. A value that can hold one of several queries the scan recognises is linked only where
 all of those name the same object; there is none where a `schema_member` call is one of several receivers, where
 the receivers differ by a member, or behind more than 1,000 such calls. A schema given only as a type argument
-of an annotation is not seen, so the link is to the default schema. The verbose terminal line adds `reaches
-<kind> <name>`. A link can be wrong where an object is written to after it is made (`f.table = ...`,
+of an annotation is not seen, so the link is to the default schema. `audit --verbose` adds a `reaches <kind> <name>` line under
+such a finding. A link can be wrong where an object is written to after it is made (`f.table = ...`,
 `Object.assign`), where a subclass overrides a field the call reads through `this`, where a place holds more
 than `MAX_VALUES` values (a coverage gap says so), where a value can hold a recognised query or one made on a
 client the scan does not recognise (the recognised one alone is linked), and for a call on a client of another
@@ -169,8 +169,8 @@ applied), `tls` and `connecting_role` (copied from the snapshot), `platform` (`d
 external pack's name, and `wording`, present only for a rule with a self-hosted override), the findings
 (sorted by area, rule id, id) and what was not assessed. When no database was given (`analyze(null, ...)`),
 `tls`, `connecting_role`, `platform` and `exposed_schemas` are `null`, the database input is
-`not-provided`, `rules` and `findings` hold only what the code rules find, `coverage` holds only the code
-scan's gaps (all three empty from `analyze` itself) and `created_at` is the time of the run; which
+`not-provided`, `rules` and `findings` hold what the code and configuration rules find, `coverage` holds the
+gaps of the code scan and of the project configuration (all three empty from `analyze` itself) and `created_at` is the time of the run; which
 runs give none is decided by `databaseRequested` (`src/cli/db-source.ts`). A finding may carry `suppression` (`reason`,
 `expires`, `expired`, and `by: "inline"` when an inline directive suppressed it rather than the configuration
 file); a suppressed finding stays in the report.
@@ -288,14 +288,15 @@ lists at most 500,000 entries, directories and ignored ones included (`limit-exc
 `render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
 label); a warning when `tls` is `unverified`; a warning on the connecting role's posture, when it has one;
 the inputs; when a configuration file applied, its path, digest and the count of rules switched off; the
-platform lines, with the hosted reference; the counts; the findings grouped by area and rule, followed by
-a count of the findings suppressed by `<path>` when any suppression has not expired; the experimental
-section; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
+platform lines, with the hosted reference; the counts; the findings grouped by area and rule; the
+`possible` and experimental sections; when any suppression has not expired, a block of its own counting the
+findings suppressed, by `<path>` or by inline directives; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
 (name, version, digest) and a note when a rule carries the wording `hosted-deployment-unknown` (a
 self-hosted wording exists, but the deployment is unknown, so the hosted one is used); the two fixed
 statements of R11; and the next-step commands. A finding whose suppression has not expired is left out of
 the listing and the counts, and the JSON report keeps it; an expired suppression shows its finding again,
-listed with ` (suppression expired)` after its subject.
+listed with ` (suppression expired)` after its subject. Without a database and with no findings, a
+sentence takes the place of the counts and findings, and coverage gaps are still listed.
 
 - Ties are counted in two blocks that are never added together: by severity (`needs-redesign`,
   `needs-replacement`) and by tie kind. Each total row sums down one column only. Portable findings have
@@ -311,9 +312,11 @@ listed with ` (suppression expired)` after its subject.
   counted whatever their confidence.
 - A code finding is listed as `<call> at <file>:<line>:<column>`. Inline suppressions are counted on a line of
   their own, apart from those of the configuration file.
-- A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose`
-  lists every subject with its confidence and evidence path. Severity is always a word; colour (SGR only)
-  is decoration and is on only when `color` is set.
+- A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose` lists
+  every subject on a line of its own: the subject, its confidence and its evidence path, cut to the width
+  from the path first (a subject too long for its line keeps its start and end), then
+  `reaches <kind> <name>` on a further-indented line. Severity is always a word; colour (SGR only) is decoration and is on
+  only when `color` is set.
 - Every value from the report is encoded by `encodeForTerminal` in `src/report/encode.ts` (R10): every
   control, format (bidirectional, zero-width, tag), line and paragraph separator character and every lone
   surrogate becomes `\xNN`, `\uNNNN` or, beyond the basic plane, `\u{NNNNN}`, and a backslash becomes
@@ -330,12 +333,13 @@ listed with ` (suppression expired)` after its subject.
   same text.
 
 When code was scanned, two `Code` lines give the files parsed, skipped and failed, the count each ignore
-source skipped and the links skipped. When the database input is `not-provided`, one statement replaces
-the counts, the findings and the experimental section, the platform lines are absent and `Next:` holds only
-the command that adds the database. With no code either, the statement says the database was not scanned.
-With code and no finding, it says no ties are counted because the database was not scanned and no rule matched
-the code that was read, and the coverage gaps follow. With code findings, a line says only ties found in the
-code are counted, and the sections follow as above.
+source skipped and the links skipped. When the database input is `not-provided`, one statement replaces the
+counts, the findings and the experimental section, the platform lines are absent and `Next:` holds only the
+command that adds the database. With no code either, the statement says the database was not scanned, and
+any coverage gaps follow. With code and no finding, it says no ties are counted because the database was not
+scanned and no rule matched the code that was read, and the coverage gaps follow. With findings in code or
+configuration, a line says only ties found in the project's files are counted, and the sections follow as
+above.
 
 ## The catalog snapshot
 

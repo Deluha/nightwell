@@ -158,13 +158,14 @@ class Extraction extends Table {
     const [first, ...rest] = this.moduleExports;
     const moduleExports =
       first === undefined ? null : rest.length === 0 ? first : this.union(this.moduleExports);
-    const { nodes, stars, imports } = this;
+    const { nodes, stars, imports, longSpecifier } = this;
+    const cutSpecifiers = [...this.cutSpecifiers];
     this.addHeaders();
     const literals = [...this.literals.values()];
     const environment = environmentReads([...this.reads.values()], (id) => this.reach(id));
     const declared = declaredTypes(program.body, this.patterns.types);
     const links = { nodes, exports, types, stars, imports, moduleExports };
-    return { ...links, literals, environment, declared };
+    return { ...links, literals, environment, declared, longSpecifier, cutSpecifiers };
   }
 
   // Literals and environment names.
@@ -281,8 +282,9 @@ class Extraction extends Table {
     this.reads.set(node, { from, variable, line, column, symbol: context.symbol });
   }
 
-  private importSite(node: t.Node, specifier: string, typeOnly: boolean): void {
-    if (keptName(specifier) === null) return;
+  private importSite(node: t.Node, written: string, typeOnly: boolean): void {
+    const specifier = this.specifier(written);
+    if (specifier === null) return;
     const { line = 1, column = 0 } = node.loc?.start ?? {};
     this.link(this.imports, { specifier, typeOnly, line, column });
   }
@@ -529,7 +531,7 @@ class Extraction extends Table {
         this.exportDefault(node, context);
         return UNKNOWN;
       case "ExportAllDeclaration": {
-        const specifier = keptName(node.source.value);
+        const specifier = this.specifier(node.source.value);
         const typeOnly = node.exportKind === "type";
         if (specifier !== null) this.link(this.stars, { specifier, typeOnly });
         this.importSite(node, node.source.value, typeOnly);

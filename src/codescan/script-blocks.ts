@@ -2,17 +2,7 @@
 // Stated limits: expressions in templates are not read, so a script tag written inside one (a string
 // in `{...}` or `{{...}}`) can be taken as a tag; Astro's frontmatter ends at the first line that is
 // `---`, even one inside a template literal; a tag name is matched whatever its case.
-import {
-  baseName,
-  directoryOf,
-  joinProjectPath,
-  parsed,
-  refused,
-  stringEnd,
-  TOO_LARGE,
-  tooLarge,
-  type Parsed,
-} from "./input.ts";
+import { baseName, parsed, refused, stringEnd, TOO_LARGE, tooLarge, type Parsed } from "./input.ts";
 
 export const MAX_BLOCKS = 1000;
 export const MAX_ATTRIBUTES = 100;
@@ -27,10 +17,8 @@ export interface Position {
 }
 
 export type ScriptLanguage = "js" | "jsx" | "ts" | "tsx";
-export type ScriptKind = "script" | "setup" | "module" | "instance" | "frontmatter";
 
 export interface ScriptBlock {
-  kind: ScriptKind;
   language: ScriptLanguage;
   content: string;
   /** Of the first character of `content` in the file. */
@@ -39,11 +27,10 @@ export interface ScriptBlock {
 
 export interface ScriptBlocks {
   blocks: ScriptBlock[];
-  /** Tags with `src`; the path is null when it is not a relative path inside the project. */
-  external: { start: Position; path: string | null }[];
-  /** Tags whose `type` or `lang` is not JavaScript or TypeScript. */
-  skipped: Position[];
-  /** Those of `skipped` that are code, told by a `lang` that is not read; the others hold data. */
+  /**
+   * Tags that are code in a language that is not read, told by their `lang`. A tag whose `type` is not
+   * JavaScript is not read either, and is listed only where its `lang` names such a language.
+   */
   otherLanguages: Position[];
   /** Where a tag, comment or block opens that never closes; what follows it was not read. */
   unterminated: Position | null;
@@ -66,6 +53,7 @@ const SCRIPT_TYPES = new Set([
   "application/javascript",
   "text/ecmascript",
   "application/ecmascript",
+  "application/x-javascript",
 ]);
 /** Elements whose content is text, so that a tag written there is not one. */
 const RAW_TEXT = new Set(["script", "style", "textarea", "title"]);
@@ -190,18 +178,13 @@ function closingTag(text: string, from: number, name: string): number {
 
 function languageOf(tag: Tag, dialect: Dialect): ScriptLanguage | null {
   const type = tag.attributes.get("type");
-  if (type !== undefined && !SCRIPT_TYPES.has(type.trim().toLowerCase())) return null;
+  // Parameters, such as `; charset=utf-8`, do not change the type.
+  const [essence = ""] = type?.split(";", 1) ?? [];
+  if (!SCRIPT_TYPES.has(essence.trim().toLowerCase())) return null;
   const lang = tag.attributes.get("lang");
   if (lang !== undefined && lang !== "") return LANGUAGES.get(lang.toLowerCase()) ?? null;
   // Astro processes a script of its own as TypeScript, and leaves an inline one as it is.
   return dialect === "astro" && !tag.attributes.has("is:inline") ? "ts" : "js";
-}
-
-function kindOf(tag: Tag, dialect: Dialect): ScriptKind {
-  if (dialect === "vue") return tag.attributes.has("setup") ? "setup" : "script";
-  if (dialect === "astro") return "script";
-  const isModule = tag.attributes.has("module") || tag.attributes.get("context") === "module";
-  return isModule ? "module" : "instance";
 }
 
 /** The frontmatter's content bounds, "open" when it never closes, null when there is none. */
@@ -224,11 +207,9 @@ function frontmatter(text: string): { from: number; to: number; after: number } 
   return from === -1 ? null : "open";
 }
 
-function scan(text: string, path: string, dialect: Dialect): Parsed<ScriptBlocks> {
+function scan(text: string, dialect: Dialect): Parsed<ScriptBlocks> {
   const result: ScriptBlocks = {
     blocks: [],
-    external: [],
-    skipped: [],
     otherLanguages: [],
     unterminated: null,
   };
@@ -243,7 +224,6 @@ function scan(text: string, path: string, dialect: Dialect): Parsed<ScriptBlocks
     if (front === "open") return stop(0);
     if (front !== null) {
       result.blocks.push({
-        kind: "frontmatter",
         language: "ts",
         content: text.slice(front.from, front.to),
         start: position(front.from),
@@ -283,18 +263,13 @@ function scan(text: string, path: string, dialect: Dialect): Parsed<ScriptBlocks
       const src = tag.attributes.get("src");
       const language = languageOf(tag, dialect);
       if (language === null) {
-        const skipped = position(at);
-        result.skipped.push(skipped);
         const lang = tag.attributes.get("lang")?.toLowerCase();
         if (lang !== undefined && lang !== "" && !LANGUAGES.has(lang)) {
-          result.otherLanguages.push(skipped);
+          result.otherLanguages.push(position(at));
         }
-      } else if (src !== undefined) {
-        const relative = /^\.{1,2}\//.test(src) ? joinProjectPath(directoryOf(path), src) : null;
-        result.external.push({ start: position(at), path: relative });
-      } else if (close !== -1) {
+        // A tag with `src` holds no code; the file it names is read as any other.
+      } else if (src === undefined && close !== -1) {
         result.blocks.push({
-          kind: kindOf(tag, dialect),
           language,
           content: text.slice(tag.end, close),
           start: position(tag.end),
@@ -311,5 +286,5 @@ export function readScriptBlocks(text: string, path: string): Parsed<ScriptBlock
   if (tooLarge(text)) return refused(TOO_LARGE);
   const extension = /\.(vue|svelte|astro)$/i.exec(baseName(path))?.[1]?.toLowerCase();
   if (extension === undefined) return refused("it is not a component file");
-  return scan(text, path, extension as Dialect);
+  return scan(text, extension as Dialect);
 }

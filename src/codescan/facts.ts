@@ -163,4 +163,58 @@ export interface FileFacts {
   environment: EnvironmentRead[];
   /** For each pattern of `types`, the first such declaration it takes, in the order of the file. */
   declared: DeclaredType[];
+  /** Set where a specifier or imported name was too long to keep, so that it is not followed. */
+  longSpecifier: boolean;
+  /** The URLs that were cut before their query or fragment to be kept; an import map may name one. */
+  cutSpecifiers: string[];
+}
+
+/** What the project's two limits count of what is kept. */
+export interface Size {
+  /** The entries of the lists of the facts. */
+  entries: number;
+  /** What the lists within those entries hold. */
+  members: number;
+}
+
+/** How many members the lists of one node hold. */
+function membersOf(node: ValueNode): number {
+  switch (node.kind) {
+    case "call":
+      return node.arguments.length;
+    case "function":
+      return node.parameters.length + node.returns.length;
+    case "class":
+      return node.instance.length + node.static.length;
+    case "object":
+      return node.properties.length + node.spreads.length;
+    case "union":
+      return node.values.length;
+    default:
+      return 0;
+  }
+}
+
+export function sizeOf(facts: FileFacts): Size {
+  const { nodes, exports, types, stars, imports, directives } = facts;
+  const { literals, environment, declared } = facts;
+  const lists = [
+    nodes,
+    exports,
+    types,
+    stars,
+    imports,
+    directives,
+    literals,
+    environment,
+    declared,
+  ];
+  const entries = lists.reduce((sum, list) => sum + list.length, 0);
+  let members = facts.cutSpecifiers.length;
+  for (const node of nodes) members += membersOf(node);
+  for (const { rules } of directives) members += rules.length;
+  for (const { hosts, paths, prefixes, headers } of literals) {
+    members += hosts.length + paths.length + prefixes.length + headers.length;
+  }
+  return { entries, members };
 }

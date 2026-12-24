@@ -343,17 +343,3 @@ export function openLockfile(text: string, path: string): Parsed<Lockfile> {
     return unit === null ? refused(NO_UNIT) : read.value(unit, dependencies);
   });
 }
-
-/**
- * The locked versions of a unit's dependencies, keyed by the name each is declared under; one the
- * lockfile does not settle is absent.
- */
-export function readLockedVersions(
-  text: string,
-  path: string,
-  unitDirectory: string,
-  dependencies: readonly LockedDependency[],
-): Parsed<Map<string, string>> {
-  const lockfile = openLockfile(text, path);
-  return lockfile.ok ? lockfile.value(unitDirectory, dependencies) : lockfile;
-}

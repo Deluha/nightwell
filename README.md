@@ -84,10 +84,22 @@ The scan reads the source without running it, so it can miss a call or be unsure
   hand in that shape are reported, and generated types split over files or edited out of it are not.
 - A name shared by two script blocks of one component is not linked, and a very long chain of parameters or a
   very large project reaches a limit, which is reported as a coverage gap.
-- At most 5,000,000 syntax nodes of a project are kept. Past that, the files that import a client factory or
-  client type are kept first, then the files that import those directly, then the rest, each in path order;
-  every file left out is counted in a coverage gap. A client used with no import of its own, such as an
+- At most 5,000,000 entries of a project are kept (syntax nodes, imports, exports, `export *`, exported types,
+  ignore directives, literals, environment names and declared types) and at most 10,000,000 members of the lists
+  within them (such as object members, union values and call arguments). Past either, the files that import a client
+  factory or client type are kept first, then the files that import those directly, then the rest, each in path
+  order; every file left out is counted in a coverage gap. A client used with no import of its own, such as an
   auto-import, is in the last group.
+- At most 10,000,000 values are followed in a project; past that, the files at which more are met are coverage
+  gaps.
+- An import specifier or imported name over 200 characters is not followed and is a coverage gap on its file.
+  The query and fragment of an `https` or `http` URL that long are not counted, unless an import map that
+  applies to the file has a key that is that URL, with or without a query or fragment. The imported name meant
+  is one in an `import` or re-export statement or an `import()` type; a long name destructured from `require`
+  is not told.
+- In a component file, a script tag whose `type` is not one of the JavaScript types the scan knows, such as
+  `text/babel`, is taken as data: it is not read, and no coverage gap tells of it, unless its `lang` names a
+  language that is not read, which is a gap.
 - Of the configuration files of a project, 4 MiB in all are kept; a file that would pass that is a coverage
   gap.
 - A `tsconfig.json` or `jsconfig.json` that extends a file outside the scanned directory, as a package of a
@@ -96,7 +108,7 @@ The scan reads the source without running it, so it can miss a call or be unsure
   `extends` that is an absolute path, wherever it points, or that holds a backslash or a NUL character.
 - The budget is 5,000 files in under 60 seconds and 1.5 GB of memory. Measured on 2026-12-24 on Linux,
   4 cores and 15 GB, with other load: 5,000 generated files of about 200 lines in about 22 seconds and
-  1.3 GB. That is for files of that size; a project past the node limit takes more time and memory. Measured
+  1.3 GB. That is for files of that size; a project past the entry or member limit takes more time and memory. Measured
   the same day, with other load and Node 22: 5,001 files of about 400 lines in 41 to 42 seconds and 1,971 MiB,
   and 10,601 files of about 200 lines in 52.3 seconds and 2,119 MiB.
 - `--timeout` and a cancel take effect between steps: a single long step, such as parsing one file (up to
@@ -117,6 +129,7 @@ The scan reads the source without running it, so it can miss a call or be unsure
   value ending in a backslash (`"C:\data\"`) can hide the names up to the next double quote with no gap.
   In an unquoted value that runs over several lines without a backslash, a later line that looks like an
   assignment is read as a name.
+- A report over 64 MiB is refused by `render`, though `audit` writes it: about 48,000 findings reach that size.
 - Project configuration: a value written as `env(NAME)` is not resolved. With more than one configuration file
   in the tree, their keys are reported and no value is used (the exposed schemas, an Auth hook). A function
   directory whose name is not one plain word is shown as `?`.
@@ -130,7 +143,8 @@ The scan reads the source without running it, so it can miss a call or be unsure
 ## Code findings and database objects
 
 With a database or `--snapshot` and code in one audit, a code finding names the table, view, function or
-bucket its call names (`reaches` in the JSON report, and on the line of `--verbose`), when the name is
+bucket its call names (`reaches` in the JSON report, and on a line of its own under the
+finding with `--verbose`), when the name is
 written out or a constant of the project and the snapshot holds the object. Nothing is guessed, so some
 calls name none:
 
@@ -153,7 +167,7 @@ calls name none:
   64 values (the report then shows a coverage gap), where a value can hold a recognised query or one made
   on a client the scan does not recognise (the recognised one alone is linked), and for a call on a client
   of another project, as which project a client belongs to is not tracked.
-- On a narrow terminal the object can be cut off with the rest of the line; the JSON report has it.
+- An object name too long for a 100-column line is cut; the JSON report has it.
 
 ## Development
 

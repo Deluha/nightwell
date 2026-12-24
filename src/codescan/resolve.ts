@@ -41,7 +41,17 @@ const SOURCES: Readonly<Record<string, readonly string[]>> = {
   ".mjs": [".mts"],
   ".cjs": [".cts"],
 };
-const CONDITIONS = ["source", "import", "module", "default", "require", "node", "types"];
+const CONDITIONS = [
+  "source",
+  "import",
+  "module",
+  "default",
+  "require",
+  "node",
+  "module-sync",
+  "node-addons",
+  "types",
+];
 const MAX_CONDITION_DEPTH = 8;
 /** Pattern keys of one `exports`; the less specific ones over that are not read. */
 export const MAX_EXPORT_PATTERNS = 1_000;
@@ -110,92 +120,61 @@ function fileAt({ files }: ResolveProject, base: string | null): string | null {
 }
 
 type Given = string | null | undefined;
+type Loader = "import" | "require";
 
-/** What an `exports` value gives Node's `import`, its `require`, and either of the two. */
-interface Gives {
-  readonly import: Given;
-  readonly require: Given;
-  readonly either: Given;
-}
+/** Taken for the sources though Node does not know them: a null under one is passed over. */
+const UNKNOWN_TO_NODE: ReadonlySet<string> = new Set(["source", "module", "types"]);
 
-/** The conditions Node takes of those listed: a null under any other does not end its search. */
-const NODE_CONDITIONS: ReadonlySet<string> = new Set(["import", "require", "node", "default"]);
+const isTarget = (given: Given): given is string => given?.startsWith("./") === true;
 
-const same = (given: Given): Gives => ({ import: given, require: given, either: given });
-
-/** Both loaders' results, and the path of either; null where one is excluded and neither has a path. */
-function either(imported: Given, required: Given, path: string | undefined): Gives {
-  const excluded = imported === null || required === null;
-  return { import: imported, require: required, either: path ?? (excluded ? null : undefined) };
-}
-
-/** The first path in a list; else null where `excluded`, undefined where not. */
-function pathOr(found: readonly Given[], excluded: boolean): Given {
-  return found.find((given) => typeof given === "string") ?? (excluded ? null : undefined);
+/** The first `./` path of a list, else the first string; else null where one is null. */
+function choice(given: readonly Given[]): Given {
+  const path = given.find(isTarget) ?? given.find((one) => typeof one === "string");
+  return path ?? (given.includes(null) ? null : undefined);
 }
 
 /**
- * The entries of an object that Node's `loader` comes to: in the object's order, up to the first null
- * under a condition it takes.
- */
-function reached(
-  entries: ReadonlyMap<string, Gives>,
-  loader: "import" | "require",
-): { readonly found: ReadonlyMap<string, Gives>; readonly excluded: boolean } {
-  const other = loader === "import" ? "require" : "import";
-  const found = new Map<string, Gives>();
-  for (const [key, gives] of entries) {
-    if (key === other) continue;
-    found.set(key, gives);
-    if (gives[loader] === null && NODE_CONDITIONS.has(key)) return { found, excluded: true };
-  }
-  return { found, excluded: false };
-}
-
-/**
- * What an `exports` value gives under the conditions that lead to sources: a path, null where it
- * excludes, undefined where it says nothing. It is not known whether a file is loaded by `import` or by
- * `require`, so a path of either counts. As in Node's PACKAGE_TARGET_RESOLVE, a condition or an item
- * that says nothing is passed over, a null condition ends the search of the loader that takes it, and a
- * null item of an array is passed over while another item gives a path (doc/api/esm.md of nodejs/node
+ * What an `exports` value gives Node's `loader` under the conditions that lead to sources: a path, null
+ * where it excludes, undefined where it says nothing. As in Node's PACKAGE_TARGET_RESOLVE, a condition
+ * or an item that says nothing is passed over, a null condition ends the search, and a null item or a
+ * string item not starting `./` is passed over while another item gives a path; the conditions Node
+ * takes are those of its packages document (doc/api/esm.md and doc/api/packages.md of nodejs/node
  * v22.22.0, read 2026-12-24). Unlike Node: `source`, `module` and `types` are taken too, a null under
- * one of them is passed over, and among several paths the order of `CONDITIONS` decides, not the
- * object's.
+ * one of them is passed over, a string not starting `./` outside an array counts as a path, after any
+ * `./` path, and among several `./` paths the order of `CONDITIONS` decides, not the object's. The
+ * condition `without` is left out.
  */
-function condition(value: unknown, depth = 0): Gives {
-  if (value === null || typeof value === "string") return same(value);
-  if (depth >= MAX_CONDITION_DEPTH) return same(undefined);
+function under(value: unknown, loader: Loader, without: string | null, depth = 0): Given {
+  if (value === null || typeof value === "string") return value;
+  if (depth >= MAX_CONDITION_DEPTH) return undefined;
   if (Array.isArray(value)) {
-    const items = value.map((item) => condition(item, depth + 1));
-    const first = (of: keyof Gives): Given =>
-      pathOr(
-        items.map((item) => item[of]),
-        items.length === 0 || items.some((item) => item[of] === null),
-      );
-    const path = items.map((item) => item.either).find((given) => typeof given === "string");
-    return either(first("import"), first("require"), path);
+    const items = value.map((item) => under(item, loader, without, depth + 1));
+    // With no target, a null or another string excludes, as Node's error for one does.
+    const excluded = items.length === 0 || items.some((item) => item !== undefined);
+    return items.find(isTarget) ?? (excluded ? null : undefined);
   }
-  const map = members(value);
-  if (map === null) return same(undefined);
-  const entries = new Map<string, Gives>();
-  for (const [key, item] of map) {
-    if (CONDITIONS.includes(key)) entries.set(key, condition(item, depth + 1));
+  const other: Loader = loader === "import" ? "require" : "import";
+  const found = new Map<string, Given>();
+  for (const [key, item] of members(value) ?? []) {
+    if (key === other || key === without || !CONDITIONS.includes(key)) continue;
+    const given = under(item, loader, without, depth + 1);
+    if (given === null && UNKNOWN_TO_NODE.has(key)) continue;
+    found.set(key, given);
+    if (given === null) break;
   }
-  const imported = reached(entries, "import");
-  const required = reached(entries, "require");
-  const paths = CONDITIONS.map((key) => {
-    const one = imported.found.get(key);
-    const other = required.found.get(key);
-    if (one !== undefined && other !== undefined) return one.either;
-    return one?.import ?? other?.require;
-  });
-  const own = (side: typeof imported, loader: "import" | "require"): Given =>
-    pathOr(
-      CONDITIONS.map((key) => side.found.get(key)?.[loader]),
-      side.excluded,
-    );
-  const path = paths.find((given) => typeof given === "string");
-  return either(own(imported, "import"), own(required, "require"), path);
+  return choice(CONDITIONS.map((key) => found.get(key)));
+}
+
+/**
+ * What an `exports` value gives a file, of which it is not known whether it is loaded by `import` or by
+ * `require`: a path of either counts, a `./` path before another string, then `import`'s before
+ * `require`'s. The condition `types` is taken only where the others give no path, since a declaration
+ * that is not built must not hide a source.
+ */
+function condition(value: unknown): Given {
+  const either = (without: string | null): Given =>
+    choice([under(value, "import", without), under(value, "require", without)]);
+  return either("types") ?? either(null);
 }
 
 /** `target` with `middle` for each `*`; null where that would be longer than a path can be. */
@@ -233,11 +212,11 @@ function indexOf(entry: PackageEntry): Exports {
   const patterns: Pattern[] = [];
   // Without subpath keys the whole value is what the package itself gives.
   // An `exports` that is itself null is none at all.
-  if (!keyed) exact.set(".", condition(entry.exports ?? undefined).either);
+  if (!keyed) exact.set(".", condition(entry.exports ?? undefined));
   else {
     for (const [key, value] of map) {
       const [base = "", trailer, more] = key.split("*");
-      if (trailer === undefined) exact.set(key, condition(value).either);
+      if (trailer === undefined) exact.set(key, condition(value));
       else if (more === undefined) patterns.push({ base, trailer, value });
     }
   }
@@ -248,7 +227,7 @@ function indexOf(entry: PackageEntry): Exports {
     exact,
     patterns: patterns
       .slice(0, MAX_EXPORT_PATTERNS)
-      .map(({ base, trailer, value }) => ({ base, trailer, target: condition(value).either })),
+      .map(({ base, trailer, value }) => ({ base, trailer, target: condition(value) })),
     capped: patterns.length > MAX_EXPORT_PATTERNS,
   };
   indexes.set(entry, index);

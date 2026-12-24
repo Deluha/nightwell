@@ -88,12 +88,16 @@ function assertShowable(config: Config, path: string, keyShapes: readonly string
   }
 }
 
-/** A problem is judged as written and with its pointer escaping undone. */
+/**
+ * A problem is judged as written, with its pointer escaping undone, and by the key it quotes alone: a
+ * quote before a URL hides it from the detector.
+ */
 function problemMayBeShown(problem: string, keyShapes: readonly string[]): boolean {
   const unescaped = unescapedProblem(problem);
   // A URL parser drops tabs and line breaks, which the detector takes for the end of a URL.
   if (unescaped === null || /\p{Cc}/u.test(problem)) return false;
-  return mayBeShown(problem, keyShapes) && mayBeShown(unescaped, keyShapes);
+  const key = /"(.*)"/s.exec(unescaped)?.[1] ?? "";
+  return [problem, unescaped, key].every((text) => mayBeShown(text, keyShapes));
 }
 
 /** The file `--config` names, else the one found upward; null when there is none. */

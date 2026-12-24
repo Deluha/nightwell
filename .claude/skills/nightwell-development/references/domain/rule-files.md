@@ -99,9 +99,11 @@ An inline directive (`nightwell-ignore-next-line <rule ids, by commas> -- <reaso
 of those rules on the next line. A directive with no reason that passes `REASON_PATTERN` and may be shown
 (`mayBeShown`: no connection string, no key of the pack's `key_shapes`), or that holds no
 rule id or one the pack does not have, suppresses nothing and is warned about with its file and line, as is one
-that matches no finding. A suppression of the configuration that applies wins. `--no-inline-suppressions`
-ignores every directive and says how many. A bare key prefix counts (`moves to sb_publishable_ keys` is
-refused), and so does any URL with a user name before the host (`ssh://git@github.com/x`).
+that matches no finding. A refused reason therefore means the directive suppresses nothing: a bare
+publishable or secret key prefix counts (`moves to sb_publishable_ keys` is refused; `a eyJ key`, the start
+of a JWT alone, is not), and so do `password =` and any URL with a user name before the host
+(`ssh://git@github.com/x`). A suppression of the configuration that applies wins. `--no-inline-suppressions`
+ignores every directive and says how many.
 
 ## Loading a pack
 

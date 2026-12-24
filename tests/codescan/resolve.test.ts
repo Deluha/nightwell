@@ -284,7 +284,7 @@ describe("exports, as Node resolves them", () => {
   const under = { "./*": "./src/*.ts" };
   const stars = { "./*.js": "./d4/*.ts", "./x*.js": "./d5/*.ts" };
   const nothing = { import: null, default: null };
-  const only = (value: object): object => ({ ...under, "./x/*": value });
+  const only = (value: unknown): object => ({ ...under, "./x/*": value });
   const resolves = (specifier: string, exports: object, expected: string | null): void => {
     const resolve = createResolver({
       files,
@@ -320,12 +320,50 @@ describe("exports, as Node resolves them", () => {
     ["p/x/y", only({ module: null, default: "./d4/*.ts" }), "d4/y"],
     ["p/x/y", only({ default: null, node: "./d4/*.ts" }), null],
     ["p/x/y", only({ node: null, default: "./d4/*.ts" }), null],
-    ["p/x/y", only({ require: "./d5/*.ts", node: "./d4/*.ts" }), "d5/y"],
+    ["p/x/y", only({ require: "./d5/*.ts", node: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only(["pkg", "./d4/*.ts"]), "d4/y"],
+    ["p/x/y", only([{ import: "pkg" }, "./d4/*.ts"]), "d4/y"],
+    ["p/x/y", only(["pkg", null]), null],
+    ["p/x/y", only({ default: ["pkg"], node: "./d4/*.ts" }), null],
+    ["p/x/y", only({ types: "./d5/*.d.ts", require: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only({ require: "./d4/*.ts", types: "./d5/*.d.ts" }), "d4/y"],
+    ["p/x/y", only({ node: "./d4/*.ts", default: "pkg" }), "d4/y"],
+    ["p/x/y", only({ node: "pkg", require: "./d4/*.ts" }), "d4/y"],
+    ["p/x/y", only({ "module-sync": "./d4/*.ts", default: null }), "d4/y"],
+    ["p/x/y", only({ "node-addons": "./d4/*.ts", default: null }), "d4/y"],
+    ["p/x/y", only({ "module-sync": null, default: "./d4/*.ts" }), null],
+    ["p/x/y", only({ "node-addons": null, default: "./d4/*.ts" }), null],
     ["p/x/y", only({ import: null, default: "./d4/*.ts" }), "d4/y"],
     ["p/x/y", only({ import: [null], default: "./d4/*.ts" }), "d4/y"],
     ["p/x/y", only({ import: null, require: null, default: "./d4/*.ts" }), null],
   ])("%s with %j", (specifier, exports, expected) => {
     resolves(specifier, exports, expected);
+  });
+
+  // Node refuses a target that does not start `./`.
+  test("links a plain target without `./`, unlike Node", () => {
+    resolves("p/x/y", only("index.ts"), "index");
+  });
+
+  // Node's two loaders give only the path of `require`, where there is one.
+  test.each<[object, string]>([
+    [{ types: "./d5/*.d.ts", require: "./d4/*.ts" }, "d4/y.ts"],
+    [{ require: "./d4/*.ts", types: "./d5/*.d.ts" }, "d4/y.ts"],
+    [{ types: "./d5/*.d.ts", default: null }, "d5/y.d.ts"],
+    [{ types: "./d5/*", require: "./d4/*" }, "d4/y.ts"],
+    [{ types: "./d5/*.js", require: "./d4/*.js" }, "d4/y.ts"],
+    [{ types: "./d5/*.d.cts", require: "./d4/*.ts" }, "d4/y.ts"],
+    [{ types: "./d5/*.d.ts", default: "d4/*.ts" }, "d4/y.ts"],
+    [{ default: { types: "./d5/*.d.ts" }, node: "./d4/*.ts" }, "d4/y.ts"],
+    [[{ types: "./d5/*.d.ts" }, "./d4/*.ts"], "d4/y.ts"],
+  ])("takes a declaration only where it is the one path: %j", (value, expected) => {
+    const resolve = createResolver({
+      files: new Set([...files, "pkg/d5/y.d.ts"]),
+      packages: new Map([["pkg", entry({ name: "p", exports: only(value) })]]),
+      aliases: new Map(),
+      importMaps: new Map(),
+    });
+    expect(resolve("u.ts", "p/x/y")).toEqual(module(`pkg/${expected}`));
   });
 
   // Node does not know these conditions, so it excludes both; they often name the sources.

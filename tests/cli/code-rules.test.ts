@@ -57,6 +57,22 @@ const audit = (cwd: string, ...extra: string[]): Promise<Captured> =>
   capture(["audit", "--rules", join(cwd, "pack"), ...extra], { cwd });
 
 describe("audit with code rules", () => {
+  test("follows a workspace package to what `require` gives, its declaration not being built", async () => {
+    const cwd = project({
+      "packages/db/package.json": JSON.stringify({
+        name: "@team/db",
+        exports: { types: "./types/server.d.ts", require: "./lib/server.js" },
+      }),
+      "packages/db/lib/server.js": DB.replace("const db", "export const db"),
+      "a.ts": `import { db } from "@team/db";\nawait db.from("cellars").select();\n`,
+    });
+    const result = await audit(cwd, "--format", "json");
+    expect(result.code, result.err).toBe(0);
+    expect(parseReport(result.out).findings.map((one) => [one.rule_id, one.confidence])).toEqual([
+      ["code.team.from", "certain"],
+    ]);
+  });
+
   // R9: only a method the pack names as taking a project object's name keeps its argument.
   test("shows no other argument in the JSON report, the terminal report or the notes", async () => {
     const cwd = project({
@@ -349,6 +365,8 @@ describe("a key of the configuration file that holds a credential", () => {
     ["nested", nested],
     ["duplicated", `{"schema_version":1,${key}:1,${key}:2}`],
     ["cut before its host", JSON.stringify({ [`https://u:canary${"p".repeat(80)}@h`]: 1 })],
+    ["one slash", JSON.stringify({ "https:/u:canary@h/x": 1 })],
+    ["backslashes", JSON.stringify({ "https:\\\\u:canary@h/x": 1 })],
     ["holding a tab", JSON.stringify({ "https://u:canary\tx@h/x": 1 })],
   ])("is not echoed: %s", async (_, text) => {
     const cwd = project({ "a.ts": DB, "nightwell.config.json": text });

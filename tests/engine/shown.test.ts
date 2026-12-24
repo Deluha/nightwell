@@ -13,6 +13,7 @@ describe("which reasons may be shown", () => {
     "Ask owner@example.com",
     "git@github.com:x/y.git is the mirror",
     "token: rotated by the platform team",
+    "a eyJ key",
   ])("accepted: %s", (reason) => {
     expect(mayBeShown(reason, keyShapes)).toBe(true);
   });
@@ -23,6 +24,7 @@ describe("which reasons may be shown", () => {
     "ssh://git@github.com/x",
     "See https://owner@example.com/docs",
     "password=hunter2",
+    "reset password = by hand",
   ])("refused: %s", (reason) => {
     expect(mayBeShown(reason, keyShapes)).toBe(false);
   });

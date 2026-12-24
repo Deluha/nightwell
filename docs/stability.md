@@ -118,8 +118,9 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   changes.
 - `label`, each `exposed_schemas` name and any `reason` may not hold a connection string or a key of the
   platform (the pack's `key_shapes`): that is a configuration error (exit 2), and the value is not echoed.
-  A bare key prefix counts (`moves to sb_publishable_ keys` is refused), and so does any URL with a user name
-  before the host (`ssh://git@github.com/x`).
+  A bare publishable or secret key prefix counts (`moves to sb_publishable_ keys` is refused; `a eyJ key`,
+  the start of a JWT alone, is not), and so do `password =` and any URL with a user name before the host
+  (`ssh://git@github.com/x`).
 - When several suppressions match a finding, the first unexpired one applies, else the first match, marked
   expired. The expired note is given only when a finding is not covered by another suppression, and says
   "its finding counts again".

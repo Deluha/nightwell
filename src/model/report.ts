@@ -37,7 +37,10 @@ export const NOT_ASSESSED: readonly string[] = [
   "Edge-function secrets",
   "Gateway and network configuration",
   "The project's dashboard settings",
-  "Application code, until the code rules exist",
+  "Code in languages other than JavaScript and TypeScript",
+  "Variable names, gateway URLs, raw requests, key prefixes in code",
+  "Database drivers, ORMs and generated types in code",
+  "Edge-function directories and the project's configuration files",
   "The hosted platform's own operations",
 ];
 

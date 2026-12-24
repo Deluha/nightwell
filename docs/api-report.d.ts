@@ -66,6 +66,7 @@ export declare const CATEGORIES: readonly [
   "role-setting",
   "client-creation",
   "sdk-call",
+  "superseded-package",
 ];
 export declare const CONFIDENCES: readonly ["certain", "probable", "possible"];
 export declare const CONNECTION_FAILURES: readonly [
@@ -524,6 +525,7 @@ export declare const MATCHER_KINDS: readonly [
   "sdk-factory",
   "sdk-call",
   "sdk-argument",
+  "imports-package",
 ];
 export type Matcher =
   | {
@@ -585,6 +587,9 @@ export type Matcher =
     }
   | {
       "sdk-argument": ArgumentMatcher;
+    }
+  | {
+      "imports-package": ValueSpec;
     };
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 export declare abstract class NightwellError extends Error {
@@ -831,6 +836,7 @@ export declare const SUBJECT_KINDS: readonly [
   "type",
   "security-label",
   "code-call",
+  "code-import",
 ];
 /**
  * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording
@@ -968,7 +974,10 @@ export declare function render(
 ): string;
 
 // Referenced by the exports, not exported
-/** An argument by its position, from 1, or a property of an object argument by its key. */
+/**
+ * An argument by its position, from 1, or a property of an object argument by its key; with `member`,
+ * of the calls of that segment alone.
+ */
 type ArgumentMatcher = (
   | {
       position: number;
@@ -984,7 +993,9 @@ type ArgumentMatcher = (
     | {
         present: true;
       }
-  );
+  ) & {
+    member?: string;
+  };
 interface CodeLocation {
   input: "code";
   /** Relative to the scanned directory, POSIX separators. */

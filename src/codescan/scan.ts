@@ -47,7 +47,7 @@ import {
   type ConfigProblem,
   type TsConfig,
 } from "./tsconfig.ts";
-import { breathe, cancelled, Gaps, walkProject, type ProjectWalk } from "./walk.ts";
+import { breathe, cancelled, Gaps, walkProject, type Check, type ProjectWalk } from "./walk.ts";
 
 /** How many of the platform's packages one unit lists. */
 export const MAX_UNIT_PACKAGES = 100;
@@ -95,6 +95,8 @@ export interface ScanOptions {
   /** The directory those patterns are relative to; the root when absent. */
   configDirectory?: string | undefined;
   signal?: AbortSignal | undefined;
+  /** Asked wherever the signal is; it throws to end the scan, as past a deadline. */
+  check?: Check;
 }
 
 /** An import or re-export of a package, however it is written. */
@@ -127,6 +129,7 @@ interface State {
   gaps: Gaps;
   parser: Parser;
   signal: AbortSignal | undefined;
+  check: Check;
   /** What the parser said of each source file, up to the node limit. */
   sources: Map<string, FileFacts[]>;
   nodes: number;
@@ -141,8 +144,8 @@ const decode = (bytes: Buffer): string => new TextDecoder().decode(bytes);
 const at = (path: string, { line, column }: Position): string => `${path}:${line}:${column + 1}`;
 
 /** The text of a listed file; null when it was not read, which the walk's coverage says. */
-function readText({ walk, signal }: State, path: string): string | null {
-  cancelled(signal);
+function readText({ walk, signal, check }: State, path: string): string | null {
+  cancelled(signal, check);
   const bytes = walk.read(path);
   return bytes === null ? null : decode(bytes);
 }
@@ -181,7 +184,7 @@ async function readManifests(state: State, pack: CodePack): Promise<UnitSources>
   for (const path of state.walk.files) {
     const name = baseName(path);
     if (name !== PACKAGE_JSON && name !== PNPM_WORKSPACE) continue;
-    await breathe(state.signal);
+    await breathe(state.signal, state.check);
     const text = readText(state, path);
     if (text === null) continue;
     if (name === PACKAGE_JSON) {
@@ -217,7 +220,7 @@ function lockReader(state: State): NonNullable<UnitSources["lockedVersions"]> {
     return lockfile;
   };
   return async (directory, workspaceRoot, dependencies: readonly LockedDependency[]) => {
-    await breathe(state.signal);
+    await breathe(state.signal, state.check);
     const none = new Map<string, string>();
     const directories = [directory, ...(workspaceRoot === null ? [] : [workspaceRoot])];
     const path = directories
@@ -281,7 +284,7 @@ async function readOtherSdks(state: State, pack: CodePack): Promise<void> {
       entry.manifests.some((pattern) => globMatches(pattern, name)),
     );
     if (matching.length === 0) continue;
-    await breathe(state.signal);
+    await breathe(state.signal, state.check);
     const text = readText(state, path);
     if (text === null) continue;
     for (const match of accept(state, path, matchSdkManifest(text, path, matching)) ?? []) {
@@ -313,7 +316,7 @@ function keep(state: State, path: string, facts: FileFacts): void {
 
 /** Whether the source parsed; a failure is a gap at its position. */
 async function parse(state: State, path: string, source: Source): Promise<boolean> {
-  cancelled(state.signal);
+  cancelled(state.signal, state.check);
   let result;
   try {
     result = await state.parser.parse(source);
@@ -361,7 +364,7 @@ async function parseFiles(state: State): Promise<CodeReport["files"]> {
     const extension = SCRIPT_FILE.exec(path)?.[1]?.toLowerCase();
     const language = extension === undefined ? undefined : LANGUAGES[extension];
     if (language === undefined && !COMPONENT_FILE.test(path)) continue;
-    await breathe(state.signal);
+    await breathe(state.signal, state.check);
     const text = readText(state, path);
     if (text === null) {
       files.skipped++;
@@ -410,7 +413,7 @@ async function readAliases(state: State): Promise<Map<string, Aliases>> {
   const locate = packageConfigLocator(state.packages, capped(state));
   const aliases = new Map<string, Aliases>();
   for (const [directory, path] of configsOf(state.walk.files, ALIAS_CONFIGS)) {
-    await breathe(state.signal);
+    await breathe(state.signal, state.check);
     const problem = (kind: ConfigProblem): void => {
       // A file that is not there is often generated; what it would name is then not followed.
       if (kind === "missing") return;
@@ -432,7 +435,7 @@ async function readImportMaps(state: State): Promise<Map<string, ImportMap>> {
   const listed = new Set(state.walk.files);
   const maps = new Map<string, ImportMap>();
   for (const [directory, path] of configsOf(state.walk.files, DENO_CONFIGS)) {
-    await breathe(state.signal);
+    await breathe(state.signal, state.check);
     let map = readImportMap(state, path);
     if (map === null) continue;
     // Deno reads the file named by `importMap` only where the configuration has no map of its own.
@@ -482,6 +485,7 @@ async function track(state: State, pack: CodePack) {
     autoImports: createAutoImports(project),
     declares: (path, name) => nearest(state.packages, path)?.declared.has(name) === true,
     signal: state.signal,
+    check: state.check,
   });
   for (const { reason, file, line } of tracked.limited) {
     const where = line === null ? file : `${file}:${line}`;
@@ -522,14 +526,15 @@ function isWanted(pack: CodePack): (path: string) => boolean {
  * project is executed.
  */
 export async function scanProject(options: ScanOptions): Promise<Scan> {
-  const { pack, signal } = options;
-  cancelled(signal);
+  const { pack, signal, check } = options;
+  cancelled(signal, check);
   const walk = await walkProject({
     root: options.root,
     defaultPatterns: pack.ignore,
     configPatterns: options.ignore,
     configDirectory: options.configDirectory,
     signal,
+    check,
     wanted: isWanted(pack),
     // A configuration may extend a file of any `.json` name.
     linkable: (path) => path.endsWith(".json"),
@@ -540,6 +545,7 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     gaps: new Gaps(),
     parser,
     signal,
+    check,
     sources: new Map(),
     nodes: 0,
     packages: new Map(),
@@ -556,7 +562,7 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
       ),
     };
     // An abort during the last unit of work is seen only after one more turn.
-    await breathe(signal);
+    await breathe(signal, check);
     const coverage = [...walk.coverage(), ...state.gaps.entries()];
     const passedOver = walk.links + IGNORE_SOURCES.reduce((n, by) => n + walk.skipped[by], 0);
     if (coverage.length === 0 && walk.files.length === 0 && passedOver === 0) {

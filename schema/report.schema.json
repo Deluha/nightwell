@@ -271,7 +271,8 @@
             "event-trigger",
             "type",
             "security-label",
-            "code-call"
+            "code-call",
+            "code-import"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -343,7 +344,8 @@
             "api-exposure",
             "role-setting",
             "client-creation",
-            "sdk-call"
+            "sdk-call",
+            "superseded-package"
           ]
         },
         "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },

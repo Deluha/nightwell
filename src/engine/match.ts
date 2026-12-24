@@ -30,8 +30,28 @@ function oneOrMore(value: string | string[]): string[] {
   return typeof value === "string" ? [value] : value;
 }
 
+/** A pattern without `?` is its literal runs in order, each found by the engine's own search. */
+function runsMatch(runs: readonly string[], value: string): boolean {
+  const [first = "", ...rest] = runs;
+  const last = rest.pop();
+  if (last === undefined) return value === first;
+  if (!value.startsWith(first)) return false;
+  let at = first.length;
+  for (const run of rest) {
+    const found = value.indexOf(run, at);
+    if (found < 0) return false;
+    at = found + run.length;
+  }
+  return value.length - last.length >= at && value.endsWith(last);
+}
+
+/** Half a surrogate pair, which a search of the text would find inside a whole character. */
+const LONE_SURROGATE = /\p{Surrogate}/u;
+
 /** `*` is any run of characters and `?` is one character; nothing else is special. */
 export function globMatches(glob: string, value: string): boolean {
+  // Far faster than a walk over the characters, which only `?` and a lone surrogate need.
+  if (!glob.includes("?") && !LONE_SURROGATE.test(glob)) return runsMatch(glob.split("*"), value);
   const pattern = Array.from(glob);
   const text = Array.from(value);
   let p = 0;

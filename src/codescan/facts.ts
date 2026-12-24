@@ -1,6 +1,7 @@
 // What the parse worker says about one source: a table of value nodes that refer to each other by
 // index, with names already resolved lexically. It is plain data, so that it can be posted between
-// threads, and the only source text in it is names, specifiers, short strings and directives (R9).
+// threads, and the only source text in it is names, specifiers, directives and string literals up to
+// MAX_ARGUMENT_LENGTH (R9).
 
 export const MAX_NODES = 200_000;
 /** Entries of the lists in the table, such as arguments, properties and union values. */
@@ -9,8 +10,10 @@ export const MAX_DIRECTIVES = 1_000;
 /** Ids kept apart in one directive; what follows them stays together as one. */
 export const MAX_DIRECTIVE_RULES = 100;
 export const MAX_NESTING = 2_000;
-/** A longer string, name or specifier is not kept. */
+/** A longer name or specifier is not kept. */
 export const MAX_TEXT_LENGTH = 200;
+/** A longer string literal is not kept: what an argument matcher reads; a shown name is far shorter. */
+export const MAX_ARGUMENT_LENGTH = 8192;
 
 export const DIRECTIVE = "nightwell-ignore-next-line";
 

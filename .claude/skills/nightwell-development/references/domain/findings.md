@@ -53,7 +53,8 @@ components are never summed with ties to the hosted platform (R11).
 ## Categories
 
 `function-call`, `role-reference`, `object-reference`, `policy-on-platform-table`, `publication`,
-`extension`, `outbound-request`, `api-exposure`, `role-setting`, `client-creation`, `sdk-call`.
+`extension`, `outbound-request`, `api-exposure`, `role-setting`, `client-creation`, `sdk-call`,
+`superseded-package`.
 
 ## Feature areas
 
@@ -73,7 +74,8 @@ normalised call.
 
 The id is the first 16 lowercase hexadecimal characters of the SHA-256 of a JSON array: the domain
 `nightwell-finding-v2`, then for the database the rule id, subject kind, schema, name, signature and parent,
-and for code the rule id, `code-call`, file path, enclosing symbol, normalised call and ordinal. The ordinal
+and for code the rule id, `code-call`, file path, enclosing symbol, normalised call and ordinal (for an
+import, `code-import`, no symbol and the package in place of the call). The ordinal
 counts from 1, in source order, the calls of one rule that share file, symbol and normalised call. Object ids,
 line numbers, the message, the severity and the pack version are never part of it, so an id survives a
 re-scan, a new pack, and inserted or reformatted lines. Rule ids are dotted lower case
@@ -103,6 +105,7 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | type                                                                       | `schema` and `name` are the type; no parent or signature                                                                                                                                  |
 | role-setting                                                               | `schema` is null; `name` is the role; `parent` is the setting name                                                                                                                        |
 | code-call                                                                  | `schema` and `signature` are null; `name` is the normalised call; `parent` is the file path; displays as `<call> in <file>`                                                               |
+| code-import                                                                | `schema` and `signature` are null; `name` is the package; `parent` is the file path; displays as `<package> in <file>`                                                                    |
 
 For a grant, `on` is one of table, column, function, schema, sequence, database, type.
 

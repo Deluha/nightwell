@@ -1,0 +1,192 @@
+schema_version: 1
+family: data
+rules:
+  - id: code.data.query
+    title: "Table query through a client"
+    area: database
+    category: sdk-call
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Data API", licence: not assessed }
+    rationale: "from(...) with select, insert, update, upsert or delete sends a request to the project's REST interface for a table or view."
+    resolution: "The destination has to serve the same request interface, or the query has to be written against another data access layer."
+    message: "{subject} queries a table or view through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { sdk-call: "from.select" }
+        - { sdk-call: "from.select.*" }
+        - { sdk-call: "from.insert" }
+        - { sdk-call: "from.insert.*" }
+        - { sdk-call: "from.update" }
+        - { sdk-call: "from.update.*" }
+        - { sdk-call: "from.upsert" }
+        - { sdk-call: "from.upsert.*" }
+        - { sdk-call: "from.delete" }
+        - { sdk-call: "from.delete.*" }
+        - { sdk-call: "schema.from.select" }
+        - { sdk-call: "schema.from.select.*" }
+        - { sdk-call: "schema.from.insert" }
+        - { sdk-call: "schema.from.insert.*" }
+        - { sdk-call: "schema.from.update" }
+        - { sdk-call: "schema.from.update.*" }
+        - { sdk-call: "schema.from.upsert" }
+        - { sdk-call: "schema.from.upsert.*" }
+        - { sdk-call: "schema.from.delete" }
+        - { sdk-call: "schema.from.delete.*" }
+  - id: code.data.embedded-select
+    title: "Embedded resources in a select string"
+    area: rest
+    category: sdk-call
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Data API", licence: not assessed }
+    rationale: "A select string with parentheses that hold column names asks the REST interface to embed rows of related tables in the result."
+    resolution: "The destination has to support the same embedding syntax, or the related rows have to be fetched another way."
+    message: "{subject} embeds related tables in the select string of {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts",
+          read: 2026-12-24,
+        }
+    match:
+      all:
+        - any:
+            - { sdk-call: "from.*" }
+            - { sdk-call: "schema.from.*" }
+            - { sdk-call: "rpc.*" }
+            - { sdk-call: "schema.rpc.*" }
+        - any:
+            - {
+                sdk-argument:
+                  {
+                    member: "select",
+                    position: 1,
+                    value:
+                      {
+                        glob:
+                          [
+                            "*(a*",
+                            "*(b*",
+                            "*(c*",
+                            "*(d*",
+                            "*(e*",
+                            "*(f*",
+                            "*(g*",
+                            "*(h*",
+                            "*(i*",
+                            "*(j*",
+                            "*(k*",
+                            "*(l*",
+                            "*(m*",
+                            "*(n*",
+                            "*(o*",
+                            "*(p*",
+                            "*(q*",
+                            "*(r*",
+                            "*(s*",
+                            "*(t*",
+                            "*(u*",
+                            "*(v*",
+                            "*(w*",
+                            "*(x*",
+                            "*(y*",
+                            "*(z*",
+                            "*(A*",
+                            "*(B*",
+                            "*(C*",
+                            "*(D*",
+                            "*(E*",
+                            "*(F*",
+                            "*(G*",
+                            "*(H*",
+                            "*(I*",
+                            "*(J*",
+                            "*(K*",
+                            "*(L*",
+                            "*(M*",
+                            "*(N*",
+                            "*(O*",
+                            "*(P*",
+                            "*(Q*",
+                            "*(R*",
+                            "*(S*",
+                            "*(T*",
+                            "*(U*",
+                            "*(V*",
+                            "*(W*",
+                            "*(X*",
+                            "*(Y*",
+                            "*(Z*",
+                            "*(0*",
+                            "*(1*",
+                            "*(2*",
+                            "*(3*",
+                            "*(4*",
+                            "*(5*",
+                            "*(6*",
+                            "*(7*",
+                            "*(8*",
+                            "*(9*",
+                            "*(_*",
+                            '*("*',
+                            "*(.*",
+                            "*( *",
+                            "*(\n*",
+                            "*(\t*",
+                            "*(?)*",
+                            "*!inner()*",
+                            "*!left()*",
+                          ],
+                      },
+                  },
+              }
+            - all:
+                - { sdk-argument: { member: "select", position: 1, value: { glob: "*(?,*" } } }
+                - {
+                    not:
+                      { sdk-argument: { member: "select", position: 1, value: { glob: "*(),*" } } },
+                  }
+  - id: code.data.filter-string
+    title: "Filter passed in REST filter syntax"
+    area: rest
+    category: sdk-call
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Data API", licence: not assessed }
+    rationale: "or, not and filter pass what they are given to the REST interface in its own filter syntax."
+    resolution: "The destination has to support the same filter syntax, or the filter has to be written another way."
+    message: "{subject} passes a filter in REST syntax to {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/postgrest-js/src/PostgrestFilterBuilder.ts",
+          read: 2026-12-24,
+        }
+    match:
+      all:
+        - any:
+            - { sdk-call: "from.*" }
+            - { sdk-call: "schema.from.*" }
+            - { sdk-call: "rpc.*" }
+            - { sdk-call: "schema.rpc.*" }
+        - any:
+            - { sdk-argument: { member: "or", position: 1, present: true } }
+            - { sdk-argument: { member: "not", position: 1, present: true } }
+            - { sdk-argument: { member: "filter", position: 1, present: true } }

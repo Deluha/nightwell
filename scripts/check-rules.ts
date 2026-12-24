@@ -4,7 +4,7 @@ import { InputFormatError } from "../src/model/errors.ts";
 import type { RulePack } from "../src/model/rule.ts";
 import { manifestEntries, MANIFEST_PATH } from "../tests/fixture/manifest.ts";
 import { checkRules, type LoadedWords, type RulesInput } from "./checkers/rules.ts";
-import { loadVariants } from "./lib/variants.ts";
+import { loadCodeFindings, loadVariants } from "./lib/variants.ts";
 import type { Problem } from "./lib/problem.ts";
 import { readJson, readText, report } from "./lib/repo.ts";
 
@@ -31,6 +31,7 @@ try {
     files: ruleFiles(pack),
     loaded: readJson("scripts/data/loaded-words.json") as LoadedWords,
     variants: loadVariants(pack),
+    code: [await loadCodeFindings(pack), await loadCodeFindings(pack)],
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
     packManifest: { file: PACK_MANIFEST, text: readText(PACK_MANIFEST) },

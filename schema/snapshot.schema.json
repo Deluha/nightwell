@@ -580,7 +580,8 @@
             "event-trigger",
             "type",
             "security-label",
-            "code-call"
+            "code-call",
+            "code-import"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

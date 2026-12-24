@@ -214,6 +214,33 @@ describe("scanProject", () => {
     await expect(pending).rejects.toThrow(RuntimeError);
   });
 
+  test("ends on a caller's check, wherever in the scan it throws", async () => {
+    const root = tree({
+      ".gitignore": "x",
+      "package.json": json({ dependencies: { [SDK]: "2" } }),
+      "a.ts": `import { createClient } from "${SDK}";\ncreateClient(u, k).from("a");`,
+    });
+    const stop = new Error("stop");
+    let asked = 0;
+    let last = Infinity;
+    const run = () =>
+      scanProject({
+        root,
+        pack,
+        ignore: [],
+        check: () => {
+          if (++asked === last) throw stop;
+        },
+      });
+    await run();
+    const total = asked;
+    expect(total).toBeGreaterThan(5);
+    for (last = 1; last <= total; last++) {
+      asked = 0;
+      await expect(run(), String(last)).rejects.toBe(stop);
+    }
+  });
+
   test("an ignored extended configuration reads as a missing one", async () => {
     const config = (base: string) => json({ extends: base });
     const built = json({ compilerOptions: { paths: { "~/*": ["./*"] } } });

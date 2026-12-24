@@ -33,7 +33,12 @@ const MANIFEST_FILE = "manifest.yaml";
 const CODE_FILE = "code.yaml";
 const BUILT_IN_PACK = new URL("../../packs/", import.meta.url);
 const DATABASE_ONLY_KINDS: readonly string[] = ["subject-kind", "exposed-schema"];
-const CODE_KINDS: readonly string[] = ["sdk-factory", "sdk-call", "sdk-argument"];
+const CODE_KINDS: readonly string[] = [
+  "sdk-factory",
+  "sdk-call",
+  "sdk-argument",
+  "imports-package",
+];
 const INPUT_KINDS: Readonly<Record<RuleInput, readonly string[]>> = {
   db: MATCHER_KINDS.filter((kind) => !CODE_KINDS.includes(kind)),
   code: CODE_KINDS,

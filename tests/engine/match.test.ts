@@ -50,6 +50,21 @@ describe("glob", () => {
     }
   });
 
+  test("a pattern without `?` answers as the walk over characters does", () => {
+    const random = seededRandom(11);
+    const word = (letters: string, longest: number): string =>
+      Array.from(
+        { length: Math.floor(random() * longest) },
+        () => letters[Math.floor(random() * letters.length)],
+      ).join("");
+    for (let i = 0; i < 5000; i++) {
+      const glob = word("ab*", 7);
+      const text = word("ab", 9);
+      const expected = new RegExp(`^${glob.replaceAll("*", ".*")}$`).test(text);
+      expect(globMatches(glob, text), `${glob} ${text}`).toBe(expected);
+    }
+  });
+
   test("a hostile pattern finishes quickly", () => {
     const started = performance.now();
     expect(globMatches("*a".repeat(2000) + "b", "a".repeat(4000))).toBe(false);
@@ -214,5 +229,12 @@ describe("properties", () => {
     const facts = WORDS.map((word) => fact("in-schema", word));
     expect(evaluate({ "in-schema": { glob: "*" } }, input(facts))).not.toBeNull();
     expect(evaluate({ "in-schema": { glob: "*" } }, input([]))).toBeNull();
+  });
+});
+
+describe("a glob that holds half a surrogate pair", () => {
+  // U+1F600 is one character, so neither of its halves is in it.
+  test.each(["*\ud83d*", "\ud83d*", "*\ude00"])("%j matches no part of a character", (glob) => {
+    expect(globMatches(glob, "\u{1f600}")).toBe(false);
   });
 });

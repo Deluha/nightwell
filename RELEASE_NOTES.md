@@ -254,9 +254,23 @@ Nothing is released yet. Entries are added phase by phase and become the release
   export, a barrel file included, is not followed, and files under `server/` get no composables.
 - The scan records where each package is imported (file, line, column, whether types only).
 - Known limit: a channel or bucket handle on which no operation is called is not reported.
-- A rule pack may hold `code.` rules (matchers `sdk-factory`, `sdk-call`, `sdk-argument`), whose findings are
-  in the report with file, line, column and symbol; the built-in pack holds none yet. `possible` code findings
-  are listed apart and counted in no total.
+- A rule pack may hold `code.` rules (matchers `sdk-factory`, `sdk-call`, `sdk-argument`, `imports-package`),
+  whose findings are in the report with file, line, column and symbol. `possible` code findings are listed
+  apart and counted in no total.
+- The built-in pack holds seventeen `code.` rules: client creation, the SSR factories and imports of the
+  superseded auth helper packages; table queries, embedded selects and filter strings; RPC calls; auth
+  sessions, sign-in, MFA and admin calls; storage file and bucket calls; Realtime database changes,
+  broadcast and presence; and function invocations. Known limit: a select string is not reported as embedding
+  when its only embed starts with `*,` beside an empty call such as `count()`, or when the embedded columns
+  start only with a non-ASCII letter.
+  A select string built by a template with `${}` or joined with `+` is not read; a quoted column name with
+  parentheses, such as `"Price (USD)"`, is reported as an embed. A literal argument over 8192 characters is
+  not read. Not reported as an embed: an empty embed that names only a foreign key (`b!fk()`), and one with
+  a carriage return right after the bracket (`b(\rc)`). A method called on a kept presence state is a second
+  presence finding. Behind two or more storage prefixes (`throwOnError`, `setHeader`) of the same kind, the
+  bucket's name is not shown. Not covered by any rule: `storage.vectors`, `storage.analytics`, `auth.oauth`
+  and `new SupabaseClient(...)`. New with them: the subject kind `code-import`, the
+  category `superseded-package` and `sdk-argument`'s `member`.
 - Of the literal arguments and member names of a call, only a target (the first argument of a method the
   pack names as taking a project object's name), a member name and a symbol are shown; none that holds a
   URL, and a member or a symbol only when written as an identifier is.
@@ -267,6 +281,7 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - Breaking: finding ids are now `nightwell-finding-v2`; every earlier id changes once.
 - `nightwell-ignore-next-line <rule ids> -- <reason>` in the code suppresses the next line's findings;
   `--no-inline-suppressions` ignores every directive.
+- `--timeout`, 120 s by default, covers database, file scan and matching together.
 - A missed part is a coverage gap, with the new statuses `unsupported-language` and `parse-failed`, and
   `audit` then exits 4 unless `--allow-gaps` is given. Flow annotations and decorators after `export` do not
   parse.

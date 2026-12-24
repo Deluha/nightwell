@@ -16991,11 +16991,14 @@
     "Edge-function secrets",
     "Gateway and network configuration",
     "The project's dashboard settings",
-    "Application code, until the code rules exist",
+    "Code in languages other than JavaScript and TypeScript",
+    "Variable names, gateway URLs, raw requests, key prefixes in code",
+    "Database drivers, ORMs and generated types in code",
+    "Edge-function directories and the project's configuration files",
     "The hosted platform's own operations"
   ],
   "pack": {
-    "digest": "sha256:85c3ce99a96f28fd7db88a3963c1f29eafb911932d67261a9f17aa7c120c5bf8",
+    "digest": "sha256:67a3645ecaabf1f70df4c7a92a4b67aa448d714140e5276f530af860f67cb423",
     "external": [],
     "format_version": 1,
     "version": "0.1.0"

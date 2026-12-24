@@ -64,6 +64,15 @@ function valueSpecs(matcher: Matcher): ValueSpec[] {
   return leaves(matcher).flatMap((leaf): ValueSpec[] => {
     if ("privilege" in leaf) return [leaf.privilege.role];
     if ("subject-kind" in leaf || "exposed-schema" in leaf) return [];
+    // A code rule's values name SDK members and packages, nothing a database holds.
+    if (
+      "sdk-factory" in leaf ||
+      "sdk-call" in leaf ||
+      "sdk-argument" in leaf ||
+      "imports-package" in leaf
+    ) {
+      return [];
+    }
     return Object.values(leaf) as ValueSpec[];
   });
 }

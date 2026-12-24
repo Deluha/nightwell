@@ -28,7 +28,9 @@ test("the messages of the primary snapshot's report match their golden file", ()
   const derived = first(
     findings.filter((finding) => finding.evidence.fact_source === "transitive"),
   );
-  expect([...direct.keys()].sort()).toEqual(loadRulePack().rules.map((rule) => rule.id));
+  // A snapshot holds no code; the code rules are proven on the fixture's code by check-rules.
+  const ids = loadRulePack().rules.map((rule) => rule.id);
+  expect([...direct.keys()].sort()).toEqual(ids.filter((id) => id.startsWith("db.")));
   const text = [...lines("Direct", direct), "", ...lines("Through a call", derived)].join("\n");
   expectGolden("tests/golden/messages.txt", `${text}\n`);
 });

@@ -139,6 +139,11 @@ target_methods:
   - "functions.invoke"
   # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/StorageClient.ts, read 2026-12-23: storage.from takes a bucket's id.
   - "storage.from"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/lib/common/BaseApiClient.ts, read 2026-12-24: throwOnError and setHeader return the client they are called on.
+  - "storage.throwOnError.from"
+  - "storage.setHeader.from"
+  - "storage.throwOnError.setHeader.from"
+  - "storage.setHeader.throwOnError.from"
   # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/packages/StorageBucketApi.ts, read 2026-12-23: each of these takes a bucket's id first.
   - "storage.getBucket"
   - "storage.createBucket"

@@ -117,7 +117,8 @@ export function subjectDisplay(subject: Subject): string {
   const { kind, parent, signature } = subject;
   if (TABLE_SCOPED_KINDS.includes(kind) && parent !== null) return `${parent}.${subject.name}`;
   if (kind === "extension") return subject.name;
-  if (kind === "code-call" && parent !== null) return `${subject.name} in ${parent}`;
+  if ((kind === "code-call" || kind === "code-import") && parent !== null)
+    return `${subject.name} in ${parent}`;
   if (kind === "role-setting")
     return parent === null ? subject.name : `${subject.name} (${parent})`;
   if (kind === "user-mapping" && parent !== null) return `${subject.name} (${parent})`;
@@ -222,6 +223,7 @@ export function codeFindingId(
   ruleId: string,
   call: { file: string; symbol: string | null; call: string },
   ordinal: number,
+  kind: "code-call" | "code-import" = "code-call",
 ): string {
-  return idOf([ruleId, "code-call", call.file, call.symbol, call.call, ordinal]);
+  return idOf([ruleId, kind, call.file, call.symbol, call.call, ordinal]);
 }

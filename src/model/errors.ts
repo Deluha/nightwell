@@ -49,6 +49,10 @@ export class RuntimeError extends NightwellError {
   readonly kind: ErrorKind = "runtime";
 }
 
+/** What a run that passes its deadline says. */
+export const DEADLINE_PASSED =
+  "The scan did not finish before its deadline; raise the timeout or narrow the scan.";
+
 export class DeadlineError extends RuntimeError {
   override readonly name = "DeadlineError";
 }

@@ -1,5 +1,6 @@
 // The table of value nodes while it is built, and the caps on it.
 import {
+  MAX_ARGUMENT_LENGTH,
   MAX_LINKS,
   MAX_NESTING,
   MAX_NODES,
@@ -80,7 +81,7 @@ export class Table {
   }
 
   string(text: string): NodeId {
-    return text.length > MAX_TEXT_LENGTH ? UNKNOWN : this.once({ kind: "string", text });
+    return text.length > MAX_ARGUMENT_LENGTH ? UNKNOWN : this.once({ kind: "string", text });
   }
 
   global(name: string): NodeId {

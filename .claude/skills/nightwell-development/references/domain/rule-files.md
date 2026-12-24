@@ -11,7 +11,8 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
 `packs/`.
 
 - The built-in pack's families are `auth`, `roles`, `rest`, `storage`, `realtime`, `webhooks` and
-  `extensions`, one file each at `packs/database/<family>.yaml`.
+  `extensions`, one file each at `packs/database/<family>.yaml`, and, for code, `client`, `data`, `rpc`,
+  `auth`, `storage`, `realtime` and `functions`, one file each at `packs/code/<family>.yaml`.
 - Rules are data in the pack, never code. The pack is one manifest with one version, split into files by
   family.
 - The engine offers a closed set of generic matcher kinds. A new kind is an ask-first item.
@@ -44,11 +45,16 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `in-schema`, `calls-routine`, `references-relation`, `references-type`, `names-role`, `reads-setting`,
   `role-setting`, `extension`, `publication-member`, `privilege` and `exposed-schema`. `applies_when`
   uses the same kinds over database-wide facts.
-- A `code.` rule tests one call the code scan followed, with `all`, `any`, `not` and these kinds:
+- A `code.` rule tests one call the code scan followed, or one import of a package, with `all`, `any`, `not`
+  and these kinds: `imports-package` (a value matched against the package of an import; type-only imports
+  included),
   `sdk-factory` (`package` and `name`, each a value; a call that makes a client), `sdk-call` (a member path such
-  as `auth.signInWithOAuth`, exact and whole; a last part `*` stands for one or more further members) and
+  as `auth.signInWithOAuth`, exact and whole; a part `*`, never the first, stands for one or more members) and
   `sdk-argument` (a `position` from 1 or an option `key`, with a `value` or `present: true`, on any called
-  member of the call). A call is the longest chain written, so `from.select` does not match
+  member of the call, or with `member` only on the chain segment of that name). It looks only at members that no
+  earlier call the same rule matched carries: after `const q = db.from("a").select("id, b(c)"); q.eq("x", 1);`
+  the select string is matched on the first statement alone. Inside a `not`, arguments are read over the
+  whole chain. A call is the longest chain written, so `from.select` does not match
   `from.select.eq`; a rule that means both lists both.
 - The loader refuses a rule whose matchers belong to another input than its id, a `config.` rule with any of
   the kinds above (no kind of that input exists yet), and `applies_when` or `self_hosted` outside `db.`.
@@ -91,10 +97,17 @@ is part of the pack's digest.
 ## Code rules
 
 `joinCode` (`src/engine/code.ts`) runs each `code.` rule over the calls and factory calls of the scan, one
-finding per rule and call. A rule with `sdk-factory` and no `sdk-call` looks at factory calls only, one with
+finding per rule and call, and over the imports for a rule with `imports-package`: one finding per import,
+with no symbol, the package as its call, `certain` (capped by the rule's) and the fact source `data-flow`.
+Such a rule looks at calls only if it also has an `sdk-` kind. A rule with `sdk-factory` and no `sdk-call` looks at factory calls only, one with
 `sdk-call` and no `sdk-factory` at the others only, any other rule at both. The subject is the call, the
 confidence is the call's, capped by the rule's, and `{matched}` is the normalised call. `rules_off` and
 suppressions of the configuration apply as for the database.
+
+`check-rules` holds the code rules to the fixture's own code, scanned offline (`loadCodeFindings`,
+`scripts/lib/variants.ts`). A manifest entry's `location` names a `file`, a `symbol` (the enclosing symbol, null at
+module level) and, where entries share both, the normalised `call`. An entry proven by a coverage gap and
+not by a finding has `expected_gap` (`query`, `status`, `file`).
 
 An inline directive (`nightwell-ignore-next-line <rule ids, by commas> -- <reason>`) suppresses the findings
 of those rules on the next line. A directive with no reason that passes `REASON_PATTERN` and may be shown

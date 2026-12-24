@@ -1,0 +1,83 @@
+schema_version: 1
+family: client
+rules:
+  - id: code.client.create
+    title: "Client created with createClient"
+    area: auth
+    category: client-creation
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "supabase-js", licence: MIT }
+    rationale: "createClient of @supabase/supabase-js makes a client that sends requests to the services of one project, at the project URL and with the key it is given."
+    resolution: "The destination has to serve the interfaces the client is used with, or the code using the client has to be changed."
+    message: "{subject} creates a client with {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/index.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts",
+          read: 2026-12-24,
+        }
+    match:
+      {
+        sdk-factory:
+          { package: { exact: "@supabase/supabase-js" }, name: { exact: "createClient" } },
+      }
+  - id: code.client.ssr
+    title: "Client created with @supabase/ssr"
+    area: auth
+    category: client-creation
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase SSR", licence: MIT }
+    rationale: "createBrowserClient and createServerClient of @supabase/ssr make a client for a project and keep its auth session in cookies."
+    resolution: "The destination has to serve the interfaces the client is used with, or the code using the client and its cookie session has to be changed."
+    message: "{subject} creates a client with {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createBrowserClient.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createServerClient.ts",
+          read: 2026-12-24,
+        }
+    match:
+      {
+        sdk-factory:
+          {
+            package: { exact: "@supabase/ssr" },
+            name: { exact: ["createBrowserClient", "createServerClient"] },
+          },
+      }
+  - id: code.client.superseded-helper
+    title: "Import of an auth helpers package"
+    area: auth
+    category: superseded-package
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Auth Helpers", licence: MIT }
+    rationale: "The packages named @supabase/auth-helpers-* make clients that depend on the project's Auth service. Their repository states that they are deprecated and no longer maintained."
+    resolution: "The destination has to serve the interfaces the package's client is used with, or the code using it has to be changed."
+    message: "{subject} imports the package {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/package.json",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/README.md",
+          read: 2026-12-24,
+        }
+    match: { imports-package: { prefix: "@supabase/auth-helpers-" } }

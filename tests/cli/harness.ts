@@ -17,6 +17,8 @@ export interface Setup {
   env?: Record<string, string>;
   stdin?: string;
   signal?: AbortSignal;
+  /** Sees each write to standard error as it is made. */
+  onErr?: (text: string) => void;
   /** Standard output is a terminal. */
   outIsTty?: boolean;
   api?: Partial<Api>;
@@ -32,7 +34,10 @@ export async function capture(argv: string[], setup: Setup = {}): Promise<Captur
     argv,
     {
       out: (t) => (out += t),
-      err: (t) => (err += t),
+      err: (t) => {
+        err += t;
+        setup.onErr?.(t);
+      },
       env: setup.env ?? {},
       // `audit` scans the working directory: never the repository unless a test asks for it.
       cwd: setup.cwd ?? tempDir(),

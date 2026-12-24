@@ -64,8 +64,8 @@ const EMPTY = { rules: [], findings: [] } as unknown as AuditReport;
 const options: CodeOptions = { inline: true, refuses: () => false };
 const join_ = (facts: Scan, pack: RulePack, extra: Partial<CodeOptions> = {}) =>
   joinCode(EMPTY, pack, facts, { ...options, ...extra });
-const found = (facts: Scan, ...rules: Rule[]): string[] =>
-  join_(facts, packOf(...rules)).report.findings.map(
+const found = async (facts: Scan, ...rules: Rule[]): Promise<string[]> =>
+  (await join_(facts, packOf(...rules))).report.findings.map(
     (one) => `${one.rule_id} ${one.confidence} ${one.subject.name}`,
   );
 
@@ -81,33 +81,58 @@ describe("matchers", () => {
       rule("code.client.made", {
         "sdk-factory": { package: { glob: pkg }, name: { glob: "create*" } },
       });
-    expect(found(facts, made_(JS))).toEqual(["code.client.made certain createClient"]);
-    expect(found(facts, made_("other"))).toEqual([]);
+    expect(await found(facts, made_(JS))).toEqual(["code.client.made certain createClient"]);
+    expect(await found(facts, made_("other"))).toEqual([]);
   });
 
   test("sdk-call takes the whole member path, or a last part of any name", async () => {
     const facts = await scan({ "a.ts": CALLS });
-    const names = (path: string): string[] =>
-      found(facts, rule("code.sdk.call", { "sdk-call": path })).map((line) =>
+    const names = async (path: string): Promise<string[]> =>
+      (await found(facts, rule("code.sdk.call", { "sdk-call": path }))).map((line) =>
         line.slice("code.sdk.call certain ".length),
       );
-    expect(names("auth.signInWithOAuth")).toEqual(["client.auth.signInWithOAuth"]);
-    expect(names("auth.*")).toEqual(["client.auth.signInWithOAuth"]);
-    expect(names("auth")).toEqual([]);
-    expect(names("from")).toEqual([]);
-    expect(names("from.select")).toEqual(['client.from("cellars").select']);
-    expect(names("storage.from.upload")).toEqual(['client.storage.from("labels").upload']);
+    expect(await names("auth.signInWithOAuth")).toEqual(["client.auth.signInWithOAuth"]);
+    expect(await names("auth.*")).toEqual(["client.auth.signInWithOAuth"]);
+    expect(await names("auth")).toEqual([]);
+    expect(await names("from")).toEqual([]);
+    expect(await names("from.select")).toEqual(['client.from("cellars").select']);
+    expect(await names("storage.from.upload")).toEqual(['client.storage.from("labels").upload']);
+  });
+
+  test("a `*` between names stands for one or more members", async () => {
+    const facts = await scan({ "a.ts": `${DB}db.a.b.c.b.c.d();\n` });
+    const count = async (path: string): Promise<number> =>
+      (await found(facts, rule("code.sdk.call", { "sdk-call": path }))).length;
+    for (const path of ["a.*.d", "a.*.c.d", "a.*.b.*.d", "a.*.b.c.*", "a.b.*.b.c.d"]) {
+      expect(await count(path), path).toBe(1);
+    }
+    for (const path of ["a.*.a", "a.*.d.*", "a.b.c.b.*.c.d", "a.*.c.*.d.c", "a.*.e.*.d"]) {
+      expect(await count(path), path).toBe(0);
+    }
+  });
+
+  // R10: each run of names is placed once. Trying every placing of 15 among 31 would not end.
+  test("a `*` pattern over the longest chain ends quickly", async () => {
+    const facts = await scan({ "a.ts": `${DB}db.a${".b".repeat(31)}();\n` });
+    expect(facts.calls.map((call) => call.segments.length)).toEqual([32]);
+    const count = async (path: string): Promise<number> =>
+      (await found(facts, rule("code.sdk.call", { "sdk-call": path }))).length;
+    const started = performance.now();
+    expect(await count(`a.${"*.b.".repeat(15)}b`)).toBe(1);
+    expect(await count(`a.${"*.b.".repeat(15)}*.c`)).toBe(0);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   test("sdk-argument takes a position or an option key, by value or by presence", async () => {
     const facts = await scan({ "a.ts": CALLS });
-    const count = (match: Matcher): number => found(facts, rule("code.sdk.arg", match)).length;
-    expect(count({ "sdk-argument": { position: 1, value: { glob: "cell*" } } })).toBe(1);
+    const count = async (match: Matcher): Promise<number> =>
+      (await found(facts, rule("code.sdk.arg", match))).length;
+    expect(await count({ "sdk-argument": { position: 1, value: { glob: "cell*" } } })).toBe(1);
     // The upload and the factory.
-    expect(count({ "sdk-argument": { position: 2, present: true } })).toBe(2);
-    expect(count({ "sdk-argument": { key: "provider", value: { glob: "github" } } })).toBe(1);
-    expect(count({ "sdk-argument": { key: "provider", value: { glob: "gitlab" } } })).toBe(0);
-    expect(count({ "sdk-argument": { key: "redirectTo", present: true } })).toBe(0);
+    expect(await count({ "sdk-argument": { position: 2, present: true } })).toBe(2);
+    expect(await count({ "sdk-argument": { key: "provider", value: { glob: "github" } } })).toBe(1);
+    expect(await count({ "sdk-argument": { key: "provider", value: { glob: "gitlab" } } })).toBe(0);
+    expect(await count({ "sdk-argument": { key: "redirectTo", present: true } })).toBe(0);
   });
 
   test("combines with all, any and not", async () => {
@@ -118,13 +143,46 @@ describe("matchers", () => {
         { not: { "sdk-argument": { key: "provider", present: true } } },
       ],
     };
-    expect(found(facts, rule("code.sdk.both", match))).toEqual([
+    expect(await found(facts, rule("code.sdk.both", match))).toEqual([
       'code.sdk.both certain client.from("cellars").select',
     ]);
   });
 });
 
 const FROM = rule("code.sdk.from", { "sdk-call": "from.*" });
+
+describe("a run that is stopped while matching", () => {
+  const calls = `${DB}${'db.from("a").select();\n'.repeat(5)}`;
+  const stop = new Error("stop");
+
+  test("ends on the check that throws, and asks no further", async () => {
+    const facts = await scan({ "a.ts": calls });
+    let asked = 0;
+    const check = (): void => {
+      if (++asked === 3) throw stop;
+    };
+    await expect(join_(facts, packOf(FROM), { check })).rejects.toBe(stop);
+    expect(asked).toBe(3);
+  });
+
+  test("sees an abort that arrives between two calls", async () => {
+    const facts = await scan({ "a.ts": calls });
+    const controller = new AbortController();
+    let asked = 0;
+    const check = (): void => {
+      if (++asked === 2) {
+        setImmediate(() => {
+          controller.abort();
+        });
+        const until = performance.now() + 100;
+        while (performance.now() < until);
+      }
+      if (controller.signal.aborted) throw stop;
+    };
+    await expect(join_(facts, packOf(FROM), { check })).rejects.toBe(stop);
+    expect(asked).toBe(3);
+  });
+});
 
 describe("what a finding says", () => {
   test("keeps the confidence of the call, capped by the rule's", async () => {
@@ -134,12 +192,12 @@ describe("what a finding says", () => {
 export const f = (db: SupabaseClient) => db.from("b").select();`,
       "c.ts": `export const f = (supabase) => supabase.from("c").select();`,
     });
-    expect(found(facts, FROM).sort()).toEqual([
+    expect((await found(facts, FROM)).sort()).toEqual([
       'code.sdk.from certain client.from("a").select',
       'code.sdk.from possible client.from("c").select',
       'code.sdk.from probable client.from("b").select',
     ]);
-    const capped = found(facts, { ...FROM, confidence: "probable" }).sort();
+    const capped = (await found(facts, { ...FROM, confidence: "probable" })).sort();
     expect(capped.map((line) => line.split(" ")[1])).toEqual(["possible", "probable", "probable"]);
   });
 
@@ -149,7 +207,7 @@ export const f = (db: SupabaseClient) => db.from("b").select();`,
   await db.auth.getUser("canary");
 }`,
     });
-    const { report } = join_(facts, packOf(rule("code.sdk.auth", { "sdk-call": "auth.*" })));
+    const { report } = await join_(facts, packOf(rule("code.sdk.auth", { "sdk-call": "auth.*" })));
     expect(report.findings[0]).toMatchObject({
       subject: { kind: "code-call", name: "client.auth.getUser", parent: "a.ts", schema: null },
       location: { input: "code", file: "a.ts", line: 4, column: 9, symbol: "load" },
@@ -162,8 +220,8 @@ export const f = (db: SupabaseClient) => db.from("b").select();`,
   test("numbers equal calls of one symbol, and ids survive moved and reformatted lines", async () => {
     const one = `db.from("a").select();`;
     const ids = async (source: string): Promise<string[]> =>
-      join_(await scan({ "a.ts": source }), packOf(FROM))
-        .report.findings.map((each) => each.id)
+      (await join_(await scan({ "a.ts": source }), packOf(FROM))).report.findings
+        .map((each) => each.id)
         .sort();
     const before = await ids(`${DB}function f() {\n  ${one}\n  ${one}\n}`);
     expect(new Set(before).size).toBe(2);
@@ -178,12 +236,12 @@ export const f = (db: SupabaseClient) => db.from("b").select();`,
     const facts = await scan({ "a.ts": `${DB}db.from("a").select();` });
     const config = (value: object): AnalysisConfig =>
       ({ config: { schema_version: 1, ...value }, today: "2026-12-11" }) as AnalysisConfig;
-    const off = join_(facts, packOf(FROM), {
+    const off = await join_(facts, packOf(FROM), {
       config: config({ rules_off: [{ rule: FROM.id, reason: "r" }] }),
     });
     expect(off.report.findings).toEqual([]);
-    const id = join_(facts, packOf(FROM)).report.findings[0]?.id;
-    const suppressed = join_(facts, packOf(FROM), {
+    const id = (await join_(facts, packOf(FROM))).report.findings[0]?.id;
+    const suppressed = await join_(facts, packOf(FROM), {
       config: config({ suppressions: [{ id, reason: "accepted" }] }),
     });
     expect(suppressed.report.findings[0]?.suppression).toEqual({
@@ -199,7 +257,7 @@ describe("the inline directive", () => {
     "a.ts": `${DB}// ${directive}\ndb.from("a").select();`,
   });
   const run = async (directive: string, extra: Partial<CodeOptions> = {}) => {
-    const { report, notes, ignored } = join_(
+    const { report, notes, ignored } = await join_(
       await scan(source(directive)),
       packOf(FROM, rule("code.sdk.other", { "sdk-call": "rpc" })),
       extra,
@@ -249,12 +307,12 @@ describe("the inline directive", () => {
 
   test("gives way to a suppression of the configuration that applies", async () => {
     const facts = await scan(source(`${NEXT} code.sdk.from -- kept`));
-    const id = join_(facts, packOf(FROM)).report.findings[0]?.id as string;
+    const id = (await join_(facts, packOf(FROM))).report.findings[0]?.id as string;
     const config = {
       config: { schema_version: 1, suppressions: [{ id, reason: "from the file" }] },
       today: "2026-12-11",
     } as unknown as AnalysisConfig;
-    const result = join_(facts, packOf(FROM), { config });
+    const result = await join_(facts, packOf(FROM), { config });
     expect(result.report.findings[0]?.suppression?.reason).toBe("from the file");
     expect(result.notes).toEqual([]);
   });
@@ -288,7 +346,8 @@ describe("the loader", () => {
     ["a code matcher in a database rule", { id: "db.team.one" }],
     ["a matcher of either in a configuration rule", { id: "config.team.one" }],
     ["applies_when on a code rule", { applies_when: { "sdk-call": "rpc" } }],
-    ["a `*` that is not a whole last part", { match: { "sdk-call": "auth.*.x" } }],
+    ["a `*` as the first part", { match: { "sdk-call": "*.x" } }],
+    ["a `*` that is not a whole part", { match: { "sdk-call": "auth.x*" } }],
     ["a member path over the limit", { match: { "sdk-call": "a".repeat(201) } }],
   ])("refuses %s", (_, extra) => {
     expect(external(extra)).toThrow(InputFormatError);

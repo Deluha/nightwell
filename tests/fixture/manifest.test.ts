@@ -28,6 +28,7 @@ const ENTRY_KEYS = [
   "pending",
   "oracle",
   "postgres_major",
+  "expected_gap",
 ];
 const nonEmpty = (value: unknown): value is string => typeof value === "string" && value !== "";
 
@@ -129,12 +130,18 @@ function oracleProblems(oracle: Row, mode: string, objects: Row[]): string[] {
 function codeProblems(entry: Row, location: Row, id: string): string[] {
   const problems: string[] = [];
   if ("oracle" in entry) problems.push("a code entry has no oracle");
-  const { file, symbol } = location;
-  if (!nonEmpty(file) || !nonEmpty(symbol)) return [...problems, "a code entry needs file and symbol"];
+  const { file, symbol, call } = location;
+  if (!nonEmpty(file) || !(symbol === null || nonEmpty(symbol))) {
+    return [...problems, "a code entry needs a file, and a symbol or null"];
+  }
+  if (call !== undefined && !nonEmpty(call)) problems.push("the call is empty");
   if (!existsSync(file)) return [...problems, "the code file does not exist"];
   const text = readFileSync(file, "utf8");
   if (!text.includes(`planted: ${id} (`)) problems.push("the code file does not carry the marker");
-  if (!text.includes(symbol)) problems.push("the code file does not contain the symbol");
+  // A method is named Class.method, so each part is looked for.
+  if (symbol !== null && !symbol.split(".").every((part) => text.includes(part))) {
+    problems.push("the code file does not contain the symbol");
+  }
   return problems;
 }
 

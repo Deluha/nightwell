@@ -165,8 +165,10 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   array), for every input: every earlier id changes once, so id suppressions must be written again.
 - A rule pack may hold `code.` and `config.` rule ids and the matcher kinds `sdk-factory`, `sdk-call` and
   `sdk-argument`. Within `schema_version` 1 the report gains the location input `code`, the subject kind
-  `code-call`, the categories `client-creation` and `sdk-call`, four fact sources and `suppression.by`. The
-  built-in pack holds no code rule yet.
+  `code-call`, the categories `client-creation` and `sdk-call`, four fact sources and `suppression.by`.
+- The built-in pack holds code rules. A rule pack may use the matcher kind `imports-package` and
+  `sdk-argument`'s optional `member`; within `schema_version` 1 the report gains the subject kind
+  `code-import` and the category `superseded-package`, and the exported types include them.
 - `--no-inline-suppressions` (on `audit`) ignores the inline directives of the code and says how many. Without
   it a directive with a reason suppresses the findings of the named rules on the next line; warnings about
   directives go to standard error.

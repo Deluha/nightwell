@@ -3,11 +3,15 @@ import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { loadReadList } from "../collect/queries.ts";
 import { scanProject } from "../codescan/scan.ts";
+import { cancelled } from "../codescan/walk.ts";
+import { DEADLINE_DEFAULT_MS } from "../collect/statements.ts";
 import * as publicApi from "../index.ts";
 import { canonicalJson } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
 import {
   ConfigurationError,
+  DEADLINE_PASSED,
+  DeadlineError,
   InputFormatError,
   NightwellError,
   UsageError,
@@ -169,6 +173,7 @@ function directiveWarnings(notes: readonly DirectiveNote[], ignored: number): st
 
 async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   if (given.out !== undefined) checkOutput(given.out, given.force);
+  const deadline = performance.now() + (given.timeoutMs ?? DEADLINE_DEFAULT_MS);
   // The file is read and checked before any scan, so a mistake in it costs no connection.
   const pack = loadPack(given, io, api);
   const { code } = loadCodePack();
@@ -200,6 +205,11 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
   if (args.verbose && snapshot !== null) {
     io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
   }
+  // One deadline for the database, the file scan and the matching together.
+  const check = (): void => {
+    cancelled(io.signal);
+    if (performance.now() >= deadline) throw new DeadlineError(DEADLINE_PASSED);
+  };
   const root = resolve(io.cwd ?? process.cwd());
   const scan = await scanProject({
     root,
@@ -207,6 +217,7 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     ignore: loaded?.config.ignore ?? [],
     configDirectory: loaded === null ? undefined : dirname(resolve(root, loaded.path)),
     signal: io.signal,
+    check,
   });
   if (args.verbose && scan.code !== null) {
     const { parsed, failed, skipped } = scan.code.files;
@@ -221,10 +232,11 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     code: scan.code,
     coverage: [...analysis.coverage, ...scan.coverage],
   };
-  const { report, notes, ignored } = joinCode(scanned, pack, scan, {
+  const { report, notes, ignored } = await joinCode(scanned, pack, scan, {
     ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
     inline: !args.noInlineSuppressions,
     refuses: (reason) => !mayBeShown(reason, code.key_shapes),
+    check,
   });
   if (loaded !== null) {
     const databaseRead = snapshot !== null;

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "vitest";
 import {
   MAX_DIRECTIVE_RULES,
   MAX_DIRECTIVES,
+  MAX_ARGUMENT_LENGTH,
   MAX_NESTING,
   MAX_NODES,
   type FileFacts,
@@ -185,7 +186,7 @@ test.each<[string, string, string]>([
   ["a string", 'export const r = "a";', '"a"'],
   ["a template", "export const r = `a`;", '"a"'],
   ["a template with an expression", "export const r = `a${b}`;", "?"],
-  ["a long string", `export const r = "${"a".repeat(201)}";`, "?"],
+  ["a long string", `export const r = "${"a".repeat(MAX_ARGUMENT_LENGTH + 1)}";`, "?"],
   ["a global", "export const r = window.a;", "window.a"],
   [
     "undefined, a number and a sum",
@@ -610,11 +611,11 @@ test("the walk throws nothing but a cap", () => {
   expect(walked).toBeGreaterThan(500);
 });
 
-test("the facts hold no text but names, specifiers and short strings", () => {
+test("the facts hold no text but names, specifiers and strings within the limit", () => {
   const facts = factsOf(
     `// CANARY_comment
      /* CANARY_block */
-     const a = /CANARY_regex/, b = \`CANARY_template \${c}\`, d = "${"CANARY_long".repeat(30)}";
+     const a = /CANARY_regex/, b = \`CANARY_template \${c}\`, d = "${"CANARY_long".repeat(800)}";
      const e = <p title="kept">CANARY_jsx</p>; type F = "CANARY_type";`,
     "tsx",
   );

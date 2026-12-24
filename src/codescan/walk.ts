@@ -45,14 +45,18 @@ const YIELD_EVERY = 256;
 /** And how many matching steps, as one entry against many patterns can cost millions. */
 const YIELD_STEPS = 5_000_000;
 
-export function cancelled(signal: AbortSignal | undefined): void {
+/** A caller's own reason to stop, such as a deadline: it throws to end the run. */
+export type Check = (() => void) | undefined;
+
+export function cancelled(signal: AbortSignal | undefined, check?: Check): void {
   if (signal?.aborted === true) throw new RuntimeError("The scan was cancelled.");
+  check?.();
 }
 
 /** Lets timers and signals run, then stops if the scan was cancelled. */
-export async function breathe(signal: AbortSignal | undefined): Promise<void> {
+export async function breathe(signal: AbortSignal | undefined, check?: Check): Promise<void> {
   await setImmediate();
-  cancelled(signal);
+  cancelled(signal, check);
 }
 
 const IGNORE_FILE = ".gitignore";
@@ -82,6 +86,7 @@ export interface WalkOptions {
   /** The directory the configuration's patterns are relative to; the root when absent. */
   configDirectory?: string | undefined;
   signal?: AbortSignal | undefined;
+  check?: Check;
   /** Whether a file, by its project-relative path, is one the caller reads. */
   wanted: (path: string) => boolean;
   /** A file the caller may read later, when another one names it; it counts toward no gap. */
@@ -343,7 +348,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     "The project directory cannot be read. Check the path and its permissions.",
   );
   const gaps = new Gaps();
-  cancelled(options.signal);
+  cancelled(options.signal, options.check);
   let root: string;
   try {
     root = realpathSync(options.root);
@@ -367,7 +372,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     left: limits.ignoreBytes,
     entries: limits.entries,
     tick: async () => {
-      if (++ticks % YIELD_EVERY === 0) await breathe(options.signal);
+      if (++ticks % YIELD_EVERY === 0) await breathe(options.signal, options.check);
     },
   };
   // Going on without the patterns would list files the project ignores, so the listing stops.
@@ -415,7 +420,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     }
     if (budget.left < yieldAt) {
       yieldAt = budget.left - YIELD_STEPS;
-      await breathe(options.signal);
+      await breathe(options.signal, options.check);
     }
     if (source !== null) {
       skipped[source]++;
@@ -445,7 +450,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     }
   }
 
-  await breathe(options.signal);
+  await breathe(options.signal, options.check);
   const listed = new Set(files);
   let total = 0;
   return {

@@ -1,0 +1,144 @@
+schema_version: 1
+family: auth
+rules:
+  - id: code.auth.session
+    title: "Auth session read, refreshed or ended"
+    area: auth
+    category: sdk-call
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Auth", licence: MIT }
+    rationale: "These calls read, refresh, set or end the session a client holds with the project's Auth service."
+    resolution: "The destination has to serve the same Auth interface, or session handling has to be written against another service."
+    message: "{subject} uses the auth session through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/auth-js/src/GoTrueClient.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { sdk-call: "auth.getSession" }
+        - { sdk-call: "auth.getSession.*" }
+        - { sdk-call: "auth.getUser" }
+        - { sdk-call: "auth.getUser.*" }
+        - { sdk-call: "auth.getClaims" }
+        - { sdk-call: "auth.getClaims.*" }
+        - { sdk-call: "auth.refreshSession" }
+        - { sdk-call: "auth.refreshSession.*" }
+        - { sdk-call: "auth.setSession" }
+        - { sdk-call: "auth.setSession.*" }
+        - { sdk-call: "auth.signOut" }
+        - { sdk-call: "auth.signOut.*" }
+        - { sdk-call: "auth.onAuthStateChange" }
+        - { sdk-call: "auth.onAuthStateChange.*" }
+        - { sdk-call: "auth.startAutoRefresh" }
+        - { sdk-call: "auth.startAutoRefresh.*" }
+        - { sdk-call: "auth.stopAutoRefresh" }
+        - { sdk-call: "auth.stopAutoRefresh.*" }
+        - { sdk-call: "auth.initialize" }
+        - { sdk-call: "auth.initialize.*" }
+  - id: code.auth.sign-in
+    title: "Sign-up, sign-in and account recovery"
+    area: auth
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Auth", licence: MIT }
+    rationale: "These calls sign a user up or in, verify a one-time code, reset or change a password, or link identities, using the project's Auth service."
+    resolution: "The sign-up, sign-in and recovery flows depend on the Auth service's endpoints, messages and settings, and have to be designed for whatever serves authentication."
+    message: "{subject} signs users up or in, or recovers accounts, through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/auth-js/src/GoTrueClient.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { sdk-call: "auth.signUp" }
+        - { sdk-call: "auth.signUp.*" }
+        - { sdk-call: "auth.signInAnonymously" }
+        - { sdk-call: "auth.signInAnonymously.*" }
+        - { sdk-call: "auth.signInWithPassword" }
+        - { sdk-call: "auth.signInWithPassword.*" }
+        - { sdk-call: "auth.signInWithOAuth" }
+        - { sdk-call: "auth.signInWithOAuth.*" }
+        - { sdk-call: "auth.signInWithIdToken" }
+        - { sdk-call: "auth.signInWithIdToken.*" }
+        - { sdk-call: "auth.signInWithOtp" }
+        - { sdk-call: "auth.signInWithOtp.*" }
+        - { sdk-call: "auth.signInWithWeb3" }
+        - { sdk-call: "auth.signInWithWeb3.*" }
+        - { sdk-call: "auth.signInWithSSO" }
+        - { sdk-call: "auth.signInWithSSO.*" }
+        - { sdk-call: "auth.signInWithPasskey" }
+        - { sdk-call: "auth.signInWithPasskey.*" }
+        - { sdk-call: "auth.registerPasskey" }
+        - { sdk-call: "auth.registerPasskey.*" }
+        - { sdk-call: "auth.exchangeCodeForSession" }
+        - { sdk-call: "auth.exchangeCodeForSession.*" }
+        - { sdk-call: "auth.verifyOtp" }
+        - { sdk-call: "auth.verifyOtp.*" }
+        - { sdk-call: "auth.resend" }
+        - { sdk-call: "auth.resend.*" }
+        - { sdk-call: "auth.reauthenticate" }
+        - { sdk-call: "auth.reauthenticate.*" }
+        - { sdk-call: "auth.resetPasswordForEmail" }
+        - { sdk-call: "auth.resetPasswordForEmail.*" }
+        - { sdk-call: "auth.updateUser" }
+        - { sdk-call: "auth.updateUser.*" }
+        - { sdk-call: "auth.getUserIdentities" }
+        - { sdk-call: "auth.getUserIdentities.*" }
+        - { sdk-call: "auth.linkIdentity" }
+        - { sdk-call: "auth.linkIdentity.*" }
+        - { sdk-call: "auth.unlinkIdentity" }
+        - { sdk-call: "auth.unlinkIdentity.*" }
+        - { sdk-call: "auth.passkey.*" }
+  - id: code.auth.mfa
+    title: "Multi-factor authentication"
+    area: auth
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Auth", licence: MIT }
+    rationale: "The auth.mfa methods enrol, challenge, verify and remove second factors held by the project's Auth service."
+    resolution: "The enrolled factors and their verification depend on the Auth service, and have to be designed for whatever serves authentication."
+    message: "{subject} manages multi-factor authentication through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/auth-js/src/GoTrueClient.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { sdk-call: "auth.mfa.*" }
+  - id: code.auth.admin
+    title: "Auth admin interface"
+    area: auth
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Auth", licence: MIT }
+    rationale: "The auth.admin methods call the administration endpoints of the project's Auth service, which take the project's secret or service_role key."
+    resolution: "User administration depends on these endpoints, and has to be designed for whatever serves authentication."
+    message: "{subject} administers users through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/auth-js/src/GoTrueAdminApi.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { sdk-call: "auth.admin.*" }

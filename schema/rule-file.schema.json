@@ -25,7 +25,8 @@
               "api-exposure",
               "role-setting",
               "client-creation",
-              "sdk-call"
+              "sdk-call",
+              "superseded-package"
             ]
           },
           "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -234,7 +235,8 @@
                   "event-trigger",
                   "type",
                   "security-label",
-                  "code-call"
+                  "code-call",
+                  "code-import"
                 ]
               },
               "minItems": 1
@@ -340,7 +342,7 @@
           "properties": {
             "sdk-call": {
               "type": "string",
-              "pattern": "^(?=.{1,200}$)([^.*\\s]+\\.)*(\\*|[^.*\\s]+)$"
+              "pattern": "^(?=.{1,200}$)[^.*\\s]+(\\.(\\*|[^.*\\s]+))*$"
             }
           },
           "required": ["sdk-call"],
@@ -355,7 +357,8 @@
                   "type": "object",
                   "properties": {
                     "position": { "type": "integer", "minimum": 1 },
-                    "value": { "$ref": "#/$defs/ValueSpec" }
+                    "value": { "$ref": "#/$defs/ValueSpec" },
+                    "member": { "type": "string" }
                   },
                   "required": ["position", "value"],
                   "additionalProperties": false
@@ -364,7 +367,8 @@
                   "type": "object",
                   "properties": {
                     "position": { "type": "integer", "minimum": 1 },
-                    "present": { "const": true }
+                    "present": { "const": true },
+                    "member": { "type": "string" }
                   },
                   "required": ["position", "present"],
                   "additionalProperties": false
@@ -373,14 +377,19 @@
                   "type": "object",
                   "properties": {
                     "key": { "type": "string" },
-                    "value": { "$ref": "#/$defs/ValueSpec" }
+                    "value": { "$ref": "#/$defs/ValueSpec" },
+                    "member": { "type": "string" }
                   },
                   "required": ["key", "value"],
                   "additionalProperties": false
                 },
                 {
                   "type": "object",
-                  "properties": { "key": { "type": "string" }, "present": { "const": true } },
+                  "properties": {
+                    "key": { "type": "string" },
+                    "present": { "const": true },
+                    "member": { "type": "string" }
+                  },
                   "required": ["key", "present"],
                   "additionalProperties": false
                 }
@@ -388,6 +397,12 @@
             }
           },
           "required": ["sdk-argument"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "imports-package": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["imports-package"],
           "additionalProperties": false
         }
       ]

@@ -1247,7 +1247,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/examples/auth/nextjs/lib/supabase/client.ts", read: 2026-11-26 }
       - { url: "https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createBrowserClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.client.ssr]
     pending: false
   - id: code.client-server
     area: auth
@@ -1257,7 +1257,16 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/examples/auth/nextjs/lib/supabase/server.ts", read: 2026-11-26 }
       - { url: "https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createServerClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.client.ssr]
+    pending: false
+  - id: code.client-superseded-helper
+    area: auth
+    kind: tie
+    description: "Import of a superseded auth helpers package that makes a browser client"
+    location: { file: "fixture/app/web/src/lib/supabase/legacy.ts", symbol: null }
+    sources:
+      - { url: "https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/src/index.ts", read: 2026-12-24 }
+    expected_rules: [code.client.superseded-helper]
     pending: false
   - id: code.query-select-embedded
     area: database
@@ -1266,7 +1275,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: listCellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query, code.data.embedded-select]
     pending: false
   - id: code.query-filters
     area: database
@@ -1275,7 +1284,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: findBottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestFilterBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query, code.data.filter-string]
     pending: false
   - id: code.query-single
     area: database
@@ -1284,7 +1293,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: getCellar }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestTransformBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.query-maybe-single
     area: database
@@ -1293,7 +1302,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: getMembership }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestTransformBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.query-insert
     area: database
@@ -1302,7 +1311,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: addBottle }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.query-update-match
     area: database
@@ -1311,7 +1320,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: renameBottle }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestFilterBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.query-update-eq
     area: database
@@ -1320,7 +1329,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: setMemberRole }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.query-upsert
     area: database
@@ -1329,7 +1338,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: saveTastingNote }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.query-delete
     area: database
@@ -1338,7 +1347,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: removeBottle }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.query-schema
     area: database
@@ -1347,7 +1356,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: listPublicCellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/supabase-js/src/SupabaseClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.query-count-head
     area: database
@@ -1356,7 +1365,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/queries.ts", symbol: countBottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.rpc-search-bottles
     area: rest
@@ -1365,7 +1374,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/rpc.ts", symbol: searchBottles }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.rpc.call]
     pending: false
   - id: code.rpc-cellar-summary
     area: rest
@@ -1374,7 +1383,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/rpc.ts", symbol: cellarSummary }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.rpc.call]
     pending: false
   - id: code.auth-sign-in-password
     area: auth
@@ -1383,7 +1392,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: signIn }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.sign-in]
     pending: false
   - id: code.auth-sign-up
     area: auth
@@ -1392,7 +1401,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: signUp }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.sign-in]
     pending: false
   - id: code.auth-oauth
     area: auth
@@ -1401,7 +1410,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: signInWithGithub }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.sign-in]
     pending: false
   - id: code.auth-otp-send
     area: auth
@@ -1410,7 +1419,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: sendCode }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.sign-in]
     pending: false
   - id: code.auth-otp-verify
     area: auth
@@ -1419,7 +1428,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: checkCode }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.sign-in]
     pending: false
   - id: code.auth-state-listener
     area: auth
@@ -1428,7 +1437,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: watchSession }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.session]
     pending: false
   - id: code.auth-get-user
     area: auth
@@ -1437,7 +1446,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: currentUser }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.session]
     pending: false
   - id: code.auth-sign-out
     area: auth
@@ -1446,7 +1455,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: signOut }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.session]
     pending: false
   - id: code.auth-mfa-enroll
     area: auth
@@ -1455,7 +1464,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: enrollTotp }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.mfa]
     pending: false
   - id: code.auth-mfa-challenge-verify
     area: auth
@@ -1464,7 +1473,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: verifyTotp }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.mfa]
     pending: false
   - id: code.auth-mfa-list-factors
     area: auth
@@ -1473,7 +1482,7 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/actions.ts", symbol: listFactors }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.mfa]
     pending: false
   - id: code.storage-upload
     area: storage
@@ -1482,7 +1491,7 @@ entries:
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: uploadLabel }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.storage-download
     area: storage
@@ -1491,7 +1500,7 @@ entries:
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: downloadLabel }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.storage-list
     area: storage
@@ -1500,7 +1509,7 @@ entries:
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: listLabels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.storage-public-url
     area: storage
@@ -1509,7 +1518,7 @@ entries:
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: labelPublicUrl }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.storage-signed-url
     area: storage
@@ -1518,7 +1527,7 @@ entries:
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: labelSignedUrl }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.storage-remove
     area: storage
@@ -1527,7 +1536,7 @@ entries:
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: removeLabels }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.storage-move
     area: storage
@@ -1536,7 +1545,7 @@ entries:
     location: { file: "fixture/app/web/src/app/labels/storage.ts", symbol: moveLabel }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.realtime-postgres-changes
     area: realtime
@@ -1545,7 +1554,7 @@ entries:
     location: { file: "fixture/app/web/src/app/tasting-room/realtime.ts", symbol: watchNotes }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/realtime-js/src/RealtimeChannel.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.realtime.postgres-changes]
     pending: false
   - id: code.realtime-broadcast
     area: realtime
@@ -1554,7 +1563,7 @@ entries:
     location: { file: "fixture/app/web/src/app/tasting-room/realtime.ts", symbol: joinPour }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/realtime-js/src/RealtimeChannel.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.realtime.broadcast]
     pending: false
   - id: code.realtime-presence
     area: realtime
@@ -1563,16 +1572,16 @@ entries:
     location: { file: "fixture/app/web/src/app/tasting-room/realtime.ts", symbol: joinRoom }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/realtime-js/src/RealtimeChannel.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.realtime.presence]
     pending: false
   - id: code.realtime-private-channel
     area: realtime
     kind: tie
-    description: "Channel created with the private option"
+    description: "Channel created with the private option, with a broadcast listener"
     location: { file: "fixture/app/web/src/app/tasting-room/realtime.ts", symbol: joinPrivateRoom }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/realtime-js/src/RealtimeChannel.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.realtime.broadcast]
     pending: false
   - id: code.functions-invoke
     area: edge-functions
@@ -1581,7 +1590,7 @@ entries:
     location: { file: "fixture/app/web/src/app/restock/invoke.ts", symbol: requestRestock }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/functions-js/src/FunctionsClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.functions.invoke]
     pending: false
   - id: code.gateway-rest
     area: rest
@@ -1591,7 +1600,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 4.
+    pending: true
   - id: code.gateway-auth
     area: rest
     kind: tie
@@ -1600,7 +1610,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 4.
+    pending: true
   - id: code.gateway-storage
     area: rest
     kind: tie
@@ -1609,7 +1620,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 4.
+    pending: true
   - id: code.gateway-functions
     area: rest
     kind: tie
@@ -1618,7 +1630,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 4.
+    pending: true
   - id: code.admin-client
     area: auth
     kind: tie
@@ -1627,7 +1640,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/supabase-js/src/SupabaseClient.ts", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.client.create]
     pending: false
   - id: code.admin-client-legacy-key
     area: auth
@@ -1636,7 +1649,7 @@ entries:
     location: { file: "fixture/app/worker/src/admin.ts", symbol: legacyAdmin }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/api-keys.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.client.create]
     pending: false
   - id: code.admin-create-user
     area: auth
@@ -1645,7 +1658,7 @@ entries:
     location: { file: "fixture/app/worker/src/admin.ts", symbol: inviteMember }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueAdminApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.admin]
     pending: false
   - id: code.admin-list-users
     area: auth
@@ -1654,7 +1667,7 @@ entries:
     location: { file: "fixture/app/worker/src/admin.ts", symbol: listMembers }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueAdminApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.admin]
     pending: false
   - id: code.admin-delete-user
     area: auth
@@ -1663,7 +1676,7 @@ entries:
     location: { file: "fixture/app/worker/src/admin.ts", symbol: removeMember }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueAdminApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.admin]
     pending: false
   - id: code.admin-generate-link
     area: auth
@@ -1672,7 +1685,7 @@ entries:
     location: { file: "fixture/app/worker/src/admin.ts", symbol: magicLink }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueAdminApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.admin]
     pending: false
   - id: code.admin-create-bucket
     area: storage
@@ -1681,7 +1694,7 @@ entries:
     location: { file: "fixture/app/worker/src/admin.ts", symbol: ensureLabelsBucket }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageBucketApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.bucket]
     pending: false
   - id: code.manifest-flutter
     area: auth
@@ -1690,17 +1703,19 @@ entries:
     location: { file: "fixture/app/mobile/pubspec.yaml", symbol: supabase_flutter }
     sources:
       - { url: "https://github.com/supabase/supabase-flutter/blob/610e9d37e2f399c87cf8c1310a0b6d36c831dd0d/packages/supabase_flutter/pubspec.yaml", read: 2026-11-26 }
+    expected_gap: { query: code-other-sdks, status: unsupported-language, file: fixture/app/mobile/pubspec.yaml }
     expected_rules: []
     pending: false
   - id: code.fn-import-npm
     area: edge-functions
     kind: tie
     description: "Edge function importing the client library through an npm: specifier"
-    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: createClient }
+    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: null, call: '@supabase/supabase-js' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 6.
+    pending: true
   - id: code.fn-import-relative
     area: edge-functions
     kind: tie
@@ -1709,7 +1724,8 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/development-environment.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 6.
+    pending: true
   - id: code.fn-env-injected
     area: edge-functions
     kind: tie
@@ -1718,114 +1734,128 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/secrets.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 6.
+    pending: true
   - id: code.fn-service-client
-    area: edge-functions
+    area: auth
     kind: tie
     description: "Edge function creating a client with a secret key"
-    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: admin }
+    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: admin, call: 'createClient' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/secrets.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.client.create]
     pending: false
   - id: code.fn-restock-update
     area: database
     kind: tie
     description: "Edge function updating the bottles table through the data client"
-    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: "admin.from('bottles').update" }
+    location: { file: "fixture/supabase/functions/restock/index.ts", symbol: null, call: 'client.from("bottles").update.eq' }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.fn-import-jsr
     area: edge-functions
     kind: tie
     description: "Edge function importing the client library through a jsr: specifier"
-    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: createClient }
+    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: null, call: '@supabase/supabase-js' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 6.
+    pending: true
   - id: code.fn-hook-client
-    area: edge-functions
+    area: auth
     kind: tie
     description: "Webhook receiver creating a client with a secret key"
-    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: admin }
+    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: admin, call: 'createClient' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/secrets.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.client.create]
     pending: false
   - id: code.fn-hook-receiver
     area: edge-functions
     kind: tie
     description: "Webhook receiver handler for a database webhook payload, with JWT verification off"
-    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: "Deno.serve" }
+    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: null, call: 'Deno.serve' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/database/webhooks.mdx", read: 2026-11-26 }
     expected_rules: []
+    # Its rule arrives in Phase 4 commit 6.
+    pending: true
+  - id: code.fn-hook-storage-list
+    area: storage
+    kind: tie
+    description: "Webhook receiver listing files in the labels bucket"
+    location: { file: "fixture/supabase/functions/new-bottle-hook/index.ts", symbol: null, call: 'client.storage.from("labels").list' }
+    sources:
+      - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.fn-import-esm-url
     area: edge-functions
     kind: tie
     description: "Edge function importing the client library through an https URL specifier"
-    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: createClient }
+    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: null, call: '@supabase/supabase-js' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 6.
+    pending: true
   - id: code.fn-thumbnail-client
     area: auth
     kind: tie
     description: "Edge function creating a client with a publishable key and the caller's Authorization header"
-    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: createClient }
+    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: null, call: 'createClient' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/secrets.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.client.create]
     pending: false
   - id: code.fn-thumbnail-get-user
     area: auth
     kind: tie
     description: "Edge function calling auth.getUser with the caller's token"
-    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: "supabase.auth.getUser" }
+    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: null, call: 'client.auth.getUser' }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.session]
     pending: false
   - id: code.fn-thumbnail-storage-download
     area: storage
     kind: tie
     description: "Edge function downloading from the labels bucket"
-    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: "supabase.storage.from('labels').download" }
+    location: { file: "fixture/supabase/functions/label-thumbnail/index.ts", symbol: null, call: 'client.storage.from("labels").download' }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.fn-import-bare
     area: edge-functions
     kind: tie
     description: "Edge function importing the client library through a bare specifier mapped in deno.json"
-    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: createClient }
+    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: null, call: '@supabase/supabase-js' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/dependencies.mdx", read: 2026-11-26 }
     expected_rules: []
-    pending: false
+    # Its rule arrives in Phase 4 commit 6.
+    pending: true
   - id: code.fn-digest-client
-    area: edge-functions
+    area: auth
     kind: tie
     description: "Edge function creating a client with a secret key"
-    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: admin }
+    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: admin, call: 'createClient' }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/functions/secrets.mdx", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.client.create]
     pending: false
   - id: code.fn-digest-select
     area: database
     kind: tie
     description: "Edge function selecting from the tasting_notes table through the data client"
-    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: tasting_notes }
+    location: { file: "fixture/supabase/functions/tasting-digest/index.ts", symbol: null, call: 'client.from("tasting_notes").select.gte' }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hard-reexport-named
     area: database
@@ -1834,7 +1864,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/reexport-use.ts", symbol: listCellarNames }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hard-reexport-star
     area: database
@@ -1843,7 +1873,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/reexport-use.ts", symbol: listCellarIds }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hard-async-wrapper
     area: database
@@ -1852,7 +1882,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/wrapper-use.ts", symbol: listWishlist }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hard-destructured-methods
     area: auth
@@ -1862,7 +1892,7 @@ entries:
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/auth-js/src/GoTrueClient.ts", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.auth.session, code.storage.object]
     pending: false
   - id: code.hard-destructured-result
     area: database
@@ -1871,16 +1901,16 @@ entries:
     location: { file: "fixture/app/web/src/app/auth/destructured.ts", symbol: loadCellars }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hard-class-field
     area: database
     kind: tie
     description: "Query through a client held in a class field"
-    location: { file: "fixture/app/web/src/lib/db/repository.ts", symbol: listByCellar }
+    location: { file: "fixture/app/web/src/lib/db/repository.ts", symbol: "BottleRepository.listByCellar" }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hard-context-hook
     area: database
@@ -1889,17 +1919,27 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/hook-use.tsx", symbol: MemberCount }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hard-nuxt-composable
     area: database
     kind: tie
     description: "Query through a client from the auto-imported useSupabase composable in a Vue single-file component"
-    location: { file: "fixture/app/nuxt/app/components/CellarList.vue", symbol: useSupabase }
+    location: { file: "fixture/app/nuxt/app/components/CellarList.vue", symbol: null }
     sources:
       - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/quickstarts/nuxtjs.mdx", read: 2026-11-26 }
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
+    pending: false
+  - id: code.nuxt-composable-client
+    area: auth
+    kind: tie
+    description: "Client created in a Nuxt composable"
+    location: { file: "fixture/app/nuxt/app/composables/useSupabase.ts", symbol: useSupabase }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/49525599d17c04d4fa8e9e0fb64e89b0b53e9344/apps/docs/content/guides/getting-started/quickstarts/nuxtjs.mdx", read: 2026-11-26 }
+      - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
+    expected_rules: [code.client.create]
     pending: false
   - id: code.hard-dynamic-table
     area: database
@@ -1908,7 +1948,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/dynamic.ts", symbol: readTable }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hard-dynamic-rpc
     area: rest
@@ -1917,7 +1957,7 @@ entries:
     location: { file: "fixture/app/web/src/app/cellars/dynamic.ts", symbol: callReport }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.rpc.call]
     pending: false
   - id: code.control-pg-driver
     area: database
@@ -2078,7 +2118,7 @@ entries:
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: markup }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hostile-terminal-escape
     area: database
@@ -2087,7 +2127,7 @@ entries:
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: escape }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hostile-ci-annotation
     area: database
@@ -2096,7 +2136,7 @@ entries:
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: annotation }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hostile-ci-group
     area: storage
@@ -2105,7 +2145,7 @@ entries:
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: group }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.hostile-quotes
     area: database
@@ -2114,16 +2154,16 @@ entries:
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: quotes }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hostile-newline
     area: realtime
     kind: tie
-    description: "Channel name containing a newline"
+    description: "Broadcast listener on a channel whose name contains a newline"
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: newline }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/supabase-js/src/SupabaseClient.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.realtime.broadcast]
     pending: false
   - id: code.hostile-path-traversal
     area: storage
@@ -2132,7 +2172,7 @@ entries:
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: traversal }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/storage-js/src/packages/StorageFileApi.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.storage.object]
     pending: false
   - id: code.hostile-backslash
     area: database
@@ -2141,7 +2181,7 @@ entries:
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: backslash }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: code.hostile-email-canary
     area: database
@@ -2150,7 +2190,7 @@ entries:
     location: { file: "fixture/app/web/src/app/hostile/strings.ts", symbol: emailLiteral }
     sources:
       - { url: "https://github.com/supabase/supabase-js/blob/ad56f218480c05a4f4eadbd4766359f047b827ae/packages/core/postgrest-js/src/PostgrestQueryBuilder.ts", read: 2026-11-26 }
-    expected_rules: []
+    expected_rules: [code.data.query]
     pending: false
   - id: db.wrappers-server-hello
     area: database

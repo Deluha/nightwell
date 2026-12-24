@@ -53,6 +53,9 @@ function project(files: Record<string, string>): string {
   }
   return root;
 }
+/** The findings of the project's own rules; the built-in code rules report beside them. */
+const team = (report: string) =>
+  parseReport(report).findings.filter((one) => one.rule_id.startsWith("code.team."));
 const audit = (cwd: string, ...extra: string[]): Promise<Captured> =>
   capture(["audit", "--rules", join(cwd, "pack"), ...extra], { cwd });
 
@@ -68,7 +71,7 @@ describe("audit with code rules", () => {
     });
     const result = await audit(cwd, "--format", "json");
     expect(result.code, result.err).toBe(0);
-    expect(parseReport(result.out).findings.map((one) => [one.rule_id, one.confidence])).toEqual([
+    expect(team(result.out).map((one) => [one.rule_id, one.confidence])).toEqual([
       ["code.team.from", "certain"],
     ]);
   });
@@ -88,8 +91,11 @@ await db.from("cellars").eq("secret", "canary-token-four");
       expect(result.code, result.err).toBe(0);
       expect(result.out + result.err).not.toContain("canary");
     }
-    const report = parseReport(asJson.out);
-    expect(report.findings.map((one) => one.subject.name).sort()).toEqual([
+    expect(
+      team(asJson.out)
+        .map((one) => one.subject.name)
+        .sort(),
+    ).toEqual([
       "client.auth.admin.unknownMethod",
       "client.auth.getUser",
       'client.from("cellars").eq',
@@ -97,9 +103,70 @@ await db.from("cellars").eq("secret", "canary-token-four");
     ]);
     expect(asText.out).toContain("client.auth.getUser at a.ts:3:");
     expect(asText.out).toContain("The database was not scanned, so only ties found in the code");
-    expect(asText.out).toContain("Counted findings: 4 certain, 0 probable");
+    expect(asText.out).toContain("Counted findings: 7 certain, 0 probable");
     expect(asText.out).toContain("Ties by area");
   });
+
+  // R9: the matcher reads more of an argument than is shown; none of that text reaches a report.
+  test("shows nothing of a multi-line argument that a rule matched on", async () => {
+    const cwd = project({
+      "a.ts": `${DB}await db.from("a").select(\`id,\n  canary_marker(\n    name\n  )\`);\n`,
+    });
+    const asJson = await audit(cwd, "--format", "json");
+    const asText = await audit(cwd, "--format", "terminal", "--verbose");
+    for (const result of [asJson, asText]) {
+      expect(result.code, result.err).toBe(0);
+      expect(result.out + result.err).not.toContain("canary");
+    }
+    expect(parseReport(asJson.out).findings.map((one) => one.rule_id)).toContain(
+      "code.data.embedded-select",
+    );
+  });
+
+  test("a run past its deadline ends as timed out, with no report", async () => {
+    const cwd = project({ "a.ts": `${DB}db.from("a").select();` });
+    const result = await audit(cwd, "--format", "json", "--timeout", "0.001");
+    expect(result.code, result.err).toBe(3);
+    expect(result.err).toContain("did not finish before its deadline");
+    expect(result.out).toBe("");
+  });
+
+  // A project with no call to match, so only the file scan can end this run.
+  test("holds the file scan to the deadline", async () => {
+    const cwd = project({ "a.ts": "a();" });
+    const result = await audit(cwd, "--timeout", "0.001");
+    expect(result.code, result.err).toBe(3);
+    expect(result.err).toContain("did not finish before its deadline");
+    expect(result.out).toBe("");
+  });
+
+  // The client's own creation and 120 calls that each pass their own long literal take far longer than one turn.
+  test(
+    "ends as cancelled on an abort that arrives while matching",
+    { timeout: 60_000 },
+    async () => {
+      const calls = Array.from(
+        { length: 120 },
+        (_, i) => `db.from("a").select("${String(i)}${"(".repeat(8000)}");\n`,
+      );
+      const cwd = project({ "a.ts": `${DB}${calls.join("")}` });
+      const controller = new AbortController();
+      // The scan's note is written just before matching starts.
+      const result = await capture(["audit", "--verbose"], {
+        cwd,
+        signal: controller.signal,
+        onErr: (text) => {
+          if (text.includes("code scan done"))
+            setTimeout(() => {
+              controller.abort();
+            }, 0);
+        },
+      });
+      expect(result.code, result.err).toBe(3);
+      expect(result.err).toContain("nightwell: The scan was cancelled.\n");
+      expect(result.out).toBe("");
+    },
+  );
 
   // R9: a name is literal text too, where it is written as a quoted key, a computed member or a target.
   const SECRETS = [
@@ -148,7 +215,7 @@ db.auth.sb_publishable_canary();`;
     const cwd = project({
       "a.ts": `${DB}${used.join("\n")}\nconst o = { "named": () => db.auth.getUser() };`,
     });
-    const { findings } = parseReport((await audit(cwd, "--format", "json")).out);
+    const findings = team((await audit(cwd, "--format", "json")).out);
     const told = names.map((name) => `client.from(${JSON.stringify(name)}).select`);
     expect(findings.map((one) => one.subject.name).sort()).toEqual(
       ["client.auth.getUser", ...told].sort(),
@@ -165,7 +232,7 @@ db.auth.sb_publishable_canary();`;
     });
     const text = (await audit(cwd, "--format", "terminal", "--verbose")).out;
     const [counted, possible] = text.split("Possible matches, by name and call shape");
-    expect(counted).toContain("Counted findings: 1 certain, 0 probable");
+    expect(counted).toContain("Counted findings: 3 certain, 0 probable");
     expect(counted).toContain("a.ts:3:");
     expect(counted).not.toContain("b.ts");
     expect(possible).toContain("b.ts:1:");
@@ -197,10 +264,7 @@ db.other();
       "--no-inline-suppressions",
     );
     expect(result.err).toContain("3 inline directives ignored (--no-inline-suppressions).");
-    expect(parseReport(result.out).findings.map((one) => one.suppression)).toEqual([
-      undefined,
-      undefined,
-    ]);
+    expect(team(result.out).map((one) => one.suppression)).toEqual([undefined, undefined]);
   });
 
   // docs/stability.md: the note says a finding counts again only where nothing else covers it.
@@ -209,7 +273,7 @@ db.other();
       "a.ts": `${DB}// nightwell-ignore-next-line code.team.from -- kept on purpose
 db.from("a").select();`,
     });
-    const [found] = parseReport((await audit(cwd, "--format", "json")).out).findings;
+    const [found] = team((await audit(cwd, "--format", "json")).out);
     const suppressions = [{ id: found?.id, reason: "old", expires: "2000-01-01" }];
     writeFileSync(
       join(cwd, "nightwell.config.json"),
@@ -218,7 +282,7 @@ db.from("a").select();`,
     const result = await audit(cwd, "--format", "json");
     expect(result.code, result.err).toBe(0);
     expect(result.err).not.toContain("expired");
-    expect(parseReport(result.out).findings[0]?.suppression?.by).toBe("inline");
+    expect(team(result.out)[0]?.suppression?.by).toBe("inline");
   });
 
   test("does not report a database suppression as unused when no database was read", async () => {
@@ -273,7 +337,7 @@ describe("no key-like text of the project is shown", () => {
       expect((result?.out ?? "") + (result?.err ?? "")).not.toMatch(/canary/);
       expect(result?.err).toContain("has no reason that can be shown");
     }
-    const { findings } = parseReport(asJson?.out ?? "");
+    const findings = team(asJson?.out ?? "");
     expect(findings.map((one) => one.suppression)).toEqual(reasons.map(() => undefined));
     expect(asText?.out).toContain("a.ts:4:");
   });

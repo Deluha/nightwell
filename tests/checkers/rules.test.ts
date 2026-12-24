@@ -7,7 +7,7 @@ import {
   type LoadedWords,
   type RulesInput,
 } from "../../scripts/checkers/rules.ts";
-import { loadVariants } from "../../scripts/lib/variants.ts";
+import { loadCodeFindings, loadVariants } from "../../scripts/lib/variants.ts";
 import { MANIFEST_OBJECT, subjectMatchesObject } from "../../scripts/lib/fixture-subjects.ts";
 import { loadRulePack } from "../../src/engine/pack.ts";
 import { SUBJECT_KINDS } from "../../src/model/enumerations.ts";
@@ -20,16 +20,17 @@ const only = <T>(item: T | undefined): T => {
   if (item === undefined) throw new Error("the test input lacks an item");
   return item;
 };
-const TODAY = "2026-12-11";
+const TODAY = "2026-12-24";
 
 let base: RulesInput;
-beforeAll(() => {
+beforeAll(async () => {
   const pack = loadRulePack();
   base = {
     pack,
     files: Object.fromEntries(pack.rules.map((rule) => [rule.id, "packs/database/x.yaml"])),
     loaded: json("scripts/data/loaded-words.json") as LoadedWords,
     variants: loadVariants(pack),
+    code: [await loadCodeFindings(pack), await loadCodeFindings(pack)],
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
     packManifest: {
@@ -88,7 +89,7 @@ describe("sources (R3)", () => {
     expect(run((i) => (first(i).url = "http://supabase.com/docs/a")).length).toBe(1);
   });
   test("a date in the future, before the floor, or malformed", () => {
-    expect(run((i) => (first(i).read = "2026-12-12"))).toEqual([
+    expect(run((i) => (first(i).read = "2026-12-25"))).toEqual([
       expect.stringContaining("in the future"),
     ]);
     expect(run((i) => (first(i).read = "2026-11-24"))).toEqual([
@@ -146,8 +147,8 @@ describe("self-hosted overrides (R3, R11)", () => {
     expect(run((i) => (only(override(i).sources[0]).url = "https://example.com/a"))).toEqual([
       expect.stringMatching(/self_hosted: source 'https:\/\/example.com\/a' is not on an accepted/),
     ]);
-    expect(run((i) => (only(override(i).sources[0]).read = "2026-12-12"))).toEqual([
-      expect.stringContaining("self_hosted: source read date 2026-12-12 is in the future"),
+    expect(run((i) => (only(override(i).sources[0]).read = "2026-12-25"))).toEqual([
+      expect.stringContaining("self_hosted: source read date 2026-12-25 is in the future"),
     ]);
     expect(run((i) => (override(i).sources = []))).toEqual([
       expect.stringContaining("self_hosted: cites no source"),
@@ -344,10 +345,109 @@ describe("the manifest entries", () => {
     });
     expect(messages).toEqual([expect.stringContaining("db.rest.exposed-relation is not in")]);
   });
-  test("a code entry is left to the code scan", () => {
-    expect(
-      run((i) => i.entries.push({ id: "code.x", kind: "tie", location: { file: "a" } })),
-    ).toEqual([]);
+  test("an entry that names no database object and no file", () => {
+    expect(run((i) => i.entries.push({ id: "code.x", kind: "tie", location: {} }))).toContainEqual(
+      expect.stringContaining("names no database object and no file"),
+    );
+  });
+});
+
+describe("the fixture's code", () => {
+  const code = (i: RulesInput) => i.code[0];
+  const both = (i: RulesInput, edit: (run: RulesInput["code"][0]) => void) => {
+    i.code.forEach(edit);
+  };
+
+  test("a removed rule is a finding the entry's expectation lacks", () => {
+    const messages = run((i) => {
+      i.pack.rules = i.pack.rules.filter((rule) => rule.id !== "code.rpc.call");
+      both(i, (scan) => {
+        scan.findings = scan.findings.filter((finding) => finding.rule_id !== "code.rpc.call");
+      });
+    });
+    expect(messages).toContainEqual(
+      "entry code.rpc-search-bottles: expected rule code.rpc.call has no finding on the entry's objects",
+    );
+  });
+  test("a finding the entry does not list", () => {
+    const messages = run((i) => (entry(i, "code.query-single")["expected_rules"] = []));
+    expect(messages).toContainEqual(
+      "entry code.query-single: finding of rule code.data.query is not in expected_rules",
+    );
+  });
+  test("a tie on a control", () => {
+    const messages = run((i) => (entry(i, "code.query-single")["kind"] = "control"));
+    expect(messages).toContainEqual(
+      "entry code.query-single: a control has a tie from rule code.data.query",
+    );
+  });
+  test("a tie that belongs to no entry, and one that belongs to two", () => {
+    const without = run((i) => {
+      i.entries = i.entries.filter((e) => e["id"] !== "code.query-single");
+    });
+    expect(without).toContainEqual(
+      expect.stringMatching(/code\.data\.query .* belongs to no entry/),
+    );
+    const twice = run((i) =>
+      i.entries.push({ ...entry(i, "code.query-single"), id: "code.again" }),
+    );
+    expect(twice).toContainEqual(expect.stringContaining("belongs to more than one entry"));
+  });
+  test("an expected gap the scan does not report", () => {
+    const messages = run((i) => {
+      both(i, (scan) => (scan.gaps = []));
+    });
+    expect(messages).toContainEqual(
+      "entry code.manifest-flutter: the scan reports no gap that matches expected_gap",
+    );
+  });
+  const flutter = "fixture/app/mobile/pubspec.yaml";
+  const expected = (file: string) => ({
+    query: "code-other-sdks",
+    status: "unsupported-language",
+    file,
+  });
+  test("an expected gap of another file than the entry's", () => {
+    const messages = run(
+      (i) => (entry(i, "code.query-single")["expected_gap"] = expected(flutter)),
+    );
+    expect(messages).toContainEqual(
+      "entry code.query-single: expected_gap does not name the entry's file",
+    );
+  });
+  test("an expected gap that names only a part of the gap's path", () => {
+    const messages = run((i) => {
+      const e = entry(i, "code.manifest-flutter");
+      const part = "fixture/pubspec.yaml";
+      e["location"] = { file: part };
+      e["expected_gap"] = expected(part);
+    });
+    expect(messages).toContainEqual(
+      "entry code.manifest-flutter: the scan reports no gap that matches expected_gap",
+    );
+  });
+  test("an expected gap on a file with a code finding", () => {
+    const messages = run((i) => {
+      const e = entry(i, "code.query-single");
+      const { file } = e["location"] as { file: string };
+      e["expected_gap"] = expected(file);
+      both(i, (scan) => {
+        const detail = `not read: ${file.slice("fixture/".length)}`;
+        scan.gaps.push({ ...only(scan.gaps[0]), detail });
+      });
+    });
+    expect(messages).toEqual([
+      "entry code.query-single: expected_gap names a file that has a code finding",
+    ]);
+  });
+  test("two scans that differ, and two findings with one id", () => {
+    expect(run((i) => code(i).findings.pop())).toContainEqual(
+      "two scans of the fixture's code differ",
+    );
+    const messages = run((i) => {
+      both(i, (scan) => scan.findings.push(structuredClone(only(scan.findings[0]))));
+    });
+    expect(messages).toContainEqual(expect.stringContaining("share the id"));
   });
 });
 

@@ -71,6 +71,11 @@ export interface SdkCall {
   symbol: string | null;
   /** From the client on. */
   segments: Segment[];
+  /**
+   * The calls on its path that are told on their own, each with the number of segments it covers:
+   * what a kept value was made with. Not enumerable, as each holds its own in turn.
+   */
+  readonly prior?: readonly { length: number; call: SdkCall }[];
   confidence: Confidence;
   source: CodeFactSource;
   /** Of the first segment that the pack names as taking a name; null without one. */
@@ -113,6 +118,7 @@ export interface TrackOptions {
   /** Whether the manifest of the file's unit declares the package. */
   declares: (path: string, name: string) => boolean;
   signal?: AbortSignal | undefined;
+  check?: (() => void) | undefined;
   limits?: Partial<TrackLimits>;
 }
 
@@ -233,11 +239,6 @@ function membersOf(path: Path): Path[] {
   return members;
 }
 
-/** Literal text that is kept as an argument, for the argument matcher; null for any other. */
-function keptText(text: string): string | null {
-  return text.length <= MAX_TARGET_LENGTH && !/\p{Cc}/u.test(text) ? text : null;
-}
-
 const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\//i;
 
 /**
@@ -246,9 +247,9 @@ const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\//i;
  * looks like a key.
  */
 function shownText(text: string, keyShapes: readonly string[]): string | null {
-  const kept = keptText(text);
-  if (kept === null || URL_IN_TEXT.test(kept)) return null;
-  return mayBeShown(kept, keyShapes) ? kept : null;
+  if (text.length > MAX_TARGET_LENGTH || /\p{Cc}/u.test(text) || URL_IN_TEXT.test(text))
+    return null;
+  return mayBeShown(text, keyShapes) ? text : null;
 }
 
 /** A name is shown only where it is also written as an identifier is. */
@@ -949,7 +950,7 @@ class Tracker {
         ...facts.imports.map((one) => one.specifier),
       ];
       for (const specifier of specifiers) {
-        if (asked++ % YIELD_LINKING === 0) await breathe(this.options.signal);
+        if (asked++ % YIELD_LINKING === 0) await breathe(this.options.signal, this.options.check);
         this.options.resolve(file, specifier);
       }
     }
@@ -960,7 +961,7 @@ class Tracker {
     for (this.round = 1; this.round <= this.limits.rounds; this.round++) {
       const before = this.changes;
       for (let id = 0; id < total; id++) {
-        if (id % YIELD_EVERY === 0) await breathe(this.options.signal);
+        if (id % YIELD_EVERY === 0) await breathe(this.options.signal, this.options.check);
         this.get(id);
         if (this.steps > this.limits.steps) return;
       }
@@ -980,7 +981,8 @@ class Tracker {
     switch (node.kind) {
       case "string": {
         const name = shownText(node.text, this.options.pack.key_shapes);
-        return { target: name === null ? "unknown" : "static", name, text: keptText(node.text) };
+        // The matcher reads the whole literal, line breaks included; only `name` is ever shown (R9).
+        return { target: name === null ? "unknown" : "static", name, text: node.text };
       }
       case "object":
       case "function":
@@ -1195,8 +1197,22 @@ class Tracker {
     }
   }
 
+  /** The calls, each linked to the earlier ones on its path. */
+  private withPrior(
+    found: readonly { id: number; chain: readonly { call: number }[]; call: SdkCall }[],
+  ): SdkCall[] {
+    const told = new Map(found.map(({ id, call }) => [id, call]));
+    return found.map(({ chain, call }) => {
+      const prior = chain.slice(0, -1).flatMap((segment, index) => {
+        const earlier = told.get(segment.call);
+        return earlier === undefined ? [] : [{ length: index + 1, call: earlier }];
+      });
+      return Object.defineProperty(call, "prior", { value: prior });
+    });
+  }
+
   result(): Tracked {
-    const found: { id: number; call: SdkCall }[] = [];
+    const found: { id: number; chain: readonly { call: number }[]; call: SdkCall }[] = [];
     const factories: FactoryCall[] = [];
     const chained = new Set<number>();
     for (let id = 0; id < this.owner.length; id++) {
@@ -1219,11 +1235,11 @@ class Tracker {
       const client = this.onClient(id);
       const chain = client ? membersOf(client.path) : this.onReceiver(id);
       if (!chain) continue;
-      found.push({ id, call: this.fact(id, chain, client?.rank ?? null) });
+      found.push({ id, chain, call: this.fact(id, chain, client?.rank ?? null) });
       this.receivers(id, chained);
     }
     return {
-      calls: found.filter(({ id }) => !chained.has(id)).map(({ call }) => call),
+      calls: this.withPrior(found.filter(({ id }) => !chained.has(id))),
       factories,
       limited: [...this.limited.values()],
     };
@@ -1235,6 +1251,6 @@ export async function trackClients(options: TrackOptions): Promise<Tracked> {
   const tracker = new Tracker(options);
   await tracker.link();
   await tracker.solve();
-  await breathe(options.signal);
+  await breathe(options.signal, options.check);
   return tracker.result();
 }

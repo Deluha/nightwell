@@ -24,6 +24,7 @@ Deno.serve(async (req) => {
     return Response.json({ skipped: true })
   }
 
+  // planted: code.fn-hook-storage-list (tie)
   const { error } = await admin.storage.from('labels').list(payload.record.id)
   return Response.json({ ok: !error }, { status: error ? 500 : 200 })
 })

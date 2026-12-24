@@ -17,8 +17,8 @@ export type RuleInput = "db" | "code" | "config";
 export const ruleInput = (id: string): RuleInput => id.slice(0, id.indexOf(".")) as RuleInput;
 
 // A member path of at most 200 characters, its parts joined by dots; `*` stands only for a whole
-// last part.
-export const MEMBER_PATTERN = "^(?=.{1,200}$)([^.*\\s]+\\.)*(\\*|[^.*\\s]+)$";
+// part, and not for the first.
+export const MEMBER_PATTERN = "^(?=.{1,200}$)[^.*\\s]+(\\.(\\*|[^.*\\s]+))*$";
 
 // One line of pack data, such as a name or an ignore pattern, of a bounded length.
 export const PACK_LINE_PATTERN = "^[^\\r\\n]{1,200}$";
@@ -67,11 +67,15 @@ export type Matcher =
   | { "exposed-schema": boolean }
   | { "sdk-factory": { package: ValueSpec; name: ValueSpec } }
   | { "sdk-call": string }
-  | { "sdk-argument": ArgumentMatcher };
+  | { "sdk-argument": ArgumentMatcher }
+  | { "imports-package": ValueSpec };
 
-/** An argument by its position, from 1, or a property of an object argument by its key. */
+/**
+ * An argument by its position, from 1, or a property of an object argument by its key; with `member`,
+ * of the calls of that segment alone.
+ */
 export type ArgumentMatcher = ({ position: number } | { key: string }) &
-  ({ value: ValueSpec } | { present: true });
+  ({ value: ValueSpec } | { present: true }) & { member?: string };
 
 /**
  * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording

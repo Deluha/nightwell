@@ -28,6 +28,7 @@ export const CATEGORIES = [
   "role-setting",
   "client-creation",
   "sdk-call",
+  "superseded-package",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -111,6 +112,7 @@ export const SUBJECT_KINDS = [
   "type",
   "security-label",
   "code-call",
+  "code-import",
 ] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
@@ -130,6 +132,7 @@ export const MATCHER_KINDS = [
   "sdk-factory",
   "sdk-call",
   "sdk-argument",
+  "imports-package",
 ] as const;
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 

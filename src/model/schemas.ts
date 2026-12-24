@@ -175,7 +175,7 @@ const valueSpec: Schema = {
 const argumentMatcher: Schema = {
   oneOf: [{ position: { type: "integer", minimum: 1 } }, { key: str }].flatMap((where) =>
     [{ value: ref("ValueSpec") }, { present: { const: true } }].map((test) =>
-      object({ ...where, ...test }),
+      object({ ...where, ...test, member: str }, ["member"]),
     ),
   ),
 };
@@ -212,6 +212,7 @@ const matcher: Schema = {
       },
     }),
     object({ "sdk-argument": argumentMatcher }),
+    object({ "imports-package": ref("ValueSpec") }),
   ],
 };
 

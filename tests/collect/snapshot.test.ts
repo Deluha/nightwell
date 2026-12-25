@@ -832,6 +832,42 @@ describe("the canonical snapshot", () => {
       gap(snapshot, "routines", 1);
     });
 
+    test("an over_cap routine with an empty source text stores no body", () => {
+      const row = {
+        page_key: "1",
+        schema_name: "s",
+        arguments: "",
+        kind: "f",
+        language: "sql",
+        security_definer: false,
+        owner: "o",
+        settings: null,
+        result: "void",
+        sql_body: null,
+        extension: null,
+      };
+      const snapshot = build(
+        {
+          routines: [
+            { ...row, name: "atomic", body: "", over_cap: true },
+            { ...row, name: "empty", body: "", over_cap: false },
+            { ...row, name: "settings", body: "select 1", over_cap: true },
+          ],
+        },
+        [complete("routines", 3)],
+      );
+      const bodies = Object.fromEntries(snapshot.routines.map((r) => [r.name, r.body]));
+      expect(bodies.atomic).toBeNull();
+      expect(bodies.empty).toEqual({ tokens: [] });
+      expect(bodies.settings?.tokens.length).toBeGreaterThan(0);
+      expect(snapshot.coverage.find((c) => c.query === "routines")).toEqual({
+        query: "routines",
+        status: "limit-exceeded",
+        rows: 3,
+        detail: "2 over the size limit",
+      });
+    });
+
     test("a policy with over_cap carries no expression and its query is limit-exceeded", () => {
       const snapshot = build(
         {

@@ -124,6 +124,21 @@ files:
   - database/vault.yaml
   - database/queues.yaml
   - database/fdw.yaml
+  - code/client.yaml
+  - code/data.yaml
+  - code/rpc.yaml
+  - code/auth.yaml
+  - code/storage.yaml
+  - code/realtime.yaml
+  - code/functions.yaml
+  - code/environment.yaml
+  - code/gateway.yaml
+  - code/portable.yaml
+  - code/edge.yaml
+  - config/auth.yaml
+  - config/rest.yaml
+  - config/functions.yaml
+  - config/storage.yaml
 changelog:
   - version: "0.1.0"
     added:
@@ -158,4 +173,34 @@ changelog:
       - db.auth.hook-function
       - db.storage.bucket
       - db.seclabel.pgsodium
+      - code.client.create
+      - code.client.ssr
+      - code.client.superseded-helper
+      - code.data.query
+      - code.data.embedded-select
+      - code.data.filter-string
+      - code.rpc.call
+      - code.auth.session
+      - code.auth.sign-in
+      - code.auth.mfa
+      - code.auth.admin
+      - code.storage.object
+      - code.storage.bucket
+      - code.realtime.postgres-changes
+      - code.realtime.broadcast
+      - code.realtime.presence
+      - code.functions.invoke
+      - code.env.project-variable
+      - code.env.injected-variable
+      - code.gateway.path
+      - code.gateway.host
+      - code.gateway.key-prefix
+      - code.gateway.pooler-host
+      - code.portable.driver
+      - code.portable.generated-types
+      - code.edge.function
+      - config.auth.hook
+      - config.rest.exposed-schemas
+      - config.functions.settings
+      - config.storage.bucket
     retired: []

@@ -9,8 +9,11 @@ import {
   suppressionMatches,
   type Config,
 } from "../model/config.ts";
+import { mayBeShown } from "../engine/shown.ts";
 import { ConfigurationError, InputFormatError } from "../model/errors.ts";
 import type { Finding } from "../model/finding.ts";
+import { unescapedProblem } from "../model/validate.ts";
+import { ruleInput } from "../model/rule.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 import type { Arguments } from "./args.ts";
 import {
@@ -61,11 +64,48 @@ function discover(cwd: string): string | null {
   }
 }
 
+/** Refuses the file where text of it that a report shows may not be; the value is not echoed. */
+function assertShowable(config: Config, path: string, keyShapes: readonly string[]): void {
+  const texts: [string, string | undefined][] = [
+    ["The configuration key label", config.label],
+    ...(config.exposed_schemas ?? []).map((name, i): [string, string] => [
+      `The exposed schema ${i}`,
+      name,
+    ]),
+    ...(config.rules_off ?? []).map(({ reason }, i): [string, string] => [
+      `The reason of rules_off entry ${i}`,
+      reason,
+    ]),
+    ...(config.suppressions ?? []).map(({ reason }, i): [string, string] => [
+      `The reason of suppression ${i}`,
+      reason,
+    ]),
+  ];
+  for (const [what, text] of texts) {
+    if (text === undefined || mayBeShown(text, keyShapes)) continue;
+    const kind = containsConnectionString(text) ? "a connection string" : "a key";
+    throw new ConfigurationError(`${what} does not take ${kind}. Correct ${quote(path)}.`);
+  }
+}
+
+/**
+ * A problem is judged as written, with its pointer escaping undone, and by the key it quotes alone: a
+ * quote before a URL hides it from the detector.
+ */
+function problemMayBeShown(problem: string, keyShapes: readonly string[]): boolean {
+  const unescaped = unescapedProblem(problem);
+  // A URL parser drops tabs and line breaks, which the detector takes for the end of a URL.
+  if (unescaped === null || /\p{Cc}/u.test(problem)) return false;
+  const key = /"(.*)"/s.exec(unescaped)?.[1] ?? "";
+  return [problem, unescaped, key].every((text) => mayBeShown(text, keyShapes));
+}
+
 /** The file `--config` names, else the one found upward; null when there is none. */
 export function loadConfig(
   args: Arguments,
   io: Io,
   parse: (text: string) => Config,
+  keyShapes: readonly string[],
 ): LoadedConfig | null {
   // Before `resolve` puts the working directory in front of it, where it no longer looks like one (R9).
   if (args.config !== undefined && containsConnectionString(args.config)) {
@@ -83,23 +123,13 @@ export function loadConfig(
     config = parse(bytes.toString("utf8"));
   } catch (error) {
     if (!(error instanceof InputFormatError)) throw error;
-    throw new ConfigFileError(`${error.message} Correct ${quote(path)}.`, path, error.problems);
-  }
-  if (config.label !== undefined && containsConnectionString(config.label)) {
-    throw new ConfigurationError(
-      `The configuration key label does not take a connection string. Correct ${quote(path)}.`,
+    // A problem names a key of the file, which is text like any other (R9).
+    const problems = error.problems.map((problem) =>
+      problemMayBeShown(problem, keyShapes) ? problem : "a problem whose text cannot be shown",
     );
+    throw new ConfigFileError(`${error.message} Correct ${quote(path)}.`, path, problems);
   }
-  const refuse = (entry: string, index: number): ConfigurationError =>
-    new ConfigurationError(
-      `The reason of ${entry} ${index} does not take a connection string. Correct ${quote(path)}.`,
-    );
-  (config.rules_off ?? []).forEach((entry, i) => {
-    if (containsConnectionString(entry.reason)) throw refuse("rules_off entry", i);
-  });
-  (config.suppressions ?? []).forEach((entry, i) => {
-    if (containsConnectionString(entry.reason)) throw refuse("suppression", i);
-  });
+  assertShowable(config, path, keyShapes);
   return {
     config,
     path,
@@ -122,23 +152,31 @@ export const today = (io: Io): string => (io.now?.() ?? new Date()).toISOString(
 
 /**
  * One line for each suppression that matches no finding, and one for each expired suppression whose
- * finding no unexpired suppression covers, saying that finding counts again.
+ * finding no unexpired suppression and no inline directive covers, saying that finding counts again.
+ * With no database, only a suppression of a code rule can be said to match none. A suppression of a
+ * config rule can be said to match none only when the project configuration was scanned.
  */
 export function configWarnings(
   config: Config,
   findings: readonly Finding[],
   day: string,
+  databaseRead = true,
+  projectConfigScanned = false,
 ): string[] {
   const suppressions = config.suppressions ?? [];
   return suppressions.flatMap((suppression, index) => {
     const name = `suppression ${index} (${"id" in suppression ? `id ${suppression.id}` : `rule ${suppression.rule}`})`;
     if (!findings.some((finding) => suppressionMatches(suppression, finding))) {
+      const input = "rule" in suppression ? ruleInput(suppression.rule) : null;
+      const judged = input === "config" ? projectConfigScanned : databaseRead || input === "code";
+      if (!judged) return [];
       return [`nightwell: warning: ${encodeForTerminal(name)} matches no finding.\n`];
     }
     if (!isExpired(suppression, day)) return [];
     const uncovered = findings.some(
       (finding) =>
         suppressionMatches(suppression, finding) &&
+        finding.suppression?.by !== "inline" &&
         !suppressions.some((other) => !isExpired(other, day) && suppressionMatches(other, finding)),
     );
     if (!uncovered) return [];

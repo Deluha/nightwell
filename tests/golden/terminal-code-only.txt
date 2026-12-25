@@ -1,0 +1,168 @@
+Nightwell audit · pack 0.1.0
+Inputs    database: not provided   code: incomplete   project config: scanned
+Code      files: 45 parsed, 0 skipped, 0 failed
+          ignored: 0 by default, 0 by .gitignore, 0 by the configuration; links skipped: 0
+
+The database was not scanned, so only ties found in the project's files are counted and listed.
+
+Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
+  database               0           28  |          0           27            1  |         5
+  auth                  14           15  |          0           29            0  |         0
+  storage               14            0  |          0           14            0  |         0
+  realtime               7            0  |          0            7            0  |         0
+  edge-functions         9           10  |          0            9           10  |         0
+  rest                   0           34  |          0           31            3  |         0
+  total                 44           87  |          0          117           14  |         5
+Severity and tie kind are two counts of the same ties; the blocks are not added together.
+Counted findings: 105 certain, 31 probable
+
+Findings
+database
+  Table query through a client (code.data.query)
+    severity: needs-replacement   tie kind: open-source-service   count: 27
+      client.from("bottles").delete.eq at app/web/src/app/cellars/queries.ts:80:10,
+      client.from("cellars").select at app/web/src/app/cellars/reexport-use.ts:7:10,
+      client.from("wishlist_items").select at app/web/src/app/cellars/wrapper-use.ts:6:10 (+24 more)
+  Host of the shared connection pooler (code.gateway.pooler-host)
+    severity: needs-replacement   tie kind: hosted-platform   count: 1
+      *.pooler.supabase.com at app/web/src/lib/endpoints/pooler.ts:3:3
+  Import of a PostgreSQL driver, query builder or ORM (code.portable.driver)
+    severity: portable   tie kind: none   count: 3
+      pg at app/worker/src/ledger.ts:2:1, pg at app/worker/src/reports.ts:1:1,
+      kysely at app/worker/src/ledger.ts:1:1
+  Types named Database and Json declared in one file (code.portable.generated-types)
+    severity: portable   tie kind: none   count: 2
+      Database, Json at app/web/src/lib/database.types.ts:4:8,
+      Database, Json at app/web/src/generated/database.types.ts:2:8
+auth
+  Auth admin interface (code.auth.admin)
+    severity: needs-redesign   tie kind: open-source-service   count: 4
+      client.auth.admin.listUsers at app/worker/src/admin.ts:24:10,
+      client.auth.admin.deleteUser at app/worker/src/admin.ts:29:10,
+      client.auth.admin.generateLink at app/worker/src/admin.ts:34:10 (+1 more)
+  Multi-factor authentication (code.auth.mfa)
+    severity: needs-redesign   tie kind: open-source-service   count: 4
+      client.auth.mfa.enroll at app/web/src/app/auth/actions.ts:63:10,
+      client.auth.mfa.verify at app/web/src/app/auth/actions.ts:71:10,
+      client.auth.mfa.listFactors at app/web/src/app/auth/actions.ts:77:10 (+1 more)
+  Auth session read, refreshed or ended (code.auth.session)
+    severity: needs-replacement   tie kind: open-source-service   count: 5
+      client.auth.onAuthStateChange at app/web/src/app/auth/actions.ts:41:20,
+      client.auth.getUser at supabase/functions/label-thumbnail/index.ts:17:44,
+      client.auth.getUser at app/web/src/app/auth/actions.ts:50:26 (+2 more)
+  Sign-up, sign-in and account recovery (code.auth.sign-in)
+    severity: needs-redesign   tie kind: open-source-service   count: 5
+      client.auth.signInWithOAuth at app/web/src/app/auth/actions.ts:20:10,
+      client.auth.signInWithPassword at app/web/src/app/auth/actions.ts:8:10,
+      client.auth.signUp at app/web/src/app/auth/actions.ts:14:10 (+2 more)
+  Client created with createClient (code.client.create)
+    severity: needs-replacement   tie kind: open-source-service   count: 7
+      createClient at supabase/functions/label-thumbnail/index.ts:12:20,
+      createClient at supabase/functions/tasting-digest/index.ts:7:15,
+      createClient at app/worker/src/admin.ts:11:28 (+4 more)
+  Client created with @supabase/ssr (code.client.ssr)
+    severity: needs-replacement   tie kind: open-source-service   count: 2
+      createBrowserClient at app/web/src/lib/supabase/client.ts:5:10,
+      createServerClient at app/web/src/lib/supabase/server.ts:8:10
+  Import of an auth helpers package (code.client.superseded-helper)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      @supabase/auth-helpers-nextjs at app/web/src/lib/supabase/legacy.ts:2:1
+  Auth hook declared in the configuration (config.auth.hook)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      auth.hook.custom_access_token in supabase/config.jsonc
+storage
+  Storage bucket administration (code.storage.bucket)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      client.storage.createBucket("labels") at app/worker/src/admin.ts:39:10
+  File call on a storage bucket (code.storage.object)
+    severity: needs-redesign   tie kind: open-source-service   count: 12
+      client.storage.from("labels").download at app/web/src/app/labels/storage.ts:12:10,
+      client.storage.from("labels").list at app/web/src/app/auth/destructured.ts:7:10,
+      client.storage.from("labels").download at supabase/functions/label-thumbnail/index.… (+9 more)
+  Storage bucket declared in the configuration (config.storage.bucket)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      storage.buckets.labels in supabase/config.jsonc
+realtime
+  Realtime broadcast (code.realtime.broadcast)
+    severity: needs-redesign   tie kind: open-source-service   count: 4
+      client.channel("pour").send at app/web/src/app/tasting-room/realtime.ts:25:9,
+      client.channel(?).on.subscribe at app/web/src/app/tasting-room/realtime.ts:48:10,
+      client.channel("pour").on.subscribe at app/web/src/app/tasting-room/realtime.ts:21:3 (+1 more)
+  Subscription to table changes (code.realtime.postgres-changes)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      client.channel("notes-feed").on.subscribe at app/web/src/app/tasting-room/realtime.ts:6:19
+  Realtime presence (code.realtime.presence)
+    severity: needs-redesign   tie kind: open-source-service   count: 2
+      client.channel("tasting-room").track at app/web/src/app/tasting-room/realtime.ts:39:15,
+      client.channel("tasting-room").on.subscribe at app/web/src/app/tasting-room/realtime.ts:35:3
+edge-functions
+  Edge function of the project (code.edge.function)
+    severity: needs-redesign   tie kind: open-source-service   count: 4
+      new-bottle-hook at supabase/functions/new-bottle-hook/index.ts:1:1,
+      label-thumbnail at supabase/functions/label-thumbnail/index.ts:1:1,
+      restock at supabase/functions/restock/index.ts:1:1 (+1 more)
+  Variable that hosted Edge Functions are given (code.env.injected-variable)
+    severity: needs-replacement   tie kind: hosted-platform   count: 10
+      SUPABASE_URL at supabase/functions/label-thumbnail/index.ts:12:33,
+      SUPABASE_URL at supabase/functions/new-bottle-hook/index.ts:16:28,
+      SUPABASE_SECRET_KEYS at supabase/functions/restock/index.ts:10:31 (+7 more)
+  Edge function invoked through a client (code.functions.invoke)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      client.functions.invoke("restock") at app/web/src/app/restock/invoke.ts:6:10
+  Edge function settings in the configuration (config.functions.settings)
+    severity: needs-redesign   tie kind: open-source-service   count: 4
+      functions.restock in supabase/config.jsonc, functions.tasting-digest in supabase/config.jsonc,
+      functions.new-bottle-hook in supabase/config.jsonc (+1 more)
+rest
+  Embedded resources in a select string (code.data.embedded-select)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      client.from("cellars").select.order.range at app/web/src/app/cellars/queries.ts:6:10
+  Filter passed in REST filter syntax (code.data.filter-string)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      client.from("bottles").select.in.gte.ilike.or.limit at app/web/src/app/cellars/queries.ts:16:…
+  Environment variable named for a project (code.env.project-variable)
+    severity: needs-replacement   tie kind: open-source-service   count: 18
+      SUPABASE_SECRET_KEY at app/worker/src/admin.ts:6:3,
+      SUPABASE_SERVICE_ROLE_KEY at app/worker/.env.example:3:1,
+      SUPABASE_URL at app/worker/src/admin.ts:12:3 (+15 more)
+  Host of a hosted project in a literal (code.gateway.host)
+    severity: needs-replacement   tie kind: hosted-platform   count: 1
+      *.supabase.co at app/web/src/lib/endpoints/host.ts:2:27
+  API key format of the platform in a literal (code.gateway.key-prefix)
+    severity: needs-replacement   tie kind: hosted-platform   count: 2
+      sb_publishable_ at app/web/src/lib/nearmiss.ts:51:28,
+      sb_publishable_ at app/web/src/lib/endpoints/key-prefix.ts:2:31
+  Raw request to a path of the project's gateway (code.gateway.path)
+    severity: needs-replacement   tie kind: open-source-service   count: 7
+      /rest/v1 at app/web/src/lib/endpoints/path.ts:2:52,
+      /rest/v1 at app/web/src/lib/gateway.ts:10:27,
+      /realtime/v1 at app/web/src/lib/gateway-headers.ts:10:10 (+4 more)
+  Database function called through a client (code.rpc.call)
+    severity: needs-replacement   tie kind: open-source-service   count: 3
+      client.rpc(?) at app/web/src/app/cellars/dynamic.ts:13:10,
+      client.rpc("cellar_summary") at app/web/src/app/cellars/rpc.ts:12:10,
+      client.rpc("search_bottles") at app/web/src/app/cellars/rpc.ts:6:10
+  Schemas of the Data API set in the configuration (config.rest.exposed-schemas)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      api.schemas in supabase/config.jsonc
+
+Possible matches, by name and call shape (not counted above)
+database
+  Table query through a client (code.data.query)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      client.from("racks").select at app/web/src/lib/gateway-headers.ts:15:10
+
+Coverage gaps
+  code-other-sdks  unsupported-language  rows 1  a Dart SDK is declared and Dart code is not read: …
+
+Not assessed: Authentication providers and their settings; Storage and bucket settings;
+              Edge-function secrets; Gateway and network configuration;
+              The project's dashboard settings;
+              Code in languages other than JavaScript and TypeScript;
+              The hosted platform's own operations
+
+Rule pack: 0.1.0
+
+A tie is a dependency, not a defect. Nightwell is not a security or performance linter.
+
+Next: nightwell audit --db env:NIGHTWELL_DATABASE_URL

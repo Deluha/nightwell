@@ -27,3 +27,5 @@ Deno.serve(async (req) => {
 
   return new Response(file, { headers: { ...corsHeaders, 'Content-Type': file.type } })
 })
+// planted: code.fn-thumbnail-env-keys (tie)
+// planted: code.fn-thumbnail-env-url (tie)

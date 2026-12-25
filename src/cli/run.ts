@@ -1,16 +1,24 @@
 import { randomBytes } from "node:crypto";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { loadReadList } from "../collect/queries.ts";
+import { scanProject } from "../codescan/scan.ts";
+import { cancelled } from "../codescan/walk.ts";
+import { DEADLINE_DEFAULT_MS } from "../collect/statements.ts";
 import * as publicApi from "../index.ts";
 import { canonicalJson } from "../model/canonical.ts";
 import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
 import {
   ConfigurationError,
+  DEADLINE_PASSED,
+  DeadlineError,
   InputFormatError,
   NightwellError,
   UsageError,
 } from "../model/errors.ts";
+import { literalPatterns, type DirectiveNote } from "../engine/code.ts";
+import { loadCodePack } from "../engine/pack.ts";
+import { scannedReport } from "../engine/scanned.ts";
 import { keepFromPack, pseudonymize } from "../engine/pseudonymize.ts";
 import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
@@ -22,7 +30,7 @@ import { toolVersion } from "../tool-version.ts";
 import { parseArguments, type Arguments } from "./args.ts";
 import { assertKnownRules } from "../model/config.ts";
 import { configWarnings, ConfigFileError, loadConfig, today, withConfig } from "./config.ts";
-import { DEFAULT_DB_SOURCE, resolveDatabase } from "./db-source.ts";
+import { databaseRequested, DEFAULT_DB_SOURCE, resolveDatabase } from "./db-source.ts";
 import { exitCodeFor, exitCodeForCoverage, EXIT_OK } from "./exit.ts";
 import { checkOutput, quote, readRegularFile, writeOutput } from "./files.ts";
 import { helpFor } from "./help.ts";
@@ -119,7 +127,7 @@ function emit(text: string, args: Arguments, io: Io): void {
 /** Prints the report in the chosen form and returns the exit code its coverage asks for. */
 function present(report: AuditReport, args: Arguments, io: Io, api: Api): number {
   emit(api.render(report, chooseFormat(args, io), renderOptions(args, io)), args, io);
-  const incomplete = report.inputs.database === "incomplete";
+  const incomplete = Object.values(report.inputs).includes("incomplete");
   if (incomplete) {
     io.err(
       "nightwell: coverage is incomplete; the report lists each gap. Use --allow-gaps to accept it.\n",
@@ -143,11 +151,33 @@ function loadPack(args: Arguments, io: Io, api: Api): RulePack {
   }
 }
 
+const DIRECTIVE_PROBLEM: Record<DirectiveNote["why"], string> = {
+  "no-reason": "has no reason that can be shown, so it suppresses nothing",
+  "unknown-rule": "does not name rule ids of the pack, so it suppresses nothing",
+  unused: "matches no finding",
+};
+const MAX_DIRECTIVE_WARNINGS = 100;
+
+function directiveWarnings(notes: readonly DirectiveNote[], ignored: number): string[] {
+  const lines = notes.slice(0, MAX_DIRECTIVE_WARNINGS).map(({ file, line, why }) => {
+    const where = encodeForTerminal(`${file}:${line}`);
+    return `nightwell: warning: the inline directive at ${where} ${DIRECTIVE_PROBLEM[why]}.\n`;
+  });
+  const rest = notes.length - lines.length;
+  if (rest > 0) lines.push(`nightwell: warning: ${rest} more inline directives are like these.\n`);
+  if (ignored > 0) {
+    lines.push(`nightwell: ${ignored} inline directives ignored (--no-inline-suppressions).\n`);
+  }
+  return lines;
+}
+
 async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   if (given.out !== undefined) checkOutput(given.out, given.force);
+  const deadline = performance.now() + (given.timeoutMs ?? DEADLINE_DEFAULT_MS);
   // The file is read and checked before any scan, so a mistake in it costs no connection.
   const pack = loadPack(given, io, api);
-  const loaded = loadConfig(given, io, api.parseConfig);
+  const { code } = loadCodePack();
+  const loaded = loadConfig(given, io, api.parseConfig, code.key_shapes);
   if (loaded !== null)
     assertKnownRules(
       loaded.config,
@@ -155,30 +185,71 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     );
   const args = loaded === null ? given : withConfig(given, loaded.config);
   const day = today(io);
-  let snapshot;
-  if (args.snapshot === undefined) {
-    snapshot = await collect(args, io, api, warn);
-  } else {
+  let snapshot = null;
+  if (args.snapshot !== undefined) {
     const text = readRegularFile(args.snapshot, { maxBytes: MAX_DOCUMENT_BYTES, ownerOnly: false });
     snapshot = api.parseSnapshot(text);
     warn(snapshot.header.connecting_role);
+  } else if (databaseRequested(given, io.env)) {
+    snapshot = await collect(args, io, api, warn);
   }
-  const analysis = api.analyze(snapshot, pack, {
+  // One deadline for the database, the file scan and the matching together.
+  const check = (): void => {
+    cancelled(io.signal);
+    if (performance.now() >= deadline) throw new DeadlineError(DEADLINE_PASSED);
+  };
+  const root = resolve(io.cwd ?? process.cwd());
+  // Before the analysis: the project's configuration says some of what it needs.
+  const scan = await scanProject({
+    root,
+    pack: code,
+    patterns: literalPatterns(pack),
+    ignore: loaded?.config.ignore ?? [],
+    configDirectory: loaded === null ? undefined : dirname(resolve(root, loaded.path)),
+    signal: io.signal,
+    check,
+  });
+  const { report, notes, ignored } = await scannedReport(snapshot, pack, code, scan, {
+    label: args.label,
     ...(args.exposedSchemas === undefined
       ? {}
       : {
           exposedSchemas: args.exposedSchemas,
-          exposedSchemasSource: given.exposedSchemas === undefined ? "config" : "flag",
+          exposedSchemasSource:
+            given.exposedSchemas === undefined ? ("config" as const) : ("flag" as const),
         }),
     ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
+    inline: !args.noInlineSuppressions,
+    check,
+    analyze: api.analyze,
+    analysed: (analysis) => {
+      if (args.verbose && snapshot !== null) {
+        io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
+      }
+      if (args.verbose && scan.code !== null) {
+        const { parsed, failed, skipped } = scan.code.files;
+        io.err(
+          `nightwell: code scan done, ${parsed} files parsed, ${failed} failed, ${skipped} skipped\n`,
+        );
+      }
+    },
   });
-  if (args.verbose) {
-    io.err(`nightwell: analysis done, ${analysis.findings.length} findings\n`);
-  }
   if (loaded !== null) {
-    for (const line of configWarnings(loaded.config, analysis.findings, day)) io.err(line);
+    const databaseRead = snapshot !== null;
+    const configScanned = report.inputs["project-config"] === "scanned";
+    const warnings = configWarnings(
+      loaded.config,
+      report.findings,
+      day,
+      databaseRead,
+      configScanned,
+    );
+    for (const line of warnings) {
+      io.err(line);
+    }
   }
-  return present({ ...analysis, label: args.label }, args, io, api);
+  for (const line of directiveWarnings(notes, ignored)) io.err(line);
+  return present(report, args, io, api);
 }
 
 async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
@@ -206,7 +277,7 @@ function renderCommand(args: Arguments, io: Io, api: Api, warn: Warn): number {
     ownerOnly: false,
   });
   const report = api.parseReport(text);
-  warn(report.connecting_role);
+  warn(report.connecting_role ?? undefined);
   return present(report, args, io, api);
 }
 

@@ -21,6 +21,7 @@ export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
     "rules",
     "timeout",
     "allow-gaps",
+    "no-inline-suppressions",
     "format",
     "out",
     "force",
@@ -69,6 +70,8 @@ export interface Arguments {
   rules: string | undefined;
   timeoutMs: number | undefined;
   allowGaps: boolean;
+  /** `audit` leaves the inline directives of the code unapplied. */
+  noInlineSuppressions: boolean;
   /** `snapshot` replaces every name a person chose by a pseudonym before it writes. */
   pseudonymize: boolean;
   format: OutputFormat | undefined;
@@ -106,6 +109,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
         rules: { type: "string" },
         timeout: { type: "string" },
         "allow-gaps": { type: "boolean" },
+        "no-inline-suppressions": { type: "boolean" },
         pseudonymize: { type: "boolean" },
         format: { type: "string" },
         out: { type: "string" },
@@ -190,6 +194,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
     rules: values.rules,
     timeoutMs: timeout(values.timeout),
     allowGaps: values["allow-gaps"] ?? false,
+    noInlineSuppressions: values["no-inline-suppressions"] ?? false,
     pseudonymize: values.pseudonymize ?? false,
     format: format(values.format),
     out: values.out,

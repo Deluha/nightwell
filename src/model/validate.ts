@@ -13,6 +13,7 @@ export const DEFAULT_MAX_PROBLEMS = 100;
 // A schema reference chain that does not descend into the value ends here.
 const MAX_SCHEMA_HOPS = 64;
 const MAX_POINTER_SEGMENT = 64;
+const CUT = "...";
 
 // Every keyword the generated schemas use. Anything else is a bug in the schema, so it fails closed.
 const ANNOTATIONS: ReadonlySet<string> = new Set(["$schema", "$id", "$defs"]);
@@ -110,8 +111,17 @@ function equal(a: unknown, b: unknown): boolean {
 }
 
 function segment(key: string): string {
-  const cut = key.length > MAX_POINTER_SEGMENT ? `${key.slice(0, MAX_POINTER_SEGMENT)}...` : key;
+  const cut = key.length > MAX_POINTER_SEGMENT ? `${key.slice(0, MAX_POINTER_SEGMENT)}${CUT}` : key;
   return cut.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+
+/**
+ * The text of a problem with the escaping of `segment` undone; null where a key in it may have been
+ * cut, since what was cut off cannot be judged.
+ */
+export function unescapedProblem(problem: string): string | null {
+  if (problem.includes(CUT)) return null;
+  return problem.replaceAll("~1", "/").replaceAll("~0", "~");
 }
 
 class Run {

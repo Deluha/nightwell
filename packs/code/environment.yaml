@@ -1,0 +1,77 @@
+schema_version: 1
+family: environment
+rules:
+  - id: code.env.project-variable
+    title: "Environment variable named for a project"
+    area: rest
+    category: environment-variable
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase project settings", licence: not assessed }
+    rationale: "The variable is named with SUPABASE, as the guides name the URL and keys of a project."
+    resolution: "The code that reads it, or the file that assigns it, has to be given the address and credentials of the destination."
+    message: "{subject} is an environment variable named for a project."
+    confidence: probable
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx",
+          read: 2026-12-24,
+        }
+    match:
+      all:
+        - environment-name: { glob: ["SUPABASE_*", "*_SUPABASE_*"] }
+        - not:
+            all:
+              - environment-name:
+                  exact:
+                    - SUPABASE_URL
+                    - SUPABASE_DB_URL
+                    - SUPABASE_PUBLISHABLE_KEYS
+                    - SUPABASE_SECRET_KEYS
+                    - SUPABASE_JWKS
+                    - SUPABASE_ANON_KEY
+                    - SUPABASE_SERVICE_ROLE_KEY
+                    - SB_REGION
+                    - SB_EXECUTION_ID
+                    - DENO_DEPLOYMENT_ID
+              - project-path: { glob: ["supabase/functions/*", "*/supabase/functions/*"] }
+  - id: code.env.injected-variable
+    title: "Variable that hosted Edge Functions are given"
+    area: edge-functions
+    category: environment-variable
+    severity: needs-replacement
+    tie_kind: hosted-platform
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Edge Functions", licence: not assessed }
+    rationale: "Edge Functions are given this variable without it being set as a secret."
+    resolution: "Where the function runs, the variable has to be set, or the code that reads it has to be changed."
+    message: "{subject} is a variable that Edge Functions are given by the platform."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/secrets.mdx",
+          read: 2026-12-24,
+        }
+    match:
+      all:
+        - environment-name:
+            exact:
+              - SUPABASE_URL
+              - SUPABASE_DB_URL
+              - SUPABASE_PUBLISHABLE_KEYS
+              - SUPABASE_SECRET_KEYS
+              - SUPABASE_JWKS
+              - SUPABASE_ANON_KEY
+              - SUPABASE_SERVICE_ROLE_KEY
+              - SB_REGION
+              - SB_EXECUTION_ID
+              - DENO_DEPLOYMENT_ID
+        - project-path: { glob: ["supabase/functions/*", "*/supabase/functions/*"] }

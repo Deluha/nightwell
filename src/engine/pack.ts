@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { compareText } from "../model/canonical.ts";
 import { InputFormatError } from "../model/errors.ts";
 import type {
+  CodePack,
   ConnectionRules,
   ExternalPackInfo,
   ExternalPackManifest,
@@ -14,7 +15,14 @@ import type {
   RuleFile,
   RulePack,
 } from "../model/rule.ts";
-import { BUILT_IN_PACK_NAME, MAX_EXTERNAL_FILES, VERSION_PATTERN } from "../model/rule.ts";
+import {
+  BUILT_IN_PACK_NAME,
+  MAX_EXTERNAL_FILES,
+  ruleInput,
+  VERSION_PATTERN,
+  type RuleInput,
+} from "../model/rule.ts";
+import { MATCHER_KINDS } from "../model/enumerations.ts";
 import { INVENTORY_DIRECTORY, type PlatformInventory } from "../model/inventory.ts";
 import { validateDocument } from "../model/validate.ts";
 import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "./yaml.ts";
@@ -22,8 +30,27 @@ import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "./yaml.ts";
 export const MAX_MATCHER_DEPTH = 8;
 export const MESSAGE_PLACEHOLDERS = ["subject", "matched", "schema"] as const;
 const MANIFEST_FILE = "manifest.yaml";
+const CODE_FILE = "code.yaml";
 const BUILT_IN_PACK = new URL("../../packs/", import.meta.url);
 const DATABASE_ONLY_KINDS: readonly string[] = ["subject-kind", "exposed-schema"];
+const CODE_KINDS: readonly string[] = [
+  "sdk-factory",
+  "sdk-call",
+  "sdk-argument",
+  "imports-package",
+  "environment-name",
+  "url-literal",
+  "request-header",
+  "literal-prefix",
+  "project-path",
+  "declares-type",
+];
+const CONFIG_KINDS: readonly string[] = ["config-key"];
+const INPUT_KINDS: Readonly<Record<RuleInput, readonly string[]>> = {
+  db: MATCHER_KINDS.filter((kind) => ![...CODE_KINDS, ...CONFIG_KINDS].includes(kind)),
+  code: CODE_KINDS,
+  config: CONFIG_KINDS,
+};
 
 const versionPattern = new RegExp(VERSION_PATTERN);
 
@@ -112,7 +139,7 @@ export function packDigest(parts: readonly PackPart[]): string {
 function load(
   root: string,
   file: string,
-  schema: "pack-manifest" | "external-pack-manifest" | "rule-file",
+  schema: "pack-manifest" | "external-pack-manifest" | "rule-file" | "code-pack",
   seen: PackPart[],
 ): unknown {
   const bytes = readPackFile(root, file);
@@ -196,6 +223,18 @@ export function collectorInputs(pack: RulePack): {
 /** The checks of a rule that need no changelog: matchers, depth, placeholders, self-hosted wording. */
 function checkRule(rule: Rule, file: string): void {
   const here = (problem: string): never => fail(file, problem, rule.id);
+  const input = ruleInput(rule.id);
+  const foreign = kindsIn(rule.match).find((kind) => !INPUT_KINDS[input].includes(kind));
+  if (foreign !== undefined) here(`a ${input} rule cannot use ${foreign}`);
+  if (input !== "db" && (rule.applies_when !== undefined || rule.self_hosted !== undefined)) {
+    here(`a ${input} rule takes neither applies_when nor self_hosted`);
+  }
+  if (
+    rule.applies_when !== undefined &&
+    kindsIn(rule.applies_when).some((k) => !INPUT_KINDS.db.includes(k))
+  ) {
+    here("applies_when tests the database");
+  }
   const uses = rule.applies_when === undefined ? [] : kindsIn(rule.applies_when);
   const wrong = uses.find((kind) => DATABASE_ONLY_KINDS.includes(kind));
   if (wrong !== undefined) here(`applies_when cannot use ${wrong}`);
@@ -293,11 +332,15 @@ export function loadRulePack(dir: URL = BUILT_IN_PACK, external?: string): RuleP
   // Always the built-in directory: a pack a caller supplies carries rules only and cannot change
   // what is skipped as platform (R10).
   const inventories = loadInventories();
+  const code = loadCodePack();
   const loaded = external === undefined ? null : loadExternalPack(external, { manifest, rules });
   return {
     manifest,
     rules: [...rules, ...(loaded?.rules ?? [])].sort((a, b) => compareText(a.id, b.id)),
-    digest: packDigest([...seen, ...inventories.map(({ file, bytes }) => ({ path: file, bytes }))]),
+    digest: packDigest([
+      ...seen,
+      ...[code, ...inventories].map(({ file, bytes }) => ({ path: file, bytes })),
+    ]),
     inventories: inventories.map(({ inventory }) => inventory),
     external: loaded === null ? [] : [loaded.info],
   };
@@ -361,6 +404,18 @@ function loadExternalPack(
       rule_ids: rules.map((rule) => rule.id).sort(compareText),
     },
   };
+}
+
+/** What the code scan knows by name, from a pack directory's `code.yaml`. */
+export function loadCodePack(dir: URL = BUILT_IN_PACK): {
+  file: string;
+  code: CodePack;
+  /** The file as read, for the pack's digest. */
+  bytes: Uint8Array;
+} {
+  const seen: PackPart[] = [];
+  const code = load(fileURLToPath(dir), CODE_FILE, "code-pack", seen) as CodePack;
+  return { file: CODE_FILE, code, bytes: (seen[0] as PackPart).bytes };
 }
 
 /**

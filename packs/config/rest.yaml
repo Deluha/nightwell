@@ -1,0 +1,33 @@
+schema_version: 1
+family: config-rest
+rules:
+  - id: config.rest.exposed-schemas
+    title: "Schemas of the Data API set in the configuration"
+    area: rest
+    category: project-config
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Data API", licence: not assessed }
+    rationale: "The configuration file lists under api.schemas the schemas that the Data API serves."
+    resolution: "The destination needs an API layer that serves the same schemas, or the clients have to reach the data another way."
+    message: "{subject} lists the schemas of the Data API."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/queues/expose-self-hosted-queues.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/local-development/cli/config-formats.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/deployment/branching/configuration.mdx",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { config-key: "api.schemas" }
+        - { config-key: "remotes.*.api.schemas" }

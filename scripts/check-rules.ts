@@ -4,12 +4,13 @@ import { InputFormatError } from "../src/model/errors.ts";
 import type { RulePack } from "../src/model/rule.ts";
 import { manifestEntries, MANIFEST_PATH } from "../tests/fixture/manifest.ts";
 import { checkRules, type LoadedWords, type RulesInput } from "./checkers/rules.ts";
-import { loadVariants } from "./lib/variants.ts";
+import { loadCodeFindings, loadVariants } from "./lib/variants.ts";
 import type { Problem } from "./lib/problem.ts";
 import { readJson, readText, report } from "./lib/repo.ts";
 
 const PACK_DIR = "packs";
 const PACK_MANIFEST = `${PACK_DIR}/manifest.yaml`;
+const CODE_PACK = `${PACK_DIR}/code.yaml`;
 
 /** The rule file of each rule id, read without validation: the pack loader has already validated them. */
 function ruleFiles(pack: RulePack): Record<string, string> {
@@ -30,9 +31,11 @@ try {
     files: ruleFiles(pack),
     loaded: readJson("scripts/data/loaded-words.json") as LoadedWords,
     variants: loadVariants(pack),
+    code: [await loadCodeFindings(pack), await loadCodeFindings(pack)],
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
     packManifest: { file: PACK_MANIFEST, text: readText(PACK_MANIFEST) },
+    codePack: { file: CODE_PACK, text: readText(CODE_PACK) },
     today: new Date().toISOString().slice(0, 10),
   };
 } catch (error) {

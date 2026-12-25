@@ -1,0 +1,129 @@
+schema_version: 1
+family: realtime
+rules:
+  - id: code.realtime.postgres-changes
+    title: "Subscription to table changes"
+    area: realtime
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Realtime", licence: Apache-2.0 }
+    rationale: "A channel listener for postgres_changes receives changes of database tables from the project's Realtime service."
+    resolution: "The subscriptions and messages depend on the Realtime service and its protocol, and have to be designed for whatever delivers them."
+    message: "{subject} subscribes to table changes through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/realtime-js/src/RealtimeChannel.ts",
+          read: 2026-12-24,
+        }
+    match:
+      all:
+        - any:
+            - { sdk-call: "channel.*" }
+            - { sdk-call: "realtime.channel.*" }
+        - { sdk-argument: { member: "on", position: 1, value: { exact: "postgres_changes" } } }
+  - id: code.realtime.broadcast
+    title: "Realtime broadcast"
+    area: realtime
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Realtime", licence: Apache-2.0 }
+    rationale: "Broadcast listeners and sends exchange messages between clients through a channel of the project's Realtime service."
+    resolution: "The subscriptions and messages depend on the Realtime service and its protocol, and have to be designed for whatever delivers them."
+    message: "{subject} uses broadcast messages through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/realtime-js/src/RealtimeChannel.ts",
+          read: 2026-12-24,
+        }
+    match:
+      all:
+        - any:
+            - { sdk-call: "channel.*" }
+            - { sdk-call: "realtime.channel.*" }
+        - any:
+            - { sdk-argument: { member: "on", position: 1, value: { exact: "broadcast" } } }
+            - { sdk-call: "channel.send" }
+            - { sdk-call: "channel.send.*" }
+            - { sdk-call: "channel.*.send" }
+            - { sdk-call: "channel.*.send.*" }
+            - { sdk-call: "channel.httpSend" }
+            - { sdk-call: "channel.httpSend.*" }
+            - { sdk-call: "channel.*.httpSend" }
+            - { sdk-call: "channel.*.httpSend.*" }
+            - { sdk-call: "realtime.channel.send" }
+            - { sdk-call: "realtime.channel.send.*" }
+            - { sdk-call: "realtime.channel.*.send" }
+            - { sdk-call: "realtime.channel.*.send.*" }
+            - { sdk-call: "realtime.channel.httpSend" }
+            - { sdk-call: "realtime.channel.httpSend.*" }
+            - { sdk-call: "realtime.channel.*.httpSend" }
+            - { sdk-call: "realtime.channel.*.httpSend.*" }
+  - id: code.realtime.presence
+    title: "Realtime presence"
+    area: realtime
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Realtime", licence: Apache-2.0 }
+    rationale: "Presence listeners and tracking share the state of the clients on a channel of the project's Realtime service."
+    resolution: "The subscriptions and messages depend on the Realtime service and its protocol, and have to be designed for whatever delivers them."
+    message: "{subject} uses presence through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/realtime-js/src/RealtimeChannel.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - all:
+            - any:
+                - { sdk-call: "channel.*" }
+                - { sdk-call: "realtime.channel.*" }
+            - { sdk-argument: { member: "on", position: 1, value: { exact: "presence" } } }
+        - { sdk-call: "channel.track" }
+        - { sdk-call: "channel.track.*" }
+        - { sdk-call: "channel.*.track" }
+        - { sdk-call: "channel.*.track.*" }
+        - { sdk-call: "channel.untrack" }
+        - { sdk-call: "channel.untrack.*" }
+        - { sdk-call: "channel.*.untrack" }
+        - { sdk-call: "channel.*.untrack.*" }
+        - { sdk-call: "channel.presenceState" }
+        - { sdk-call: "channel.presenceState.*" }
+        - { sdk-call: "channel.*.presenceState" }
+        - { sdk-call: "channel.*.presenceState.*" }
+        - { sdk-call: "realtime.channel.track" }
+        - { sdk-call: "realtime.channel.track.*" }
+        - { sdk-call: "realtime.channel.*.track" }
+        - { sdk-call: "realtime.channel.*.track.*" }
+        - { sdk-call: "realtime.channel.untrack" }
+        - { sdk-call: "realtime.channel.untrack.*" }
+        - { sdk-call: "realtime.channel.*.untrack" }
+        - { sdk-call: "realtime.channel.*.untrack.*" }
+        - { sdk-call: "realtime.channel.presenceState" }
+        - { sdk-call: "realtime.channel.presenceState.*" }
+        - { sdk-call: "realtime.channel.*.presenceState" }
+        - { sdk-call: "realtime.channel.*.presenceState.*" }

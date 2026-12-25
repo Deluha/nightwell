@@ -5,13 +5,14 @@ the project configuration and the JavaScript or TypeScript code depends on Supab
 not see, and a plan for moving to plain PostgreSQL.
 
 > **Status: in development.** No release exists yet. This build scans a database and reports its ties
-> (`audit`, `snapshot`, `render`, `rules`, `reads`); the scan of code and project configuration, and the
-> migration plan, are not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
+> (`audit`, `snapshot`, `render`, `rules`, `reads`), and it reads and parses the JavaScript and TypeScript of the working
+> directory, follows its client calls, reads the project configuration (`supabase/config.toml`, `config.json` or
+> `config.jsonc`) and reports the ties of both. The migration plan is not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
 > [RELEASE_NOTES.md](RELEASE_NOTES.md) records what has been built so far.
 
 ## What it is
 
-- A command-line tool and a typed library, distributed through npm, for Node.js 22, 24 and 26.
+- A command-line tool and a typed library, distributed through npm, for Node.js 22, 24 and 26 (22.18 or later, 24.11 or later).
 - **Read-only.** Nightwell never writes to the project it scans and never migrates data. It emits files;
   you apply them.
 - **Destination-neutral.** It recommends, ranks and defaults to no destination. Stock PostgreSQL is the
@@ -48,6 +49,125 @@ not see, and a plan for moving to plain PostgreSQL.
 - Run it off-peak, or against a read replica, to keep the scan away from the primary's workload. On a
   replica, a conflict with recovery can cancel the scan's statements
   ([Hot Standby](https://www.postgresql.org/docs/current/hot-standby.html#HOT-STANDBY-CONFLICT)).
+
+## Known limits of the code scan
+
+The scan reads the source without running it, so it can miss a call or be unsure of one.
+
+- A client made through another package, or held in a state hook or a context, is matched by name only
+  (`possible`) or not at all.
+- Clients are not followed through arrays (array patterns included), maps, rest parameters, generator
+  returns, enums, loop or catch bindings, `this` used as a value, `super`, method names computed from
+  anything but a literal, tag functions of templates or writes to properties of other objects. The
+  expressions in a component's template are not read.
+- What a class gains from an interface of the same name is seen on a value annotated with that type, but
+  not through `new`, `this` or a static factory.
+- The later call of a bound method is not seen: after `const from = supabase.from.bind(supabase)`,
+  `from("a")` is no finding.
+- Types are not followed through local namespaces, qualified names of an import, ambient globals, other
+  wrappers, or call, index and constructor signatures.
+- The `references` of a TypeScript configuration, generated configuration that is not in the project or
+  is ignored (such as under `.nuxt/`), URL specifiers other than those of `esm.sh` and `cdn.skypack.dev`, or
+  with a build or registry prefix before the name (such as `v135/`),
+  the `imports` of a `package.json` (such as `#db`), Nuxt's `#imports` and aliases or source directories
+  set in a framework's configuration are not read.
+- Of what Nuxt imports by itself, a named export of a file directly in `composables/` or `app/composables/`
+  is followed; a default export, a file in a subdirectory or a name that two such files export (a barrel
+  file included) is not. Files under `server/` get none. What `utils/` and `app/utils/` give is not
+  followed.
+- A channel or bucket handle on which no operation is called is not reported.
+- A file over 2 MiB, or a lockfile over 16 MiB or 500,000 entries, is not read, which is reported as a
+  coverage gap. Lockfiles are read before the source and count toward the 512 MiB a scan reads in total.
+- PostgreSQL drivers are the packages the rule names, by their registry names: an import through a
+  `deno.land/x/` URL is not seen, and an import does not show which database is used. Generated types are
+  known by their shape alone, `Database` and `Json` declared and exported by one file, so types written by
+  hand in that shape are reported, and generated types split over files or edited out of it are not.
+- A name shared by two script blocks of one component is not linked, and a very long chain of parameters or a
+  very large project reaches a limit, which is reported as a coverage gap.
+- At most 5,000,000 entries of a project are kept (syntax nodes, imports, exports, `export *`, exported types,
+  ignore directives, literals, environment names and declared types) and at most 10,000,000 members of the lists
+  within them (such as object members, union values and call arguments). Past either, the files that import a client
+  factory or client type are kept first, then the files that import those directly, then the rest, each in path
+  order; every file left out is counted in a coverage gap. A client used with no import of its own, such as an
+  auto-import, is in the last group.
+- At most 10,000,000 values are followed in a project; past that, the files at which more are met are coverage
+  gaps.
+- An import specifier or imported name over 200 characters is not followed and is a coverage gap on its file.
+  The query and fragment of an `https` or `http` URL that long are not counted, unless an import map that
+  applies to the file has a key that is that URL, with or without a query or fragment. The imported name meant
+  is one in an `import` or re-export statement or an `import()` type; a long name destructured from `require`
+  is not told.
+- In a component file, a script tag whose `type` is not one of the JavaScript types the scan knows, such as
+  `text/babel`, is taken as data: it is not read, and no coverage gap tells of it, unless its `lang` names a
+  language that is not read, which is a gap.
+- Of the configuration files of a project, 4 MiB in all are kept; a file that would pass that is a coverage
+  gap.
+- A `tsconfig.json` or `jsconfig.json` that extends a file outside the scanned directory, as a package of a
+  monorepo scanned alone may, is a coverage gap: the file is not read, so the path aliases it declares are not
+  followed. Scan from the repository root to include it. The same gap stands for an
+  `extends` that is an absolute path, wherever it points, or that holds a backslash or a NUL character.
+- The budget is 5,000 files in under 60 seconds and 1.5 GB of memory. Measured on 2026-12-24 on Linux,
+  4 cores and 15 GB, with other load: 5,000 generated files of about 200 lines in about 22 seconds and
+  1.3 GB. That is for files of that size; a project past the entry or member limit takes more time and memory. Measured
+  the same day, with other load and Node 22: 5,001 files of about 400 lines in 41 to 42 seconds and 1,971 MiB,
+  and 10,601 files of about 200 lines in 52.3 seconds and 2,119 MiB.
+- `--timeout` and a cancel take effect between steps: a single long step, such as parsing one file (up to
+  10 s), runs to its end first.
+- Gateway requests: the GraphQL path is not looked for. A request header is not seen when it is set with
+  `headers.set`, given as pairs or returned from a function, or when the address is joined with `+`.
+- Hosts and paths: a host split over pieces joined with `+`, a host with a path or a port but no scheme,
+  and a host or path written as an object key are not seen. A project's own route under a path that is
+  looked for, such as `/auth/v1/login`, is reported as `probable`. A keyword connection string is not read
+  past an unquoted value holding a single quote, `;` or escaped blank before `host=`, nor inside a command
+  string; .NET forms with a spaced key before the host, or `Server=`, are not seen.
+- Environment names: not read through `globalThis.process.env`, `Deno.env.toObject()`, a copy such as
+  `{ ...process.env }` or a name held in a variable. An environment file is read only in part, and gives a
+  gap, from a value that cannot be told from what follows it: for example one that starts with an apostrophe
+  and has no closing one, a quoted value whose closing quote follows a backslash, an unquoted value ending in
+  a single backslash with a line after it, text after a closing quote, or a line that is neither a comment nor an
+  assignment. Lines such as `M: a` and `2FA=1`, valid for some readers, end the reading too. A double-quoted
+  value ending in a backslash (`"C:\data\"`) can hide the names up to the next double quote with no gap.
+  In an unquoted value that runs over several lines without a backslash, a later line that looks like an
+  assignment is read as a name.
+- A report over 64 MiB is refused by `render`, though `audit` writes it: about 48,000 findings reach that size.
+- Project configuration: a value written as `env(NAME)` is not resolved. With more than one configuration file
+  in the tree, their keys are reported and no value is used (the exposed schemas, an Auth hook). A function
+  directory whose name is not one plain word is shown as `?`.
+  A configuration file that is a link, is no regular file or is not valid UTF-8 is not read and is a gap; a
+  `supabase` directory that is a link is not looked into, and only the count of skipped links shows it. One
+  configuration rule makes at most 10,000 findings; over that the report says the rest are left out.
+- A scan started inside `supabase/` reports the variables injected into functions as
+  `code.env.project-variable`, and `SB_REGION`, `SB_EXECUTION_ID` and `DENO_DEPLOYMENT_ID` are not reported
+  at all.
+
+## Code findings and database objects
+
+With a database or `--snapshot` and code in one audit, a code finding names the table, view, function or
+bucket its call names (`reaches` in the JSON report, and on a line of its own under the
+finding with `--verbose`), when the name is
+written out or a constant of the project and the snapshot holds the object. Nothing is guessed, so some
+calls name none:
+
+- A call without a schema is not linked once any client factory is visibly given a `db` or `options`
+  property, as which client a call is made on is not tracked. An options object the scan cannot read, one
+  given by a spread, or a client a framework makes does not count, so such a client's other default schema
+  is not seen and the link can be to the object in `public`.
+- A realtime listener needs both its schema and its table written out. A filter with a spread or a computed
+  key that cannot be read names none, also where the schema and table are written after the spread.
+- Every finding of one listener chain names the table that chain listens to, a presence call included.
+- A value that can hold one of several queries the scan recognises names an object only where all of those
+  name the same one.
+  It names none where a `schema(x)` call is one of several receivers, where the receivers differ by a member
+  (`x ? db.storage : db`), or where more than about 1,000 calls would have to be looked back over.
+- A schema given only as a type argument of an annotation is not seen, so the link is to the default schema.
+- A call path that names two objects, and a call of confidence `possible`, name none. The destination bucket
+  of a copy is not linked.
+- A link can be wrong where an object is written to after it is made (`f.table = ...`, `Object.assign`),
+  where a subclass overrides a field the call reads through `this`, where one variable can hold more than
+  64 values (the report then shows a coverage gap), where a value can hold a recognised query or one made
+  on a client the scan does not recognise (the recognised one alone is linked), and for a call on a client
+  of another project, as which project a client belongs to is not tracked.
+- An object name too long for a 100-column line is cut; the JSON report has it.
 
 ## Development
 

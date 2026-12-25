@@ -1,0 +1,17 @@
+Nightwell audit · pack 0.1.0
+Inputs    database: not provided   code: not provided   project config: not provided
+
+The database was not scanned, so no ties are counted or listed. This says nothing about whether the
+project has any.
+
+Not assessed: Authentication providers and their settings; Storage and bucket settings;
+              Edge-function secrets; Gateway and network configuration;
+              The project's dashboard settings;
+              Code in languages other than JavaScript and TypeScript;
+              The hosted platform's own operations
+
+Rule pack: 0.1.0
+
+A tie is a dependency, not a defect. Nightwell is not a security or performance linter.
+
+Next: nightwell audit --db env:NIGHTWELL_DATABASE_URL

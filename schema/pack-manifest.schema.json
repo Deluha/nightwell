@@ -89,17 +89,23 @@
           "version": { "type": "string" },
           "added": {
             "type": "array",
-            "items": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+            "items": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
           },
           "retired": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+                "id": {
+                  "type": "string",
+                  "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$"
+                },
                 "replaced_by": {
                   "type": "array",
-                  "items": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+                  "items": {
+                    "type": "string",
+                    "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$"
+                  }
                 }
               },
               "required": ["id", "replaced_by"],

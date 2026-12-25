@@ -479,9 +479,11 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   });
   function bodyOf(row: Row, language: string): Expression | null {
     const before = redactor.exceeded;
+    // An empty source text on an over-cap row may stand beside a `sql_body` the query withheld.
+    const source = textOrNull(row, "body");
     const body = redactor.routineBody(
       language,
-      textOrNull(row, "body"),
+      flag(row, "over_cap") && source === "" ? null : source,
       textOrNull(row, "sql_body"),
     );
     if (redactor.exceeded > before) limited.set("routines", (limited.get("routines") ?? 0) + 1);

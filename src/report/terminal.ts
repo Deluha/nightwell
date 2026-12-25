@@ -1,16 +1,18 @@
 import { FEATURE_AREAS, type FeatureArea } from "../model/areas.ts";
 import {
+  CONFIDENCES,
   INPUTS,
   SEVERITIES,
   TIE_KINDS,
   type Severity,
+  type IgnoreSource,
   type TieKind,
 } from "../model/enumerations.ts";
 import { subjectDisplay, type Finding } from "../model/finding.ts";
 import { postureWarning } from "../model/posture.ts";
-import type { AuditReport, RenderOptions } from "../model/report.ts";
+import { DATABASE_VARIABLE, type AuditReport, type RenderOptions } from "../model/report.ts";
 import { paint, visibleLength, type Style } from "./ansi.ts";
-import { encodeForTerminal as encode, encodeWithin } from "./encode.ts";
+import { encodeForTerminal as encode, encodeWithin, encodeWithinMiddle } from "./encode.ts";
 
 const DEFAULT_WIDTH = 100;
 const MIN_WIDTH = 80;
@@ -29,6 +31,15 @@ const NEXT_STEPS = [
   "nightwell audit --format json --out report.json",
   "nightwell render report.json",
 ];
+const ADD_DATABASE = [`nightwell audit --db env:${DATABASE_VARIABLE}`];
+
+// Zero counts and empty lists would read as "no ties found", so this stands in their place.
+const NOTHING_SCANNED =
+  "The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.";
+const ONLY_CODE_READ =
+  "No ties are counted or listed: the database was not scanned, and no rule matched the code that was read. This says nothing about whether the project has any.";
+const ONLY_CODE_COUNTED =
+  "The database was not scanned, so only ties found in the project's files are counted and listed.";
 
 const SEVERITY_COLUMN: Record<Severity, string> = {
   portable: "portable",
@@ -106,6 +117,28 @@ function inputs({ report }: Context): string {
   return `Inputs    ${parts.join("   ")}`;
 }
 
+const IGNORED_BY: Record<IgnoreSource, string> = {
+  default: "by default",
+  gitignore: "by .gitignore",
+  config: "by the configuration",
+};
+
+function code({ report, width }: Context): string[] {
+  if (report.code === null) return [];
+  const { files, ignored, links_skipped: links } = report.code;
+  const indent = "          ";
+  const sources = ignored.map(({ source, skipped }) => `${skipped} ${IGNORED_BY[source]}`);
+  const lines = [
+    `files: ${files.parsed} parsed, ${files.skipped} skipped, ${files.failed} failed`,
+    `ignored: ${sources.join(", ")}; links skipped: ${links}`,
+  ];
+  return lines.flatMap((line, index) =>
+    wrap(line.split(" "), "", "", width - indent.length).map(
+      (part, row) => `${index === 0 && row === 0 ? "Code      " : indent}${part}`,
+    ),
+  );
+}
+
 const BASIS_LABEL = "          basis: ";
 const INVENTORY_DIFFERS =
   "The platform inventory differs from this database: findings on managed-schema objects and database-level grants that the inventory does not list are capped at probable.";
@@ -120,6 +153,7 @@ const HOSTED_REFERENCE_LINE = (value: string): string =>
 
 /** The deployment, what it rests on, and what the inventory state means for the findings. */
 function platform({ report, width }: Context): string[] {
+  if (report.platform === null) return [];
   const { deployment, basis, inventory, hosted_reference: hostedReference } = report.platform;
   const hasInventoryScope = deployment === "hosted" || deployment === "self-hosted-or-local";
   const note =
@@ -200,20 +234,46 @@ function groups(findings: readonly Finding[]): Group[] {
 }
 
 const EXPIRED_MARKER = " (suppression expired)";
+/** A call of the code is told apart from another of its shape by its place. */
+function placed({ subject, location }: Finding): string {
+  return location.input === "code"
+    ? `${subject.name} at ${location.file}:${location.line}:${location.column}`
+    : subjectDisplay(subject);
+}
+
 const marked = (finding: Finding): string =>
-  `${subjectDisplay(finding.subject)}${finding.suppression?.expired === true ? EXPIRED_MARKER : ""}`;
+  `${placed(finding)}${finding.suppression?.expired === true ? EXPIRED_MARKER : ""}`;
+
+/** What tells subjects of one rule apart at their end: the place of a call, the grantee of a grant. */
+function distinctEnd({ location }: Finding, subject: string): string {
+  if (location.input === "code") return `${location.file}:${location.line}:${location.column}`;
+  const at = subject.lastIndexOf(" to ");
+  return at < 0 ? "" : subject.slice(at);
+}
+
+/** One subject in full: the path is cut first, the subject only to leave room for the confidence. */
+function listed(finding: Finding, indent: string, width: number): string[] {
+  const room = width - indent.length;
+  const marker = finding.suppression?.expired === true ? EXPIRED_MARKER : "";
+  const confidence = `  ${finding.confidence}`;
+  const name = placed(finding);
+  const left = room - marker.length - confidence.length;
+  const subject = encodeWithinMiddle(name, left, distinctEnd(finding, name));
+  const head = `${subject}${marker}${confidence}`;
+  const { path } = finding.evidence;
+  const via = path.length === 0 ? "" : `  via ${path.join(" > ")}`;
+  const spare = room - head.length;
+  const line = `${indent}${head}${spare > 0 ? encodeWithin(via, spare) : ""}`;
+  const { reaches } = finding;
+  if (reaches === undefined) return [line];
+  const object = `reaches ${reaches.kind} ${subjectDisplay(reaches)}`;
+  return [line, `${indent}  ${encodeWithin(object, room - 2)}`];
+}
 
 function subjects(group: Group, { verbose, width }: Context): string[] {
   const indent = "      ";
   const room = width - indent.length;
-  if (verbose) {
-    return group.findings.map((finding) => {
-      const path =
-        finding.evidence.path.length === 0 ? "" : `  via ${finding.evidence.path.join(" > ")}`;
-      const line = `${marked(finding)}  ${finding.confidence}${path}`;
-      return `${indent}${encodeWithin(line, room)}`;
-    });
-  }
+  if (verbose) return group.findings.flatMap((finding) => listed(finding, indent, width));
   const rest = group.findings.length - FIRST_SUBJECTS;
   const shown = group.findings.slice(0, FIRST_SUBJECTS).map((finding, index, all) => {
     // The suffix and the separator that wrap adds count against the room of the line.
@@ -272,6 +332,77 @@ function coverage({ report, width }: Context): string[] {
   ];
 }
 
+/** Matched by name and call shape alone, so listed apart and outside every total. */
+const isPossibleCode = (finding: Finding): boolean =>
+  finding.location.input === "code" && finding.confidence === "possible";
+
+/** How sure the counted findings are, shown once a finding of the project's files is among them. */
+function split(counted: readonly Finding[], width: number): string[] {
+  if (!counted.some((finding) => finding.location.input !== "database")) return [];
+  const parts = CONFIDENCES.map((confidence) => ({
+    confidence,
+    found: counted.filter((finding) => finding.confidence === confidence).length,
+  }))
+    .filter(({ confidence, found }) => confidence !== "possible" || found > 0)
+    .map(({ confidence, found }) => `${found} ${confidence}`);
+  return wrap(`Counted findings: ${parts.join(", ")}`.split(" "), "", "", width);
+}
+
+function suppressedLines(suppressed: readonly Finding[], { report, width }: Context): string[] {
+  const inline = suppressed.filter((finding) => finding.suppression?.by === "inline").length;
+  const bySource: [number, string][] = [
+    [suppressed.length - inline, report.config?.path ?? "the configuration file"],
+    [inline, "inline directives"],
+  ];
+  return bySource
+    .filter(([count]) => count > 0)
+    .map(
+      ([count, source]) =>
+        `  ${count} ${count === 1 ? "finding" : "findings"} suppressed by ${encodeWithin(source, width - 40)}`,
+    );
+}
+
+/** The counts, the findings and the coverage gaps of what was scanned. */
+function results(context: Context): string[][] {
+  const { report, width } = context;
+  const experimental = new Set(
+    report.rules.filter((rule) => rule.status === "experimental").map((rule) => rule.id),
+  );
+  // A suppression that has not expired takes its finding out of the listing; the JSON report keeps it.
+  const suppressed = report.findings.filter((finding) => finding.suppression?.expired === false);
+  const shown = report.findings.filter((finding) => finding.suppression?.expired !== false);
+  const stable = shown.filter((finding) => !experimental.has(finding.rule_id));
+  const counted = stable.filter((finding) => !isPossibleCode(finding));
+  const possible = stable.filter(isPossibleCode);
+  const separate = shown.filter((finding) => experimental.has(finding.rule_id));
+  return [
+    [...counts(counted, width), ...split(counted, width)],
+    findingsSection("Findings", counted, context),
+    ...(possible.length === 0
+      ? []
+      : [
+          findingsSection(
+            "Possible matches, by name and call shape (not counted above)",
+            possible,
+            context,
+          ),
+        ]),
+    ...(separate.length === 0
+      ? []
+      : [
+          findingsSection(
+            "Experimental rules (shown apart and not counted above)",
+            separate,
+            context,
+          ),
+        ]),
+    ...(suppressed.length === 0
+      ? []
+      : [["Suppressed (not listed or counted above)", ...suppressedLines(suppressed, context)]]),
+    coverage(context),
+  ];
+}
+
 /** The terminal summary: the same text for the same report and options. */
 export function renderTerminal(report: AuditReport, options: RenderOptions): string {
   const context: Context = {
@@ -281,15 +412,9 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
     width: Math.max(MIN_WIDTH, options.width ?? DEFAULT_WIDTH),
   };
   const { width } = context;
-  const experimental = new Set(
-    report.rules.filter((rule) => rule.status === "experimental").map((rule) => rule.id),
-  );
-  // A suppression that has not expired takes its finding out of the listing; the JSON report keeps it.
-  const suppressed = report.findings.filter((finding) => finding.suppression?.expired === false);
-  const shown = report.findings.filter((finding) => finding.suppression?.expired !== false);
-  const counted = shown.filter((finding) => !experimental.has(finding.rule_id));
-  const separate = shown.filter((finding) => experimental.has(finding.rule_id));
-  const posture = postureWarning(report.connecting_role);
+  const posture = report.connecting_role === null ? null : postureWarning(report.connecting_role);
+  // Without the database there are no counts to show, whatever else was read.
+  const unscanned = report.inputs.database === "not-provided";
   const sections = [
     [
       paint(header(context), "bold", context.color),
@@ -302,26 +427,20 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
       inputs(context),
       ...configuration(context),
       ...platform(context),
+      ...code(context),
     ],
-    counts(counted, context.width),
-    [
-      ...findingsSection("Findings", counted, context),
-      ...(suppressed.length === 0
-        ? []
-        : [
-            `  ${suppressed.length} ${suppressed.length === 1 ? "finding" : "findings"} suppressed by ${encodeWithin(report.config?.path ?? "the configuration file", width - 40)}`,
-          ]),
-    ],
-    ...(separate.length === 0
-      ? []
-      : [
-          findingsSection(
-            "Experimental rules (shown apart and not counted above)",
-            separate,
-            context,
-          ),
-        ]),
-    coverage(context),
+    ...(!unscanned
+      ? results(context)
+      : report.findings.length > 0
+        ? [wrap(ONLY_CODE_COUNTED.split(" "), "", "", width), ...results(context)]
+        : report.code === null
+          ? [
+              wrap(NOTHING_SCANNED.split(" "), "", "", width),
+              ...(report.coverage.some((entry) => entry.status !== "complete")
+                ? [coverage(context)]
+                : []),
+            ]
+          : [wrap(ONLY_CODE_READ.split(" "), "", "", width), coverage(context)]),
     wrap(report.not_assessed.map(encode), ";", "", context.width - NOT_ASSESSED_LABEL.length).map(
       (line, index) =>
         index === 0
@@ -341,7 +460,9 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
         : []),
     ],
     wrap(STATEMENTS, "", "", context.width),
-    NEXT_STEPS.map((command, index) => `${index === 0 ? "Next: " : "      "}${command}`),
+    (unscanned ? ADD_DATABASE : NEXT_STEPS).map(
+      (command, index) => `${index === 0 ? "Next: " : "      "}${command}`,
+    ),
   ];
   return `${sections.map((section) => section.join("\n")).join("\n\n")}\n`;
 }

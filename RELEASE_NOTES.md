@@ -8,15 +8,16 @@ Nothing is released yet. Entries are added phase by phase and become the release
 
 ### Foundations (Phase 0)
 
-- The package shape: an ES-module package for Node.js 22, 24 and 26 with a typed entry point and the
+- The package shape: an ES-module package for Node.js 22 (22.18 or later), 24 (24.11 or later) and 26 with a typed entry point and the
   `nightwell` binary, which checks the Node.js version first and prints its version and help.
 - The project's public documents: contributing guide, code of conduct, security policy, threat model,
   stability policy and maintainers.
-- The development gates: `npm run verify`, git hooks, and CI with a single required check, a secret
+- The development gates: `npm run verify`, git hooks, and CI with required checks, a secret
   scan, static analysis, dependency review and a supply-chain scorecard.
 - Contributor guidance for assistant sessions: the working contract lists the commands and what a
   compaction keeps; session hooks check an edited file and, once before a session stops, run the fast
-  checkers, with capped output; credential files are denied to a session.
+  checkers, with capped output; the development tools are installed when a cloud session starts or
+  resumes, and not after a compaction; credential files are denied to a session.
 
 ### Demo fixture (Phase 1)
 
@@ -225,3 +226,147 @@ Nothing is released yet. Entries are added phase by phase and become the release
   through its parent.
 - The transaction sets `row_security` off, so a read that a policy would filter fails and is
   recorded as `no-privilege` instead of running a policy function as the scanner.
+- A routine whose definition is over the size limit and whose source text is empty is stored with no
+  body, not with an empty one, so the missing body is not mistaken for a read one.
+
+### Application code scan (Phase 4)
+
+- `nightwell audit` with no database input writes a report instead of failing, and exits 0, or 4 on a coverage gap: no `--db`,
+  `--snapshot`, `--ssl-ca`, `--tls-no-verify` or `--exposed-schemas`, and `NIGHTWELL_DATABASE_URL` not set.
+  The report's `tls`, `connecting_role`, `platform` and `exposed_schemas` are then `null`, within
+  `schema_version` 1, the database input reads `not-provided`, and the terminal summary says the database
+  was not scanned and prints the command that adds it. The exported types of the four fields include `null`, and `analyze`
+  takes `null` in place of a snapshot.
+- `nightwell audit` reads and parses the JavaScript, TypeScript, Vue, Svelte and Astro files of the working
+  directory, with or without a database, links them and follows clients through them.
+- Followed: relative imports, `paths`, `baseUrl` and `extends` of a project configuration, workspaces, the
+  `$lib`, `~`, `@`, `~~` and `@@` aliases of SvelteKit and Nuxt projects, and the import map of a Deno
+  configuration. Not followed: clients kept in arrays or made through other packages, method names
+  computed from anything but a literal, the later call of a bound method, the `references` of a project
+  configuration, generated configuration that is not in the project or is ignored (such as under
+  `.nuxt/`), aliases set in a framework's own configuration, the `imports` of a `package.json` and URL
+  specifiers other than those below. README lists the known limits.
+- A package named by an `https://esm.sh/` or `https://cdn.skypack.dev/` URL, imported directly or through an
+  import map, is followed as that package; the hosts are data of the rule pack. A URL with a build or registry
+  prefix before the name (such as `v135/`) is not followed.
+- In a Nuxt project, a composable of `composables/` or `app/composables/` that is called without an import is
+  followed; its calls are `probable`, also where a client is passed through it. A name that two such files
+  export, a barrel file included, is not followed, and files under `server/` get no composables.
+- The scan records where each package is imported (file, line, column, whether types only).
+- Known limit: a channel or bucket handle on which no operation is called is not reported.
+- A rule pack may hold `code.` rules (matchers `sdk-factory`, `sdk-call`, `sdk-argument`, `imports-package`),
+  whose findings are in the report with file, line, column and symbol. `possible` code findings are listed
+  apart and counted in no total.
+- Two portable code rules, which are no ties and count in no tie total: imports of PostgreSQL drivers,
+  query builders and ORMs, and files that declare and export types named `Database` and `Json`. Within
+  `schema_version` 1 the report gains the categories `data-access-path` and `generated-artefact` and the
+  subject kind `source-file`, and rule packs the matcher `declares-type`.
+- The built-in pack holds `code.` rules for: environment variables of the project and those injected
+  into functions, gateway paths, hosts, key prefixes and pooler hosts, client creation, the SSR factories and imports of the
+  superseded auth helper packages; table queries, embedded selects and filter strings; RPC calls; auth
+  sessions, sign-in, MFA and admin calls; storage file and bucket calls; Realtime database changes,
+  broadcast and presence; function invocations; and the two portable rules above. Known limit: a select
+  string is not reported as embedding
+  when its only embed starts with `*,` beside an empty call such as `count()`, or when the embedded columns
+  start only with a non-ASCII letter.
+  A select string built by a template with `${}` or joined with `+` is not read; a quoted column name with
+  parentheses, such as `"Price (USD)"`, is reported as an embed. A literal argument over 8192 characters is
+  not read. Not reported as an embed: an empty embed that names only a foreign key (`b!fk()`), and one with
+  a carriage return right after the bracket (`b(\rc)`). A method called on a kept presence state is a second
+  presence finding. Behind two or more storage prefixes (`throwOnError`, `setHeader`) of the same kind, the
+  bucket's name is not shown. Not covered by any rule: `storage.vectors`, `storage.analytics`, `auth.oauth`
+  and `new SupabaseClient(...)`. New with them: the subject kind `code-import`, the
+  category `superseded-package` and `sdk-argument`'s `member`.
+- A rule pack may also use the matchers `environment-name`, `url-literal`, `request-header`, `literal-prefix` and
+  `project-path`. The scan looks at string literals and templates, and at environment names read in code or
+  set in `.env` and `.env.*` files that are not ignored. A finding shows the pack's own pattern or the variable's
+  name, never a literal's text or a variable's value. Within `schema_version` 1 the report gains the categories
+  `environment-variable` and `gateway-request`, the fact source `literal`, and the subject kinds `code-literal`
+  and `environment-name`. A literal over 8192 characters is not looked at.
+  An environment file is read only in part, and gives a gap, from a value that cannot be told from what
+  follows it, such as one that starts with an apostrophe and never closes, a single-quoted value ending in
+  a backslash, or an unquoted value ending in a single backslash with a line after it.
+- Of the literal arguments and member names of a call, only a target (the first argument of a method the
+  pack names as taking a project object's name), a member name and a symbol are shown; none that holds a
+  URL, and a member or a symbol only when written as an identifier is.
+- No shown text of a project (those, a directive's reason, the configuration file's label, exposed schemas
+  and reasons, a unit's name and versions) holds a connection string or looks like a key of the platform. A
+  directive with such a reason suppresses nothing, a configuration file with such a value is refused, and a
+  name or version is left out. Paths of files and directories are shown as they are.
+- Fixed: a class or enum followed by an interface of the same name no longer loses the whole file, and an
+  interface before a class keeps the class's type. A fault in reading a file is now reported as
+  `parse-failed` with `internal-error`, not as a resource limit.
+- Breaking: finding ids are now `nightwell-finding-v2`; every earlier id changes once.
+- `nightwell-ignore-next-line <rule ids> -- <reason>` in the code suppresses the next line's findings;
+  `--no-inline-suppressions` ignores every directive.
+- `--timeout`, 120 s by default, covers database, file scan and matching together.
+- A missed part is a coverage gap, with the new statuses `unsupported-language` and `parse-failed`, and
+  `audit` then exits 4 unless `--allow-gaps` is given. Flow annotations and decorators after `export` do not
+  parse.
+- The configuration file takes `ignore`, a list of `.gitignore` lines, relative to the file's directory.
+- A manifest of another language that names an SDK package with no declaration read is a coverage gap, also
+  when the name is only in a comment or prose. A `package.json` or `pnpm-workspace.yaml` that names one with no
+  dependency read, or under another name, raises the same kind of gap; an `npm:` alias in a dependency field is
+  read as the dependency. Not seen: an SDK's own repository where its URL does not spell the package's name,
+  such as `"sb": "github:supabase/supabase-js"` under another key in `package.json`, or a git URL in
+  `pubspec.yaml` or `requirements.txt`; a percent-encoded name in a URL; a computed name, such as a Kotlin
+  string built from a variable; another registry's alias; a sub-package; a local copy in a folder whose name
+  adds something other than a version, or a path inside a copy; a version with a letter in its first number,
+  such as `2rc1`; a manifest under another file name, such as `setup.py`, or spelled in another case; and a
+  manifest that is a symbolic link, which only the count of skipped links shows.
+- The package bundles the parser `@babel/parser` with `@babel/types`, `@babel/helper-string-parser` and
+  `@babel/helper-validator-identifier`.
+- The supported Node.js minimums are 22.18 and 24.11.
+
+### Large projects and tests of the code scan (Phase 4)
+
+- The scan holds less memory: 5,000 files of about 200 lines are read in about 22 seconds and 1.3 GB
+  (measured 2026-12-24, 4 cores, 15 GB). Larger files, and a project past the entry or member limit, take more.
+- A project past 5,000,000 entries (syntax nodes and the other kept facts, such as imports and exports) or
+  10,000,000 members of their lists (such as object members and call arguments) keeps first the files that make a
+  client, then the files that import them, so that it still has findings; every file left out is counted in a
+  coverage gap.
+- At most 10,000,000 values are followed in a project, and an import specifier or imported name over 200
+  characters is not followed; both are coverage gaps. The imported name meant is one in an `import` or re-export
+  statement or an `import()` type; a long name destructured from `require` is not told. The query and fragment of
+  an `https` or `http` URL that long are not counted, unless an import map that applies to the file has a key that
+  is that URL, with or without a query or fragment.
+- The configuration files of a project are kept up to 4 MiB in all; a file past that is a coverage gap.
+- A target in the code that holds an email address, such as a channel name built around one, is no longer
+  shown: it reads `?`, and the finding id changes with it. Reasons, package names and paths are as before.
+- A `tsconfig.json` or `jsconfig.json` that extends a file outside the scanned directory is now a coverage
+  gap, so `audit` exits 4 for it unless `--allow-gaps` is given. So is one whose `extends` is an absolute
+  path or holds a backslash or a NUL character.
+
+### Lockfile limit (Phase 4)
+
+- A lockfile is read up to 16 MiB and 500,000 entries; every other file stays at 2 MiB. A lockfile between
+  2 and 16 MiB no longer leaves the scan incomplete for its size.
+
+### Edge functions and project configuration (Phase 4)
+
+- Five rules: `code.edge.function` (one finding for each function directory), `config.auth.hook`,
+  `config.rest.exposed-schemas`, `config.functions.settings` and `config.storage.bucket`.
+- `audit` reads `supabase/config.jsonc`, `config.json` or `config.toml` at any depth; a JSON form takes
+  precedence over TOML. No value of a file is shown, except the names of the Data API schema list, shown as the
+  exposed schemas when every one of them may be shown. A file that cannot be read, is not valid UTF-8, is a
+  link or is no regular file is a coverage gap. Not seen: a `supabase` directory that is itself a link, which
+  only the count of skipped links shows.
+- One configuration rule makes at most 10,000 findings over all files; the first in file order are kept, and a
+  coverage entry says the rest are left out.
+- With one configuration file, its Data API schema list is a source of the exposed schemas (after the flag,
+  `nightwell.config.json` and the database setting), and an enabled Postgres Auth hook raises the matching
+  `db.auth.hook-function` finding to `certain`.
+- A rule pack may use the matcher kind `config-key`; the report gains the input status `project-config` in use,
+  the location input `project-config` and the categories `project-config` and `edge-function`.
+- TOML files (`config.toml`, `Pipfile`, `pyproject.toml`) are read by `smol-toml`, bundled with the package.
+  A TOML manifest that is not valid TOML is now reported as not checked where it names an SDK package.
+
+### Code findings and database objects (Phase 4)
+
+- With a database and code in one audit, a code finding carries `reaches`, the table, view, function or bucket
+  its call names, where that is static and in the snapshot; `audit --verbose` shows it on a line under
+  the finding. Finding ids, counts and severities are unchanged, and `schema_version` stays 1.
+- The code data of a rule pack gains `database_links`.
+- Known limit: a report over 64 MiB is refused by `render`, though `audit` writes it: about 48,000 findings reach
+  that size.

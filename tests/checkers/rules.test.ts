@@ -7,7 +7,7 @@ import {
   type LoadedWords,
   type RulesInput,
 } from "../../scripts/checkers/rules.ts";
-import { loadVariants } from "../../scripts/lib/variants.ts";
+import { loadCodeFindings, loadVariants } from "../../scripts/lib/variants.ts";
 import { MANIFEST_OBJECT, subjectMatchesObject } from "../../scripts/lib/fixture-subjects.ts";
 import { loadRulePack } from "../../src/engine/pack.ts";
 import { SUBJECT_KINDS } from "../../src/model/enumerations.ts";
@@ -20,22 +20,24 @@ const only = <T>(item: T | undefined): T => {
   if (item === undefined) throw new Error("the test input lacks an item");
   return item;
 };
-const TODAY = "2026-12-11";
+const TODAY = "2026-12-24";
 
 let base: RulesInput;
-beforeAll(() => {
+beforeAll(async () => {
   const pack = loadRulePack();
   base = {
     pack,
     files: Object.fromEntries(pack.rules.map((rule) => [rule.id, "packs/database/x.yaml"])),
     loaded: json("scripts/data/loaded-words.json") as LoadedWords,
     variants: loadVariants(pack),
+    code: [await loadCodeFindings(pack), await loadCodeFindings(pack)],
     entries: manifestEntries(),
     manifestFile: MANIFEST_PATH,
     packManifest: {
       file: "packs/manifest.yaml",
       text: readFileSync("packs/manifest.yaml", "utf8"),
     },
+    codePack: { file: "packs/code.yaml", text: readFileSync("packs/code.yaml", "utf8") },
     today: TODAY,
   };
 });
@@ -87,7 +89,7 @@ describe("sources (R3)", () => {
     expect(run((i) => (first(i).url = "http://supabase.com/docs/a")).length).toBe(1);
   });
   test("a date in the future, before the floor, or malformed", () => {
-    expect(run((i) => (first(i).read = "2026-12-12"))).toEqual([
+    expect(run((i) => (first(i).read = "2026-12-25"))).toEqual([
       expect.stringContaining("in the future"),
     ]);
     expect(run((i) => (first(i).read = "2026-11-24"))).toEqual([
@@ -123,6 +125,19 @@ describe("the pack manifest's URLs (R3)", () => {
   });
 });
 
+describe("the code pack's URLs (R3)", () => {
+  test("a source on a host that is not accepted is reported against its file", () => {
+    const url = "https://example.com/docs/a";
+    const problems = checkRules({
+      ...base,
+      codePack: { ...base.codePack, text: `${base.codePack.text}# Source: ${url}, read x\n` },
+    });
+    expect(problems.map(({ file, message }) => [file, message])).toEqual([
+      ["packs/code.yaml", `code pack: source '${url}' is not on an accepted host and path (R3)`],
+    ]);
+  });
+});
+
 describe("self-hosted overrides (R3, R11)", () => {
   const override = (input: RulesInput) => {
     const found = input.pack.rules.find((rule) => rule.self_hosted !== undefined)?.self_hosted;
@@ -132,8 +147,8 @@ describe("self-hosted overrides (R3, R11)", () => {
     expect(run((i) => (only(override(i).sources[0]).url = "https://example.com/a"))).toEqual([
       expect.stringMatching(/self_hosted: source 'https:\/\/example.com\/a' is not on an accepted/),
     ]);
-    expect(run((i) => (only(override(i).sources[0]).read = "2026-12-12"))).toEqual([
-      expect.stringContaining("self_hosted: source read date 2026-12-12 is in the future"),
+    expect(run((i) => (only(override(i).sources[0]).read = "2026-12-25"))).toEqual([
+      expect.stringContaining("self_hosted: source read date 2026-12-25 is in the future"),
     ]);
     expect(run((i) => (override(i).sources = []))).toEqual([
       expect.stringContaining("self_hosted: cites no source"),
@@ -330,10 +345,145 @@ describe("the manifest entries", () => {
     });
     expect(messages).toEqual([expect.stringContaining("db.rest.exposed-relation is not in")]);
   });
-  test("a code entry is left to the code scan", () => {
-    expect(
-      run((i) => i.entries.push({ id: "code.x", kind: "tie", location: { file: "a" } })),
-    ).toEqual([]);
+  test("an entry that names no database object and no file", () => {
+    expect(run((i) => i.entries.push({ id: "code.x", kind: "tie", location: {} }))).toContainEqual(
+      expect.stringContaining("names no database object and no file"),
+    );
+  });
+});
+
+describe("the fixture's code", () => {
+  const code = (i: RulesInput) => i.code[0];
+  const both = (i: RulesInput, edit: (run: RulesInput["code"][0]) => void) => {
+    i.code.forEach(edit);
+  };
+
+  test("a removed rule is a finding the entry's expectation lacks", () => {
+    const messages = run((i) => {
+      i.pack.rules = i.pack.rules.filter((rule) => rule.id !== "code.rpc.call");
+      both(i, (scan) => {
+        scan.findings = scan.findings.filter((finding) => finding.rule_id !== "code.rpc.call");
+      });
+    });
+    expect(messages).toContainEqual(
+      "entry code.rpc-search-bottles: expected rule code.rpc.call has no finding on the entry's objects",
+    );
+  });
+  test("a finding the entry does not list", () => {
+    const messages = run((i) => (entry(i, "code.query-single")["expected_rules"] = []));
+    expect(messages).toContainEqual(
+      "entry code.query-single: finding of rule code.data.query is not in expected_rules",
+    );
+  });
+  test("a tie on a control", () => {
+    const messages = run((i) => (entry(i, "code.query-single")["kind"] = "control"));
+    expect(messages).toContainEqual(
+      "entry code.query-single: a control has a tie from rule code.data.query",
+    );
+  });
+  test("a control's portable finding is its file's, and has to be there", () => {
+    const messages = run((i) => {
+      both(i, (scan) => {
+        scan.findings = scan.findings.filter((one) => one.rule_id !== "code.portable.driver");
+      });
+    });
+    expect(messages).toContainEqual(
+      "entry code.control-pg-driver: expected rule code.portable.driver has no finding on the entry's objects",
+    );
+  });
+  test("an entry with a call takes only the portable finding of that call", () => {
+    const messages = run((i) => {
+      both(i, (scan) => {
+        scan.findings = scan.findings.filter((one) => one.evidence.matched !== "kysely");
+      });
+    });
+    expect(messages).toContainEqual(
+      "entry code.control-kysely-builder: expected rule code.portable.driver has no finding on the entry's objects",
+    );
+  });
+  test.each([
+    ["on the control's symbol", "pool"],
+    ["at module level in the control's file", null],
+  ])("a tie %s still fails", (_, symbol) => {
+    const messages = run((i) => {
+      both(i, (scan) => {
+        const query = scan.findings.find((one) => one.rule_id === "code.data.query");
+        if (query === undefined) throw new Error("no query finding");
+        const location = { ...query.location, file: "app/worker/src/reports.ts", symbol };
+        scan.findings.push({ ...query, location });
+      });
+    });
+    expect(messages).toContainEqual(
+      expect.stringMatching(/code\.data\.query .* belongs to no entry/),
+    );
+  });
+  test("a tie that belongs to no entry, and one that belongs to two", () => {
+    const without = run((i) => {
+      i.entries = i.entries.filter((e) => e["id"] !== "code.query-single");
+    });
+    expect(without).toContainEqual(
+      expect.stringMatching(/code\.data\.query .* belongs to no entry/),
+    );
+    const twice = run((i) =>
+      i.entries.push({ ...entry(i, "code.query-single"), id: "code.again" }),
+    );
+    expect(twice).toContainEqual(expect.stringContaining("belongs to more than one entry"));
+  });
+  test("an expected gap the scan does not report", () => {
+    const messages = run((i) => {
+      both(i, (scan) => (scan.gaps = []));
+    });
+    expect(messages).toContainEqual(
+      "entry code.manifest-flutter: the scan reports no gap that matches expected_gap",
+    );
+  });
+  const flutter = "fixture/app/mobile/pubspec.yaml";
+  const expected = (file: string) => ({
+    query: "code-other-sdks",
+    status: "unsupported-language",
+    file,
+  });
+  test("an expected gap of another file than the entry's", () => {
+    const messages = run(
+      (i) => (entry(i, "code.query-single")["expected_gap"] = expected(flutter)),
+    );
+    expect(messages).toContainEqual(
+      "entry code.query-single: expected_gap does not name the entry's file",
+    );
+  });
+  test("an expected gap that names only a part of the gap's path", () => {
+    const messages = run((i) => {
+      const e = entry(i, "code.manifest-flutter");
+      const part = "fixture/pubspec.yaml";
+      e["location"] = { file: part };
+      e["expected_gap"] = expected(part);
+    });
+    expect(messages).toContainEqual(
+      "entry code.manifest-flutter: the scan reports no gap that matches expected_gap",
+    );
+  });
+  test("an expected gap on a file with a code finding", () => {
+    const messages = run((i) => {
+      const e = entry(i, "code.query-single");
+      const { file } = e["location"] as { file: string };
+      e["expected_gap"] = expected(file);
+      both(i, (scan) => {
+        const detail = `not read: ${file.slice("fixture/".length)}`;
+        scan.gaps.push({ ...only(scan.gaps[0]), detail });
+      });
+    });
+    expect(messages).toEqual([
+      "entry code.query-single: expected_gap names a file that has a code finding",
+    ]);
+  });
+  test("two scans that differ, and two findings with one id", () => {
+    expect(run((i) => code(i).findings.pop())).toContainEqual(
+      "two scans of the fixture's code differ",
+    );
+    const messages = run((i) => {
+      both(i, (scan) => scan.findings.push(structuredClone(only(scan.findings[0]))));
+    });
+    expect(messages).toContainEqual(expect.stringContaining("share the id"));
   });
 });
 
@@ -478,5 +628,86 @@ describe("the mapping of location objects to subjects", () => {
       "db.auth.users-foreign-key",
     ]);
     expect(on("db.bottles-quantity-check")).toEqual([]);
+  });
+});
+
+describe("findings of the project configuration", () => {
+  const ENTRY = "code.config-fn-restock";
+  const RULE = "config.functions.settings";
+  test("an entry without its finding is a problem", () => {
+    const messages = run((input) => {
+      for (const scan of input.code) {
+        scan.findings = scan.findings.filter(
+          (finding) => !(finding.rule_id === RULE && finding.subject.name === "functions.restock"),
+        );
+      }
+    });
+    expect(messages).toContain(
+      `entry ${ENTRY}: expected rule ${RULE} has no finding on the entry's objects`,
+    );
+  });
+  test("a finding without its entry is a problem", () => {
+    const messages = run((input) => {
+      input.entries = input.entries.filter((candidate) => candidate["id"] !== ENTRY);
+    });
+    expect(messages).toEqual([
+      expect.stringMatching(/config\.functions\.settings .* belongs to no entry/),
+    ]);
+  });
+});
+
+describe("what a code entry reaches", () => {
+  const PROBLEM = "the findings on the entry do not reach what reaches names";
+  const has = (messages: string[], text: string) => messages.some((m) => m.includes(text));
+
+  test("another object than the findings carry is a problem", () => {
+    const messages = run((input) => {
+      entry(input, "code.fn-restock-update")["reaches"] = {
+        object: "table",
+        schema: "public",
+        name: "cellars",
+      };
+    });
+    expect(has(messages, PROBLEM)).toBe(true);
+  });
+  test("an object where the findings carry none is a problem", () => {
+    const messages = run((input) => {
+      for (const { findings } of input.code) {
+        for (const finding of findings) delete finding.reaches;
+      }
+    });
+    expect(has(messages, PROBLEM)).toBe(true);
+  });
+  test("one finding that carries another object beside the named one is a problem", () => {
+    const messages = run((input) => {
+      for (const { findings } of input.code) {
+        for (const finding of [...findings]) {
+          if (!finding.reaches) continue;
+          const reaches = { ...finding.reaches, name: "casks" };
+          findings.push({ ...structuredClone(finding), reaches });
+        }
+      }
+    });
+    expect(has(messages, PROBLEM)).toBe(true);
+  });
+  test("a reaches that is no mapping is a problem of its own", () => {
+    const messages = run((input) => {
+      entry(input, "code.fn-restock-update")["reaches"] = "bottles";
+    });
+    expect(has(messages, "reaches is not a mapping")).toBe(true);
+    expect(has(messages, "reaches is on no code entry")).toBe(false);
+  });
+  test("reaches on an entry of no code is a problem", () => {
+    const messages = run((input) => {
+      const other = input.entries.find((one) => !String(one["id"]).startsWith("code."));
+      only(other)["reaches"] = { object: "bucket", name: "labels" };
+    });
+    expect(has(messages, "reaches is on no code entry")).toBe(true);
+  });
+  test("a finding that carries an object on an entry without reaches is a problem", () => {
+    const messages = run((input) => {
+      delete entry(input, "code.fn-restock-update")["reaches"];
+    });
+    expect(has(messages, "reaches is missing")).toBe(true);
   });
 });

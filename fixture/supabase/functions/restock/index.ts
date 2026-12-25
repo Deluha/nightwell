@@ -1,6 +1,5 @@
 // planted: code.fn-import-npm (tie)
 import { createClient } from 'npm:@supabase/supabase-js@2'
-// planted: code.fn-import-relative (tie)
 import { corsHeaders } from '../_shared/cors.ts'
 
 // planted: code.fn-env-injected (tie)
@@ -27,3 +26,6 @@ Deno.serve(async (req) => {
     { status: error ? 500 : 200, headers: corsHeaders }
   )
 })
+// planted: code.fn-env-url (tie)
+// planted: code.fn-env-db-url (tie)
+// planted: code.fn-env-legacy-key (tie)

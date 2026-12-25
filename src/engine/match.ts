@@ -30,8 +30,28 @@ function oneOrMore(value: string | string[]): string[] {
   return typeof value === "string" ? [value] : value;
 }
 
+/** A pattern without `?` is its literal runs in order, each found by the engine's own search. */
+function runsMatch(runs: readonly string[], value: string): boolean {
+  const [first = "", ...rest] = runs;
+  const last = rest.pop();
+  if (last === undefined) return value === first;
+  if (!value.startsWith(first)) return false;
+  let at = first.length;
+  for (const run of rest) {
+    const found = value.indexOf(run, at);
+    if (found < 0) return false;
+    at = found + run.length;
+  }
+  return value.length - last.length >= at && value.endsWith(last);
+}
+
+/** Half a surrogate pair, which a search of the text would find inside a whole character. */
+const LONE_SURROGATE = /\p{Surrogate}/u;
+
 /** `*` is any run of characters and `?` is one character; nothing else is special. */
 export function globMatches(glob: string, value: string): boolean {
+  // Far faster than a walk over the characters, which only `?` and a lone surrogate need.
+  if (!glob.includes("?") && !LONE_SURROGATE.test(glob)) return runsMatch(glob.split("*"), value);
   const pattern = Array.from(glob);
   const text = Array.from(value);
   let p = 0;
@@ -158,4 +178,32 @@ export function evaluate(matcher: Matcher, input: MatchInput): Match | null {
   const spec = (matcher as Record<string, ValueSpec>)[kind ?? ""];
   if (kind === undefined || spec === undefined) return null;
   return factMatches(input, kind, (value) => valueMatches(spec, value));
+}
+
+/**
+ * Each `*` of a pattern, never its first part, stands for one or more members. The runs of names
+ * between them are placed from the left, each as early as it fits, so nothing is tried twice.
+ */
+export function pathMatches(pattern: string, segments: readonly { name: string }[]): boolean {
+  let run: string[] = [];
+  const runs = [run];
+  for (const part of pattern.split(".")) {
+    if (part === "*") runs.push((run = []));
+    else run.push(part);
+  }
+  const fits = (names: readonly string[], at: number): boolean =>
+    names.every((name, index) => segments[at + index]?.name === name);
+  const [first = [], ...rest] = runs;
+  const last = rest.pop();
+  if (!fits(first, 0)) return false;
+  if (last === undefined) return segments.length === first.length;
+  let end = first.length;
+  for (const names of rest) {
+    let at = end + 1;
+    while (at + names.length <= segments.length && !fits(names, at)) at++;
+    if (at + names.length > segments.length) return false;
+    end = at + names.length;
+  }
+  const at = segments.length - last.length;
+  return at > end && fits(last, at);
 }

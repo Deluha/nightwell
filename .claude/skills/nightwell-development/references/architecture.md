@@ -10,7 +10,7 @@ One direction of dependency: `cli` → everything; `model` ← everything; nothi
 | `src/index.ts`  | The public API                                                                                                            | Phase 0 (empty), Phase 2         |
 | `src/model/`    | Finding, enumerations, typed errors; the source of the JSON Schemas                                                       | Phase 1 (feature areas), Phase 2 |
 | `src/collect/`  | Connection, the fixed statement set, the redacted catalog snapshot                                                        | Phase 2                          |
-| `src/engine/`   | Rule-pack loader, matcher kinds, fact extraction                                                                          | Phase 2                          |
+| `src/engine/`   | Rule-pack loader, matcher kinds, fact extraction, the runners of database and code rules                                  | Phase 2                          |
 | `src/report/`   | One renderer per output form                                                                                              | Phase 2                          |
 | `src/codescan/` | Static analysis of JavaScript and TypeScript                                                                              | Phase 4                          |
 | `src/score/`    | Dependency score per feature area                                                                                         | Phase 5                          |
@@ -48,11 +48,12 @@ description.
 
 ## Tech stack
 
-- TypeScript on Node.js 22, 24 and 26, ES modules only, distributed through npm.
+- TypeScript on Node.js 22 (22.18 or later), 24 (24.11 or later) and 26, ES modules only, distributed through npm.
 - Development runs TypeScript directly through Node's type stripping (Node 22.18 or newer); the
   published package holds compiled JavaScript and type declarations.
-- One JavaScript/TypeScript parser, `@babel/parser`: used by the checkers now, and by the code scan and
-  the JSONC reader later.
+- One JavaScript/TypeScript parser, `@babel/parser`: used by the checkers and by the code scan, which runs
+  it in a worker thread; what comes back is the outcome, a position, and for a parsed source the bounded
+  facts of `src/codescan/facts.ts`, never the syntax tree.
 - Runtime dependencies are added by the phase that first uses them and are bundled into the tarball;
   the committed list is `scripts/data/production-dependencies.json`.
 - Argument parsing and colour come from Node built-ins. The test runner is Vitest.

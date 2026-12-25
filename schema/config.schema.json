@@ -16,7 +16,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "rule": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+          "rule": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
           "reason": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]{1,500}$" }
         },
         "required": ["rule", "reason"],
@@ -43,7 +43,10 @@
           {
             "type": "object",
             "properties": {
-              "rule": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+              "rule": {
+                "type": "string",
+                "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$"
+              },
               "object": { "$ref": "#/$defs/Subject" },
               "reason": {
                 "type": "string",
@@ -56,6 +59,10 @@
           }
         ]
       }
+    },
+    "ignore": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]{0,1000}$" }
     }
   },
   "required": ["schema_version"],
@@ -97,7 +104,14 @@
             "role",
             "event-trigger",
             "type",
-            "security-label"
+            "security-label",
+            "code-call",
+            "code-import",
+            "code-literal",
+            "environment-name",
+            "source-file",
+            "config-key",
+            "edge-function"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },

@@ -33,16 +33,20 @@ export interface AuditReport {
   config: ConfigReport | null;
   /** Volatile: never compared. */
   created_at: string;
-  /** How the scan's database connection was secured, copied from the snapshot. */
-  tls: TlsState;
-  /** The posture of the role the scan connected as, copied from the snapshot. */
-  connecting_role: RolePosture;
-  platform: PlatformReport;
+  /** How the scan's database connection was secured, copied from the snapshot; null when no database was given. */
+  tls: TlsState | null;
+  /** The posture of the role the scan connected as, copied from the snapshot; null when no database was given. */
+  connecting_role: RolePosture | null;
+  /** Null when no database was given. */
+  platform: PlatformReport | null;
   inputs: Record<Input, InputStatus>;
+  /** Null when no source file, manifest or lockfile was found, and nothing was missed. */
+  code: CodeReport | null;
+  /** Null when no database was given. */
   exposed_schemas: {
     values: string[];
     source: ExposedSchemaSource;
-  };
+  } | null;
   coverage: CoverageEntry[];
   /** The rules that fired, sorted by id. */
   rules: RuleSummary[];
@@ -60,6 +64,15 @@ export declare const CATEGORIES: readonly [
   "outbound-request",
   "api-exposure",
   "role-setting",
+  "client-creation",
+  "sdk-call",
+  "superseded-package",
+  "environment-variable",
+  "gateway-request",
+  "data-access-path",
+  "generated-artefact",
+  "project-config",
+  "edge-function",
 ];
 export declare const CONFIDENCES: readonly ["certain", "probable", "possible"];
 export declare const CONNECTION_FAILURES: readonly [
@@ -90,6 +103,8 @@ export declare const COVERAGE_STATUSES: readonly [
   "partial",
   "limit-exceeded",
   "lock-timeout",
+  "unsupported-language",
+  "parse-failed",
 ];
 export interface CatalogSnapshot {
   schema_version: 1;
@@ -299,6 +314,8 @@ export interface Config {
   format?: OutputFormat;
   rules_off?: RuleSwitch[];
   suppressions?: Suppression[];
+  /** Files the code scan leaves out, each a line of `.gitignore`. */
+  ignore?: string[];
 }
 /** The configuration file an audit applied; the report holds `null` when none applied. */
 export interface ConfigReport {
@@ -374,7 +391,13 @@ export declare class DeadlineError extends RuntimeError {
 export type Deployment = (typeof DEPLOYMENTS)[number];
 export type DeploymentBasis = (typeof DEPLOYMENT_BASES)[number];
 export declare const ERROR_KINDS: readonly ["usage", "configuration", "connection", "runtime"];
-export declare const EXPOSED_SCHEMA_SOURCES: readonly ["flag", "config", "setting", "assumed"];
+export declare const EXPOSED_SCHEMA_SOURCES: readonly [
+  "flag",
+  "config",
+  "setting",
+  "project-config",
+  "assumed",
+];
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 export interface Evidence {
   fact_source: FactSource;
@@ -402,7 +425,17 @@ export interface ExternalPackManifest {
   pack_format_version: 1;
   files: string[];
 }
-export declare const FACT_SOURCES: readonly ["catalog-dependency", "token-stream", "transitive"];
+export declare const FACT_SOURCES: readonly [
+  "catalog-dependency",
+  "token-stream",
+  "transitive",
+  "data-flow",
+  "type-annotation",
+  "framework-convention",
+  "call-shape",
+  "literal",
+  "config-file",
+];
 export declare const FEATURE_AREAS: readonly [
   "database",
   "auth",
@@ -448,6 +481,8 @@ export interface Finding {
   message: string;
   sources: SourceRef[];
   suppression?: FindingSuppression;
+  /** The database object the call of a code finding names, where the snapshot holds it. */
+  reaches?: Subject;
 }
 /** A suppression that matched the finding; the finding is kept, never removed. */
 export interface FindingSuppression {
@@ -455,6 +490,8 @@ export interface FindingSuppression {
   expires: string | null;
   /** True when `expires` is before the analysis day; the finding then counts as unsuppressed. */
   expired: boolean;
+  /** Present for an inline directive; without it the configuration file suppressed the finding. */
+  by?: "inline";
 }
 export declare const GRANT_TARGETS: readonly [
   "table",
@@ -487,7 +524,7 @@ export type InventoryState = (typeof INVENTORY_STATES)[number];
 /** The buckets a redacted string, a long number or a comment length falls into, shortest first. */
 export declare const LENGTH_BUCKETS: readonly ["0", "1-7", "8-31", "32-127", "128+"];
 export type LengthBucket = (typeof LENGTH_BUCKETS)[number];
-export type Location = DatabaseLocation;
+export type Location = DatabaseLocation | CodeLocation | ProjectConfigLocation;
 export declare const MATCHER_KINDS: readonly [
   "subject-kind",
   "in-schema",
@@ -501,6 +538,17 @@ export declare const MATCHER_KINDS: readonly [
   "publication-member",
   "privilege",
   "exposed-schema",
+  "sdk-factory",
+  "sdk-call",
+  "sdk-argument",
+  "imports-package",
+  "environment-name",
+  "url-literal",
+  "request-header",
+  "literal-prefix",
+  "project-path",
+  "declares-type",
+  "config-key",
 ];
 export type Matcher =
   | {
@@ -550,6 +598,45 @@ export type Matcher =
     }
   | {
       "exposed-schema": boolean;
+    }
+  | {
+      "sdk-factory": {
+        package: ValueSpec;
+        name: ValueSpec;
+      };
+    }
+  | {
+      "sdk-call": string;
+    }
+  | {
+      "sdk-argument": ArgumentMatcher;
+    }
+  | {
+      "imports-package": ValueSpec;
+    }
+  | {
+      "environment-name": ValueSpec;
+    }
+  | {
+      "url-literal": UrlPattern;
+    }
+  | {
+      "request-header": {
+        name: string;
+        url: UrlPattern;
+      };
+    }
+  | {
+      "literal-prefix": string;
+    }
+  | {
+      "declares-type": ValueSpec;
+    }
+  | {
+      "project-path": ValueSpec;
+    }
+  | {
+      "config-key": ConfigKey;
     };
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 export declare abstract class NightwellError extends Error {
@@ -795,6 +882,13 @@ export declare const SUBJECT_KINDS: readonly [
   "event-trigger",
   "type",
   "security-label",
+  "code-call",
+  "code-import",
+  "code-literal",
+  "environment-name",
+  "source-file",
+  "config-key",
+  "edge-function",
 ];
 /**
  * What a rule says instead when the deployment is self-hosted or local: its tie kind and wording
@@ -892,19 +986,14 @@ export type ValueSpec =
       glob: string | string[];
     };
 /**
- * The facts of one snapshot, the rules of one pack over them, and the report that results. A
- * configuration switches rules off and marks suppressed findings; it throws a `ConfigurationError`
- * when it names a rule the pack lacks.
+ * The facts of one snapshot, the rules of one pack over them, and the report that results; with no
+ * snapshot, the report that says no database was given. A configuration switches rules off and marks
+ * suppressed findings; it throws a `ConfigurationError` when it names a rule the pack lacks.
  */
 export declare function analyze(
-  snapshot: CatalogSnapshot,
+  snapshot: CatalogSnapshot | null,
   pack: RulePack,
-  options?: {
-    exposedSchemas?: readonly string[];
-    /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
-    exposedSchemasSource?: "flag" | "config";
-    config?: AnalysisConfig;
-  },
+  options?: Options,
 ): AuditReport;
 /**
  * Reads the catalogs of one database and returns the redacted snapshot. The pack decides which
@@ -935,3 +1024,96 @@ export declare function render(
   format: OutputFormat,
   options?: RenderOptions,
 ): string;
+
+// Referenced by the exports, not exported
+/**
+ * An argument by its position, from 1, or a property of an object argument by its key; with `member`,
+ * of the calls of that segment alone.
+ */
+type ArgumentMatcher = (
+  | {
+      position: number;
+    }
+  | {
+      key: string;
+    }
+) &
+  (
+    | {
+        value: ValueSpec;
+      }
+    | {
+        present: true;
+      }
+  ) & {
+    member?: string;
+  };
+interface CodeLocation {
+  input: "code";
+  /** Relative to the scanned directory, POSIX separators. */
+  file: string;
+  line: number;
+  /** From 1. */
+  column: number;
+  /** The enclosing symbol; null at module level. */
+  symbol: string | null;
+}
+/** What the code scan read of the working directory. */
+interface CodeReport {
+  units: CodeUnit[];
+  /** Source files. */
+  files: {
+    parsed: number;
+    skipped: number;
+    failed: number;
+  };
+  /** The entries each source told the scan to skip; a skipped directory is one. */
+  ignored: {
+    source: IgnoreSource;
+    skipped: number;
+  }[];
+  links_skipped: number;
+}
+/** A directory of the scanned project that holds a `package.json`. */
+interface CodeUnit {
+  /** Relative to the scanned directory, POSIX separators; "." is the directory itself. */
+  path: string;
+  name: string | null;
+  /** The platform's packages it declares; `locked` is the version its lockfile settles. */
+  sdk_packages: {
+    name: string;
+    range: string | null;
+    locked: string | null;
+  }[];
+}
+/**
+ * A dotted key path of the project's configuration, `*` standing for one segment. With `switch`,
+ * that key of the matched table turns the match off (`false`) or leaves it in doubt (no boolean).
+ */
+type ConfigKey =
+  | string
+  | {
+      path: string;
+      switch: string;
+    };
+/** What told the code scan to skip an entry of a scanned project. */
+declare const IGNORE_SOURCES: readonly ["default", "gitignore", "config"];
+type IgnoreSource = (typeof IGNORE_SOURCES)[number];
+interface Options {
+  exposedSchemas?: readonly string[];
+  /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
+  exposedSchemasSource?: "flag" | "config";
+  config?: AnalysisConfig;
+}
+interface ProjectConfigLocation {
+  input: "project-config";
+  /** Relative to the scanned directory, POSIX separators. */
+  file: string;
+  /** The dotted key, a segment that may not be shown as `?`. */
+  key: string;
+}
+/** A host glob, a path that a literal's path is or goes on from, or both; at least one. */
+interface UrlPattern {
+  host?: string;
+  path?: string;
+}

@@ -2,9 +2,10 @@ import type {
   Deployment,
   DeploymentBasis,
   ExposedSchemaSource,
-  InventoryState,
+  IgnoreSource,
   Input,
   InputStatus,
+  InventoryState,
   RuleStatus,
   RuleWording,
   TlsState,
@@ -26,14 +27,17 @@ export interface RuleSummary {
   wording?: RuleWording;
 }
 
-/** What no scan of the database can see; every report lists it (R11). */
+/** The environment variable a database is read from when no source is named. */
+export const DATABASE_VARIABLE = "NIGHTWELL_DATABASE_URL";
+
+/** What no scan reads; every report lists it (R11). */
 export const NOT_ASSESSED: readonly string[] = [
   "Authentication providers and their settings",
   "Storage and bucket settings",
   "Edge-function secrets",
   "Gateway and network configuration",
   "The project's dashboard settings",
-  "Application code, until the code scan exists",
+  "Code in languages other than JavaScript and TypeScript",
   "The hosted platform's own operations",
 ];
 
@@ -56,6 +60,25 @@ export interface ConfigReport {
   rules_off: { id: string; reason: string }[];
 }
 
+/** A directory of the scanned project that holds a `package.json`. */
+export interface CodeUnit {
+  /** Relative to the scanned directory, POSIX separators; "." is the directory itself. */
+  path: string;
+  name: string | null;
+  /** The platform's packages it declares; `locked` is the version its lockfile settles. */
+  sdk_packages: { name: string; range: string | null; locked: string | null }[];
+}
+
+/** What the code scan read of the working directory. */
+export interface CodeReport {
+  units: CodeUnit[];
+  /** Source files. */
+  files: { parsed: number; skipped: number; failed: number };
+  /** The entries each source told the scan to skip; a skipped directory is one. */
+  ignored: { source: IgnoreSource; skipped: number }[];
+  links_skipped: number;
+}
+
 export interface AuditReport {
   schema_version: 1;
   tool: { name: "nightwell"; version: string };
@@ -71,13 +94,17 @@ export interface AuditReport {
   config: ConfigReport | null;
   /** Volatile: never compared. */
   created_at: string;
-  /** How the scan's database connection was secured, copied from the snapshot. */
-  tls: TlsState;
-  /** The posture of the role the scan connected as, copied from the snapshot. */
-  connecting_role: RolePosture;
-  platform: PlatformReport;
+  /** How the scan's database connection was secured, copied from the snapshot; null when no database was given. */
+  tls: TlsState | null;
+  /** The posture of the role the scan connected as, copied from the snapshot; null when no database was given. */
+  connecting_role: RolePosture | null;
+  /** Null when no database was given. */
+  platform: PlatformReport | null;
   inputs: Record<Input, InputStatus>;
-  exposed_schemas: { values: string[]; source: ExposedSchemaSource };
+  /** Null when no source file, manifest or lockfile was found, and nothing was missed. */
+  code: CodeReport | null;
+  /** Null when no database was given. */
+  exposed_schemas: { values: string[]; source: ExposedSchemaSource } | null;
   coverage: CoverageEntry[];
   /** The rules that fired, sorted by id. */
   rules: RuleSummary[];

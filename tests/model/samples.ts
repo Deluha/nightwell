@@ -100,6 +100,7 @@ export const report = {
     hosted_reference: "none",
   },
   inputs: { database: "scanned", code: "not-provided", "project-config": "not-provided" },
+  code: null,
   exposed_schemas: { values: ["public"], source: "assumed" },
   coverage: [],
   rules: [],
@@ -130,6 +131,35 @@ export const externalManifest = {
   pack_version: "1.0.0",
   pack_format_version: 1,
   files: ["team.yaml"],
+};
+export const codePack = {
+  schema_version: 1,
+  ignore: ["node_modules/"],
+  sdk_packages: ["a-package"],
+  module_urls: [{ host: "a.example", path: "/" }],
+  other_sdks: [{ language: "Dart", manifests: ["pubspec.yaml"], packages: ["a_package"] }],
+  factories: [{ package: "a-package", name: "make", client_in: "client" }],
+  client_types: [{ package: "a-package", name: "Client" }],
+  accessors: [{ module: "a-framework", global: "useClient", gives: "client" }],
+  target_methods: ["from"],
+  database_links: {
+    default_schema: "main",
+    schema_member: "schema",
+    relations: ["from", "schema.from"],
+    functions: ["rpc"],
+    buckets: "files",
+    listeners: { paths: ["channel.*.on"], event: "changes", schema_key: "s", table_key: "t" },
+    client_schema_options: ["db"],
+  },
+  receiver_names: ["client*"],
+  key_shapes: ["*a_key_*"],
+  functions: { parent: "functions", entries: ["index.ts"] },
+  project_config: {
+    directory: "platform",
+    files: [{ name: "config.toml", format: "toml" }],
+    exposed_schemas: "api.schemas",
+    hooks: { path: "auth.hook.*", uri_prefix: "pg-functions://", rule: "db.auth.hook-function" },
+  },
 };
 export const inventory = {
   inventory_format_version: 1,
@@ -164,6 +194,7 @@ export const samples = {
   "rule-file": ruleFile,
   "pack-manifest": manifest,
   "external-pack-manifest": externalManifest,
+  "code-pack": codePack,
   inventory,
   config,
 };

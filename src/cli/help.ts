@@ -1,4 +1,5 @@
 import { DEADLINE_DEFAULT_MS } from "../collect/statements.ts";
+import { DATABASE_VARIABLE } from "../model/report.ts";
 import { COMMAND_FLAGS, COMMANDS, type Command } from "./args.ts";
 import { DEFAULT_DB_SOURCE } from "./db-source.ts";
 import { EXIT_GAPS, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE } from "./exit.ts";
@@ -52,6 +53,10 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     usage: "--allow-gaps",
     text: [`Exit ${EXIT_OK} although coverage is incomplete`],
   },
+  "no-inline-suppressions": {
+    usage: "--no-inline-suppressions",
+    text: ["Ignore the inline directives of the code; every finding they name is listed"],
+  },
   pseudonymize: {
     usage: "--pseudonymize",
     text: [
@@ -99,7 +104,7 @@ const GLOBAL_FLAG_ORDER = Object.keys(FLAGS);
 const USAGE_WIDTH = 25;
 
 const SUMMARY: Readonly<Record<Command, string>> = {
-  audit: "Scan a database, or read a snapshot, and write the report",
+  audit: "Scan a database or snapshot and the working directory's code",
   snapshot: "Scan a database and write the redacted catalog snapshot",
   render: "Write a saved JSON report in another form, without scanning",
   rules: "List the rules, or explain one",
@@ -116,7 +121,10 @@ const USAGE: Readonly<Record<Command, string>> = {
 
 const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>> = {
   audit: [
-    ["nightwell audit", "Scan the database in NIGHTWELL_DATABASE_URL and print the report"],
+    [
+      "nightwell audit",
+      `Scan the database in ${DATABASE_VARIABLE}; when it is not set, report without one`,
+    ],
     [
       'nightwell audit --db file:db.url --label "before the move" --out report.json',
       "Read the connection string from an owner-only file and write the report",
@@ -146,6 +154,14 @@ const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>
     ["nightwell rules list --rules ./my-pack --format json", "Include an external pack"],
   ],
   reads: [["nightwell reads --format json", "List what the collector may read, as JSON"]],
+};
+
+/** What a command's own help says below its options. */
+const NOTES: Partial<Record<Command, readonly string[]>> = {
+  audit: [
+    `audit scans no database when ${DATABASE_VARIABLE} is not set and none of`,
+    "--db, --snapshot, --ssl-ca, --tls-no-verify, --exposed-schemas is given.",
+  ],
 };
 
 function flagLines(flags: readonly string[], scoped: boolean): string[] {
@@ -203,6 +219,7 @@ export function helpFor(command: Command | null): string {
       "",
     ].join("\n");
   }
+  const note = NOTES[command];
   return [
     `Usage: ${USAGE[command]}`,
     "",
@@ -212,6 +229,7 @@ export function helpFor(command: Command | null): string {
     ...flagLines(COMMAND_FLAGS[command], false),
     HELP_FLAG,
     "",
+    ...(note === undefined ? [] : [...note, ""]),
     EXIT_CODES,
     "",
     examples([command]),

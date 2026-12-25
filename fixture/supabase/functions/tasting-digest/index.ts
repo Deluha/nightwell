@@ -17,3 +17,4 @@ Deno.serve(async () => {
 
   return Response.json({ notes: count ?? 0 }, { status: error ? 500 : 200 })
 })
+// planted: code.fn-digest-env-keys (tie)

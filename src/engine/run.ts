@@ -12,11 +12,11 @@ import {
   type Finding,
   type Subject,
 } from "../model/finding.ts";
-import type { Rule, RulePack } from "../model/rule.ts";
+import { ruleInput, type Rule, type RulePack } from "../model/rule.ts";
 
 // One pass, so a replaced value that looks like a placeholder is never expanded again. The text is
 // not encoded here; each renderer encodes for its output. The names are `MESSAGE_PLACEHOLDERS`.
-function render(template: string, subject: Subject, matched: string): string {
+export function renderMessage(template: string, subject: Subject, matched: string): string {
   // Typed by the list, so a placeholder the loader accepts cannot lack a value.
   const values: Record<(typeof MESSAGE_PLACEHOLDERS)[number], string> = {
     subject: subjectDisplay(subject),
@@ -37,7 +37,7 @@ function shown(evidence: Match["evidence"], fallback: string): string {
 }
 
 /** The weaker of the match's confidence and the rule's own, when it has one. */
-function capped(confidence: Confidence, ceiling: Confidence | undefined): Confidence {
+export function capped(confidence: Confidence, ceiling: Confidence | undefined): Confidence {
   return ceiling !== undefined && confidenceRank(ceiling) > confidenceRank(confidence)
     ? ceiling
     : confidence;
@@ -63,10 +63,14 @@ function direct(
     location: { input: "database" },
     // A match on the subject alone has no fact behind it; the catalog stated the subject itself.
     evidence: { fact_source: match.evidence?.source ?? "catalog-dependency", matched, path: [] },
-    message: render(rule.message, subject, shown(match.evidence, matched)),
+    message: renderMessage(rule.message, subject, shown(match.evidence, matched)),
     sources: rule.sources,
   };
 }
+
+/** The order of the findings of a report: by area, rule id, then id. */
+export const compareFindings = (a: Finding, b: Finding): number =>
+  compareText(a.area, b.area) || compareText(a.rule_id, b.rule_id) || compareText(a.id, b.id);
 
 /**
  * Every rule over every subject, then the closure over the call edges. Deprecated rules still run;
@@ -81,6 +85,8 @@ export function runRules(
   const databaseTarget = { subject: null, facts: facts.database, exposed: false };
   const found: Finding[] = [];
   for (const rule of pack.rules) {
+    // Rules of the code are run over the code, by code.ts.
+    if (ruleInput(rule.id) !== "db") continue;
     if (rule.applies_when !== undefined && evaluate(rule.applies_when, databaseTarget) === null) {
       continue;
     }
@@ -116,9 +122,6 @@ export function runRules(
     }),
   );
 
-  const findings = [...found, ...closure.findings].sort(
-    (a, b) =>
-      compareText(a.area, b.area) || compareText(a.rule_id, b.rule_id) || compareText(a.id, b.id),
-  );
+  const findings = [...found, ...closure.findings].sort(compareFindings);
   return { findings, capped: closure.capped };
 }

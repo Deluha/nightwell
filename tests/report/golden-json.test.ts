@@ -1,8 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { format, resolveConfig } from "prettier";
 import { describe, expect, test } from "vitest";
-import { parseReport, parseSnapshot, render } from "../../src/index.ts";
+import { FIXTURE_DIR, loadCodeReport } from "../../scripts/lib/variants.ts";
+import { loadRulePack, parseReport, parseSnapshot, render } from "../../src/index.ts";
+import { capture } from "../cli/harness.ts";
+import { PRIMARY_MAJOR, SNAPSHOT_VARIANTS } from "../snapshots/paths.ts";
 import { expectGolden } from "./golden.ts";
 import { primaryReport } from "./primary.ts";
 
@@ -30,6 +34,32 @@ describe("the JSON report of the primary snapshot", () => {
     // Laid out as `prettier --check .` expects (as the primary snapshot is); the content is unchanged.
     const config = await resolveConfig(path);
     expectGolden(path, await format(render(report, "json"), { ...config, parser: "json" }));
+  });
+
+  test("joined with the fixture's code, matches its golden file", { timeout: 60_000 }, async () => {
+    const path = `${GOLDEN_DIR}/report-primary-code.json`;
+    const joined = (await loadCodeReport(loadRulePack())).report;
+    const report = { ...joined, label: "local", created_at: FIXED_CREATED_AT };
+    const config = await resolveConfig(path);
+    expectGolden(path, await format(render(report, "json"), { ...config, parser: "json" }));
+  });
+});
+
+describe("the report the goldens are made from", () => {
+  // Without a database the creation time is the time of the run, so it alone is made equal.
+  test.each([
+    ["of the code alone", false],
+    ["joined with the primary snapshot", true],
+  ])("is the one `audit` prints, %s", { timeout: 120_000 }, async (_, withDatabase) => {
+    const snapshot = resolve(SNAPSHOT_VARIANTS[PRIMARY_MAJOR].snapshot);
+    const args = withDatabase ? ["--snapshot", snapshot] : [];
+    const run = await capture(["audit", "--format", "json", ...args], {
+      cwd: resolve(FIXTURE_DIR),
+    });
+    const built = (await loadCodeReport(loadRulePack(), withDatabase)).report;
+    const printed = parseReport(run.out);
+    expect(printed.inputs.code).not.toBe("not-provided");
+    expect(run.out).toBe(render({ ...built, created_at: printed.created_at }, "json"));
   });
 });
 

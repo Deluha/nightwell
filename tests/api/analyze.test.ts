@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { describe, expect, test } from "vitest";
 import {
   analyze,
@@ -151,7 +153,7 @@ describe("analyze", () => {
     test("a role setting comes before a database setting", () => {
       const both = withRoleSetting("fromrole");
       both.database_settings = [{ name: SETTING, database: null, value: toks("S:fromdb") }];
-      expect(analyze(both, pack).exposed_schemas.values).toEqual(["fromrole"]);
+      expect(analyze(both, pack).exposed_schemas?.values).toEqual(["fromrole"]);
     });
 
     test("the default is assumed when no usable setting exists", () => {
@@ -206,4 +208,31 @@ describe("analyze: finding ids", () => {
       "db.roles.grant-to-api-role",
     ]);
   });
+});
+
+test("without a snapshot the report says no database was given and passes its schema", () => {
+  const config = {
+    schema_version: 1 as const,
+    exposed_schemas: ["web"],
+    rules_off: [{ rule: "db.auth.fires", reason: "r" }],
+  };
+  const report = analyze(null, pack, {
+    exposedSchemas: config.exposed_schemas,
+    config: { config, path: "nightwell.config.json", digest: NO_DIGEST, today: "2026-12-23" },
+  });
+  expect(report).toMatchObject({
+    tls: null,
+    connecting_role: null,
+    platform: null,
+    exposed_schemas: null,
+    inputs: { database: "not-provided", code: "not-provided", "project-config": "not-provided" },
+    coverage: [],
+    rules: [],
+    findings: [],
+    config: { digest: NO_DIGEST, rules_off: [{ id: "db.auth.fires", reason: "r" }] },
+  });
+  expect(Date.parse(report.created_at)).not.toBeNaN();
+  const schema = JSON.parse(readFileSync("schema/report.schema.json", "utf8")) as object;
+  const validate = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
+  expect(validate(report), JSON.stringify(validate.errors)).toBe(true);
 });

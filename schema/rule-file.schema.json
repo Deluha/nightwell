@@ -10,7 +10,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+          "id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
           "title": { "type": "string" },
           "area": { "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"] },
           "category": {
@@ -23,7 +23,16 @@
               "extension",
               "outbound-request",
               "api-exposure",
-              "role-setting"
+              "role-setting",
+              "client-creation",
+              "sdk-call",
+              "superseded-package",
+              "environment-variable",
+              "gateway-request",
+              "data-access-path",
+              "generated-artefact",
+              "project-config",
+              "edge-function"
             ]
           },
           "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -231,7 +240,14 @@
                   "role",
                   "event-trigger",
                   "type",
-                  "security-label"
+                  "security-label",
+                  "code-call",
+                  "code-import",
+                  "code-literal",
+                  "environment-name",
+                  "source-file",
+                  "config-key",
+                  "edge-function"
                 ]
               },
               "minItems": 1
@@ -314,6 +330,214 @@
           "type": "object",
           "properties": { "exposed-schema": { "type": "boolean" } },
           "required": ["exposed-schema"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-factory": {
+              "type": "object",
+              "properties": {
+                "package": { "$ref": "#/$defs/ValueSpec" },
+                "name": { "$ref": "#/$defs/ValueSpec" }
+              },
+              "required": ["package", "name"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["sdk-factory"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-call": {
+              "type": "string",
+              "pattern": "^(?=.{1,200}$)[^.*\\s]+(\\.(\\*|[^.*\\s]+))*$"
+            }
+          },
+          "required": ["sdk-call"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-argument": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "position": { "type": "integer", "minimum": 1 },
+                    "value": { "$ref": "#/$defs/ValueSpec" },
+                    "member": { "type": "string" }
+                  },
+                  "required": ["position", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "position": { "type": "integer", "minimum": 1 },
+                    "present": { "const": true },
+                    "member": { "type": "string" }
+                  },
+                  "required": ["position", "present"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": { "type": "string" },
+                    "value": { "$ref": "#/$defs/ValueSpec" },
+                    "member": { "type": "string" }
+                  },
+                  "required": ["key", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": { "type": "string" },
+                    "present": { "const": true },
+                    "member": { "type": "string" }
+                  },
+                  "required": ["key", "present"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["sdk-argument"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "imports-package": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["imports-package"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "environment-name": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["environment-name"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url-literal": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": { "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" } },
+                  "required": ["host"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": { "path": { "type": "string", "pattern": "^/[^\\r\\n]{0,199}$" } },
+                  "required": ["path"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+                    "path": { "type": "string", "pattern": "^/[^\\r\\n]{0,199}$" }
+                  },
+                  "required": ["host", "path"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["url-literal"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request-header": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+                "url": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+                      },
+                      "required": ["host"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "path": { "type": "string", "pattern": "^/[^\\r\\n]{0,199}$" }
+                      },
+                      "required": ["path"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+                        "path": { "type": "string", "pattern": "^/[^\\r\\n]{0,199}$" }
+                      },
+                      "required": ["host", "path"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": ["name", "url"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["request-header"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "literal-prefix": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" } },
+          "required": ["literal-prefix"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "declares-type": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["declares-type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "project-path": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["project-path"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "config-key": {
+              "oneOf": [
+                { "type": "string", "pattern": "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$"
+                    },
+                    "switch": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+                  },
+                  "required": ["path", "switch"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["config-key"],
           "additionalProperties": false
         }
       ]

@@ -1,7 +1,7 @@
 # Rule files
 
 Contents (read the section the task needs): `#format`, `#loading-a-pack`, `#matching`, `#running`,
-`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`, `#platform-inventory`.
+`#facts`, `#confidence-ladder`, `#skip-rules`, `#closure`, `#platform-connection`, `#platform-inventory`, `#code-scan-data`, `#code-rules`.
 
 The constraints below are fixed (R2, R3, R4, R11). The format and the matcher vocabulary are confirmed by
 the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json` and
@@ -10,8 +10,8 @@ the owner and defined once in `src/model/rule.ts`; `schema/rule-file.schema.json
 the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src/engine/`; the schema interpreter is `src/model/validate.ts`. The built-in pack is
 `packs/`.
 
-- The built-in pack's families are `auth`, `roles`, `rest`, `storage`, `realtime`, `webhooks` and
-  `extensions`, one file each at `packs/database/<family>.yaml`.
+- The built-in pack's rule files are under `packs/database/`, `packs/code/` and `packs/config/`, one file per
+  family.
 - Rules are data in the pack, never code. The pack is one manifest with one version, split into files by
   family.
 - The engine offers a closed set of generic matcher kinds. A new kind is an ask-first item.
@@ -36,7 +36,7 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   rule's own checks. An `unknown` deployment keeps the hosted wording.
 - A component's `licence` is read from the project's LICENSE file: its SPDX id, or `PostgreSQL (by text)`
   when the file holds the PostgreSQL licence text and names no id.
-- A rule id matches `RULE_ID_PATTERN` (`db.<family>.<name>`, lower case). The family part is a short
+- A rule id matches `RULE_ID_PATTERN` (`db.`, `code.` or `config.`, then `<family>.<name>`, lower case). The family part is a short
   family name and need not equal the file's family: the `extensions` family holds `db.ext.*` rules and the
   `webhooks` family `db.webhook.*` rules. `tie_kind` is null exactly when
   the severity is `portable`.
@@ -44,6 +44,29 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
   `in-schema`, `calls-routine`, `references-relation`, `references-type`, `names-role`, `reads-setting`,
   `role-setting`, `extension`, `publication-member`, `privilege` and `exposed-schema`. `applies_when`
   uses the same kinds over database-wide facts.
+- A `code.` rule tests one call the code scan followed, or one import of a package, with `all`, `any`, `not`
+  and these kinds: `imports-package` (a value matched against the package of an import; type-only imports
+  included),
+  `sdk-factory` (`package` and `name`, each a value; a call that makes a client), `sdk-call` (a member path such
+  as `auth.signInWithOAuth`, exact and whole; a part `*`, never the first, stands for one or more members) and
+  `sdk-argument` (a `position` from 1 or an option `key`, with a `value` or `present: true`, on any called
+  member of the call, or with `member` only on the chain segment of that name). It looks only at members that no
+  earlier call the same rule matched carries: after `const q = db.from("a").select("id, b(c)"); q.eq("x", 1);`
+  the select string is matched on the first statement alone. Inside a `not`, arguments are read over the
+  whole chain. A call is the longest chain written, so `from.select` does not match
+  `from.select.eq`; a rule that means both lists both.
+  A `code.` rule may instead test an environment name, with `environment-name` (a value), or a literal, with
+  `url-literal` (`host`, a glob, and/or `path`, which matches itself and anything after a `/`, `?` or `#`),
+  `request-header` (`name`, `url`: a call to such a URL whose `headers` option holds the name) or
+  `literal-prefix` (a string). `project-path` (a value) tests the file's path, relative to the scanned directory.
+  `declares-type` (a value) tests the name of a type that a file declares and exports itself.
+- A `code.` rule whose kinds are all `project-path` tests the directory of an edge function instead of a file:
+  a direct child, holding an accepted source file in or below it, of a directory named by the code data's
+  `functions.parent`, at any depth. Its glob's `*` crosses slashes, so the data says which directories are asked.
+- A `config.` rule tests the keys of a project configuration file with `all`, `any`, `not` and `config-key`: a
+  dotted path where `*` stands for exactly one key, or `{ path, switch }`, where `switch` names a key of the
+  matched table: `false` is no match, `true` a match, absent or not a boolean a match capped at `probable`.
+- The loader refuses a rule whose matchers belong to another input than its id, `config-key` outside `config.`, and `applies_when` or `self_hosted` outside `db.`.
 - A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
 - `confidence` (`certain`, `probable`, `possible`) is the most a finding of the rule may have; it is
   additive within `schema_version` 1. See `#confidence-ladder`.
@@ -66,6 +89,87 @@ matcher, and the exposed-schema setting, whose value it keeps when it holds only
 commas and spaces.
 `leaves` and `listOf` (`src/engine/pack.ts`) walk a matcher's leaves and read a value or a list as a list; the
 pseudonymizer reads the pack's values through them.
+
+## Code scan data
+
+`packs/code.yaml` (`CodePack` in `src/model/rule.ts`, `schema/code-pack.schema.json`) holds what the code
+scan knows by name: `ignore`, `.gitignore` patterns skipped in every project; `sdk_packages`, the JavaScript
+packages listed per unit; `module_urls` (`host`, `path`), the `https` URL prefixes after which a specifier names a
+package; and `other_sdks` (`language`, `manifests`, `packages`), whose declaration is an
+`unsupported-language` gap. For following clients it holds `factories` (`package`, `name`, and `client_in`
+where the client is a property of what is returned), `client_types`, `accessors` (`module` with `global` or
+`member`, and `gives`: `client` or `nothing`; counted only in a unit that declares the module),
+`target_methods` (the member paths whose first argument names a project object) and `receiver_names` (globs for `possible`), each
+entry under a comment citing its source. `loadCodePack` (`src/engine/pack.ts`) reads it from the built-in pack only, and it
+is part of the pack's digest.
+
+`functions` holds `parent`, the directory whose direct children are edge functions, and `entries`, the file names
+a finding points at when the function's directory holds one (else its first source file). `project_config` holds
+the configuration's `directory` and `files` (`name`, `format`: `json`, `jsonc` or `toml`), `exposed_schemas` (the
+key path of the Data API's schema list) and `hooks` (`path`, `uri_prefix` of a Postgres hook, and `rule`, the
+database rule whose finding an enabled hook raises).
+
+`database_links` says which calls name an object of the database: `default_schema`; `schema_member`, whose
+first argument names a schema; `relations` and `functions`, member paths (`*` as in `sdk-call`) whose last
+member takes the name first; `buckets`, the member under which the `target_methods` take a bucket's id;
+`listeners` (`paths`, `event`, `schema_key`, `table_key`), for a listener that names a relation by two
+properties of its second argument; and `client_schema_options`, the properties of a factory's argument that
+may change the default schema. The strings are capped like the neighbouring ones.
+
+## Code rules
+
+`joinCode` (`src/engine/code.ts`) runs each `code.` rule over the calls and factory calls of the scan, one
+finding per rule and call, and over the imports for a rule with `imports-package`: one finding per import,
+with no symbol, the package as its call, `certain` (capped by the rule's) and the fact source `data-flow`.
+Such a rule looks at calls only if it also has an `sdk-` kind. A rule with `sdk-factory` and no `sdk-call` looks at factory calls only, one with
+`sdk-call` and no `sdk-factory` at the others only, any other rule at both. The subject is the call, the
+confidence is the call's, capped by the rule's, and `{matched}` is the normalised call. `rules_off` and
+suppressions of the configuration apply as for the database.
+
+A rule with `declares-type` looks at files alone, so `all` of two such leaves means that one file declares
+both: one finding per file, with the subject kind `source-file`, no symbol, the line of the first
+declaration a leaf takes, and as its call and `{matched}` the rule's own values that took one, sorted
+(R9); a rule that holds with no value taking one, as under `not` alone, finds nothing. A declaration is a
+top-level `type` or `interface` exported where it stands or by an `export { }` clause without a source;
+a re-export, an imported name, a namespace member, `declare global` and `declare module` are none. The
+parse worker keeps, per pattern, the first declaration it takes. The confidence is `certain`, capped by the
+rule's, and the fact source `data-flow`. A rule with `declares-type` in an `any` beside another kind of site
+(a call, an import, a literal, an environment name) looks at files alone.
+
+`joinCode` runs each `config.` rule over the key paths of each configuration file read, one finding per rule and
+shown key: input `project-config`, `certain` unless a `switch` or the rule caps it, fact source `config-file`,
+subject kind `config-key` with the file as parent. A key a `*` stands for is shown only when it is one plain word
+that `mayBeShown` passes, else as `?`, and keys then equal are one finding. No value of the file is shown (R9),
+with one exception: the names of the Data API schema list are shown as the exposed schemas when every one of them
+may be shown. A rule makes at most 10,000 findings over all files (`findings.md#the-code-scan`).
+
+When exactly one configuration file was read, its values serve the analysis (`projectFacts`,
+`src/engine/project-config.ts`; `analyzeWith`, which is not exported): the schema list, when every entry is a
+string that may be shown and holds no `env(` reference, and each hook with `enabled` true and a URI of the data's
+prefix, which raises that rule's finding on exactly the named schema and function to `certain`.
+
+`check-rules` holds the code rules to the fixture's own code, scanned offline (`loadCodeFindings`,
+`scripts/lib/variants.ts`). A manifest entry's `location` names a `file`, a `symbol` (the enclosing symbol, null at
+module level) and, where entries share both, the normalised `call`. A portable finding with no symbol also counts
+for a `control` entry of its file that expects its rule, whatever the entry's symbol. An entry proven by a coverage gap and
+not by a finding has `expected_gap` (`query`, `status`, `file`).
+
+A rule with `environment-name` looks at environment names alone (read in code, or set in `.env` and `.env.*`
+files), and one with a literal kind at literals alone. A literal's confidence is `probable` for a path alone
+and `certain` for a host, a prefix or a header; the strongest leaf that holds gives the confidence and the
+matched pattern, so each rule reports a literal once. `literalPatterns` (`src/engine/code.ts`) collects what
+the rules look for and hands it to the parse worker, which returns the pattern and the place, never the
+literal (R9).
+
+An inline directive (`nightwell-ignore-next-line <rule ids, by commas> -- <reason>`) suppresses the findings
+of those rules on the next line. A directive with no reason that passes `REASON_PATTERN` and may be shown
+(`mayBeShown`: no connection string, no key of the pack's `key_shapes`), or that holds no
+rule id or one the pack does not have, suppresses nothing and is warned about with its file and line, as is one
+that matches no finding. A refused reason therefore means the directive suppresses nothing: a bare
+publishable or secret key prefix counts (`moves to sb_publishable_ keys` is refused; `a eyJ key`, the start
+of a JWT alone, is not), and so do `password =` and any URL with a user name before the host
+(`ssh://git@github.com/x`). A suppression of the configuration that applies wins. `--no-inline-suppressions`
+ignores every directive and says how many.
 
 ## Loading a pack
 
@@ -180,6 +284,9 @@ the routine sets none.
 | `probable` | A stored routine body, which is text the engine reads but the catalog did not resolve    |
 | `possible` | Dynamic SQL (target `dynamic`), and a bare name resolved through a `search_path`         |
 
+For code, `certain` is a client that data flow reaches from a factory, `probable` a type annotation or a
+framework's accessor, and `possible` a name and call shape alone.
+
 A rule's own `confidence` caps this: a finding has the lower of the match's confidence and the rule's, so
 it never raises a weaker match. A rule uses it where the database alone does not show the tie.
 
@@ -278,7 +385,7 @@ their table.
 ### Selection and comparison
 
 `detectPlatform` (`src/engine/platform.ts`) is a pure function of the snapshot, the manifest and the
-inventories. The report's `platform` holds its result:
+inventories. The report's `platform` holds its result, and is `null` when no database was given:
 
 - `deployment`: `not-supabase` when no signature schema and no signature role is present; `unknown` when
   only some are, or when the `schemas` or `roles` query has a coverage gap; otherwise Supabase: `hosted`

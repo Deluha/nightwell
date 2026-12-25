@@ -45,5 +45,8 @@ export function joinRoom(userId: string, onSync: () => void) {
 // planted: code.realtime-private-channel (tie)
 export function joinPrivateRoom(cellarId: string) {
   const supabase = createClient()
-  return supabase.channel(`cellar:${cellarId}`, { config: { private: true } }).subscribe()
+  return supabase
+    .channel(`cellar:${cellarId}`, { config: { private: true } })
+    .on('broadcast', { event: 'pour' }, () => {})
+    .subscribe()
 }

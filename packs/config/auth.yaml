@@ -1,0 +1,33 @@
+schema_version: 1
+family: config-auth
+rules:
+  - id: config.auth.hook
+    title: "Auth hook declared in the configuration"
+    area: auth
+    category: project-config
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Auth", licence: MIT }
+    rationale: "The configuration file declares an Auth hook under [auth.hook.<name>], which the Auth service calls when its enabled key is true."
+    resolution: "The destination needs an auth service that calls the hook at the same point, or the work of the hook has to move elsewhere."
+    message: "{subject} declares an Auth hook."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/auth/auth-hooks.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/local-development/cli/config-formats.mdx",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/deployment/branching/configuration.mdx",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { config-key: { path: "auth.hook.*", switch: enabled } }
+        - { config-key: { path: "remotes.*.auth.hook.*", switch: enabled } }

@@ -579,7 +579,14 @@
             "role",
             "event-trigger",
             "type",
-            "security-label"
+            "security-label",
+            "code-call",
+            "code-import",
+            "code-literal",
+            "environment-name",
+            "source-file",
+            "config-key",
+            "edge-function"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -639,7 +646,9 @@
             "row-filtered",
             "partial",
             "limit-exceeded",
-            "lock-timeout"
+            "lock-timeout",
+            "unsupported-language",
+            "parse-failed"
           ]
         },
         "rows": { "type": "integer", "minimum": 0 },

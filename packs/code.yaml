@@ -1,0 +1,238 @@
+# What the code scan of a project needs to know by name.
+schema_version: 1
+# Skipped in every project, with the semantics of .gitignore: version control, installed and vendored
+# packages, build and tool output, minified files and source maps. The two nested directories are the
+# CLI's local state, at any depth since a project may be nested. Nightwell's own choice.
+ignore:
+  - ".git/"
+  - "node_modules/"
+  - "vendor/"
+  - "dist/"
+  - "build/"
+  - "out/"
+  - "coverage/"
+  - ".next/"
+  - ".nuxt/"
+  - ".output/"
+  - ".svelte-kit/"
+  - ".astro/"
+  - ".turbo/"
+  - ".vercel/"
+  - ".netlify/"
+  - ".cache/"
+  - "**/supabase/.temp/"
+  - "**/supabase/.branches/"
+  - "*.min.js"
+  - "*.map"
+sdk_packages:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/supabase-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/auth-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/functions-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/functions-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/postgrest-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/postgrest-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/realtime-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/realtime-js"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/package.json, read 2026-12-23: the package name.
+  - "@supabase/storage-js"
+  # Source: https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/package.json, read 2026-12-23: the package name.
+  - "@supabase/ssr"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-nextjs"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/react/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-react"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/remix/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-remix"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/shared/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-shared"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/package.json, read 2026-12-23: the package name.
+  - "@supabase/auth-helpers-sveltekit"
+# The hosts that a module URL names a package on, each with the path that comes before the name. An
+# `https` URL of any other host names no package.
+module_urls:
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/auth/auth-hooks/before-user-created-hook.mdx, read 2026-12-24: imports createClient from the package @supabase/supabase-js on the host esm.sh.
+  - { host: "esm.sh", path: "/" }
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/dependencies.mdx, read 2026-12-24: an import map names the package lodash on the host cdn.skypack.dev, directly after the host.
+  - { host: "cdn.skypack.dev", path: "/" }
+# SDKs in other languages. The sources name the packages. Which files declare them follows each
+# ecosystem's convention, except pubspec.yaml and build.gradle.kts, which their pages name.
+other_sdks:
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/flutter.mdx, read 2026-12-23: the package supabase_flutter, added to pubspec.yaml.
+  - language: "Dart"
+    manifests: ["pubspec.yaml"]
+    packages: ["supabase_flutter"]
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/flask.mdx, read 2026-12-23: pip installs the package supabase.
+  - language: "Python"
+    manifests: ["requirements*.txt", "pyproject.toml", "Pipfile"]
+    packages: ["supabase"]
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/ios-swiftui.mdx, read 2026-12-23: the Swift package is added by its repository URL.
+  - language: "Swift"
+    manifests: ["Package.swift"]
+    # A package name, not a citation: manifests spell it with https, ssh or an optional .git.
+    packages: ["github.com/supabase/supabase-swift"]
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/kotlin.mdx, read 2026-12-23: dependencies of the group io.github.jan-tennert.supabase in build.gradle.kts.
+  - language: "Kotlin"
+    manifests: ["build.gradle.kts", "build.gradle", "*.versions.toml"]
+    packages: ["io.github.jan-tennert.supabase"]
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/aspnet-core.mdx, read 2026-12-23: dotnet adds the package Supabase.Extensions.DependencyInjection.
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/quickstarts/dotnet-maui.mdx, read 2026-12-23: dotnet adds the package Supabase.
+  - language: "C#"
+    manifests: ["*.csproj"]
+    packages: ["Supabase", "Supabase.Extensions.DependencyInjection"]
+# Exports that make a client; the call returns it unless `client_in` names the property that holds it.
+factories:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/index.ts, read 2026-12-23: createClient returns a SupabaseClient, which is exported.
+  - { package: "@supabase/supabase-js", name: "createClient" }
+  - { package: "@supabase/supabase-js", name: "SupabaseClient" }
+  # Source: https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createBrowserClient.ts, read 2026-12-23: createBrowserClient returns a client.
+  - { package: "@supabase/ssr", name: "createBrowserClient" }
+  # Source: https://github.com/supabase/ssr/blob/5064794a5c96c6460c015bd1543dfbc922ada9e4/src/createServerClient.ts, read 2026-12-23: createServerClient returns a client.
+  - { package: "@supabase/ssr", name: "createServerClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/src/index.ts, read 2026-12-23: the functions that return a client, the deprecated ones too.
+  - { package: "@supabase/auth-helpers-nextjs", name: "createPagesBrowserClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createPagesServerClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createMiddlewareClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createClientComponentClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createServerComponentClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createRouteHandlerClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createServerActionClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createBrowserSupabaseClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createServerSupabaseClient" }
+  - { package: "@supabase/auth-helpers-nextjs", name: "createMiddlewareSupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/remix/src/createSupabaseClient.ts, read 2026-12-23: both functions return a client.
+  - { package: "@supabase/auth-helpers-remix", name: "createBrowserClient" }
+  - { package: "@supabase/auth-helpers-remix", name: "createServerClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/src/supabaseLoadClient.ts, read 2026-12-23: createSupabaseLoadClient returns a client.
+  - { package: "@supabase/auth-helpers-sveltekit", name: "createSupabaseLoadClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/src/supabaseServerClient.ts, read 2026-12-23: createSupabaseServerClient returns a client.
+  - { package: "@supabase/auth-helpers-sveltekit", name: "createSupabaseServerClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/shared/src/createClient.ts, read 2026-12-23: createSupabaseClient returns a client.
+  - { package: "@supabase/auth-helpers-shared", name: "createSupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/react/src/components/SessionContext.tsx, read 2026-12-23: useSupabaseClient returns the client; useSessionContext returns it as supabaseClient.
+  - { package: "@supabase/auth-helpers-react", name: "useSupabaseClient" }
+  - {
+      package: "@supabase/auth-helpers-react",
+      name: "useSessionContext",
+      client_in: "supabaseClient",
+    }
+# Exported types whose values are clients.
+client_types:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/index.ts, read 2026-12-23: exports SupabaseClient.
+  - { package: "@supabase/supabase-js", name: "SupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/src/index.ts, read 2026-12-23: re-exports the type SupabaseClient.
+  - { package: "@supabase/auth-helpers-nextjs", name: "SupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/remix/src/index.ts, read 2026-12-23: re-exports the type SupabaseClient.
+  - { package: "@supabase/auth-helpers-remix", name: "SupabaseClient" }
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/react/src/index.tsx, read 2026-12-23: re-exports the type SupabaseClient.
+  - { package: "@supabase/auth-helpers-react", name: "SupabaseClient" }
+# The methods whose first argument names an object of the project, by member path from the client. No
+# other argument is ever kept as text.
+target_methods:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts, read 2026-12-23: from takes a table or view, schema a schema, channel a channel; rpc takes a function.
+  - "from"
+  - "schema"
+  - "rpc"
+  - "channel"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/functions-js/src/FunctionsClient.ts, read 2026-12-23: invoke takes a function's name.
+  - "functions.invoke"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/StorageClient.ts, read 2026-12-23: storage.from takes a bucket's id.
+  - "storage.from"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/lib/common/BaseApiClient.ts, read 2026-12-24: throwOnError and setHeader return the client they are called on.
+  - "storage.throwOnError.from"
+  - "storage.setHeader.from"
+  - "storage.throwOnError.setHeader.from"
+  - "storage.setHeader.throwOnError.from"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/packages/StorageBucketApi.ts, read 2026-12-23: each of these takes a bucket's id first.
+  - "storage.getBucket"
+  - "storage.createBucket"
+  - "storage.updateBucket"
+  - "storage.emptyBucket"
+  - "storage.deleteBucket"
+  - "storage.getBucketLifecycle"
+  - "storage.updateBucketLifecycle"
+  - "storage.deleteBucketLifecycle"
+  - "storage.purgeBucketCache"
+# Which calls name an object of the database, so that a finding of code can carry it. `relations`,
+# `functions` and `listeners.paths` are member paths as in `sdk-call`; the name is the first argument of
+# the path's last member, in the schema the first argument of `schema_member` gives, else
+# `default_schema`. `buckets` takes the `target_methods` under that member, whose first argument is a
+# bucket's id. A listener whose first argument is `event` names a relation by two properties of its
+# second argument. A client factory given one of `client_schema_options` may change the default schema.
+database_links:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/lib/constants.ts, read 2026-12-24: the default schema of a client is public.
+  default_schema: "public"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/postgrest-js/src/PostgrestClient.ts, read 2026-12-24: from takes a table or view, rpc a function, and schema selects the schema of either.
+  schema_member: "schema"
+  relations: ["from", "schema.from"]
+  functions: ["rpc", "schema.rpc"]
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/StorageClient.ts, read 2026-12-24: from takes a bucket's id.
+  buckets: "storage"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/realtime-js/src/RealtimeChannel.ts, read 2026-12-24: on("postgres_changes", filter, callback), the filter naming schema and table.
+  listeners:
+    paths: ["channel.on", "channel.*.on", "realtime.channel.on", "realtime.channel.*.on"]
+    event: "postgres_changes"
+    schema_key: "schema"
+    table_key: "table"
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts, read 2026-12-24: the option db.schema selects the client's schema.
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/shared/src/createClient.ts, read 2026-12-23: the factories of the auth helpers pass the client's options on.
+  client_schema_options: ["db", "options"]
+# What a framework gives a client through without an import. The unit's manifest must declare `module`.
+accessors:
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-nuxt-3.mdx, read 2026-12-23: with the module @nuxtjs/supabase, useSupabaseClient() gives a client without an import.
+  - { module: "@nuxtjs/supabase", global: "useSupabaseClient", gives: "client" }
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-nuxt-3.mdx, read 2026-12-23: useSupabaseUser() gives the signed-in user, not a client.
+  - { module: "@nuxtjs/supabase", global: "useSupabaseUser", gives: "nothing" }
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/tutorials/with-sveltekit.mdx, read 2026-12-23: event.locals.supabase holds the client a server hook creates.
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/sveltekit/package.json, read 2026-12-23: the framework package is @sveltejs/kit.
+  - { module: "@sveltejs/kit", member: ["locals", "supabase"], gives: "client" }
+# Globs for the names a client has in the sources. A value that cannot be followed and is read by one is
+# reported as possible.
+receiver_names:
+  # Source: https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/index.ts, read 2026-12-23: the example names the client supabase.
+  - "supabase"
+  # Source: https://github.com/supabase/auth-helpers/blob/31cc178885895e3d8528fe44b623e6dc42ecce26/packages/nextjs/MIGRATION_GUIDE.md, read 2026-12-23: the example names the client supabaseClient.
+  - "supabaseClient"
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx, read 2026-12-23: the examples name the client supabaseAdmin.
+  - "supabaseAdmin"
+# Globs for what a key of the platform looks like. Text read from the project's files that matches one is
+# never shown, as a name or as anything else, save the path of a file or directory.
+key_shapes:
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx, read 2026-12-24: publishable keys begin sb_publishable_ and secret keys sb_secret_.
+  - "*sb_publishable_*"
+  - "*sb_secret_*"
+  # Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/getting-started/api-keys.mdx, read 2026-12-24: the legacy keys are JWTs and begin eyJ.
+  - "*eyJ*.*.*"
+
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/development-environment.mdx,
+# read 2026-12-24: each function has a directory under supabase/functions, with index.ts in it.
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/functions/quickstart.mdx,
+# read 2026-12-24: a new function is created as supabase/functions/<name>/index.ts.
+functions:
+  parent: supabase/functions
+  entries:
+    - index.ts
+
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/local-development/cli/config-formats.mdx,
+# read 2026-12-24: supabase/config.toml, config.jsonc (comments and trailing commas) and config.json
+# (no comments); a JSON form takes precedence over TOML, and two JSON forms are an error.
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/queues/expose-self-hosted-queues.mdx,
+# read 2026-12-24: the schemas of the Data API are listed as schemas under [api].
+# Source: https://github.com/supabase/supabase/blob/a2dabc82c65cc0af08178b87a2e1fe2a367bf4ef/apps/docs/content/guides/auth/auth-hooks.mdx,
+# read 2026-12-24: a hook is [auth.hook.<name>] with enabled and uri, and a Postgres hook's URI is
+# pg-functions://postgres/<schema>/<function_name>.
+project_config:
+  directory: supabase
+  files:
+    - name: config.json
+      format: json
+    - name: config.jsonc
+      format: jsonc
+    - name: config.toml
+      format: toml
+  exposed_schemas: api.schemas
+  hooks:
+    path: auth.hook.*
+    uri_prefix: "pg-functions://postgres/"
+    rule: db.auth.hook-function

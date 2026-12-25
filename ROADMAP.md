@@ -239,7 +239,7 @@ not guard against temp-table creation.
 | 1 — Skorpyron: the demo fixture | Merged | [#5](https://github.com/Deluha/nightwell/pull/5) |
 | 2 — Trilliax: database scan, terminal and JSON | Merged | [#6](https://github.com/Deluha/nightwell/pull/6) |
 | 3 — Trilliax: database scan hardening | Merged | [#11](https://github.com/Deluha/nightwell/pull/11) |
-| 4 — Tel'arn: application code scan | Not started | |
+| 4 — Tel'arn: application code scan | In review | [#17](https://github.com/Deluha/nightwell/pull/17) |
 | 5 — Krosus: dependency score | Not started | |
 | 6 — Elisande: compatibility shims and the portability proof | Not started | |
 | 7 — Etraeus: migration plan and options | Not started | |
@@ -323,7 +323,7 @@ sharpened wording confirmed on 2026-11-26; short form in `CLAUDE.md`, full form 
 
 | # | Rule |
 |---|---|
-| R1 | **Read-only.** The only statements sent to a scanned database are a fixed set: one transaction preamble (read-only, repeatable read, `search_path = pg_catalog`, `row_security = off` (added after Phase 3, in #13), named statement, lock, idle and transaction timeouts, all `SET LOCAL`), savepoints around each page, query files that ship inside the package, and `ROLLBACK`. Each query file is one `SELECT` that a real PostgreSQL parser proves to have no locking clause, no `INTO`, no data-modifying part, and only schema-qualified relations and functions from the allow-lists. The allow-lists enumerate each relation with its columns and each function with its signature — no class or wildcard entry — and a deny-list (password, statistics, large-object, activity and file-access catalogs and functions) holds even if an entry is added. A relation outside the system catalogs is read only after the catalogs show it is the expected platform table and that row security would not run for the scanner; otherwise the gap is recorded without reading. |
+| R1 | **Read-only.** The only statements sent to a scanned database are a fixed set: one transaction preamble (read-only, repeatable read, `search_path = pg_catalog`, `row_security = off` (added after Phase 3, in #13), named statement, lock, idle and transaction timeouts, all `SET LOCAL`), savepoints around each page, query files that ship inside the package, and `ROLLBACK`. Each query file is one `SELECT` that a real PostgreSQL parser proves to have no locking clause, no `INTO`, no data-modifying part, and only schema-qualified relations and functions from the allow-lists. The allow-lists enumerate each relation with its columns and each function with its signature, and the value functions (`current_user`) — no class or wildcard entry — and a deny-list (password, statistics, large-object, activity and file-access catalogs and functions) holds even if an entry is added (except a listed column exception, which admits only its named columns). A relation outside the system catalogs is read only after the catalogs show it is the expected platform table, a plain table with no inheritance children or partitions (read with `ONLY`) and that row security would not run for the scanner; otherwise the gap is recorded without reading. |
 | R2 | **Detection is data.** No Supabase identifier (schema, role, function, extension, publication, SDK method, environment-variable name, URL path, connection hint) appears in `src/`; they live in the rule pack. The feature-area names are the one exemption. The engine offers a closed set of generic matcher kinds; rules combine them with all / any / not only, and match by exact value, prefix or simple glob — never a free regular expression. |
 | R3 | **Public sources only.** Every rule cites at least one source from the accepted-hosts list (initially Supabase's documentation site, `github.com/supabase` and `postgresql.org`; additions are ask-first), with the date read. Rules record facts and copy no source text. The options catalogue is not a rule and may link any public page. |
 | R4 | **The fixture proves every rule.** Every rule fires on the live fixture or on a committed variant snapshot of it whose provenance (command, versions, date) is recorded; snapshots are generated, never hand-written. No code, fixture or data from another project. |
@@ -399,7 +399,7 @@ covers the code and the workflows; a scorecard workflow reports the project's su
 on Linux, macOS and Windows on every supported Node line, and lints the package's export map and types.
 A path guard fails any pull request from outside the maintainers that touches `.claude/`, `.github/`,
 `scripts/`, hook or secret-scan configuration, queries, allow-lists or shim templates until a maintainer
-has read the diff on the code host and labelled it.
+has read the diff on the code host and labelled it; it takes effect once its owner-checklist item is done.
 
 **Outside contributions:** maintainers never open an agent session or run git hooks on an unreviewed
 external branch. An external pull request is reviewed in a session with no credentials and no push
@@ -480,7 +480,7 @@ Confirmed by the owner on 2026-11-26 (the Phase 0 sign-off; nothing remains open
   programming interface counted against it, and a native parser, which the production-tree rule excludes).
   The other runtime dependencies are `pg`, `yaml` and `smol-toml`, each added by the phase that first
   uses it (`ajv` is a development dependency: owner, 2026-12-02); runtime dependencies are bundled into
-  the tarball.
+  the tarball. Amended (owner, 2026-12-23): version 8 has three packages of its own, listed under Phase 4.
 - The repository layout; the agent tiers; the coverage thresholds; the stability policy; the threat
   model's non-goals.
 - Contributions are signed off with a developer certificate of origin; there is no contributor licence
@@ -818,7 +818,8 @@ Confirmed at sign-off (owner, 2026-12-09):
   The exported API additions (`loadRulePack(options)`, `RulePack.digest` and `.external`,
   `parseConfig` and their types) are signed off. `db.vault.secret` keeps `needs-replacement` /
   `hosted-platform`. Finding ids are kept as they are: two subjects whose qualified names differ only
-  in where a dot falls share an id.
+  in where a dot falls share an id. Amended (owner, 2026-12-23): Phase 4 moves ids to
+  `nightwell-finding-v2`, which tells them apart.
 
 ### Phase 4 — Tel'arn: application code scan
 
@@ -834,12 +835,103 @@ database "not provided" and prints the one command that adds it. With both input
 | 5 | Portable paths: a plain driver, query builder or ORM pointed at the database is reported as a portable data-access path, with only its Supabase-specific parts as ties; generated database types as a low-severity artefact. |
 | 6 | Edge functions and project configuration: function directories, their configuration, injected-variable use, declared auth hooks (which raise the matching database finding to `certain`) and exposed schemas (a further source of the exposed-schema list), in all three config-file forms. |
 | 7 | Cross-links: a code finding names the database object it reaches where that is static. Code finding ids use path, enclosing symbol, normalised call and ordinal — never a line number; reformatting or inserting lines does not change an id (tested). |
-| 8 | Coverage (`check-rules` extended to code), golden tests, the canary and hostile-content tests repeated for code input, filesystem tests (a FIFO, an outward link, a link loop, a project file that extends outside the root — the scan ends in time and reads nothing outside), a performance budget on a generated corpus (*proposed*: 5,000 files in under 60 seconds and 1.5 GB), terminal and JSON additions, docs, release-notes entry. |
+| 8 | Coverage (`check-rules` extended to code), golden tests, the canary and hostile-content tests repeated for code input, filesystem tests (a FIFO, an outward link, a link loop, a project file that extends outside the root — the scan ends in time and reads nothing outside), a performance budget on a generated corpus (*proposed*: 5,000 files in under 60 seconds and 1.5 GB; measured 2026-12-24 on 4 cores: about 22 seconds and 1.3 GB at 200 lines a file), terminal and JSON additions, docs, release-notes entry. |
 
 Sign-off: confirmation that the Phase 0 parser choice still holds; the code matcher kinds; the tracking
 approach and the ladder; the framework and single-file-component list; the code rule table with
 severities; the default ignore list; the inline directive syntax; how `probable` and `possible` findings
 are shown and counted.
+
+Signed off (owner, 2026-12-23), before the first commit:
+
+- Parser: the Phase 0 choice holds. `@babel/parser` 8 brings three packages of its own
+  (`@babel/types`, `@babel/helper-string-parser`, `@babel/helper-validator-identifier`); they and
+  `smol-toml` join the production tree in the commit that first uses them. `engines.node` becomes
+  `^22.18.0 || ^24.11.0 || ^26.0.0` with the parser. A small scanner of our own extracts the script
+  blocks of Vue, Svelte and Astro files.
+- Ladder and tracking: `certain` is data flow from a client factory import; `probable` is a type
+  annotation naming an SDK type, or a framework accessor only when the package manifest declares the
+  framework module; `possible` is name and call shape only. Factory, type and accessor names are pack
+  data. Each file is parsed once; its imports, exports, declarations and calls are linked through relative
+  imports, `tsconfig` path aliases, workspaces and import maps, and marks are propagated to a fixed point
+  or a fixed limit, which is a coverage gap when reached. Clients kept in arrays or maps, computed method
+  names and clients passed through third-party packages are not followed: they appear as `possible`, or
+  not at all, and the documentation says so. `target` is `static` for a literal or a project constant,
+  `dynamic` when computed, `unknown` when unreadable.
+- Matcher kinds: `sdk-factory`, `sdk-call`, `sdk-argument`, `imports-package`, `environment-name`,
+  `url-literal`, `request-header`, `literal-prefix`, `config-key`, `project-path`, `declares-type`.
+- Enumerations. Categories: `client-creation`, `sdk-call`, `superseded-package`,
+  `environment-variable`, `gateway-request`, `project-config`, `edge-function`, `data-access-path`,
+  `generated-artefact`. Fact sources: `data-flow`, `type-annotation`, `framework-convention`,
+  `call-shape`, `literal`, `package-manifest`, `config-file`. Subject kinds: `code-call`, `code-import`,
+  `code-literal`, `environment-name`, `config-key`, `edge-function`, `source-file`. Coverage statuses:
+  `unsupported-language`, `parse-failed`. A code location holds the input, file, line, column and
+  enclosing symbol; a configuration location holds the file and key; paths are relative to the scanned
+  directory.
+- Finding ids move to `nightwell-finding-v2`, a hash of the parts as a JSON array, for every input; all
+  earlier ids change once. Database: rule id, subject kind, schema, name, signature, parent. Code: rule
+  id, subject kind, file path, enclosing symbol, normalised call, ordinal. Configuration: rule id,
+  subject kind, file path, key. The normalised call is the member path from the client, written `client`,
+  to the matched call, with a static target included, `?` for any other target and no other argument
+  (`client.from("cellars").select`, `client.from(?).delete`). The ordinal is the position, in source
+  order, among findings whose other parts are equal.
+- Files: `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`; the script blocks of `.vue`,
+  `.svelte` and `.astro`; the public prefixes `NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `NUXT_PUBLIC_` and
+  `EXPO_PUBLIC_`; the accessors `useSupabaseClient`, `useSupabaseUser` and `locals.supabase`;
+  `supabase/config.toml`, `.json` and `.jsonc`, where a JSON form takes precedence over TOML and both
+  JSON forms together are a coverage gap; names only from environment files. A manifest that declares an
+  SDK for Dart, Python, Swift, Kotlin or C# marks every code-derived area incomplete, with exit code 4
+  unless `--allow-gaps`.
+- Ignored by default: `.git`, `node_modules`, `vendor`; `dist`, `build`, `out`, `coverage`, `.next`,
+  `.nuxt`, `.output`, `.svelte-kit`, `.astro`, `.turbo`, `.vercel`, `.netlify`, `.cache`;
+  `supabase/.temp`, `supabase/.branches`; `*.min.js` and source maps; what the project's `.gitignore`
+  ignores; paths under the configuration's `ignore`. Tests are scanned. The report names the ignore
+  sources used and how many files each skipped. Limits, each a coverage gap: 2 MiB per file (16 MiB for
+  a lockfile, changed by the owner on 2026-12-24), 50,000 files, 512 MiB in total, 10 seconds of parsing
+  per file in a worker that can be stopped. A link out of the project is never followed.
+- Inline directive: `// nightwell-ignore-next-line code.data.query -- replaced in the March release`;
+  several ids are separated by commas and no form suppresses everything. A missing reason or an unknown
+  rule id leaves the finding visible with a warning.
+- Display: `certain` and `probable` are counted together with the split shown; `possible` has its own
+  section, outside every total, and is off in the gate by default.
+- `audit` without a database: `tls`, `connecting_role`, `platform` and `exposed_schemas` are null in the
+  report, within `schema_version` 1, and the database input reads `not-provided`. A database that was not
+  asked for is not a gap, so the exit code stays 0.
+- The rules. Every client rule sits in the area `auth`, so the fixture entries that place function
+  clients under `edge-functions` change; the fixture gains a use of a superseded helper package.
+
+| Rule | Finds | Area | Severity | Tie kind |
+|---|---|---|---|---|
+| `code.client.create` | `createClient` from `@supabase/supabase-js` | auth | needs-replacement | open-source-service |
+| `code.client.ssr` | `createBrowserClient`, `createServerClient` | auth | needs-replacement | open-source-service |
+| `code.client.superseded-helper` | Imports of the `@supabase/auth-helpers-*` packages | auth | needs-replacement | open-source-service |
+| `code.data.query` | `from(...)` with select, insert, update, upsert or delete | database | needs-replacement | open-source-service |
+| `code.data.embedded-select` | Related tables embedded in a select string | rest | needs-replacement | open-source-service |
+| `code.data.filter-string` | REST filter syntax passed as a string, such as `.or("...")` | rest | needs-replacement | open-source-service |
+| `code.rpc.call` | `rpc(...)` | rest | needs-replacement | open-source-service |
+| `code.auth.session` | Reading, refreshing or ending a session | auth | needs-replacement | open-source-service |
+| `code.auth.sign-in` | Sign-up, sign-in, one-time codes, password reset, linked identities | auth | needs-redesign | open-source-service |
+| `code.auth.mfa` | `auth.mfa.*` | auth | needs-redesign | open-source-service |
+| `code.auth.admin` | `auth.admin.*` | auth | needs-redesign | open-source-service |
+| `code.storage.object` | File calls on a bucket | storage | needs-redesign | open-source-service |
+| `code.storage.bucket` | Creating, listing or changing buckets | storage | needs-redesign | open-source-service |
+| `code.realtime.postgres-changes` | Subscriptions to table changes | realtime | needs-redesign | open-source-service |
+| `code.realtime.broadcast` | Broadcast messages | realtime | needs-redesign | open-source-service |
+| `code.realtime.presence` | Presence tracking | realtime | needs-redesign | open-source-service |
+| `code.functions.invoke` | `functions.invoke(...)` | edge-functions | needs-redesign | open-source-service |
+| `code.env.project-variable` | Names such as `NEXT_PUBLIC_SUPABASE_URL`; never values | rest | needs-replacement | open-source-service |
+| `code.env.injected-variable` | Variables the platform injects into edge functions | edge-functions | needs-replacement | hosted-platform |
+| `code.gateway.path` | Raw requests to paths such as `/rest/v1`, with or without the `apikey` header | rest | needs-replacement | open-source-service |
+| `code.gateway.host` | `*.supabase.co` hosts in a literal | rest | needs-replacement | hosted-platform |
+| `code.gateway.key-prefix` | Literals starting `sb_publishable_` or `sb_secret_`; the value is not kept | rest | needs-replacement | hosted-platform |
+| `code.gateway.pooler-host` | `*.pooler.supabase.com` in a connection string | database | needs-replacement | hosted-platform |
+| `code.portable.driver` | A PostgreSQL driver, query builder or ORM | database | portable | none |
+| `code.portable.generated-types` | Generated database types | database | portable | none |
+| `code.edge.function` | Each function directory | edge-functions | needs-redesign | open-source-service |
+| `config.auth.hook` | Declared auth hooks | auth | needs-redesign | open-source-service |
+| `config.rest.exposed-schemas` | Schemas exposed through the API | rest | needs-replacement | open-source-service |
+| `config.functions.settings` | Per-function settings such as `verify_jwt` | edge-functions | needs-redesign | open-source-service |
+| `config.storage.bucket` | Buckets declared in configuration | storage | needs-redesign | open-source-service |
 
 ### Phase 5 — Krosus: dependency score
 

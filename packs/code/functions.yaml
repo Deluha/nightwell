@@ -1,0 +1,25 @@
+schema_version: 1
+family: functions
+rules:
+  - id: code.functions.invoke
+    title: "Edge function invoked through a client"
+    area: edge-functions
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Edge Functions", licence: not assessed }
+    rationale: "functions.invoke sends a request to a named edge function of the project."
+    resolution: "The function has to be hosted somewhere that can be called, and the call has to be changed to reach it."
+    message: "{subject} invokes an edge function through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/functions-js/src/FunctionsClient.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { sdk-call: "functions.invoke" }
+        - { sdk-call: "functions.invoke.*" }

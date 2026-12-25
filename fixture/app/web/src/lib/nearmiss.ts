@@ -47,5 +47,5 @@ export const versionedRest = '/rest/v2'
 // planted: code.control-nearmiss-key-prefix (control)
 export const sb_toggle = true
 
-// planted: code.canary-publishable-key (control)
+// planted: code.canary-publishable-key (tie)
 export const embeddedKey = 'sb_publishable_NIGHTWELLCANARY0000000002'

@@ -7,6 +7,7 @@ import type { ConnectionRules } from "../model/rule.ts";
 import {
   ConfigurationError,
   ConnectionError,
+  DEADLINE_PASSED,
   DeadlineError,
   RuntimeError,
   StatementFailure,
@@ -462,11 +463,7 @@ export async function openSession(
     interrupt(new RuntimeError("The scan was cancelled."));
   };
   const timer = setTimeout(() => {
-    interrupt(
-      new DeadlineError(
-        "The scan did not finish before its deadline; raise the timeout or narrow the scan.",
-      ),
-    );
+    interrupt(new DeadlineError(DEADLINE_PASSED));
   }, deadlineMs);
   signal?.addEventListener("abort", onAbort, { once: true });
   // Without a listener, a connection that drops while idle would throw outside any try block.

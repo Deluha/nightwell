@@ -81,11 +81,11 @@ function failure(dir: URL): InputFormatError {
 const goodRules = ruleFile(rule("db.auth.two"), rule("db.auth.one"));
 
 describe("loadRulePack", () => {
-  test("the built-in pack loads with its 31 rules", () => {
+  test("the built-in pack loads with its 61 rules", () => {
     const loaded = loadRulePack();
     expect(loaded.manifest.pack_version).toBe("0.1.0");
     expect(loaded.manifest.platform.managed_schemas).toContain("auth");
-    expect(loaded.rules).toHaveLength(31);
+    expect(loaded.rules).toHaveLength(61);
   });
 
   test("rules are read from each listed file and sorted by id", () => {

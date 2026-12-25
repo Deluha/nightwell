@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { render, type AuditReport } from "../../src/index.ts";
+import { loadCodeReport } from "../../scripts/lib/variants.ts";
+import { analyze, loadRulePack, render, type AuditReport } from "../../src/index.ts";
+import { subjectDisplay } from "../../src/model/finding.ts";
 import { expectGolden } from "./golden.ts";
 import { primaryReport } from "./primary.ts";
 
@@ -24,6 +26,30 @@ describe("the terminal summary of the primary snapshot's report", () => {
       render(primaryReport(), "terminal", { width: 100, verbose: true }),
     );
   });
+
+  test("of a report made without a database matches its golden file", () => {
+    const report = analyze(null, loadRulePack());
+    expectGolden("tests/golden/terminal-no-database.txt", render(report, "terminal"));
+  });
+
+  test(
+    "joined with code, or of code alone, matches its golden files",
+    { timeout: 60_000 },
+    async () => {
+      const pack = loadRulePack();
+      const both = { ...(await loadCodeReport(pack)).report, label: "local" };
+      expectGolden(`${GOLDEN}-code.txt`, render(both, "terminal", { width: 100 }));
+      expectGolden(
+        `${GOLDEN}-code-verbose.txt`,
+        render(both, "terminal", { width: 100, verbose: true }),
+      );
+      const alone = (await loadCodeReport(pack, false)).report;
+      expectGolden(
+        "tests/golden/terminal-code-only.txt",
+        render(alone, "terminal", { width: 100 }),
+      );
+    },
+  );
 
   test("is the same text for the same report and options, and the defaults are width 100, no colour", () => {
     const report = primaryReport();
@@ -137,7 +163,12 @@ describe("hostile content", () => {
     return {
       ...report,
       label: hostile,
-      platform: { ...report.platform, hosted_reference: "2026\u001b[31m" },
+      platform: {
+        deployment: "hosted",
+        basis: [],
+        inventory: "matched",
+        hosted_reference: "2026\u001b[31m",
+      },
       pack: { ...report.pack, version: hostile },
       not_assessed: [hostile],
       coverage: [{ query: hostile, status: "partial", rows: 1, detail: hostile }],
@@ -309,5 +340,140 @@ describe("hostile content", () => {
       });
       expect(ACTIVE.test(text.replaceAll("\n", ""))).toBe(false);
     });
+  });
+});
+
+describe("findings listed apart", () => {
+  const LONG = "a_very_long_subject_name_".repeat(8);
+  const OBJECT = {
+    kind: "table",
+    schema: "public",
+    name: "t",
+    signature: null,
+    parent: null,
+  } as const;
+
+  test.each([80, 100])("keeps confidence, path and object apart at width %i", (width) => {
+    const base = primaryReport();
+    const [first] = base.findings;
+    if (first === undefined) throw new Error("no finding");
+    const report: AuditReport = {
+      ...base,
+      findings: ["certain", "probable", "possible"].map((confidence, index) => ({
+        ...first,
+        confidence: confidence as AuditReport["findings"][number]["confidence"],
+        subject: { ...first.subject, name: `${LONG}${index}` },
+        evidence: { ...first.evidence, path: [`${LONG}step`, "end"] },
+        reaches: OBJECT,
+      })),
+    };
+    const lines = render(report, "terminal", { width, verbose: true }).split("\n");
+    for (const [index, confidence] of ["certain", "probable", "possible"].entries()) {
+      const at = lines.findIndex(
+        (line) =>
+          line.startsWith("      ") &&
+          line.includes("…") &&
+          line.includes(`${index}  ${confidence}`),
+      );
+      expect(at).toBeGreaterThan(-1);
+      expect(lines[at + 1]).toBe("        reaches table public.t");
+      expect(lines[at]?.length).toBeLessThanOrEqual(width);
+    }
+  });
+
+  test("cuts a long path, leaving the subject whole and the object on its own line", () => {
+    const base = primaryReport();
+    const [first] = base.findings;
+    if (first === undefined) throw new Error("no finding");
+    const report: AuditReport = {
+      ...base,
+      findings: [
+        {
+          ...first,
+          confidence: "certain",
+          evidence: { ...first.evidence, path: [LONG] },
+          reaches: OBJECT,
+        },
+      ],
+    };
+    const lines = render(report, "terminal", { width: 100, verbose: true }).split("\n");
+    const at = lines.findIndex((line) => line.includes("  certain  via "));
+    expect(lines[at]).toHaveLength(100);
+    expect(lines[at]).toContain(`      ${subjectDisplay(first.subject)}  certain  via a_very`);
+    expect(lines[at]?.endsWith("…")).toBe(true);
+    expect(lines[at + 1]).toBe("        reaches table public.t");
+  });
+
+  test.each([80, 100])("keeps the end of a long subject apart at width %i", (width) => {
+    const base = primaryReport();
+    const [first] = base.findings;
+    if (first === undefined) throw new Error("no finding");
+    const call = { ...first.subject, kind: "code-call", name: LONG, parent: null } as const;
+    const place = { input: "code", file: `${LONG}.ts`, line: 7, symbol: null } as const;
+    const grant = `function public.${LONG}() to`;
+    const report: AuditReport = {
+      ...base,
+      findings: [
+        { ...first, subject: call, location: { ...place, column: 1 } },
+        { ...first, subject: call, location: { ...place, column: 2 } },
+        ...["anon (EXECUTE)", "authenticated (EXECUTE)"].map((to) => ({
+          ...first,
+          subject: { ...call, kind: "function" as const, name: `${grant} ${to}` },
+        })),
+      ],
+    };
+    const lines = render(report, "terminal", { width, verbose: true })
+      .split("\n")
+      .filter((line) => line.startsWith("      ") && line.includes("…"));
+    for (const end of [
+      ".ts:7:1  ",
+      ".ts:7:2  ",
+      " to anon (EXECUTE)  ",
+      " to authenticated (EXECUTE)  ",
+    ]) {
+      expect(lines.filter((line) => line.includes(end))).toHaveLength(1);
+    }
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(width);
+  });
+
+  test(
+    "shows the whole place of every code finding of the fixture",
+    { timeout: 60_000 },
+    async () => {
+      const { report } = await loadCodeReport(loadRulePack());
+      const text = render(report, "terminal", { width: 100, verbose: true });
+      const places = report.findings.flatMap(({ location, confidence, suppression }) =>
+        location.input === "code" && suppression === undefined
+          ? [` at ${location.file}:${location.line}:${location.column}  ${confidence}`]
+          : [],
+      );
+      expect(places.length).toBeGreaterThan(0);
+      for (const place of places) {
+        // The start of the place may be cut away with the middle of the subject, never its end.
+        const end = place.slice(place.indexOf(":") - 12);
+        expect(text).toContain(end);
+      }
+    },
+  );
+
+  test("puts a suppressed finding in a block of its own, whatever its confidence", () => {
+    const base = primaryReport();
+    const [first] = base.findings;
+    if (first === undefined) throw new Error("no finding");
+    const report: AuditReport = {
+      ...base,
+      findings: [
+        {
+          ...first,
+          confidence: "possible",
+          location: { input: "code", file: "a.js", line: 1, column: 1, symbol: null },
+          suppression: { reason: "r", expires: null, expired: false },
+        },
+      ],
+    };
+    const text = render(report, "terminal");
+    expect(text).toContain(
+      "Findings\n  none\n\nSuppressed (not listed or counted above)\n  1 finding suppressed by the configuration file\n",
+    );
   });
 });

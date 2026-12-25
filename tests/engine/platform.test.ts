@@ -378,7 +378,7 @@ describe("the engine with an inventory", () => {
 
   test("no inventory selected: every object of a managed schema is skipped, as before", () => {
     const report = analyze(scan(), pack([]));
-    expect(report.platform.inventory).toBe("none");
+    expect(report.platform?.inventory).toBe("none");
     expect(seen(report)).toEqual([
       "db.auth.grant grant db database:anon:CONNECT certain",
       "db.auth.grant grant db database:anon:CREATE certain",
@@ -387,7 +387,7 @@ describe("the engine with an inventory", () => {
 
   test("a matched inventory skips what it lists and reports what it does not", () => {
     const report = analyze(scan(), pack([withListed()]));
-    expect(report.platform.inventory).toBe("matched");
+    expect(report.platform?.inventory).toBe("matched");
     expect(seen(report)).toEqual([
       "db.auth.grant grant db database:anon:CREATE certain",
       "db.auth.in-managed function added  certain",
@@ -442,7 +442,7 @@ describe("the engine with an inventory", () => {
     snapshot.platform_migrations.auth = "101";
     snapshot.policies = [];
     const report = analyze(snapshot, pack([withListed()]));
-    expect(report.platform.inventory).toBe("differs");
+    expect(report.platform?.inventory).toBe("differs");
     expect(seen(report)).toEqual([
       "db.auth.grant grant db database:anon:CREATE probable",
       "db.auth.in-managed function added  probable",
@@ -568,7 +568,7 @@ describe("the engine with an inventory", () => {
 
     test("a constraint and a publication membership of a table the inventory lists are skipped; of an admitted table, reported", () => {
       const report = analyze(withParts(), wider([withListed()]));
-      expect(report.platform.inventory).toBe("matched");
+      expect(report.platform?.inventory).toBe("matched");
       expect(hung(report)).toEqual([
         "db.auth.kinds column-default c storage.added_table certain",
         "db.auth.kinds constraint added_table_check storage.added_table certain",
@@ -582,7 +582,7 @@ describe("the engine with an inventory", () => {
       const snapshot = withParts();
       snapshot.platform_migrations.auth = "101";
       const report = analyze(snapshot, wider([withListed()]));
-      expect(report.platform.inventory).toBe("differs");
+      expect(report.platform?.inventory).toBe("differs");
       expect(hung(report)).toEqual([
         "db.auth.kinds column-default c storage.added_table probable",
         "db.auth.kinds constraint added_table_check storage.added_table probable",
@@ -611,7 +611,7 @@ describe("the engine with an inventory", () => {
       const lines = (report: ReturnType<typeof analyze>) =>
         seen(report).filter((line) => line.startsWith("db.auth.uses-uid"));
       const differs = analyze(snapshot, wider([withListed()]));
-      expect(differs.platform.inventory).toBe("differs");
+      expect(differs.platform?.inventory).toBe("differs");
       expect(lines(differs)).toEqual([
         "db.auth.uses-uid function helper  certain",
         "db.auth.uses-uid view view_of_helper  probable",

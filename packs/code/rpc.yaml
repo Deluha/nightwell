@@ -1,0 +1,31 @@
+schema_version: 1
+family: rpc
+rules:
+  - id: code.rpc.call
+    title: "Database function called through a client"
+    area: rest
+    category: sdk-call
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Data API", licence: not assessed }
+    rationale: "rpc sends a request to the project's REST interface, which calls a database function."
+    resolution: "The destination has to serve the same request interface, or the function has to be called another way."
+    message: "{subject} calls a database function through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/supabase-js/src/SupabaseClient.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/postgrest-js/src/PostgrestClient.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { sdk-call: "rpc" }
+        - { sdk-call: "rpc.*" }
+        - { sdk-call: "schema.rpc" }
+        - { sdk-call: "schema.rpc.*" }

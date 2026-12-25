@@ -31,3 +31,36 @@ export function encodeWithin(text: string, max: number): string {
   }
   return `${kept}…`;
 }
+
+/** The leading characters whose encodings together fit in `max`. */
+function fitting(characters: readonly string[], max: number): string[] {
+  const kept: string[] = [];
+  let length = 0;
+  for (const character of characters) {
+    const piece = encodeForTerminal(character);
+    if (length + piece.length > max) break;
+    length += piece.length;
+    kept.push(piece);
+  }
+  return kept;
+}
+
+/** The start a cut middle leaves in front of a long tail. */
+const LEAST_START = 8;
+
+/**
+ * Like `encodeWithin`, but the middle is cut: the start and the end stay, with `…` between. `tail` is
+ * the end of `text` that is kept whole wherever it fits.
+ */
+export function encodeWithinMiddle(text: string, max: number, tail = ""): string {
+  const encoded = encodeForTerminal(text);
+  if (encoded.length <= max) return encoded;
+  const room = Math.max(0, max - 1);
+  const half = Math.floor(room / 2);
+  const wanted = Math.min(encodeForTerminal(tail).length, room - LEAST_START);
+  const characters = Array.from(text);
+  const end = fitting([...characters].reverse(), Math.max(half, wanted))
+    .reverse()
+    .join("");
+  return `${fitting(characters, room - end.length).join("")}…${end}`;
+}

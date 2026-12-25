@@ -1,4 +1,3 @@
-// planted: code.fn-import-jsr (tie)
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 
 type BottleRecord = { id: string; label: string | null }
@@ -24,6 +23,8 @@ Deno.serve(async (req) => {
     return Response.json({ skipped: true })
   }
 
+  // planted: code.fn-hook-storage-list (tie)
   const { error } = await admin.storage.from('labels').list(payload.record.id)
   return Response.json({ ok: !error }, { status: error ? 500 : 200 })
 })
+// planted: code.fn-hook-env-keys (tie)

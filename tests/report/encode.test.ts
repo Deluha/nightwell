@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { canonicalJson } from "../../src/model/canonical.ts";
-import { encodeForTerminal, encodeWithin } from "../../src/report/encode.ts";
+import { encodeForTerminal, encodeWithin, encodeWithinMiddle } from "../../src/report/encode.ts";
 import { hasActive, isActiveCodePoint } from "./active.ts";
 
 describe("encodeForTerminal", () => {
@@ -74,5 +74,31 @@ describe("encodeWithin", () => {
     expect(cut.length).toBeLessThanOrEqual(6);
     expect(cut).toBe("\\x1b…");
     expect(encodeWithin("abc", 0)).toBe("…");
+  });
+});
+
+describe("encodeWithinMiddle", () => {
+  test("keeps the start and the end, and the whole tail where it fits", () => {
+    expect(encodeWithinMiddle("abc", 3)).toBe("abc");
+    expect(encodeWithinMiddle("abcdefgh", 5)).toBe("ab…gh");
+    expect(encodeWithinMiddle(`${"a".repeat(40)}:12:34`, 20, ":12:34")).toBe(
+      "aaaaaaaaaa…aaa:12:34",
+    );
+    expect(encodeWithinMiddle(`${"a".repeat(20)}0123456789abcdef`, 26, "0123456789abcdef")).toBe(
+      "aaaaaaaaa…0123456789abcdef",
+    );
+    expect(encodeWithinMiddle("abc", 0)).toBe("…");
+  });
+
+  test("never splits an escape or a surrogate pair, nor passes the width", () => {
+    for (const text of ["\u001b".repeat(9), "\u{1f600}".repeat(9), "a\\b\u{e0041}".repeat(9)]) {
+      for (let max = 1; max < 40; max += 1) {
+        const cut = encodeWithinMiddle(text, max, text.slice(-5));
+        expect(cut.length).toBeLessThanOrEqual(max);
+        expect(cut).toMatch(
+          /^(\\x1b|\u{1f600}|\\\\|\\u\{e0041\}|a|b)*…?(\\x1b|\u{1f600}|\\\\|\\u\{e0041\}|a|b)*$/u,
+        );
+      }
+    }
   });
 });

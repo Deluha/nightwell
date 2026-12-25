@@ -6,12 +6,17 @@ export const CONFIG_FILE_NAME = "nightwell.config.json";
 export const MAX_CONFIG_BYTES = 64 * 1024;
 export const MAX_LABEL_LENGTH = 200;
 export const MAX_REASON_LENGTH = 500;
+/** The caps of the code scan's ignore patterns, from the configuration file as from `.gitignore`. */
+export const MAX_IGNORE_PATTERNS = 5000;
+export const MAX_IGNORE_PATTERN_LENGTH = 1000;
 export const SCHEMA_NAME_PATTERN = "^[A-Za-z_][A-Za-z0-9_$]{0,62}$";
 export const DIGEST_PATTERN = "^sha256:[0-9a-f]{64}$";
 
 const CONTROL_CHARACTERS = "\\u0000-\\u001f\\u007f-\\u009f";
 // A reason is one line of 1 to MAX_REASON_LENGTH characters; one of only spaces is refused after parsing.
 export const REASON_PATTERN = `^[^${CONTROL_CHARACTERS}]{1,${MAX_REASON_LENGTH}}$`;
+// One line, so that an entry is one pattern.
+export const IGNORE_LINE_PATTERN = `^[^${CONTROL_CHARACTERS}]{0,${MAX_IGNORE_PATTERN_LENGTH}}$`;
 
 /** The text a label may be, as worded in a message. */
 export const LABEL_RULE = `text of at most ${MAX_LABEL_LENGTH} characters without control characters`;
@@ -56,6 +61,8 @@ export interface Config {
   format?: OutputFormat;
   rules_off?: RuleSwitch[];
   suppressions?: Suppression[];
+  /** Files the code scan leaves out, each a line of `.gitignore`. */
+  ignore?: string[];
 }
 
 /** A parsed configuration with what the report states about the file it came from. */
@@ -90,6 +97,9 @@ export function configProblems(config: Config): string[] {
   const problems: string[] = [];
   if (config.label !== undefined && !isValidLabel(config.label)) {
     problems.push(`/label: is not ${LABEL_RULE}`);
+  }
+  if ((config.ignore?.length ?? 0) > MAX_IGNORE_PATTERNS) {
+    problems.push(`/ignore: holds more than ${MAX_IGNORE_PATTERNS} patterns`);
   }
   const blank = (reason: string): boolean => reason.trim() === "";
   (config.rules_off ?? []).forEach((entry, i) => {

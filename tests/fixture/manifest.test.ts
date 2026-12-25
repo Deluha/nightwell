@@ -1,7 +1,9 @@
 // Holds fixture/manifest.yaml to the fixture: its shape, and the `planted:` markers in both directions.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { describe, expect, test } from "vitest";
 import { acceptedSource } from "../../scripts/lib/accepted-sources.ts";
+import { ENVIRONMENT_FILE } from "../../src/codescan/env-files.ts";
 import { FEATURE_AREAS } from "../../src/model/areas.ts";
 import {
   isObjectKind,
@@ -28,6 +30,8 @@ const ENTRY_KEYS = [
   "pending",
   "oracle",
   "postgres_major",
+  "expected_gap",
+  "reaches",
 ];
 const nonEmpty = (value: unknown): value is string => typeof value === "string" && value !== "";
 
@@ -129,14 +133,26 @@ function oracleProblems(oracle: Row, mode: string, objects: Row[]): string[] {
 function codeProblems(entry: Row, location: Row, id: string): string[] {
   const problems: string[] = [];
   if ("oracle" in entry) problems.push("a code entry has no oracle");
-  const { file, symbol } = location;
-  if (!nonEmpty(file) || !nonEmpty(symbol)) return [...problems, "a code entry needs file and symbol"];
+  const { file, symbol, call } = location;
+  if (!nonEmpty(file) || !(symbol === null || nonEmpty(symbol))) {
+    return [...problems, "a code entry needs a file, and a symbol or null"];
+  }
+  if (call !== undefined && !nonEmpty(call)) problems.push("the call is empty");
   if (!existsSync(file)) return [...problems, "the code file does not exist"];
+  // An environment file carries no marker and is not opened here: an entry with no finding on it
+  // fails in the rule checker.
+  if (isEnvironmentFile(file)) return problems;
   const text = readFileSync(file, "utf8");
   if (!text.includes(`planted: ${id} (`)) problems.push("the code file does not carry the marker");
-  if (!text.includes(symbol)) problems.push("the code file does not contain the symbol");
+  // A method is named Class.method, so each part is looked for.
+  if (symbol !== null && !symbol.split(".").every((part) => text.includes(part))) {
+    problems.push("the code file does not contain the symbol");
+  }
   return problems;
 }
+
+const isEnvironmentFile = (file: unknown): boolean =>
+  typeof file === "string" && ENVIRONMENT_FILE.test(basename(file));
 
 function entryProblems(entry: Row): string[] {
   const problems: string[] = [];
@@ -160,6 +176,7 @@ function entryProblems(entry: Row): string[] {
   }
   if (typeof entry["pending"] !== "boolean") problems.push("pending is not a boolean");
   const major = entry["postgres_major"];
+  if (entry["reaches"] !== undefined && !id.startsWith("code.")) problems.push("reaches is for code entries");
   if (major !== undefined && !Number.isInteger(major)) problems.push("postgres_major is not an integer");
   const location = entry["location"];
   if (!isRow(location)) return [...problems, "location is not a mapping"];
@@ -249,7 +266,11 @@ describe("fixture/manifest.yaml", () => {
     const found = markers();
     const kinds = new Map(entries.map((entry) => [String(entry["id"]), String(entry["kind"])]));
     expect([...found].filter(([id]) => !kinds.has(id)).map(([id]) => id)).toEqual([]);
-    expect([...kinds.keys()].filter((id) => !found.has(id))).toEqual([]);
+    const unmarked = entries.filter(
+      (entry) => isRow(entry["location"]) && isEnvironmentFile(entry["location"]["file"]),
+    );
+    const exempt = new Set(unmarked.map((entry) => String(entry["id"])));
+    expect([...kinds.keys()].filter((id) => !found.has(id) && !exempt.has(id))).toEqual([]);
     expect([...found].filter(([id, kind]) => kinds.get(id) !== kind).map(([id]) => id)).toEqual([]);
   });
 });

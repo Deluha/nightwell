@@ -1,0 +1,108 @@
+schema_version: 1
+family: storage
+rules:
+  - id: code.storage.object
+    title: "File call on a storage bucket"
+    area: storage
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Storage", licence: Apache-2.0 }
+    rationale: "These calls upload, read, list, move, delete or sign URLs for files in a bucket of the project's Storage service."
+    resolution: "The files, their URLs and their access rules depend on the Storage service, and have to be designed for whatever stores the files."
+    message: "{subject} works with files in a bucket through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/packages/StorageFileApi.ts",
+          read: 2026-12-24,
+        }
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/lib/common/BaseApiClient.ts",
+          read: 2026-12-24,
+        }
+    match:
+      all:
+        - any:
+            - { sdk-call: "storage.from.*" }
+            # Behind any number of prefixes; the vector and analytics clients have a `from` too.
+            - all:
+                - any:
+                    - { sdk-call: "storage.throwOnError.*" }
+                    - { sdk-call: "storage.setHeader.*" }
+                - { sdk-call: "storage.*.from.*" }
+                - { not: { sdk-call: "storage.*.vectors.*" } }
+                - { not: { sdk-call: "storage.*.analytics.*" } }
+        # A handle that only sets how later calls are made calls nothing yet.
+        - { not: { sdk-call: "storage.*.throwOnError" } }
+        - { not: { sdk-call: "storage.*.setHeader" } }
+  - id: code.storage.bucket
+    title: "Storage bucket administration"
+    area: storage
+    category: sdk-call
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-24"
+    component: { name: "Supabase Storage", licence: Apache-2.0 }
+    rationale: "These calls create, list, change, empty or delete buckets of the project's Storage service."
+    resolution: "Bucket settings depend on the Storage service, and have to be designed for whatever stores the files."
+    message: "{subject} manages buckets through {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase-js/blob/a8c8d664b73f70a3373d9245ad5fe953a3d31e04/packages/core/storage-js/src/packages/StorageBucketApi.ts",
+          read: 2026-12-24,
+        }
+    match:
+      any:
+        - { sdk-call: "storage.listBuckets" }
+        - { sdk-call: "storage.listBuckets.*" }
+        - { sdk-call: "storage.getBucket" }
+        - { sdk-call: "storage.getBucket.*" }
+        - { sdk-call: "storage.createBucket" }
+        - { sdk-call: "storage.createBucket.*" }
+        - { sdk-call: "storage.updateBucket" }
+        - { sdk-call: "storage.updateBucket.*" }
+        - { sdk-call: "storage.emptyBucket" }
+        - { sdk-call: "storage.emptyBucket.*" }
+        - { sdk-call: "storage.deleteBucket" }
+        - { sdk-call: "storage.deleteBucket.*" }
+        - { sdk-call: "storage.getBucketLifecycle" }
+        - { sdk-call: "storage.getBucketLifecycle.*" }
+        - { sdk-call: "storage.updateBucketLifecycle" }
+        - { sdk-call: "storage.updateBucketLifecycle.*" }
+        - { sdk-call: "storage.deleteBucketLifecycle" }
+        - { sdk-call: "storage.deleteBucketLifecycle.*" }
+        - { sdk-call: "storage.purgeBucketCache" }
+        - { sdk-call: "storage.purgeBucketCache.*" }
+        # Behind any number of prefixes; the vector and analytics clients share some of the names.
+        - all:
+            - any:
+                - { sdk-call: "storage.throwOnError.*" }
+                - { sdk-call: "storage.setHeader.*" }
+            - any:
+                - { sdk-call: "storage.*.listBuckets" }
+                - { sdk-call: "storage.*.listBuckets.*" }
+                - { sdk-call: "storage.*.getBucket" }
+                - { sdk-call: "storage.*.getBucket.*" }
+                - { sdk-call: "storage.*.createBucket" }
+                - { sdk-call: "storage.*.createBucket.*" }
+                - { sdk-call: "storage.*.updateBucket" }
+                - { sdk-call: "storage.*.updateBucket.*" }
+                - { sdk-call: "storage.*.emptyBucket" }
+                - { sdk-call: "storage.*.emptyBucket.*" }
+                - { sdk-call: "storage.*.deleteBucket" }
+                - { sdk-call: "storage.*.deleteBucket.*" }
+                - { sdk-call: "storage.*.getBucketLifecycle" }
+                - { sdk-call: "storage.*.getBucketLifecycle.*" }
+                - { sdk-call: "storage.*.updateBucketLifecycle" }
+                - { sdk-call: "storage.*.updateBucketLifecycle.*" }
+                - { sdk-call: "storage.*.deleteBucketLifecycle" }
+                - { sdk-call: "storage.*.deleteBucketLifecycle.*" }
+                - { sdk-call: "storage.*.purgeBucketCache" }
+                - { sdk-call: "storage.*.purgeBucketCache.*" }
+            - { not: { sdk-call: "storage.*.vectors.*" } }
+            - { not: { sdk-call: "storage.*.analytics.*" } }

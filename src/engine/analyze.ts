@@ -1,5 +1,11 @@
-import type { Deployment, ExposedSchemaSource, RuleWording } from "../model/enumerations.ts";
+import type {
+  Deployment,
+  ExposedSchemaSource,
+  InputStatus,
+  RuleWording,
+} from "../model/enumerations.ts";
 import { assertKnownRules, type AnalysisConfig } from "../model/config.ts";
+import type { Finding } from "../model/finding.ts";
 import { NOT_ASSESSED, type AuditReport, type RuleSummary } from "../model/report.ts";
 import { packNameOf, type Rule, type RulePack } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
@@ -30,11 +36,25 @@ function settingValue(snapshot: CatalogSnapshot, name: string): string[] | null 
   return null;
 }
 
+export interface DeclaredHook {
+  /** The rule whose findings on the routine are certain. */
+  rule: string;
+  schema: string;
+  name: string;
+}
+
+/** What the project's configuration says that the analysis of the database uses. */
+export interface ProjectFacts {
+  exposedSchemas?: string[] | undefined;
+  hooks: DeclaredHook[];
+}
+
 function exposedSchemas(
   snapshot: CatalogSnapshot,
   pack: RulePack,
   options: { exposedSchemas?: readonly string[]; exposedSchemasSource?: "flag" | "config" },
-): AuditReport["exposed_schemas"] {
+  project: ProjectFacts,
+): NonNullable<AuditReport["exposed_schemas"]> {
   const platform = pack.manifest.platform;
   const fromSetting = settingValue(snapshot, platform.exposed_schemas_setting);
   const choice: [string[], ExposedSchemaSource] =
@@ -42,7 +62,9 @@ function exposedSchemas(
       ? [[...options.exposedSchemas], options.exposedSchemasSource ?? "flag"]
       : fromSetting !== null
         ? [fromSetting, "setting"]
-        : [[...platform.exposed_schemas_default], "assumed"];
+        : project.exposedSchemas !== undefined
+          ? [[...project.exposedSchemas], "project-config"]
+          : [[...platform.exposed_schemas_default], "assumed"];
   return { values: choice[0], source: choice[1] };
 }
 
@@ -76,31 +98,65 @@ function worded(
   return { rules: result, wording };
 }
 
-/**
- * The facts of one snapshot, the rules of one pack over them, and the report that results. A
- * configuration switches rules off and marks suppressed findings; it throws a `ConfigurationError`
- * when it names a rule the pack lacks.
- */
-export function analyze(
+interface Options {
+  exposedSchemas?: readonly string[];
+  /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
+  exposedSchemasSource?: "flag" | "config";
+  config?: AnalysisConfig;
+}
+
+/** What a report takes from the database: the only part that differs when none was given. */
+type DatabasePart = Pick<
+  AuditReport,
+  | "created_at"
+  | "tls"
+  | "connecting_role"
+  | "platform"
+  | "exposed_schemas"
+  | "coverage"
+  | "rules"
+  | "findings"
+> & { status: InputStatus };
+
+function withoutDatabase(): DatabasePart {
+  return {
+    // With no snapshot to take the time from, the report is dated by this run.
+    created_at: new Date().toISOString(),
+    tls: null,
+    connecting_role: null,
+    platform: null,
+    exposed_schemas: null,
+    coverage: [],
+    rules: [],
+    findings: [],
+    status: "not-provided",
+  };
+}
+
+/** A finding on a routine that a declared, enabled hook calls is certain: nothing else changes. */
+function declared(findings: readonly Finding[], project: ProjectFacts): Finding[] {
+  return findings.map((finding) =>
+    project.hooks.some(
+      ({ rule, schema, name }) =>
+        finding.rule_id === rule &&
+        finding.subject.schema === schema &&
+        finding.subject.name === name,
+    )
+      ? { ...finding, confidence: "certain" }
+      : finding,
+  );
+}
+
+function fromDatabase(
   snapshot: CatalogSnapshot,
   pack: RulePack,
-  options: {
-    exposedSchemas?: readonly string[];
-    /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */
-    exposedSchemasSource?: "flag" | "config";
-    config?: AnalysisConfig;
-  } = {},
-): AuditReport {
+  options: Options,
+  project: ProjectFacts,
+): DatabasePart {
   const configured = options.config;
   const settings = configured?.config;
-  if (settings !== undefined) {
-    assertKnownRules(
-      settings,
-      pack.rules.map((rule) => rule.id),
-    );
-  }
   const off = new Set((settings?.rules_off ?? []).map((entry) => entry.rule));
-  const exposed = exposedSchemas(snapshot, pack, options);
+  const exposed = exposedSchemas(snapshot, pack, options, project);
   const { platform, inventory } = detectPlatform(snapshot, pack.manifest, pack.inventories);
   const admitted = new Set<string>();
   const facts = extractFacts(snapshot, {
@@ -119,7 +175,11 @@ export function analyze(
     platform.inventory === "differs" ? { subjects: admitted, ceiling: "probable" } : null,
   );
   const { capped } = ran;
-  const findings = suppress(ran.findings, settings?.suppressions ?? [], configured?.today ?? "");
+  const findings = suppress(
+    declared(ran.findings, project),
+    settings?.suppressions ?? [],
+    configured?.today ?? "",
+  );
 
   const coverage: CoverageEntry[] = [...snapshot.coverage];
   if (capped) {
@@ -149,6 +209,50 @@ export function analyze(
     });
 
   return {
+    created_at: snapshot.header.created_at,
+    tls: snapshot.header.tls,
+    connecting_role: snapshot.header.connecting_role,
+    platform,
+    exposed_schemas: exposed,
+    coverage,
+    rules,
+    findings,
+    status: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
+  };
+}
+
+/**
+ * The facts of one snapshot, the rules of one pack over them, and the report that results; with no
+ * snapshot, the report that says no database was given. A configuration switches rules off and marks
+ * suppressed findings; it throws a `ConfigurationError` when it names a rule the pack lacks.
+ */
+export function analyze(
+  snapshot: CatalogSnapshot | null,
+  pack: RulePack,
+  options: Options = {},
+): AuditReport {
+  return analyzeWith(snapshot, pack, options, { hooks: [] });
+}
+
+/** `analyze` with what the project's own configuration declares; not part of the exported API. */
+export function analyzeWith(
+  snapshot: CatalogSnapshot | null,
+  pack: RulePack,
+  options: Options,
+  project: ProjectFacts,
+): AuditReport {
+  const configured = options.config;
+  const settings = configured?.config;
+  if (settings !== undefined) {
+    assertKnownRules(
+      settings,
+      pack.rules.map((rule) => rule.id),
+    );
+  }
+  const database =
+    snapshot === null ? withoutDatabase() : fromDatabase(snapshot, pack, options, project);
+
+  return {
     schema_version: 1,
     tool: { name: "nightwell", version: toolVersion() },
     pack: {
@@ -169,19 +273,20 @@ export function analyze(
               reason: entry.reason,
             })),
           },
-    created_at: snapshot.header.created_at,
-    tls: snapshot.header.tls,
-    connecting_role: snapshot.header.connecting_role,
-    platform,
+    created_at: database.created_at,
+    tls: database.tls,
+    connecting_role: database.connecting_role,
+    platform: database.platform,
     inputs: {
-      database: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
+      database: database.status,
       code: "not-provided",
       "project-config": "not-provided",
     },
-    exposed_schemas: exposed,
-    coverage,
-    rules,
-    findings,
+    code: null,
+    exposed_schemas: database.exposed_schemas,
+    coverage: database.coverage,
+    rules: database.rules,
+    findings: database.findings,
     not_assessed: [...NOT_ASSESSED],
   };
 }

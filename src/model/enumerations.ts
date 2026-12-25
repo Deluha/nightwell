@@ -26,6 +26,15 @@ export const CATEGORIES = [
   "outbound-request",
   "api-exposure",
   "role-setting",
+  "client-creation",
+  "sdk-call",
+  "superseded-package",
+  "environment-variable",
+  "gateway-request",
+  "data-access-path",
+  "generated-artefact",
+  "project-config",
+  "edge-function",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
@@ -36,7 +45,18 @@ export const PROPAGATING_CATEGORIES = [
   "object-reference",
 ] as const satisfies readonly Category[];
 
-export const FACT_SOURCES = ["catalog-dependency", "token-stream", "transitive"] as const;
+// In the order of their strength: the database's sources, then those of the code.
+export const FACT_SOURCES = [
+  "catalog-dependency",
+  "token-stream",
+  "transitive",
+  "data-flow",
+  "type-annotation",
+  "framework-convention",
+  "call-shape",
+  "literal",
+  "config-file",
+] as const;
 export type FactSource = (typeof FACT_SOURCES)[number];
 
 export const RULE_STATUSES = ["experimental", "stable", "deprecated"] as const;
@@ -56,13 +76,22 @@ export const COVERAGE_STATUSES = [
   "partial",
   "limit-exceeded",
   "lock-timeout",
+  "unsupported-language",
+  "parse-failed",
 ] as const;
 export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 
-export const EXPOSED_SCHEMA_SOURCES = ["flag", "config", "setting", "assumed"] as const;
+export const EXPOSED_SCHEMA_SOURCES = [
+  "flag",
+  "config",
+  "setting",
+  "project-config",
+  "assumed",
+] as const;
 export type ExposedSchemaSource = (typeof EXPOSED_SCHEMA_SOURCES)[number];
 
-// The kinds of database object a finding or a dependency can name; `function` is the routine kind.
+// What a finding or a dependency can name: database objects (`function` is the routine kind) and
+// `code-call`, a call in the project's code.
 export const SUBJECT_KINDS = [
   "schema",
   "table",
@@ -96,6 +125,13 @@ export const SUBJECT_KINDS = [
   "event-trigger",
   "type",
   "security-label",
+  "code-call",
+  "code-import",
+  "code-literal",
+  "environment-name",
+  "source-file",
+  "config-key",
+  "edge-function",
 ] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
 
@@ -112,6 +148,17 @@ export const MATCHER_KINDS = [
   "publication-member",
   "privilege",
   "exposed-schema",
+  "sdk-factory",
+  "sdk-call",
+  "sdk-argument",
+  "imports-package",
+  "environment-name",
+  "url-literal",
+  "request-header",
+  "literal-prefix",
+  "project-path",
+  "declares-type",
+  "config-key",
 ] as const;
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 
@@ -163,3 +210,7 @@ export type DeploymentBasis = (typeof DEPLOYMENT_BASES)[number];
  */
 export const RULE_WORDINGS = ["hosted", "self-hosted", "hosted-deployment-unknown"] as const;
 export type RuleWording = (typeof RULE_WORDINGS)[number];
+
+/** What told the code scan to skip an entry of a scanned project. */
+export const IGNORE_SOURCES = ["default", "gitignore", "config"] as const;
+export type IgnoreSource = (typeof IGNORE_SOURCES)[number];

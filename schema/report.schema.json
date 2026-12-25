@@ -46,7 +46,10 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$"
+                  },
                   "reason": { "type": "string" }
                 },
                 "required": ["id", "reason"],
@@ -61,29 +64,34 @@
       ]
     },
     "created_at": { "type": "string" },
-    "tls": { "enum": ["verified", "unverified", "none"] },
-    "connecting_role": { "$ref": "#/$defs/RolePosture" },
+    "tls": { "anyOf": [{ "enum": ["verified", "unverified", "none"] }, { "type": "null" }] },
+    "connecting_role": { "anyOf": [{ "$ref": "#/$defs/RolePosture" }, { "type": "null" }] },
     "platform": {
-      "type": "object",
-      "properties": {
-        "deployment": { "enum": ["hosted", "self-hosted-or-local", "not-supabase", "unknown"] },
-        "basis": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "signature-schemas",
-              "signature-roles",
-              "platform-host",
-              "auth-migration-unread",
-              "storage-migration-unread"
-            ]
-          }
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "deployment": { "enum": ["hosted", "self-hosted-or-local", "not-supabase", "unknown"] },
+            "basis": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "signature-schemas",
+                  "signature-roles",
+                  "platform-host",
+                  "auth-migration-unread",
+                  "storage-migration-unread"
+                ]
+              }
+            },
+            "inventory": { "enum": ["matched", "differs", "none"] },
+            "hosted_reference": { "type": "string", "pattern": "^(none|\\d{4}-\\d{2}-\\d{2})$" }
+          },
+          "required": ["deployment", "basis", "inventory", "hosted_reference"],
+          "additionalProperties": false
         },
-        "inventory": { "enum": ["matched", "differs", "none"] },
-        "hosted_reference": { "type": "string", "pattern": "^(none|\\d{4}-\\d{2}-\\d{2})$" }
-      },
-      "required": ["deployment", "basis", "inventory", "hosted_reference"],
-      "additionalProperties": false
+        { "type": "null" }
+      ]
     },
     "inputs": {
       "type": "object",
@@ -95,14 +103,79 @@
       "required": ["database", "code", "project-config"],
       "additionalProperties": false
     },
+    "code": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "units": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "name": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                  "sdk_packages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string" },
+                        "range": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                        "locked": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+                      },
+                      "required": ["name", "range", "locked"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["path", "name", "sdk_packages"],
+                "additionalProperties": false
+              }
+            },
+            "files": {
+              "type": "object",
+              "properties": {
+                "parsed": { "type": "integer", "minimum": 0 },
+                "skipped": { "type": "integer", "minimum": 0 },
+                "failed": { "type": "integer", "minimum": 0 }
+              },
+              "required": ["parsed", "skipped", "failed"],
+              "additionalProperties": false
+            },
+            "ignored": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "source": { "enum": ["default", "gitignore", "config"] },
+                  "skipped": { "type": "integer", "minimum": 0 }
+                },
+                "required": ["source", "skipped"],
+                "additionalProperties": false
+              }
+            },
+            "links_skipped": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["units", "files", "ignored", "links_skipped"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
+    },
     "exposed_schemas": {
-      "type": "object",
-      "properties": {
-        "values": { "type": "array", "items": { "type": "string" } },
-        "source": { "enum": ["flag", "config", "setting", "assumed"] }
-      },
-      "required": ["values", "source"],
-      "additionalProperties": false
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "values": { "type": "array", "items": { "type": "string" } },
+            "source": { "enum": ["flag", "config", "setting", "project-config", "assumed"] }
+          },
+          "required": ["values", "source"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
     },
     "coverage": { "type": "array", "items": { "$ref": "#/$defs/CoverageEntry" } },
     "rules": {
@@ -110,7 +183,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+          "id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
           "title": { "type": "string" },
           "status": { "enum": ["experimental", "stable", "deprecated"] },
           "since": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
@@ -152,6 +225,7 @@
     "connecting_role",
     "platform",
     "inputs",
+    "code",
     "exposed_schemas",
     "coverage",
     "rules",
@@ -196,7 +270,14 @@
             "role",
             "event-trigger",
             "type",
-            "security-label"
+            "security-label",
+            "code-call",
+            "code-import",
+            "code-literal",
+            "environment-name",
+            "source-file",
+            "config-key",
+            "edge-function"
           ]
         },
         "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
@@ -219,7 +300,9 @@
             "row-filtered",
             "partial",
             "limit-exceeded",
-            "lock-timeout"
+            "lock-timeout",
+            "unsupported-language",
+            "parse-failed"
           ]
         },
         "rows": { "type": "integer", "minimum": 0 },
@@ -252,7 +335,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
-        "rule_id": { "type": "string", "pattern": "^db\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+        "rule_id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
         "area": { "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"] },
         "category": {
           "enum": [
@@ -264,7 +347,16 @@
             "extension",
             "outbound-request",
             "api-exposure",
-            "role-setting"
+            "role-setting",
+            "client-creation",
+            "sdk-call",
+            "superseded-package",
+            "environment-variable",
+            "gateway-request",
+            "data-access-path",
+            "generated-artefact",
+            "project-config",
+            "edge-function"
           ]
         },
         "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
@@ -275,15 +367,53 @@
         "target": { "enum": ["static", "dynamic", "unknown"] },
         "subject": { "$ref": "#/$defs/Subject" },
         "location": {
-          "type": "object",
-          "properties": { "input": { "const": "database" } },
-          "required": ["input"],
-          "additionalProperties": false
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": { "input": { "const": "database" } },
+              "required": ["input"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "input": { "const": "code" },
+                "file": { "type": "string" },
+                "line": { "type": "integer", "minimum": 1 },
+                "column": { "type": "integer", "minimum": 1 },
+                "symbol": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+              },
+              "required": ["input", "file", "line", "column", "symbol"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "input": { "const": "project-config" },
+                "file": { "type": "string" },
+                "key": { "type": "string" }
+              },
+              "required": ["input", "file", "key"],
+              "additionalProperties": false
+            }
+          ]
         },
         "evidence": {
           "type": "object",
           "properties": {
-            "fact_source": { "enum": ["catalog-dependency", "token-stream", "transitive"] },
+            "fact_source": {
+              "enum": [
+                "catalog-dependency",
+                "token-stream",
+                "transitive",
+                "data-flow",
+                "type-annotation",
+                "framework-convention",
+                "call-shape",
+                "literal",
+                "config-file"
+              ]
+            },
             "matched": { "type": "string" },
             "path": { "type": "array", "items": { "type": "string" } }
           },
@@ -302,11 +432,13 @@
                 { "type": "null" }
               ]
             },
-            "expired": { "type": "boolean" }
+            "expired": { "type": "boolean" },
+            "by": { "const": "inline" }
           },
           "required": ["reason", "expires", "expired"],
           "additionalProperties": false
-        }
+        },
+        "reaches": { "$ref": "#/$defs/Subject" }
       },
       "required": [
         "id",

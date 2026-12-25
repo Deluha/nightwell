@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { supportsNode } from "../../bin/node-range.js";
-import { UNKNOWN_COMMAND } from "../../src/cli/args.ts";
+import { COMMAND_FLAGS, COMMANDS, UNKNOWN_COMMAND, type Command } from "../../src/cli/args.ts";
 import { EXIT_OK, EXIT_USAGE } from "../../src/cli/exit.ts";
 import { DEADLINE_DEFAULT_MS } from "../../src/collect/statements.ts";
 import { toolVersion } from "../../src/tool-version.ts";
@@ -66,6 +66,21 @@ test("the help lists each command with an example, the exit codes and the defaul
   }
 });
 
+// Shared wording that names a flag these commands reject: the exit codes block (--allow-gaps) and the
+// description of --format (--out).
+const FOREIGN_FLAGS: Partial<Record<Command, readonly string[]>> = {
+  rules: ["--allow-gaps", "--out"],
+  reads: ["--allow-gaps", "--out"],
+};
+
+test.each(COMMANDS)("the help of %s names no other command's flag", async (command) => {
+  const { out } = await capture([command, "--help"]);
+  const accepted = ["help", ...COMMAND_FLAGS[command]].map((flag) => `--${flag}`);
+  const named = new Set(out.match(/--[a-z]+(-[a-z]+)*/g));
+  const foreign = [...named].filter((flag) => !accepted.includes(flag)).sort();
+  expect(foreign).toEqual(FOREIGN_FLAGS[command] ?? []);
+});
+
 test("rejects an unknown command, flag or extra argument with the usage exit code", async () => {
   for (const argv of [
     ["--nope"],
@@ -122,14 +137,14 @@ test.each([
 });
 
 test("the binary's Node range check follows engines.node", () => {
-  const range = "^22.12.0 || ^24.0.0 || ^26.0.0";
-  expect(["22.12.0", "22.23.5", "24.0.0", "26.3.1"].map((v) => supportsNode(range, v))).toEqual([
+  const range = "^22.18.0 || ^24.11.0 || ^26.0.0";
+  expect(["22.18.0", "22.23.5", "24.11.0", "26.3.1"].map((v) => supportsNode(range, v))).toEqual([
     true,
     true,
     true,
     true,
   ]);
-  expect(["20.19.0", "22.11.9", "23.1.0", "27.0.0"].some((v) => supportsNode(range, v))).toBe(
-    false,
-  );
+  expect(
+    ["20.19.0", "22.17.9", "23.1.0", "24.10.9", "27.0.0"].some((v) => supportsNode(range, v)),
+  ).toBe(false);
 });

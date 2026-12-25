@@ -16,7 +16,8 @@ The snapshot header and the report carry `tls`: `verified`, `unverified` (`--tls
 `hint`, the pack's hint or null; its message is a fixed sentence plus the hint, never text from the
 server or the connection string.
 
-The snapshot header and the report also carry `connecting_role`, a `RolePosture` of four booleans
+The snapshot header and the report also carry `connecting_role` (in the report, `null` when no database
+was given), a `RolePosture` of four booleans
 (`superuser`, `bypass_rls`, `owns_user_tables`, `can_write`) read by `queries/connecting-role.sql`; the
 role's name is never kept. The query reads only world-readable catalogs, and a scan that cannot read it
 stops with a fixed message, so no snapshot lacks the field. When any flag is true, the terminal summary
@@ -52,7 +53,8 @@ components are never summed with ties to the hosted platform (R11).
 ## Categories
 
 `function-call`, `role-reference`, `object-reference`, `policy-on-platform-table`, `publication`,
-`extension`, `outbound-request`, `api-exposure`, `role-setting`.
+`extension`, `outbound-request`, `api-exposure`, `role-setting`, `client-creation`, `sdk-call`,
+`superseded-package`, `environment-variable`, `gateway-request`, `data-access-path`, `generated-artefact`, `project-config`, `edge-function`.
 
 ## Feature areas
 
@@ -63,20 +65,55 @@ R2.
 
 Fields: `id`, `rule_id`, `area`, `category`, `severity`, `confidence`, `tie_kind`, `target`, `subject`,
 `location`, `evidence`, `message`, `sources`. The location of a database finding is `{ "input":
-"database" }`; code locations arrive with the code scan. Evidence holds the `fact_source`
-(`catalog-dependency`, `token-stream`, `transitive`), the matched text and, for transitive evidence
-only, the path of display names (`subjectDisplay`).
+"database" }`; that of a code finding is `{ "input": "code", "file", "line", "column", "symbol" }`, the file
+relative to the scanned directory, line and column from 1 and `symbol` the enclosing symbol, null at module
+level. That of a configuration finding is
+`{ "input": "project-config", "file", "key" }`, with no line. Evidence holds the `fact_source` (for the database `catalog-dependency`, `token-stream`, `transitive`;
+for code `data-flow`, `type-annotation`, `framework-convention`, `call-shape`, `literal`; for configuration `config-file`), the matched text and, for
+transitive evidence only, the path of display names (`subjectDisplay`). For code the matched text is the
+normalised call, the package of an import, the pack's own type names for a file's
+declarations, the pack's own host, path or prefix pattern for a literal, or the
+variable's name (`?` for one that may not be shown).
 
-The id is the first 16 lowercase hexadecimal characters of the SHA-256 of `nightwell-finding-v1`, the
-rule id, the subject kind, the qualified name, the signature and the parent, joined by NUL (an absent
-signature or parent is the empty string). The qualified name is `schema.name`, or the name when the
-schema is null. Object ids, line numbers, the message, the severity and the pack version are never
-part of it, so an id survives a re-scan and a new pack. Rule ids are dotted lower case
-(`db.<family>.<name>`) and never reused. One subject exists per identity
-(kind, qualified name, signature, parent), however many sources state it. The qualified name is joined
-unquoted, so two identities that differ only in where a dot falls (`"a.b".c` and `a."b.c"`) share an id;
-this is kept by owner decision (2026-12-11), and code that keys on the id (suppressions,
-`configWarnings`) must not assume ids are unique.
+The id is the first 16 lowercase hexadecimal characters of the SHA-256 of a JSON array: the domain
+`nightwell-finding-v2`, then for the database the rule id, subject kind, schema, name, signature and parent,
+and for code the rule id, `code-call`, file path, enclosing symbol, normalised call and ordinal (for an
+import, `code-import`, no symbol and the package in place of the call; for a literal or an environment name,
+`code-literal` or `environment-name` and the matched text in place of the call; for a file's declarations,
+`source-file`, no symbol and the matched names in place of the call; for a function directory,
+`edge-function` and its path, with no symbol; for a configuration key, the rule id, `config-key`, file and shown key,
+with no ordinal). The ordinal
+counts from 1, in source order, the calls of one rule that share file, symbol and normalised call. Object ids,
+line numbers, the message, the severity and the pack version are never part of it, so an id survives a
+re-scan, a new pack, and inserted or reformatted lines. Rule ids are dotted lower case
+(`db.<family>.<name>`, `code.<family>.<name>`, `config.<family>.<name>`) and never reused. One database subject
+exists per identity (kind, qualified name, signature, parent), however many sources state it.
+
+The normalised call is `client`, then each member up to the matched call, with the target after the first
+member that takes one. `then`, `catch` and `finally` end the chain, so a call that is waited for in either way
+is one call; what their callbacks receive is not followed unless it is for another reason. A member that is
+not written as an identifier, or looks like a key, is `?`, and a symbol with such a part is null or the
+enclosing named one.
+
+A code finding of an audit with a database, scanned or from a snapshot, can carry `reaches`: the subject of the
+object its call names, built as the database subject of that object is. The key is present only then, and
+changes no id, order, count, severity or confidence. Which calls name an object is the pack's `database_links`
+(`src/engine/database-links.ts`). The name and schema are literals or constants of the project; a relation is a
+table, view, materialized view, foreign or partitioned table (no sequence), a routine a function (`signature`
+null when overloaded), a bucket found by its id. There is no `reaches` for a name that is dynamic, may not be
+shown or is not in the snapshot, for a path naming more than one object, for confidence `possible`, or for a
+call without a schema when any factory call visibly passes a property of `client_schema_options`. An options
+object the scan cannot read does not count. A listener filter with a spread or a computed key that cannot be
+read names nothing that can be told. Every finding of one listener chain carries the table that chain listens
+to, a presence call too. A value that can hold one of several queries the scan recognises is linked only where
+all of those name the same object; there is none where a `schema_member` call is one of several receivers, where
+the receivers differ by a member, or behind more than 1,000 such calls. A schema given only as a type argument
+of an annotation is not seen, so the link is to the default schema. `audit --verbose` adds a `reaches <kind> <name>` line under
+such a finding. A link can be wrong where an object is written to after it is made (`f.table = ...`,
+`Object.assign`), where a subclass overrides a field the call reads through `this`, where a place holds more
+than `MAX_VALUES` values (a coverage gap says so), where a value can hold a recognised query or one made on a
+client the scan does not recognise (the recognised one alone is linked), and for a call on a client of another
+project: which project a client belongs to is not tracked.
 
 ## Subject conventions
 
@@ -94,6 +131,13 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | security-label                                                             | `schema` is the object's schema or null; `name` is the label's object name without the schema (`table.column`)                                                                            |
 | type                                                                       | `schema` and `name` are the type; no parent or signature                                                                                                                                  |
 | role-setting                                                               | `schema` is null; `name` is the role; `parent` is the setting name                                                                                                                        |
+| code-call                                                                  | `schema` and `signature` are null; `name` is the normalised call; `parent` is the file path; displays as `<call> in <file>`                                                               |
+| code-import                                                                | `schema` and `signature` are null; `name` is the package; `parent` is the file path; displays as `<package> in <file>`                                                                    |
+| code-literal                                                               | `schema` and `signature` are null; `name` is the pack's pattern; `parent` is the file path; displays as `<pattern> in <file>`                                                             |
+| environment-name                                                           | `schema` and `signature` are null; `name` is the variable or `?`; `parent` is the file path; displays as `<name> in <file>`                                                               |
+| source-file                                                                | `schema` and `signature` are null; `name` is the pack's type names, sorted; `parent` is the file path; displays as `<names> in <file>`                                                    |
+| edge-function                                                              | `schema` and `signature` are null; `name` is the directory's name or `?`; `parent` is the entry or first source file                                                                      |
+| config-key                                                                 | `schema` and `signature` are null; `name` is the shown key path; `parent` is the configuration file                                                                                       |
 
 For a grant, `on` is one of table, column, function, schema, sequence, database, type.
 
@@ -119,34 +163,140 @@ working directory, `digest`, and `rules_off`, each with an id and a reason; `nul
 applied), `tls` and `connecting_role` (copied from the snapshot), `platform` (`deployment`, `basis`,
 `inventory` and `hosted_reference`; the values and how they are chosen are in
 `rule-files.md#platform-inventory`), the status of each input (`database`, `code`, `project-config`:
-`scanned`, `not-provided` or `incomplete`), the exposed schemas with their source (`flag`, `config`,
+`scanned`, `not-provided` or `incomplete`), `code` (see "The code scan"), the exposed schemas with their source (`flag`, `config`,
 `setting`, `assumed`), the coverage entries (each query's status and row count), the rules that fired
 (sorted by id, each with `since`, the pack version it arrived in, `pack`, which is `built-in` or the
 external pack's name, and `wording`, present only for a rule with a self-hosted override), the findings
-(sorted by area, rule id, id) and what was not assessed. A finding may carry `suppression` (`reason`,
-`expires`, `expired`); a suppressed finding stays in the report.
+(sorted by area, rule id, id) and what was not assessed. When no database was given (`analyze(null, ...)`),
+`tls`, `connecting_role`, `platform` and `exposed_schemas` are `null`, the database input is
+`not-provided`, `rules` and `findings` hold what the code and configuration rules find, `coverage` holds the
+gaps of the code scan and of the project configuration (all three empty from `analyze` itself) and `created_at` is the time of the run; which
+runs give none is decided by `databaseRequested` (`src/cli/db-source.ts`). A finding may carry `suppression` (`reason`,
+`expires`, `expired`, and `by: "inline"` when an inline directive suppressed it rather than the configuration
+file); a suppressed finding stays in the report.
 The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
 `exposed_schemas` (`config`), else from a role or database setting of the pack's
 `exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
-database setting), else from the pack's `exposed_schemas_default` (`assumed`). The database input is
+database setting), else from the project's own configuration file (`project-config`,
+`rule-files.md#code-rules`), else from the pack's `exposed_schemas_default` (`assumed`). The database input is
 `incomplete` when any coverage entry is not `complete`; a closure cut at its cap adds the entry `closure`
 with the status `limit-exceeded`. `not_assessed` is the fixed list `NOT_ASSESSED` in `src/model/report.ts`.
 `created_at` is volatile and never compared. A coverage status other than `complete` is a gap in the
 result, never an empty result.
+
+### The code scan
+
+`scanProject` (`src/codescan/scan.ts`) reads the project of the working directory, with or without a
+database: it says what was read, skipped and missed, and what calls it followed. `analyze` returns
+`code: null` and the code input `not-provided`; the CLI joins the scan to the report, then the findings of the
+code rules (`joinCode` in `src/engine/code.ts`). The input is `not-provided`, with `code` `null`, when no file
+of interest, no gap, no ignored entry and no link is found, `incomplete` when there is any gap (exit 4 without
+`--allow-gaps`), else `scanned`.
+
+`code` holds `units` (`path`, `name`, `sdk_packages` as `name`, `range`, `locked`), `files` (`parsed`,
+`skipped`, `failed`, counting source files), `ignored` (the count skipped by each of `default`,
+`gitignore`, `config`) and `links_skipped`. Paths are relative with `/`; the root unit is `.`. Source files
+end in `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.vue`, `.svelte` or `.astro`, and `.js`
+may hold JSX.
+
+The scan then links the files and follows clients through them (`src/codescan/resolve.ts`,
+`src/codescan/tsconfig.ts`, `src/codescan/track.ts`). `calls`, `factories`, `directives` and `imports` of the `Scan`
+hold what it finds; the code rules read `calls`, `factories` and `directives`. An entry of `imports` is a place that
+names a package (`file`, `line`, `column` from 1, `package`, `typeOnly`): a static, side-effect or re-export form, or
+an `import x = require()`, or an `import()` or `require` of a literal. It holds the package name, not the specifier,
+and only a name of the shape a registry writes: of the unresolved aliases and virtual modules, only those without
+the shape of a package name give no entry.
+
+A specifier is followed to a relative file; through `paths`,
+`baseUrl` and the `extends` chain of the nearest TypeScript or JavaScript project configuration; to a
+workspace package; to the alias a framework gives (`$lib` when the unit declares `@sveltejs/kit`; `~`, `@`,
+`~~`, `@@` when it declares `nuxt`, a `paths` entry winning); or through the import map of the nearest Deno
+configuration. An `https` module URL under one of the pack's `module_urls` is the package its path names; the
+version and query are not kept. A URL with a build or registry prefix before the name, such as v135, is not
+followed. A URL with the prefix gh, jsr, pr or stable (esm.sh) or pin (Skypack) can give an import entry under the
+prefix's name. In a unit that declares `nuxt`, a call of a name that nothing binds is the export of that name by
+one file directly in the unit's composables directory, at the unit's root or under its app directory; a name that
+two such files export, a barrel file included, gives nothing. The files under the unit's server directory get none,
+and an argument passed through such a function is no surer than the function. A framework's accessor of the same
+name still counts.
+Nothing is executed. An `extends` that is relative, or names a package of the workspace, is read
+whatever its `.json` name. An extended file that is ignored is treated as a missing one, so the result does not
+depend on whether the project was built; neither is a gap. A symbolic link, a non-regular file or a file that
+cannot be read is one. A configuration that extends a package from outside the project is not. Each call on a client is `certain` (the
+value comes from a factory), `probable` (an annotation, or an accessor or composable of a framework that the unit declares)
+or `possible` (an unresolved receiver with one of the pack's names, or one that only a composable resolves, to
+something other than a client). An accessor that gives no client is itself recorded as a `probable` factory call.
+
+Of the literal arguments and member names of a call, only a target (the first argument of a method the pack
+lists in `target_methods`, a literal or a constant of the project), a member name and a part of a symbol are
+shown (R9). Each is at most 128 characters with no control character and holds no URL and no email address;
+a member name and a part of a symbol are written as identifiers are too. A target that may not be shown is
+`unknown`, has no name and is `?` in the call. No other argument text reaches a finding, a report, a coverage detail or a message; arguments stay in
+memory for the `sdk-argument` matcher.
+
+`mayBeShown` (`src/engine/shown.ts`) is the rule for these and for every other free text of the project that
+is shown: it holds no connection string and matches none of the pack's `key_shapes`. It applies to the reason
+of a directive (refused: the finding stays, with a warning), to the label, the exposed schemas and the reasons
+of the configuration file (the file is refused, exit 2), to the problems reported for that file (replaced by
+fixed words), and to a unit's name, a version range and a locked version (`null`). Paths of files and
+directories are not filtered: they locate what is reported. The email address is refused by `shownText`
+alone, the rule for the literals above, so a reason or a package name may hold one.
+
+Not followed: arrays, method names computed from anything but a literal, clients made through other packages
+(a state hook or a context then gives `possible` at most), generated configuration that is not in the project
+or is ignored, the `references` of a project configuration, the source directory or aliases a framework's own
+configuration changes, the `imports` of a `package.json`, and URL specifiers of other hosts. The later call of a bound method
+is not seen. A name shared by two script blocks of one component is not linked.
+
+The configuration files are read besides (`readProjectConfig`, `src/codescan/project-config.ts`): in each
+directory of the pack's name, a JSON form before TOML, which is then not read. Two JSON forms, or a chosen file
+that cannot be read, is not valid UTF-8 or cannot be parsed, is a gap of the query `project-config`, and no
+other form is read instead. A chosen file that is a link or no regular file, and that no ignore source
+matches, is never opened and is such a gap; a configuration directory that is itself a link is not looked into,
+and only the count of skipped links shows it. Each is
+parsed in the parser worker, under its time and memory limits. `inputs["project-config"]` is `not-provided` with
+no file, `incomplete` with a gap, else `scanned`. One `config.` rule makes at most 10,000 findings over all
+files of a run (`MAX_CONFIG_FINDINGS`); the first in file order are kept, and a `limit-exceeded` entry of
+`project-config` says the rest are left out.
+
+A TOML manifest of another language is parsed whole; one that is not valid TOML is named by the check for SDK
+package names below.
+
+Each gap is one coverage entry of the query `code-files`, `code-manifests`, `code-other-sdks` or `code-tracking`
+(a limit of the tracking reached, an extended configuration that is a link, not a plain file or cannot be read, an import map
+that is not read), with
+the path, and the line and column (from 1) of a syntax error, in `detail`: `unsupported-language` (code in a
+language that is not read), `parse-failed` (a file that could not be read as what it is, or a fault of the
+tool itself while it reads a file, with the detail `not parsed, internal-error`), `partial` or
+`limit-exceeded`. The parser recovers from errors it can continue past, so some invalid code, such as an `assert
+{ type: "json" }` import, is accepted. Flow annotations, and decorators after `export` (`export @dec class A
+{}`), still fail.
+
+A manifest of another language that names one of the pack's SDK packages as a whole word, with no declaration
+of it read, is a `partial` gap that names the file; so is a `package.json` or a pnpm workspace file that pins
+a package no manifest depends on, or names one under another key, other than by an `npm:` alias in a
+dependency field, which is read as the dependency. The check does not tell a comment or prose from a
+declaration, so a mention can cause the gap, and it does not work out a name that is computed. A manifest that
+holds a NUL or starts as UTF-16 is not read (`parse-failed`), as is a TOML manifest with a path of more than
+32 segments.
+
+The configuration's `ignore` patterns are relative to the directory of the configuration file, and the walk
+lists at most 500,000 entries, directories and ignored ones included (`limit-exceeded`).
 
 ### The terminal summary
 
 `render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
 label); a warning when `tls` is `unverified`; a warning on the connecting role's posture, when it has one;
 the inputs; when a configuration file applied, its path, digest and the count of rules switched off; the
-platform lines, with the hosted reference; the counts; the findings grouped by area and rule, followed by
-a count of the findings suppressed by `<path>` when any suppression has not expired; the experimental
-section; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
+platform lines, with the hosted reference; the counts; the findings grouped by area and rule; the
+`possible` and experimental sections; when any suppression has not expired, a block of its own counting the
+findings suppressed, by `<path>` or by inline directives; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
 (name, version, digest) and a note when a rule carries the wording `hosted-deployment-unknown` (a
 self-hosted wording exists, but the deployment is unknown, so the hosted one is used); the two fixed
 statements of R11; and the next-step commands. A finding whose suppression has not expired is left out of
 the listing and the counts, and the JSON report keeps it; an expired suppression shows its finding again,
-listed with ` (suppression expired)` after its subject.
+listed with ` (suppression expired)` after its subject. Without a database and with no findings, a
+sentence takes the place of the counts and findings, and coverage gaps are still listed.
 
 - Ties are counted in two blocks that are never added together: by severity (`needs-redesign`,
   `needs-replacement`) and by tie kind. Each total row sums down one column only. Portable findings have
@@ -157,9 +307,16 @@ listed with ` (suppression expired)` after its subject.
   that objects in the managed schemas were skipped. No such note is printed when it is `matched`, or when
   the deployment is `not-supabase` or `unknown`.
 - Rules whose status is `experimental` are listed in a separate section and are not in the counts.
-- A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose`
-  lists every subject with its confidence and evidence path. Severity is always a word; colour (SGR only)
-  is decoration and is on only when `color` is set.
+- Code findings of confidence `possible` are listed in their own section and are in no count. Once a code or
+  configuration finding is counted, a line under the counts splits them into `certain` and `probable`. Database findings are
+  counted whatever their confidence.
+- A code finding is listed as `<call> at <file>:<line>:<column>`. Inline suppressions are counted on a line of
+  their own, apart from those of the configuration file.
+- A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose` lists
+  every subject on a line of its own: the subject, its confidence and its evidence path, cut to the width
+  from the path first (a subject too long for its line keeps its start and end), then
+  `reaches <kind> <name>` on a further-indented line. Severity is always a word; colour (SGR only) is decoration and is on
+  only when `color` is set.
 - Every value from the report is encoded by `encodeForTerminal` in `src/report/encode.ts` (R10): every
   control, format (bidirectional, zero-width, tag), line and paragraph separator character and every lone
   surrogate becomes `\xNN`, `\uNNNN` or, beyond the basic plane, `\u{NNNNN}`, and a backslash becomes
@@ -174,6 +331,15 @@ listed with ` (suppression expired)` after its subject.
   table has fixed columns with `|` between its three blocks; every other line is wrapped, or cut with a
   closing `…`, to the width, and the header joins its parts with `·`. The same report and options give the
   same text.
+
+When code was scanned, two `Code` lines give the files parsed, skipped and failed, the count each ignore
+source skipped and the links skipped. When the database input is `not-provided`, one statement replaces the
+counts, the findings and the experimental section, the platform lines are absent and `Next:` holds only the
+command that adds the database. With no code either, the statement says the database was not scanned, and
+any coverage gaps follow. With code and no finding, it says no ties are counted because the database was not
+scanned and no rule matched the code that was read, and the coverage gaps follow. With findings in code or
+configuration, a line says only ties found in the project's files are counted, and the sections follow as
+above.
 
 ## The catalog snapshot
 

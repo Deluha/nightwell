@@ -20,4 +20,5 @@
 | ------------------------------------------- | ---------------------- | --------------------------------------- |
 | Findings, severities, confidence, tie kinds | `domain/findings.md`   | Phase 0 (terms), Phase 2 (shape)        |
 | Rule-file format and matcher kinds          | `domain/rule-files.md` | Phase 0 (constraints), Phase 2 (format) |
-| Score, plan, shims                          | one file each          | Phases 5, 7, 6                          |
+| Dependency score                            | `domain/score.md`      | Phase 5                                 |
+| Plan, shims                                 | one file each          | Phases 7, 6                             |

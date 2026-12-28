@@ -2,6 +2,11 @@
 // live in areas.ts.
 export const SEVERITIES = ["portable", "needs-replacement", "needs-redesign"] as const;
 export type Severity = (typeof SEVERITIES)[number];
+export type TieSeverity = Exclude<Severity, "portable">;
+/** The severities that are ties, in the order of the severities. */
+export const TIE_SEVERITIES: readonly TieSeverity[] = SEVERITIES.filter(
+  (severity) => severity !== "portable",
+);
 
 export const CONFIDENCES = ["certain", "probable", "possible"] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
@@ -214,3 +219,10 @@ export type RuleWording = (typeof RULE_WORDINGS)[number];
 /** What told the code scan to skip an entry of a scanned project. */
 export const IGNORE_SOURCES = ["default", "gitignore", "config"] as const;
 export type IgnoreSource = (typeof IGNORE_SOURCES)[number];
+
+/** How large an area's dependency is by the score definition, in ascending order. */
+export const BANDS = ["none", "low", "medium", "high"] as const;
+export type Band = (typeof BANDS)[number];
+
+export const AREA_SCORE_STATUSES = ["scanned", "incomplete", "not-scanned"] as const;
+export type AreaScoreStatus = (typeof AREA_SCORE_STATUSES)[number];

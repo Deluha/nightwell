@@ -212,6 +212,96 @@
       }
     },
     "findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+    "score": {
+      "type": "object",
+      "properties": {
+        "definition_version": { "type": "integer", "minimum": 0 },
+        "areas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "area": {
+                "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"]
+              },
+              "status": { "enum": ["scanned", "incomplete", "not-scanned"] },
+              "gaps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "input": { "enum": ["database", "code", "project-config"] },
+                    "status": { "enum": ["scanned", "not-provided", "incomplete"] }
+                  },
+                  "required": ["input", "status"],
+                  "additionalProperties": false
+                }
+              },
+              "band": {
+                "anyOf": [{ "enum": ["none", "low", "medium", "high"] }, { "type": "null" }]
+              },
+              "ties": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "confidence": { "enum": ["certain", "probable", "possible"] },
+                        "severities": {
+                          "type": "object",
+                          "properties": {
+                            "needs-replacement": { "type": "integer", "minimum": 0 },
+                            "needs-redesign": { "type": "integer", "minimum": 0 }
+                          },
+                          "required": ["needs-replacement", "needs-redesign"],
+                          "additionalProperties": false
+                        },
+                        "tie_kinds": {
+                          "type": "object",
+                          "properties": {
+                            "postgres-extension": { "type": "integer", "minimum": 0 },
+                            "open-source-service": { "type": "integer", "minimum": 0 },
+                            "hosted-platform": { "type": "integer", "minimum": 0 }
+                          },
+                          "required": [
+                            "postgres-extension",
+                            "open-source-service",
+                            "hosted-platform"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": ["confidence", "severities", "tie_kinds"],
+                      "additionalProperties": false
+                    }
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "share": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "tied": { "type": "integer", "minimum": 0 },
+                      "total": { "type": "integer", "minimum": 0 }
+                    },
+                    "required": ["tied", "total"],
+                    "additionalProperties": false
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": ["area", "status", "gaps", "band", "ties", "share"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["definition_version", "areas"],
+      "additionalProperties": false
+    },
     "not_assessed": { "type": "array", "items": { "type": "string" } }
   },
   "required": [

@@ -188,6 +188,23 @@ export const config = {
     },
   ],
 };
+export const scoreDefinition = {
+  schema_version: 1,
+  definition_version: 1,
+  band_confidences: ["certain"],
+  bands: { low: { ties: 1 }, medium: { ties: 2, redesign: 1 }, high: { ties: 3 } },
+  areas: {
+    database: {
+      inputs: ["database"],
+      share: { outside_managed_schemas: true, match: matcher },
+    },
+    auth: { inputs: ["database"], share: null },
+    storage: { inputs: ["database"], share: null },
+    realtime: { inputs: ["database"], share: null },
+    "edge-functions": { inputs: ["database"], share: null },
+    rest: { inputs: ["database"], share: null },
+  },
+};
 export const samples = {
   report,
   snapshot,
@@ -197,4 +214,5 @@ export const samples = {
   "code-pack": codePack,
   inventory,
   config,
+  "score-definition": scoreDefinition,
 };

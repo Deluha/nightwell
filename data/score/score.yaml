@@ -1,0 +1,55 @@
+# The definition of the dependency score: its bands, the inputs that feed each feature area, and the
+# population each share is taken of. A change of meaning raises definition_version.
+# The thresholds are a judgement, not a measurement. The score is not an effort or time estimate,
+# and Nightwell gives none.
+schema_version: 1
+definition_version: 1
+
+# A band is taken over the items of the findings with these confidences.
+band_confidences: [certain, probable]
+
+# A band applies when either of its thresholds is met; the highest band met wins; "none" when none is.
+bands:
+  low: { ties: 1 }
+  medium: { ties: 10, redesign: 3 }
+  high: { ties: 50, redesign: 10 }
+
+# An area with `share: null` has no population to take a share of.
+areas:
+  database:
+    inputs: [database, code]
+    share:
+      outside_managed_schemas: true
+      match:
+        subject-kind: [table, function, policy]
+  auth:
+    inputs: [database, code, project-config]
+    share: null
+  storage:
+    inputs: [database, code, project-config]
+    share: null
+  realtime:
+    inputs: [database, code, project-config]
+    share: null
+  edge-functions:
+    inputs: [database, code, project-config]
+    share: null
+  rest:
+    inputs: [database, code, project-config]
+    share:
+      outside_managed_schemas: false
+      # The conditions of db.rest.exposed-routine and db.rest.exposed-relation.
+      match:
+        any:
+          - all:
+              - { subject-kind: [function] }
+              - { exposed-schema: true }
+              - privilege:
+                  role: { exact: [anon, authenticated, service_role] }
+                  privilege: [EXECUTE]
+          - all:
+              - { subject-kind: [table, view, materialized-view, foreign-table] }
+              - { exposed-schema: true }
+              - privilege:
+                  role: { exact: [anon, authenticated, service_role] }
+                  privilege: [SELECT, INSERT, UPDATE, DELETE]

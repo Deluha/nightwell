@@ -139,7 +139,9 @@ A subject is `kind`, `schema`, `name`, `signature`, `parent`. The kind is one of
 | edge-function                                                              | `schema` and `signature` are null; `name` is the directory's name or `?`; `parent` is the entry or first source file                                                                      |
 | config-key                                                                 | `schema` and `signature` are null; `name` is the shown key path; `parent` is the configuration file                                                                                       |
 
-For a grant, `on` is one of table, column, function, schema, sequence, database, type.
+For a grant, `on` is one of table, column, function, schema, sequence, database, type. The relation of a
+column grant is read from its `table.column` name up to the first dot, so a relation whose own name contains
+a dot is cut there, as the joined name is ambiguous.
 
 The display name, `subjectDisplay` in `src/model/finding.ts`, is the one text of a subject for a person: the
 `{subject}` of a message and the subjects of the terminal summary. A policy, trigger, constraint, column,
@@ -167,7 +169,8 @@ applied), `tls` and `connecting_role` (copied from the snapshot), `platform` (`d
 `setting`, `assumed`), the coverage entries (each query's status and row count), the rules that fired
 (sorted by id, each with `since`, the pack version it arrived in, `pack`, which is `built-in` or the
 external pack's name, and `wording`, present only for a rule with a self-hosted override), the findings
-(sorted by area, rule id, id) and what was not assessed. When no database was given (`analyze(null, ...)`),
+(sorted by area, rule id, id) and what was not assessed. The optional `score` holds the dependency score by
+area (`score.md`); a report written before it existed has none. When no database was given (`analyze(null, ...)`),
 `tls`, `connecting_role`, `platform` and `exposed_schemas` are `null`, the database input is
 `not-provided`, `rules` and `findings` hold what the code and configuration rules find, `coverage` holds the
 gaps of the code scan and of the project configuration (all three empty from `analyze` itself) and `created_at` is the time of the run; which
@@ -288,7 +291,8 @@ lists at most 500,000 entries, directories and ignored ones included (`limit-exc
 `render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
 label); a warning when `tls` is `unverified`; a warning on the connecting role's posture, when it has one;
 the inputs; when a configuration file applied, its path, digest and the count of rules switched off; the
-platform lines, with the hosted reference; the counts; the findings grouped by area and rule; the
+platform lines, with the hosted reference; the counts; the dependency score by area (`score.md`); the
+findings grouped by area and rule; the
 `possible` and experimental sections; when any suppression has not expired, a block of its own counting the
 findings suppressed, by `<path>` or by inline directives; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
 (name, version, digest) and a note when a rule carries the wording `hosted-deployment-unknown` (a
@@ -307,7 +311,8 @@ sentence takes the place of the counts and findings, and coverage gaps are still
   that objects in the managed schemas were skipped. No such note is printed when it is `matched`, or when
   the deployment is `not-supabase` or `unknown`.
 - Rules whose status is `experimental` are listed in a separate section and are not in the counts.
-- Code findings of confidence `possible` are listed in their own section and are in no count. Once a code or
+- Code findings of confidence `possible` are listed in their own section. The only count they are in is the
+  score's `possible` row, which never sets a band. Once a code or
   configuration finding is counted, a line under the counts splits them into `certain` and `probable`. Database findings are
   counted whatever their confidence.
 - A code finding is listed as `<call> at <file>:<line>:<column>`. Inline suppressions are counted on a line of
@@ -328,7 +333,7 @@ sentence takes the place of the counts and findings, and coverage gaps are still
   including the note that it was written. The character set is defined once, in `src/model/canonical.ts`, and
   shared with the JSON form.
 - The width is 100 characters unless the `width` option gives another, and never below 80. The counts
-  table has fixed columns with `|` between its three blocks; every other line is wrapped, or cut with a
+  and score tables have fixed columns with `|` between their blocks; every other line is wrapped, or cut with a
   closing `…`, to the width, and the header joins its parts with `·`. The same report and options give the
   same text.
 

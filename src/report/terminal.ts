@@ -2,15 +2,21 @@ import { FEATURE_AREAS, type FeatureArea } from "../model/areas.ts";
 import {
   CONFIDENCES,
   INPUTS,
-  SEVERITIES,
   TIE_KINDS,
+  TIE_SEVERITIES,
   type Severity,
   type IgnoreSource,
   type TieKind,
 } from "../model/enumerations.ts";
 import { subjectDisplay, type Finding } from "../model/finding.ts";
 import { postureWarning } from "../model/posture.ts";
-import { DATABASE_VARIABLE, type AuditReport, type RenderOptions } from "../model/report.ts";
+import {
+  DATABASE_VARIABLE,
+  splitFindings,
+  type AuditReport,
+  type RenderOptions,
+} from "../model/report.ts";
+import type { AreaScore } from "../model/score.ts";
 import { paint, visibleLength, type Style } from "./ansi.ts";
 import { encodeForTerminal as encode, encodeWithin, encodeWithinMiddle } from "./encode.ts";
 
@@ -57,8 +63,7 @@ const TIE_COLUMN: Record<TieKind, string> = {
   "hosted-platform": "hosted-only",
 };
 
-/** The severities that are ties, the most serious first. */
-const TIE_SEVERITIES = SEVERITIES.filter((severity) => severity !== "portable").reverse();
+const SERIOUS_FIRST = [...TIE_SEVERITIES].reverse();
 
 interface Context {
   report: AuditReport;
@@ -182,7 +187,7 @@ function countRows(findings: readonly Finding[]): string[][] {
   ]);
   const cells = (label: string, group: readonly Finding[]): string[] => [
     label,
-    ...TIE_SEVERITIES.map((s) => String(group.filter((f) => f.severity === s).length)),
+    ...SERIOUS_FIRST.map((s) => String(group.filter((f) => f.severity === s).length)),
     ...TIE_KINDS.map((k) => String(group.filter((f) => f.tie_kind === k).length)),
     String(group.filter((f) => f.severity === "portable").length),
   ];
@@ -193,7 +198,7 @@ function countRows(findings: readonly Finding[]): string[][] {
 function counts(findings: readonly Finding[], width: number): string[] {
   const head = [
     "Ties by area",
-    ...TIE_SEVERITIES.map((s) => SEVERITY_COLUMN[s]),
+    ...SERIOUS_FIRST.map((s) => SEVERITY_COLUMN[s]),
     ...TIE_KINDS.map((k) => TIE_COLUMN[k]),
     SEVERITY_COLUMN.portable,
   ];
@@ -201,7 +206,7 @@ function counts(findings: readonly Finding[], width: number): string[] {
   const widths = head.map((cell, column) =>
     Math.max(cell.length, ...body.map((row) => row[column]?.length ?? 0)),
   );
-  const severityEnd = 1 + TIE_SEVERITIES.length;
+  const severityEnd = 1 + SERIOUS_FIRST.length;
   const kindEnd = severityEnd + TIE_KINDS.length;
   const line = (row: readonly string[]): string => {
     const cells = row.map((cell, column) =>
@@ -214,6 +219,49 @@ function counts(findings: readonly Finding[], width: number): string[] {
     ].join(`  ${SEPARATOR}  `);
   };
   return [line(head), ...body.map(line), ...wrap(NOTE_ON_BLOCKS.split(" "), "", "", width)];
+}
+
+const SCORE_HEAD = "Confidence";
+const SCORE_NOTES =
+  "Each confidence counts an item once; tie kinds are not added together. The score is not an effort or time estimate.";
+
+/** The band, counts and share of each feature area; an area that was not scanned shows none. */
+function scoreLines(areas: readonly AreaScore[], width: number): string[] {
+  const labels = CONFIDENCES.map((confidence) => `  ${confidence}`);
+  const first = Math.max(SCORE_HEAD.length, ...labels.map((label) => label.length));
+  const severities = SERIOUS_FIRST.map((severity) => SEVERITY_COLUMN[severity]);
+  const kinds = TIE_KINDS.map((kind) => TIE_COLUMN[kind]);
+  const row = (label: string, left: readonly string[], right: readonly string[]): string => {
+    const pad = (cells: readonly string[], heads: readonly string[]): string =>
+      cells.map((cell, column) => cell.padStart(heads[column]?.length ?? 0)).join("  ");
+    return `${label.padEnd(first)}  ${pad(left, severities)}  ${SEPARATOR}  ${pad(right, kinds)}`;
+  };
+  const body = areas.flatMap((entry) => {
+    const share =
+      entry.share === null ? "" : `, share ${entry.share.tied}/${entry.share.total} tied`;
+    const summary =
+      entry.band === null
+        ? words(entry.status)
+        : `band ${words(entry.band)}, status ${words(entry.status)}${share}`;
+    const gaps = entry.gaps.map(({ input, status }) => `${words(input)} ${words(status)}`);
+    return [
+      `${encode(entry.area)}: ${summary}`,
+      ...(gaps.length === 0 ? [] : wrap(`gaps: ${gaps.join(", ")}`.split(" "), "", "  ", width)),
+      ...(entry.ties ?? []).map((ties) =>
+        row(
+          `  ${encode(ties.confidence)}`,
+          SERIOUS_FIRST.map((severity) => String(ties.severities[severity])),
+          TIE_KINDS.map((kind) => String(ties.tie_kinds[kind])),
+        ),
+      ),
+    ];
+  });
+  return [
+    "Dependency score by area",
+    row(SCORE_HEAD, severities, kinds),
+    ...body,
+    ...wrap(SCORE_NOTES.split(" "), "", "", width),
+  ];
 }
 
 interface Group {
@@ -365,24 +413,25 @@ function suppressedLines(suppressed: readonly Finding[], { report, width }: Cont
 /** The counts, the findings and the coverage gaps of what was scanned. */
 function results(context: Context): string[][] {
   const { report, width } = context;
-  const experimental = new Set(
-    report.rules.filter((rule) => rule.status === "experimental").map((rule) => rule.id),
-  );
   // A suppression that has not expired takes its finding out of the listing; the JSON report keeps it.
-  const suppressed = report.findings.filter((finding) => finding.suppression?.expired === false);
-  const shown = report.findings.filter((finding) => finding.suppression?.expired !== false);
-  const stable = shown.filter((finding) => !experimental.has(finding.rule_id));
+  const {
+    stable,
+    experimental: separate,
+    suppressed,
+  } = splitFindings(report.findings, report.rules);
   const counted = stable.filter((finding) => !isPossibleCode(finding));
   const possible = stable.filter(isPossibleCode);
-  const separate = shown.filter((finding) => experimental.has(finding.rule_id));
+  const uncounted =
+    report.score === undefined ? "not counted above" : "counted only as possible in the score";
   return [
     [...counts(counted, width), ...split(counted, width)],
+    ...(report.score === undefined ? [] : [scoreLines(report.score.areas, width)]),
     findingsSection("Findings", counted, context),
     ...(possible.length === 0
       ? []
       : [
           findingsSection(
-            "Possible matches, by name and call shape (not counted above)",
+            `Possible matches, by name and call shape (${uncounted})`,
             possible,
             context,
           ),

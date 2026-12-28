@@ -964,6 +964,9 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
 - A finding on part of a table (a column, default, constraint, trigger or row-security setting) counts towards
   the share as its table. For the REST layer, exposure to the API roles is itself the tie, so its share is
   close to everything whenever the rules run; it is shown because the definition declares it.
+- A privilege counts as the object it is granted on, and default privileges as their schema: counted one by
+  one, the platform's own default privileges alone would put the REST layer of an empty project in `high`.
+- An area whose population is empty has no share.
 - The split by resolution arrives with Phase 6: until a shim ships, every tie needs per-item work.
 
 ### Phase 6 — Elisande: compatibility shims and the portability proof

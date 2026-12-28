@@ -78,7 +78,7 @@ function inside(file: string, extension: string): string[] {
 }
 
 // Every part of the path, not only the last, must be a real directory or file.
-function readPackFile(
+export function readPackFile(
   root: string,
   file: string,
   kind = { extension: ".yaml", maxBytes: MAX_YAML_BYTES, maxText: MAX_YAML_SIZE_TEXT },
@@ -108,7 +108,7 @@ function readPackFile(
   }
 }
 
-function decode(file: string, bytes: Buffer): string {
+export function decode(file: string, bytes: Buffer): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {

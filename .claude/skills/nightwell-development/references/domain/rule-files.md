@@ -181,7 +181,8 @@ file and validates it against `rule-file`; a document is checked by `validate` (
 which interprets only the keywords the generated schemas use and fails on any other. YAML is read by
 `parseYaml`: at most 256 KiB, the 1.2 core schema, no alias, no custom tag, unique keys, at most 32 levels
 of nesting. A file path is relative, has no `..`, ends in `.yaml`, and no part of it is a symbolic link;
-the file is a regular file under 256 KiB. Every failure is an `InputFormatError` that names the file (and
+the file is a regular file under 256 KiB. The score definition is read through the same functions
+(`score.md`). Every failure is an `InputFormatError` that names the file (and
 the rule id) and never quotes the file's text.
 
 Checks beyond the schemas, each naming the file and the rule id:
@@ -236,6 +237,9 @@ the path, the origin's matched value and a fixed message that is not the rule's:
 (`subjectDisplay`, see `findings.md`), `{matched}` the matched value (a privilege fact `role:PRIVILEGE`
 shows as its role; the evidence keeps the whole value) and `{schema}` the subject's schema, empty when it
 has none; the text is not encoded there, the renderers encode it. Findings are sorted by area, rule id, then id. Deprecated rules still run.
+
+The score is computed after the rules: `analyzeWith` takes the shares from the facts, and `scannedReport`
+scores again once the code findings are joined, carrying the shares over (`score.md`).
 
 ## Facts
 

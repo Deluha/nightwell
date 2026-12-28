@@ -9,7 +9,8 @@ The definitions are confirmed by the owner (`ROADMAP.md`, Phase 2) and defined o
 the catalog snapshot in `src/model/snapshot.ts`, the report in `src/model/report.ts`, the typed errors
 in `src/model/errors.ts`. The JSON Schemas in
 `schema/` are generated from the model by `npm run schemas`; never edit them by hand. Report, snapshot,
-rule file and pack manifest each carry `schema_version: 1`.
+rule file, pack manifest and shim index each carry `schema_version: 1`; the shim index's shape is in
+`src/model/shim.ts` and described in `shims.md`.
 
 The snapshot header and the report carry `tls`: `verified`, `unverified` (`--tls-no-verify`) or `none`
 (no TLS, a local connection). A `ConnectionError` carries `failure` (one of `CONNECTION_FAILURES`) and

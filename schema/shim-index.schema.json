@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/shim-index.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "shims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "version": { "type": "integer", "minimum": 1 },
+          "title": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+          "stage": { "enum": ["before-schema", "after-schema"] },
+          "requires": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9-]+$" } },
+          "variant_of": {
+            "anyOf": [{ "type": "string", "pattern": "^[a-z0-9-]+$" }, { "type": "null" }]
+          },
+          "answers": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+          },
+          "objects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": { "enum": ["role", "schema", "function", "table"] },
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z_][a-z0-9_]*(\\.[a-z_][a-z0-9_]*)?(\\(([a-z_][a-z0-9_.]*(,[a-z_][a-z0-9_.]*)*)?\\))?$"
+                }
+              },
+              "required": ["kind", "name"],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "title",
+          "stage",
+          "requires",
+          "variant_of",
+          "answers",
+          "objects"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    }
+  },
+  "required": ["schema_version", "shims"],
+  "additionalProperties": false
+}

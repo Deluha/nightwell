@@ -205,6 +205,21 @@ export const scoreDefinition = {
     rest: { inputs: ["database"], share: null },
   },
 };
+export const shimIndex = {
+  schema_version: 1,
+  shims: [
+    {
+      id: "a-shim",
+      version: 1,
+      title: "t",
+      stage: "before-schema",
+      requires: [],
+      variant_of: null,
+      answers: ["db.auth.helper-call"],
+      objects: [{ kind: "function", name: "a.f()" }],
+    },
+  ],
+};
 export const samples = {
   report,
   snapshot,
@@ -215,4 +230,5 @@ export const samples = {
   inventory,
   config,
   "score-definition": scoreDefinition,
+  "shim-index": shimIndex,
 };

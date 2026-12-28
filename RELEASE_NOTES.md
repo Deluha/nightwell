@@ -379,3 +379,7 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - The thresholds are a judgement, not a measurement. The score is not an effort or time estimate, and
   Nightwell gives none. There is no overall number.
 - The report gains the optional field `score`; `schema_version` stays 1.
+
+### Compatibility shims (Phase 6)
+
+- Two shims ship as data, `roles` and `auth-helpers`, with a loader and an emitter of their apply and removal scripts; no command writes them yet.

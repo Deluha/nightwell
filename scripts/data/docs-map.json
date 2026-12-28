@@ -53,5 +53,9 @@
   {
     "area": ["src/score/**", "data/score/**"],
     "doc": ".claude/skills/nightwell-development/references/domain/score.md"
+  },
+  {
+    "area": ["src/shims/**", "data/shims/**"],
+    "doc": ".claude/skills/nightwell-development/references/domain/shims.md"
   }
 ]

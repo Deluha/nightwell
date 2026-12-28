@@ -203,6 +203,10 @@ covers the code data, which gains `database_links`.
   the score means raises `definition_version`. The score is not an effort or time estimate. The exported API
   gains `BANDS`, `AREA_SCORE_STATUSES`, `TIE_SEVERITIES`, the types `Band`, `AreaScoreStatus`, `TieSeverity`,
   `Score`, `AreaScore`, `ConfidenceTies` and `ScoreShare`, and `AuditReport.score`.
+- The package holds compatibility shims in `data/shims/`, listed by `data/shims/index.yaml`
+  (`schema/shim-index.schema.json`, `schema_version` 1: for each shim `id`, `version`, `title`, `stage`,
+  `requires`, `variant_of`, `answers` and `objects`). A change to the behaviour of a shim's object raises
+  that shim's `version`. No command writes them yet, and the exported API does not change.
 
 ## Exit codes
 

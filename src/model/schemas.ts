@@ -42,6 +42,7 @@ import {
   RULE_ID_PATTERN,
   VERSION_PATTERN,
 } from "./rule.ts";
+import { SHIM_ID_PATTERN, SHIM_OBJECT_KINDS, SHIM_OBJECT_PATTERN, SHIM_STAGES } from "./shim.ts";
 import {
   CONSTRAINT_KINDS,
   DEFAULT_PRIVILEGE_OBJECT_TYPES,
@@ -67,6 +68,7 @@ export const SCHEMA_NAMES = [
   "inventory",
   "config",
   "score-definition",
+  "shim-index",
 ] as const;
 export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
@@ -759,6 +761,33 @@ const scoreDefinitionBody = object({
   ),
 });
 
+const shimId: Schema = { type: "string", pattern: SHIM_ID_PATTERN };
+
+const shimIndexBody = object({
+  schema_version: { const: 1 },
+  shims: {
+    type: "array",
+    items: object({
+      id: shimId,
+      version: atLeastOne,
+      title: packLine,
+      stage: oneOf(SHIM_STAGES),
+      requires: list(shimId),
+      variant_of: nullable(shimId),
+      answers: list(ruleId),
+      objects: {
+        type: "array",
+        items: object({
+          kind: oneOf(SHIM_OBJECT_KINDS),
+          name: { type: "string", pattern: SHIM_OBJECT_PATTERN },
+        }),
+        minItems: 1,
+      },
+    }),
+    minItems: 1,
+  },
+});
+
 // The definitions each schema reaches, directly or through another definition.
 const NEEDS: Record<SchemaName, readonly string[]> = {
   report: ["Subject", "CoverageEntry", "RolePosture", "SourceRef", "Finding"],
@@ -770,6 +799,7 @@ const NEEDS: Record<SchemaName, readonly string[]> = {
   inventory: ["Subject"],
   config: ["Subject"],
   "score-definition": ["ValueSpec", "Matcher"],
+  "shim-index": [],
 };
 
 const BODIES: Record<SchemaName, Schema> = {
@@ -782,6 +812,7 @@ const BODIES: Record<SchemaName, Schema> = {
   inventory: inventoryBody,
   config: configBody,
   "score-definition": scoreDefinitionBody,
+  "shim-index": shimIndexBody,
 };
 
 // The release tag a package version belongs to: the version without any prerelease suffix.
@@ -813,5 +844,6 @@ export function buildSchemas(tag: string): Record<SchemaName, object> {
     inventory: build("inventory"),
     config: build("config"),
     "score-definition": build("score-definition"),
+    "shim-index": build("shim-index"),
   };
 }

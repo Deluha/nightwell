@@ -270,6 +270,15 @@
                             "hosted-platform"
                           ],
                           "additionalProperties": false
+                        },
+                        "resolutions": {
+                          "type": "object",
+                          "properties": {
+                            "shim": { "type": "integer", "minimum": 0 },
+                            "per_item": { "type": "integer", "minimum": 0 }
+                          },
+                          "required": ["shim", "per_item"],
+                          "additionalProperties": false
                         }
                       },
                       "required": ["confidence", "severities", "tie_kinds"],
@@ -528,7 +537,8 @@
           "required": ["reason", "expires", "expired"],
           "additionalProperties": false
         },
-        "reaches": { "$ref": "#/$defs/Subject" }
+        "reaches": { "$ref": "#/$defs/Subject" },
+        "shim": { "type": "string", "pattern": "^[a-z0-9-]+$" }
       },
       "required": [
         "id",

@@ -9,6 +9,8 @@ import type { Finding } from "../model/finding.ts";
 import { NOT_ASSESSED, type AuditReport, type RuleSummary } from "../model/report.ts";
 import { packNameOf, type Rule, type RulePack } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
+import { loadShims } from "../shims/load.ts";
+import { markShims } from "../shims/select.ts";
 import { computeScore, computeShares, type Shares } from "../score/compute.ts";
 import { loadScoreDefinition } from "../score/load.ts";
 import type { ScoreDefinition } from "../model/score.ts";
@@ -180,10 +182,15 @@ function fromDatabase(
     platform.inventory === "differs" ? { subjects: admitted, ceiling: "probable" } : null,
   );
   const { capped } = ran;
-  const findings = suppress(
-    declared(ran.findings, project),
-    settings?.suppressions ?? [],
-    configured?.today ?? "",
+  const findings = markShims(
+    loadShims(),
+    snapshot,
+    suppress(
+      declared(ran.findings, project),
+      settings?.suppressions ?? [],
+      configured?.today ?? "",
+    ),
+    pack,
   );
 
   const coverage: CoverageEntry[] = [...snapshot.coverage];

@@ -21,6 +21,10 @@
             "type": "array",
             "items": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
           },
+          "asked_by": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+          },
           "objects": {
             "type": "array",
             "items": {

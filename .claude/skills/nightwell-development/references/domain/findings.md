@@ -96,6 +96,9 @@ is one call; what their callbacks receive is not followed unless it is for anoth
 not written as an identifier, or looks like a key, is `?`, and a symbol with such a part is null or the
 enclosing named one.
 
+A database finding whose rule a compatibility shim answers carries `shim`, the shim's id (`shims.md`). The
+key is present only then and changes no id, order, count, severity or confidence.
+
 A code finding of an audit with a database, scanned or from a snapshot, can carry `reaches`: the subject of the
 object its call names, built as the database subject of that object is. The key is present only then, and
 changes no id, order, count, severity or confidence. Which calls name an object is the pack's `database_links`
@@ -292,7 +295,8 @@ lists at most 500,000 entries, directories and ignored ones included (`limit-exc
 `render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
 label); a warning when `tls` is `unverified`; a warning on the connecting role's posture, when it has one;
 the inputs; when a configuration file applied, its path, digest and the count of rules switched off; the
-platform lines, with the hosted reference; the counts; the dependency score by area (`score.md`); the
+platform lines, with the hosted reference; the counts; the dependency score by area (`score.md`, with the
+split by resolution beside each row, or under it where the width does not allow); the
 findings grouped by area and rule; the
 `possible` and experimental sections; when any suppression has not expired, a block of its own counting the
 findings suppressed, by `<path>` or by inline directives; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
@@ -318,7 +322,8 @@ sentence takes the place of the counts and findings, and coverage gaps are still
   counted whatever their confidence.
 - A code finding is listed as `<call> at <file>:<line>:<column>`. Inline suppressions are counted on a line of
   their own, apart from those of the configuration file.
-- A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose` lists
+- A group shows the rule title, id, severity, tie kind, count, the shim that answers it (with how many of its
+  findings, when not all) and the first three subjects; `verbose` lists
   every subject on a line of its own: the subject, its confidence and its evidence path, cut to the width
   from the path first (a subject too long for its line keeps its start and end), then
   `reaches <kind> <name>` on a further-indented line. Severity is always a word; colour (SGR only) is decoration and is on

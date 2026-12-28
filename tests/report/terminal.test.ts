@@ -477,3 +477,30 @@ describe("findings listed apart", () => {
     );
   });
 });
+
+describe("the shim of a finding and the split by resolution", () => {
+  const without = (): AuditReport => {
+    const report = primaryReport();
+    for (const finding of report.findings) delete finding.shim;
+    for (const area of report.score?.areas ?? []) {
+      for (const entry of area.ties ?? []) delete entry.resolutions;
+    }
+    return report;
+  };
+
+  test("are shown when the report holds them, and absent from a report without them", () => {
+    const text = render(primaryReport(), "terminal", { width: 100 });
+    expect(text).toContain("shim: auth-users");
+    expect(text).toContain("by shim");
+    expect(text).toContain("per item");
+    const older = render(without(), "terminal", { width: 100 });
+    expect(older).not.toMatch(/shim|per item/);
+  });
+
+  test("stay within a narrow width", () => {
+    const text = render(primaryReport(), "terminal", { width: 80 });
+    const added = text.split("\n").filter((line) => /by shim|per item/.test(line));
+    expect(added.length).toBeGreaterThan(0);
+    for (const line of added) expect(line.length).toBeLessThanOrEqual(80);
+  });
+});

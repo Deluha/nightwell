@@ -51,7 +51,10 @@ describe("the shim index", () => {
 
   test("every answered rule id is a rule of the built-in pack", () => {
     const rules = new Set(loadRulePack().rules.map((rule) => rule.id));
-    const answered = loadShims().shims.flatMap((shim) => shim.answers);
+    const answered = loadShims().shims.flatMap((shim) => [
+      ...shim.answers,
+      ...(shim.asked_by ?? []),
+    ]);
     expect(answered.length).toBeGreaterThan(0);
     expect(answered.filter((id) => !rules.has(id))).toEqual([]);
   });
@@ -110,6 +113,10 @@ describe("the shim index", () => {
     ["an unknown requirement", index({ requires: "z" })],
     ["a requirement listed later", index({ requires: "b" }, { id: "b" })],
     ["one object in two shims", index({ object: "r" }, { id: "b", object: "r" })],
+    [
+      "one rule answered by two shims",
+      index({ answers: "db.a.b" }, { id: "b", answers: "db.a.b" }),
+    ],
     ["a malformed rule id", index({ answers: "helper-call" })],
     ["a name that needs quoting", index({ object: '"A b"' })],
     ["a name that ends a statement", index({ object: '"a; drop role b"' })],

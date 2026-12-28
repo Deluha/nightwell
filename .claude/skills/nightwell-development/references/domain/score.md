@@ -17,6 +17,9 @@ denominators have their home there; a change to it is an ask-first item and rais
 - `certain`, `probable` and `possible` have separate columns. An item can be in more than one, so columns are
   never summed. `possible` never sets the band.
 - Tie kinds are shown beside the counts and never summed with each other (R11).
+- `resolutions` splits each confidence's items into `shim` and `per_item`, which sum to them. An item counts
+  as `shim` only when every counted tie on it, in any area and at any confidence, names a shim. The split
+  changes no band, severity or share.
 
 ## Band and share
 

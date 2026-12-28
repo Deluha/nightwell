@@ -55,11 +55,22 @@ function filled(template: string, id: string, values: Record<string, () => strin
 const SYSTEM_COLUMNS = new Set(["cmax", "cmin", "ctid", "tableoid", "xmax", "xmin"]);
 
 /** The most columns PostgreSQL takes in one index. */
-const MAX_KEY_COLUMNS = 32;
+export const MAX_KEY_COLUMNS = 32;
 
 function columnName(id: string, name: string): string {
   if (SYSTEM_COLUMNS.has(name)) refuse(id, `a column has the system column name ${name}`);
   return quoteIdentifier(name, id);
+}
+
+/** Whether the scripts take a column of this name. */
+export function usableColumn(name: string): boolean {
+  try {
+    columnName("", name);
+    return true;
+  } catch (error) {
+    if (error instanceof InputFormatError) return false;
+    throw error;
+  }
 }
 
 /**

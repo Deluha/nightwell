@@ -35,6 +35,8 @@ function assertConsistent({ shims }: ShimIndex): void {
   // The ids before the current shim, and those they are variants of.
   const met = new Set<string>();
   const creators = new Map<string, string>();
+  // A finding names one shim: its variants stand for it.
+  const answering = new Map<string, string>();
   for (const shim of shims) {
     if (earlier.has(shim.id)) refuse(`the id ${shim.id} is listed twice`);
     const missing = shim.requires.find((id) => !met.has(id));
@@ -45,6 +47,10 @@ function assertConsistent({ shims }: ShimIndex): void {
     met.add(shim.id).add(shim.variant_of ?? shim.id);
     if (shim.variant_of !== null && (shim.variant_of === shim.id || !ids.has(shim.variant_of))) {
       refuse(`${shim.id} is a variant of ${shim.variant_of}, which is not another shim`);
+    }
+    for (const rule of shim.variant_of === null ? shim.answers : []) {
+      if (answering.has(rule)) refuse(`the rule ${rule} is answered by two shims`);
+      answering.set(rule, shim.id);
     }
     const own = new Set<string>();
     const family = shim.variant_of ?? shim.id;

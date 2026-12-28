@@ -220,6 +220,34 @@ export const shimIndex = {
     },
   ],
 };
+export const shimOutput = {
+  schema_version: 1,
+  tool: { name: "nightwell", version: "0.1.0" },
+  shims: [
+    {
+      id: "a-shim",
+      version: 1,
+      title: "t",
+      stage: "before-schema",
+      apply: "01-a-shim.apply.sql",
+      remove: "01-a-shim.remove.sql",
+      because: { rules: ["db.auth.helper-call"], dependencies: 1, required_by: [] },
+    },
+  ],
+  omitted: {
+    columns: [{ name: "c", type: null, reason: "type-not-recorded" }],
+    keys: [
+      {
+        schema: "s",
+        table: "t",
+        constraint: "k",
+        columns: ["c"],
+        reason: "column-not-covered",
+      },
+    ],
+  },
+  coverage_complete: true,
+};
 export const samples = {
   report,
   snapshot,
@@ -231,4 +259,5 @@ export const samples = {
   config,
   "score-definition": scoreDefinition,
   "shim-index": shimIndex,
+  "shim-output": shimOutput,
 };

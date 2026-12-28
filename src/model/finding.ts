@@ -81,6 +81,8 @@ export interface Finding {
   suppression?: FindingSuppression;
   /** The database object the call of a code finding names, where the snapshot holds it. */
   reaches?: Subject;
+  /** The id of the compatibility shim that answers a database finding. */
+  shim?: string;
 }
 
 /** `schema.name`, or the name when the schema is null. */

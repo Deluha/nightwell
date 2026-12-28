@@ -101,11 +101,13 @@ function worstByItem(ties: readonly Tie[]): Tie[] {
   return [...worst.values()];
 }
 
-function confidenceTies(ties: readonly Tie[]): ConfidenceTies[] {
+function confidenceTies(ties: readonly Tie[], perItem: ReadonlySet<string>): ConfidenceTies[] {
   return CONFIDENCES.map((confidence) => {
     const items = worstByItem(ties.filter((tie) => tie.confidence === confidence));
+    const byShim = items.filter((item) => !perItem.has(itemKey(item))).length;
     return {
       confidence,
+      resolutions: { shim: byShim, per_item: items.length - byShim },
       severities: Object.fromEntries(
         TIE_SEVERITIES.map((severity) => [
           severity,
@@ -185,6 +187,8 @@ export function computeScore(
   shares: Shares,
 ): Score {
   const counted = splitFindings(report.findings, report.rules).stable.filter(isTie);
+  // One counted tie without a shim, in any area and confidence, leaves its item to be resolved by hand.
+  const perItem = new Set(counted.filter((tie) => tie.shim === undefined).map(itemKey));
   const areas = FEATURE_AREAS.map((area): AreaScore => {
     const { inputs } = definition.areas[area];
     const gaps = inputs
@@ -199,7 +203,7 @@ export function computeScore(
       status: gaps.length === 0 ? "scanned" : "incomplete",
       gaps,
       band: bandOf(definition, ties),
-      ties: confidenceTies(ties),
+      ties: confidenceTies(ties, perItem),
       share: shares[area] ?? null,
     };
   });

@@ -52,6 +52,7 @@ shims:
     requires: [roles]
     variant_of: null
     answers: []
+    asked_by: [db.ext.schema-qualified-call]
     objects:
       - { kind: schema, name: extensions }
   - id: auth-users

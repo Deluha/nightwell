@@ -42,7 +42,13 @@ import {
   RULE_ID_PATTERN,
   VERSION_PATTERN,
 } from "./rule.ts";
-import { SHIM_ID_PATTERN, SHIM_OBJECT_KINDS, SHIM_OBJECT_PATTERN, SHIM_STAGES } from "./shim.ts";
+import {
+  SHIM_ID_PATTERN,
+  SHIM_OBJECT_KINDS,
+  SHIM_OBJECT_PATTERN,
+  SHIM_OMISSION_REASONS,
+  SHIM_STAGES,
+} from "./shim.ts";
 import {
   CONSTRAINT_KINDS,
   DEFAULT_PRIVILEGE_OBJECT_TYPES,
@@ -69,6 +75,7 @@ export const SCHEMA_NAMES = [
   "config",
   "score-definition",
   "shim-index",
+  "shim-output",
 ] as const;
 export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
@@ -130,6 +137,8 @@ const coverageEntry: Schema = object({
   detail: nullable(str),
 });
 
+const shimId: Schema = { type: "string", pattern: SHIM_ID_PATTERN };
+
 const sourceRef: Schema = object({ url: str, read: date });
 
 const findingSuppression = object(
@@ -170,8 +179,9 @@ const finding: Schema = object(
     sources: list(ref("SourceRef")),
     suppression: findingSuppression,
     reaches: ref("Subject"),
+    shim: shimId,
   },
-  ["suppression", "reaches"],
+  ["suppression", "reaches", "shim"],
 );
 
 const stringOrList: Schema = {
@@ -525,11 +535,15 @@ const areaScore: Schema = object({
   band: nullable(oneOf(BANDS)),
   ties: nullable(
     list(
-      object({
-        confidence: oneOf(CONFIDENCES),
-        severities: counted(TIE_SEVERITIES),
-        tie_kinds: counted(TIE_KINDS),
-      }),
+      object(
+        {
+          confidence: oneOf(CONFIDENCES),
+          severities: counted(TIE_SEVERITIES),
+          tie_kinds: counted(TIE_KINDS),
+          resolutions: counted(["shim", "per_item"]),
+        },
+        ["resolutions"],
+      ),
     ),
   ),
   share: nullable(object({ tied: int, total: int })),
@@ -761,30 +775,63 @@ const scoreDefinitionBody = object({
   ),
 });
 
-const shimId: Schema = { type: "string", pattern: SHIM_ID_PATTERN };
-
 const shimIndexBody = object({
   schema_version: { const: 1 },
   shims: {
     type: "array",
-    items: object({
-      id: shimId,
-      version: atLeastOne,
-      title: packLine,
-      stage: oneOf(SHIM_STAGES),
-      requires: list(shimId),
-      variant_of: nullable(shimId),
-      answers: list(ruleId),
-      objects: {
-        type: "array",
-        items: object({
-          kind: oneOf(SHIM_OBJECT_KINDS),
-          name: { type: "string", pattern: SHIM_OBJECT_PATTERN },
-        }),
+    items: object(
+      {
+        id: shimId,
+        version: atLeastOne,
+        title: packLine,
+        stage: oneOf(SHIM_STAGES),
+        requires: list(shimId),
+        variant_of: nullable(shimId),
+        answers: list(ruleId),
+        asked_by: list(ruleId),
+        objects: {
+          type: "array",
+          items: object({
+            kind: oneOf(SHIM_OBJECT_KINDS),
+            name: { type: "string", pattern: SHIM_OBJECT_PATTERN },
+          }),
+        },
       },
-    }),
+      ["asked_by"],
+    ),
     minItems: 1,
   },
+});
+
+const omission = oneOf(SHIM_OMISSION_REASONS);
+
+const shimOutputBody = object({
+  schema_version: { const: 1 },
+  tool: object({ name: { const: "nightwell" }, version: str }),
+  shims: list(
+    object({
+      id: shimId,
+      version: int,
+      title: str,
+      stage: oneOf(SHIM_STAGES),
+      apply: str,
+      remove: str,
+      because: object({ rules: list(str), dependencies: int, required_by: list(shimId) }),
+    }),
+  ),
+  omitted: object({
+    columns: list(object({ name: str, type: nullable(str), reason: omission })),
+    keys: list(
+      object({
+        schema: str,
+        table: str,
+        constraint: str,
+        columns: list(str),
+        reason: omission,
+      }),
+    ),
+  }),
+  coverage_complete: bool,
 });
 
 // The definitions each schema reaches, directly or through another definition.
@@ -799,6 +846,7 @@ const NEEDS: Record<SchemaName, readonly string[]> = {
   config: ["Subject"],
   "score-definition": ["ValueSpec", "Matcher"],
   "shim-index": [],
+  "shim-output": [],
 };
 
 const BODIES: Record<SchemaName, Schema> = {
@@ -812,6 +860,7 @@ const BODIES: Record<SchemaName, Schema> = {
   config: configBody,
   "score-definition": scoreDefinitionBody,
   "shim-index": shimIndexBody,
+  "shim-output": shimOutputBody,
 };
 
 // The release tag a package version belongs to: the version without any prerelease suffix.
@@ -844,5 +893,6 @@ export function buildSchemas(tag: string): Record<SchemaName, object> {
     config: build("config"),
     "score-definition": build("score-definition"),
     "shim-index": build("shim-index"),
+    "shim-output": build("shim-output"),
   };
 }

@@ -1,0 +1,400 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { analyze, loadRulePack } from "../../src/index.ts";
+import { defaultPrivilegeSubject, type Finding, type Subject } from "../../src/model/finding.ts";
+import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
+import { loadShims } from "../../src/shims/load.ts";
+import { markShims, selectShims } from "../../src/shims/select.ts";
+import { policy, relation, routine } from "../engine/build.ts";
+import { dbFinding } from "../score/build.ts";
+import { SNAPSHOT_VARIANTS } from "../snapshots/paths.ts";
+import {
+  dependency,
+  foreignKey,
+  MANAGED,
+  referencing,
+  snapshotWith,
+  toFunction,
+  toTable,
+  toUserColumn,
+  userTable,
+} from "./build.ts";
+
+const set = loadShims();
+
+function select(
+  snapshot: CatalogSnapshot,
+  findings: Finding[] = [],
+  { noBypassRole = false } = {},
+) {
+  return selectShims(set, snapshot, { findings }, { noBypassRole, managedSchemas: MANAGED });
+}
+const ids = (selection: ReturnType<typeof select>) => selection.selected.map(({ id }) => id);
+const because = (selection: ReturnType<typeof select>, id: string) =>
+  selection.selected.find((one) => one.id === id)?.because;
+const finding = (rule_id: string, extra: Partial<Finding> = {}) =>
+  dbFinding("f", { rule_id, ...extra });
+
+const HELPERS = ["roles", "auth-helpers", "self-check"];
+
+describe("what selects a shim", () => {
+  test("nothing is selected for a database that needs nothing", () => {
+    const selection = select(snapshotWith(), [finding("db.test.rule")]);
+    expect(selection.selected).toEqual([]);
+    expect(selection.omitted).toEqual({ columns: [], keys: [] });
+  });
+
+  test("a finding of a rule the shim answers, with what it requires", () => {
+    const selection = select(snapshotWith(), [finding("db.auth.helper-call")]);
+    expect(ids(selection)).toEqual(HELPERS);
+    expect(because(selection, "auth-helpers")).toEqual({
+      rules: ["db.auth.helper-call"],
+      dependencies: 0,
+      required_by: ["self-check"],
+    });
+    expect(because(selection, "roles")?.required_by).toEqual(["auth-helpers"]);
+  });
+
+  test("a suppressed finding selects like any other", () => {
+    const suppression = { reason: "r", expires: null, expired: false };
+    const found = finding("db.auth.helper-call", { suppression });
+    expect(ids(select(snapshotWith(), [found]))).toEqual(HELPERS);
+  });
+
+  test("a dependency on a listed object, a column counting as its table", () => {
+    for (const to of [toFunction("auth", "uid"), toTable("auth", "users"), toUserColumn("id")]) {
+      const selection = select(snapshotWith({ dependencies: [dependency(to)] }));
+      const id = to.kind === "function" ? "auth-helpers" : "auth-users";
+      expect(because(selection, id)?.dependencies).toBe(1);
+    }
+  });
+
+  test("a dependency on an unlisted object of a listed schema", () => {
+    const to = toFunction("extensions", "uuid_generate_v4");
+    const selection = select(snapshotWith({ dependencies: [dependency(to)] }));
+    expect(ids(selection)).toEqual(["roles", "auth-helpers", "extensions-schema", "self-check"]);
+    expect(because(selection, "extensions-schema")?.dependencies).toBe(1);
+    expect(because(selection, "auth-helpers")?.dependencies).toBe(0);
+  });
+
+  test("a dependency of an object in a managed schema selects nothing", () => {
+    const dependencies = [dependency(toFunction("auth", "uid"), "storage")];
+    expect(select(snapshotWith({ dependencies })).selected).toEqual([]);
+  });
+});
+
+describe("the variant", () => {
+  const rls = relation("public", "notes", { rls_enabled: true });
+  const relations = [
+    rls,
+    relation("public", "open"),
+    relation("auth", "sessions", { rls_enabled: true }),
+    relation("public", "owned", { rls_enabled: true, extension: "x" }),
+  ];
+  const found = [finding("db.roles.policy-to-api-role")];
+
+  test("is never selected without the option, nor what requires it", () => {
+    expect(ids(select(snapshotWith({ relations }), found))).toEqual(HELPERS);
+  });
+
+  test("replaces its original, and the per-table policies join", () => {
+    const selection = select(snapshotWith({ relations }), found, { noBypassRole: true });
+    expect(ids(selection)).toEqual([
+      "roles-no-bypass",
+      "auth-helpers",
+      "self-check",
+      "no-bypass-policies",
+    ]);
+    expect(because(selection, "roles-no-bypass")).toEqual({
+      rules: ["db.roles.policy-to-api-role"],
+      dependencies: 0,
+      required_by: ["auth-helpers", "no-bypass-policies"],
+    });
+    // Row security without a policy still gets one: a bypass role read the table.
+    expect(selection.inputs.policyTables).toEqual([{ schema: "public", name: "notes" }]);
+  });
+
+  test("has no per-table policies where no table has row security", () => {
+    const selection = select(snapshotWith(), found, { noBypassRole: true });
+    expect(ids(selection)).toEqual(["roles-no-bypass", "auth-helpers", "self-check"]);
+  });
+});
+
+describe("the user table", () => {
+  const relations = [userTable({ id: "uuid", email: "text", mood: "public.mood", unused: "text" })];
+  const columns = (...names: string[]) => names.map((name) => dependency(toUserColumn(name)));
+
+  test("takes the depended columns and names the ones it cannot write", () => {
+    const long = "x".repeat(64);
+    const selection = select(
+      snapshotWith({
+        relations,
+        dependencies: columns("id", "email", "mood", "gone", "ctid", long),
+      }),
+    );
+    expect(selection.inputs.userColumns).toEqual([
+      { name: "email", type: "text" },
+      { name: "id", type: "uuid" },
+      { name: "mood", type: "public.mood" },
+    ]);
+    expect(selection.omitted.columns).toEqual([
+      { name: "ctid", type: null, reason: "name-not-usable" },
+      { name: "gone", type: null, reason: "type-not-recorded" },
+      { name: "mood", type: "public.mood", reason: "type-not-built-in" },
+      { name: long, type: null, reason: "name-not-usable" },
+    ]);
+  });
+
+  test("takes the referenced columns of each foreign key, and says which keys it cannot", () => {
+    const constraints = [
+      foreignKey("by_email", referencing("email")),
+      foreignKey("by_default", "K:foreign K:key ( c ) K:references auth . users"),
+      foreignKey("by_mood", referencing("mood")),
+      foreignKey("unread", "K:foreign K:key ( c ) K:references auth . users ( R:x )"),
+      foreignKey("elsewhere", "K:foreign K:key ( c ) K:references public . users ( id )"),
+      foreignKey("twice", referencing("email", "email")),
+    ];
+    const snapshot = snapshotWith({
+      relations,
+      constraints,
+      dependencies: columns("email", "mood"),
+    });
+    const selection = select(snapshot, [finding("db.auth.users-foreign-key")]);
+    expect(selection.inputs.userKeys).toEqual([["email"], ["id"], ["mood"]]);
+    expect(selection.omitted.keys.map((key) => [key.constraint, key.reason])).toEqual([
+      ["unread", "definition-not-read"],
+      ["elsewhere", "definition-not-read"],
+      ["twice", "name-not-usable"],
+      ["by_mood", "column-not-covered"],
+    ]);
+
+    const findings = constraints.map(({ name }) =>
+      finding("db.auth.users-foreign-key", {
+        subject: {
+          kind: "constraint",
+          schema: "public",
+          name,
+          signature: null,
+          parent: "public.t",
+        },
+      }),
+    );
+    const marked = markShims(set, snapshot, findings, loadRulePack());
+    expect(marked.map((one) => one.shim)).toEqual([
+      "auth-users",
+      "auth-users",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+});
+
+describe("a finding names the shim that answers its rule", () => {
+  const pack = loadRulePack();
+  const snapshot = snapshotWith({
+    relations: [userTable({ id: "uuid", email: "text" })],
+    constraints: [
+      foreignKey("t_c_fkey", referencing("email"), {
+        references: { schema: "auth", table: "users" },
+      }),
+    ],
+    dependencies: [dependency(toUserColumn("email"))],
+  });
+
+  test("only where the stand-in gets the key, for a key on another column than id", () => {
+    const one = analyze(snapshot, pack).findings.find(
+      ({ rule_id }) => rule_id === "db.auth.users-foreign-key",
+    );
+    expect(one?.shim).toBe("auth-users");
+    const without = analyze({ ...snapshot, dependencies: [] }, pack).findings.find(
+      ({ rule_id }) => rule_id === "db.auth.users-foreign-key",
+    );
+    expect(without).toBeDefined();
+    expect(without?.shim).toBeUndefined();
+  });
+
+  test("never a finding of the code", () => {
+    const found = finding("db.auth.helper-call", {
+      location: { input: "code", file: "a.ts", line: 1, column: 1, symbol: null },
+    });
+    expect(markShims(set, snapshot, [found], pack)[0]?.shim).toBeUndefined();
+  });
+});
+
+describe("a finding is marked only where the shims provide what its object needs", () => {
+  const snapshot = snapshotWith({
+    policies: [
+      policy("public", "t", "mixed", "K:true", {
+        roles: ["authenticated", "supabase_storage_admin"],
+      }),
+      policy("public", "t", "own", "K:true", { roles: ["authenticated", "app_worker"] }),
+    ],
+    default_privileges: ["supabase_admin", "postgres", "app_owner"].map((role) => ({
+      role,
+      schema: "public",
+      object_type: "table" as const,
+      grantee: "anon",
+      privilege: "SELECT",
+      grantable: false,
+    })),
+  });
+  const defaults = (role: string) =>
+    defaultPrivilegeSubject({
+      role,
+      schema: "public",
+      object_type: "table",
+      grantee: "anon",
+      privilege: "SELECT",
+    });
+  const on = (
+    kind: Subject["kind"],
+    schema: string | null,
+    name: string,
+    parent: string | null,
+  ) => ({
+    kind,
+    schema,
+    name,
+    signature: null,
+    parent,
+  });
+  const policyRule = "db.roles.policy-to-api-role";
+  const grantRule = "db.roles.grant-to-api-role";
+  test.each<[string, string, Subject, string | undefined]>([
+    [
+      "a policy of a managed schema",
+      policyRule,
+      on("policy", "storage", "p", "storage.objects"),
+      undefined,
+    ],
+    [
+      "a trigger of a managed schema",
+      "db.auth.helper-call",
+      on("trigger", "realtime", "g", "realtime.messages"),
+      undefined,
+    ],
+    [
+      "a constraint of a managed schema",
+      "db.auth.helper-call",
+      on("constraint", "auth", "c", "auth.mine"),
+      undefined,
+    ],
+    [
+      "a grant on a table of a managed schema",
+      grantRule,
+      on("grant", "cron", "SELECT", "table:anon:SELECT"),
+      undefined,
+    ],
+    [
+      "a grant on a managed schema",
+      grantRule,
+      on("grant", null, "vault", "schema:anon:USAGE"),
+      undefined,
+    ],
+    [
+      "a grant on a schema of the user's",
+      grantRule,
+      on("grant", null, "app", "schema:anon:USAGE"),
+      "roles",
+    ],
+    ["default privileges of a platform role", grantRule, defaults("supabase_admin"), undefined],
+    ["default privileges of postgres", grantRule, defaults("postgres"), "roles"],
+    ["default privileges of the user's role", grantRule, defaults("app_owner"), "roles"],
+    [
+      "a policy that also names a platform role",
+      policyRule,
+      on("policy", "public", "mixed", "public.t"),
+      undefined,
+    ],
+    [
+      "a policy that also names the user's role",
+      policyRule,
+      on("policy", "public", "own", "public.t"),
+      "roles",
+    ],
+  ])("%s", (_case, rule, subject, shim) => {
+    const [marked] = markShims(set, snapshot, [finding(rule, { subject })], loadRulePack());
+    expect(marked?.shim).toBe(shim);
+  });
+});
+
+describe("the extensions schema is asked for", () => {
+  const rule = "db.ext.schema-qualified-call";
+  test.each([
+    [
+      "by a column type alone",
+      {
+        relations: [
+          relation("public", "t", {
+            columns: [{ name: "c", type: "extensions.citext", default: null, generated: null }],
+          }),
+        ],
+      },
+    ],
+    [
+      "by a function body alone",
+      { routines: [routine("public", "f", "K:select extensions . digest ( S:x )")] },
+    ],
+  ])("%s", (_case, extra) => {
+    const snapshot = snapshotWith(extra);
+    const { findings } = analyze(snapshot, loadRulePack());
+    const selection = select(snapshot, findings);
+    expect(ids(selection)).toContain("extensions-schema");
+    expect(selection.selected.find(({ id }) => id === "extensions-schema")?.because.rules).toEqual([
+      rule,
+    ]);
+    expect(findings.find(({ rule_id }) => rule_id === rule)?.shim).toBeUndefined();
+  });
+});
+
+describe("what the user table leaves aside", () => {
+  test("a column that only an object of a managed schema depends on", () => {
+    const snapshot = snapshotWith({
+      relations: [userTable({ email: "text", phone: "text" })],
+      dependencies: [
+        dependency(toUserColumn("email")),
+        dependency(toUserColumn("phone"), "storage"),
+      ],
+    });
+    expect(select(snapshot).inputs.userColumns.map(({ name }) => name)).toEqual(["email"]);
+  });
+
+  test("an id the scan did not record, which is not reported as omitted", () => {
+    const snapshot = snapshotWith({ dependencies: [dependency(toUserColumn("id"))] });
+    expect(select(snapshot).omitted.columns).toEqual([]);
+  });
+
+  test("the platform's own keys, while a table of the user's in a managed schema is named", () => {
+    const fixture = JSON.parse(
+      readFileSync(SNAPSHOT_VARIANTS[17].snapshot, "utf8"),
+    ) as CatalogSnapshot;
+    const own = foreignKey("notes_user_fkey", referencing("id"), {
+      schema: "auth",
+      table: "my_notes",
+    });
+    const snapshot = {
+      ...fixture,
+      relations: [...fixture.relations, relation("auth", "my_notes")],
+      constraints: [...fixture.constraints, own],
+    };
+    const { findings } = analyze(snapshot, loadRulePack());
+    const platform = snapshot.constraints.filter(
+      ({ schema, references }) => schema === "auth" && references?.table === "users",
+    );
+    expect(platform.length).toBeGreaterThan(1);
+    const selection = select(snapshot, findings);
+    expect(selection.omitted.keys.filter(({ schema }) => schema === "auth")).toEqual([
+      {
+        schema: "auth",
+        table: "my_notes",
+        constraint: "notes_user_fkey",
+        columns: ["id"],
+        reason: "managed-schema",
+      },
+    ]);
+    // Without the analysis' word for it, a key of a managed schema is the platform's.
+    expect(select(snapshot).omitted.keys.filter(({ schema }) => schema === "auth")).toEqual([]);
+  });
+});

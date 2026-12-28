@@ -241,6 +241,9 @@ has none; the text is not encoded there, the renderers encode it. Findings are s
 The score is computed after the rules: `analyzeWith` takes the shares from the facts, and `scannedReport`
 scores again once the code findings are joined, carrying the shares over (`score.md`).
 
+After suppressions, `analyze` sets `shim` on each database finding whose rule a shipped shim answers
+(`shims.md`); no rule file names a shim.
+
 ## Facts
 
 `extractFacts` (`src/engine/facts.ts`) turns a catalog snapshot into a `FactBase`: per subject a list of

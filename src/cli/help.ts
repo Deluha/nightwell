@@ -64,6 +64,13 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
       "the snapshot can be shared; names a rule or the platform uses stay",
     ],
   },
+  "no-bypass-role": {
+    usage: "--no-bypass-role",
+    text: [
+      "Write for services that allow no role bypassing row security: explicit per-table",
+      "policies instead",
+    ],
+  },
   format: {
     usage: "--format <form>",
     text: [
@@ -75,7 +82,7 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     usage: "--out <file>",
     text: [
       "Write to a file, mode 600, instead of standard output; an existing file is",
-      "never overwritten without --force",
+      "never overwritten without --force (shims: a directory)",
     ],
   },
   force: {
@@ -100,6 +107,23 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
   },
 };
 
+/** Where a command's own help says something else about a flag. */
+const COMMAND_FLAG_HELP: Partial<Record<Command, Readonly<Record<string, FlagHelp>>>> = {
+  shims: {
+    out: {
+      usage: "--out <dir>",
+      text: [
+        "Write the files into this directory, mode 600; a missing directory is created,",
+        "an existing file is never overwritten without --force",
+      ],
+    },
+    force: {
+      usage: "--force",
+      text: ["Replace existing files in the --out directory; a symbolic link is never replaced"],
+    },
+  },
+};
+
 const GLOBAL_FLAG_ORDER = Object.keys(FLAGS);
 const USAGE_WIDTH = 25;
 
@@ -107,6 +131,7 @@ const SUMMARY: Readonly<Record<Command, string>> = {
   audit: "Scan a database or snapshot and the working directory's code",
   snapshot: "Scan a database and write the redacted catalog snapshot",
   render: "Write a saved JSON report in another form, without scanning",
+  shims: "Write the compatibility shims one database needs, without applying them",
   rules: "List the rules, or explain one",
   reads: "List every relation, column and function a scan may read",
 };
@@ -115,6 +140,7 @@ const USAGE: Readonly<Record<Command, string>> = {
   audit: "nightwell audit [options]",
   snapshot: "nightwell snapshot --out <file> [options]",
   render: "nightwell render <report.json> [options]",
+  shims: "nightwell shims --out <dir> [options]",
   rules: "nightwell rules list [options]\n       nightwell rules explain <id> [options]",
   reads: "nightwell reads [options]",
 };
@@ -148,6 +174,16 @@ const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>
       "Write the saved report as JSON to a new file",
     ],
   ],
+  shims: [
+    [
+      "nightwell shims --out shims",
+      `Write the shims for the database in ${DATABASE_VARIABLE} into the directory shims`,
+    ],
+    [
+      "nightwell shims --snapshot catalog.json --no-bypass-role --out shims",
+      "Write them from a snapshot, for services that allow no bypass role",
+    ],
+  ],
   rules: [
     ["nightwell rules list", "List every rule with its severity and tie kind"],
     ["nightwell rules explain db.vault.secret", "Print one rule's text and sources"],
@@ -162,11 +198,17 @@ const NOTES: Partial<Record<Command, readonly string[]>> = {
     `audit scans no database when ${DATABASE_VARIABLE} is not set and none of`,
     "--db, --snapshot, --ssl-ca, --tls-no-verify, --exposed-schemas is given.",
   ],
+  shims: [
+    "shims scans no code and reads no configuration file. It applies nothing: review the",
+    "files, then apply the .apply.sql files in the order of their numbers.",
+    "A function body held as text records no dependency, so what only such a body reads",
+    "selects no shim and gets no column in the stand-in user table.",
+  ],
 };
 
-function flagLines(flags: readonly string[], scoped: boolean): string[] {
+function flagLines(flags: readonly string[], scoped: boolean, own?: Command): string[] {
   return flags.flatMap((flag) => {
-    const help = FLAGS[flag];
+    const help = (own === undefined ? undefined : COMMAND_FLAG_HELP[own]?.[flag]) ?? FLAGS[flag];
     if (help === undefined) return [];
     const takers = COMMANDS.filter((command) => COMMAND_FLAGS[command].includes(flag));
     const scope = scoped && takers.length < COMMANDS.length ? ` (${takers.join(", ")} only)` : "";
@@ -226,7 +268,7 @@ export function helpFor(command: Command | null): string {
     `${SUMMARY[command]}.`,
     "",
     "Options:",
-    ...flagLines(COMMAND_FLAGS[command], false),
+    ...flagLines(COMMAND_FLAGS[command], false, command),
     HELP_FLAG,
     "",
     ...(note === undefined ? [] : [...note, ""]),

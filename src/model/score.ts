@@ -36,6 +36,11 @@ export interface ConfidenceTies {
   severities: Record<TieSeverity, number>;
   /** Never added together. */
   tie_kinds: Record<TieKind, number>;
+  /**
+   * The same items by what resolves them: `shim` when every counted tie on the item names one, else
+   * `per_item`.
+   */
+  resolutions?: { shim: number; per_item: number };
 }
 
 export interface ScoreShare {

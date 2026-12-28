@@ -382,4 +382,6 @@ Nothing is released yet. Entries are added phase by phase and become the release
 
 ### Compatibility shims (Phase 6)
 
-- Seven shims ship as data (`roles`, its variant `roles-no-bypass`, `auth-helpers`, `extensions-schema`, `auth-users`, `self-check` and `no-bypass-policies`), with a loader and an emitter of their apply and removal scripts; no command writes them yet.
+- Seven shims ship as data (`roles`, its variant `roles-no-bypass`, `auth-helpers`, `extensions-schema`, `auth-users`, `self-check` and `no-bypass-policies`), with a loader and an emitter of their apply and removal scripts.
+- `nightwell shims --out <dir>` writes the shims one database needs, in apply order, with `index.json`; it applies nothing. `--no-bypass-role` writes the variant for services that allow no bypass role.
+- A database finding that a shim covers names it (`shim`), and the score splits each confidence into items covered by a shim and items to resolve one by one (`resolutions`). Both fields are optional; `schema_version` stays 1.

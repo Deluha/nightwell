@@ -20,37 +20,37 @@ Severity and tie kind are two counts of the same ties; the blocks are not added 
 Counted findings: 544 certain, 50 probable, 1 possible
 
 Dependency score by area
-Confidence  redesign  replacement  |  extension  open-source  hosted-only
+Confidence  redesign  replacement  |  extension  open-source  hosted-only  |  by shim  per item
 database: band high, status incomplete, share 4/64 tied
   gaps: code incomplete
-  certain          1           47  |         16           31            1
-  probable         0            5  |          2            3            0
-  possible         0            1  |          0            1            0
+  certain          1           47  |         16           31            1  |        0        48
+  probable         0            5  |          2            3            0  |        0         5
+  possible         0            1  |          0            1            0  |        0         1
 auth: band high, status incomplete
   gaps: code incomplete
-  certain         16           36  |          0           52            0
-  probable         0           11  |          0           11            0
-  possible         0            1  |          0            1            0
+  certain         16           36  |          0           52            0  |       14        38
+  probable         0           11  |          0           11            0  |        6         5
+  possible         0            1  |          0            1            0  |        0         1
 storage: band high, status incomplete
   gaps: code incomplete
-  certain         24            0  |          0           24            0
-  probable         0            0  |          0            0            0
-  possible         0            0  |          0            0            0
+  certain         24            0  |          0           24            0  |        0        24
+  probable         0            0  |          0            0            0  |        0         0
+  possible         0            0  |          0            0            0  |        0         0
 realtime: band high, status incomplete
   gaps: code incomplete
-  certain         11            0  |          0           11            0
-  probable         3            0  |          0            3            0
-  possible         0            0  |          0            0            0
+  certain         11            0  |          0           11            0  |        0        11
+  probable         3            0  |          0            3            0  |        0         3
+  possible         0            0  |          0            0            0  |        0         0
 edge-functions: band high, status incomplete
   gaps: code incomplete
-  certain         11           10  |          0           11           10
-  probable         2            0  |          0            2            0
-  possible         0            0  |          0            0            0
+  certain         11           10  |          0           11           10  |        0        21
+  probable         2            0  |          0            2            0  |        0         2
+  possible         0            0  |          0            0            0  |        0         0
 rest: band high, status incomplete, share 39/39 tied
   gaps: code incomplete
-  certain          0           84  |          0           81            3
-  probable         0           24  |          0           24            0
-  possible         0            0  |          0            0            0
+  certain          0           84  |          0           81            3  |       21        63
+  probable         0           24  |          0           24            0  |        0        24
+  possible         0            0  |          0            0            0  |        0         0
 Each confidence counts an item once; tie kinds are not added together. The score is not an effort or
 time estimate.
 
@@ -151,6 +151,7 @@ auth
       auth.hook.custom_access_token in supabase/config.jsonc
   Call to an auth helper function (db.auth.helper-call)
     severity: needs-replacement   tie kind: open-source-service   count: 28
+    shim: auth-helpers for 22
       public.profiles.profiles_insert_self, public.profiles.profiles_admin_all,
       public.profiles.profiles_update_own (+25 more)
   Function granted to the Auth hook role (db.auth.hook-function)
@@ -160,7 +161,7 @@ auth
     severity: needs-replacement   tie kind: open-source-service   count: 1
       public.members.members_select_own_setting
   Foreign key to auth.users (db.auth.users-foreign-key)
-    severity: needs-replacement   tie kind: open-source-service   count: 4
+    severity: needs-replacement   tie kind: open-source-service   count: 4   shim: auth-users
       public.tasting_notes.tasting_notes_author_id_fkey, public.cellars.cellars_created_by_fkey,
       public.profiles.profiles_id_fkey (+1 more)
   Trigger on auth.users (db.auth.users-trigger)
@@ -278,12 +279,12 @@ rest
     severity: needs-replacement   tie kind: open-source-service   count: 2
       authenticated (pgrst.cellar_partner_key), authenticator (pgrst.db_pre_request)
   Privilege granted to an API role (db.roles.grant-to-api-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 307
+    severity: needs-replacement   tie kind: open-source-service   count: 307   shim: roles for 271
       sequence public.grape_varieties_id_seq to service_role (SELECT),
       default privileges of supabase_admin in public on sequence to authenticated (SELECT),
       table public.profiles to authenticated (UPDATE) (+304 more)
   Row-level security policy for an API role (db.roles.policy-to-api-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 24
+    severity: needs-replacement   tie kind: open-source-service   count: 24   shim: roles for 15
       public.cellars.cellars_insert_creator, public.profiles.profiles_admin_all,
       public.tasting_notes.tasting_notes_select_member (+21 more)
 

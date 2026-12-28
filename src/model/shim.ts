@@ -43,6 +43,8 @@ export interface Shim {
   variant_of: string | null;
   /** The ids of the rules whose findings the shim answers. */
   answers: string[];
+  /** The ids of rules whose findings select the shim although it does not answer them. */
+  asked_by?: string[];
   /** In creation order; empty when the statements are generated, one set for each table. */
   objects: ShimObject[];
 }
@@ -52,4 +54,58 @@ export interface ShimIndex {
   schema_version: 1;
   /** In apply order. */
   shims: Shim[];
+}
+
+/** Why something a database depends on is not written into the user table. */
+export const SHIM_OMISSION_REASONS = [
+  "type-not-built-in",
+  "type-not-recorded",
+  "name-not-usable",
+  "definition-not-read",
+  "column-not-covered",
+  "too-many-columns",
+  "managed-schema",
+] as const;
+export type ShimOmissionReason = (typeof SHIM_OMISSION_REASONS)[number];
+
+/** What selected a shim. It holds no name of the scanned database. */
+export interface ShimBecause {
+  /** The ids of the rules whose findings it answers or is asked for by, sorted. */
+  rules: string[];
+  /** How many recorded dependencies of the database's own objects it serves. */
+  dependencies: number;
+  /** The ids of the selected shims that require it, sorted. */
+  required_by: string[];
+}
+
+export interface ShimOmissions {
+  /** Columns of the user table that are not written. */
+  columns: { name: string; type: string | null; reason: ShimOmissionReason }[];
+  /** Foreign keys to the user table whose referenced columns get no unique constraint. */
+  keys: {
+    schema: string;
+    table: string;
+    constraint: string;
+    /** The referenced columns; empty when the definition could not be read. */
+    columns: string[];
+    reason: ShimOmissionReason;
+  }[];
+}
+
+/** The document `nightwell shims` writes as `index.json`. */
+export interface ShimOutput {
+  schema_version: 1;
+  tool: { name: "nightwell"; version: string };
+  /** In apply order. */
+  shims: {
+    id: string;
+    version: number;
+    title: string;
+    stage: ShimStage;
+    apply: string;
+    remove: string;
+    because: ShimBecause;
+  }[];
+  omitted: ShimOmissions;
+  coverage_complete: boolean;
 }

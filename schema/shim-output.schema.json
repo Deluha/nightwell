@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/shim-output.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "properties": { "name": { "const": "nightwell" }, "version": { "type": "string" } },
+      "required": ["name", "version"],
+      "additionalProperties": false
+    },
+    "shims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "version": { "type": "integer", "minimum": 0 },
+          "title": { "type": "string" },
+          "stage": { "enum": ["before-schema", "after-schema"] },
+          "apply": { "type": "string" },
+          "remove": { "type": "string" },
+          "because": {
+            "type": "object",
+            "properties": {
+              "rules": { "type": "array", "items": { "type": "string" } },
+              "dependencies": { "type": "integer", "minimum": 0 },
+              "required_by": {
+                "type": "array",
+                "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+              }
+            },
+            "required": ["rules", "dependencies", "required_by"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["id", "version", "title", "stage", "apply", "remove", "because"],
+        "additionalProperties": false
+      }
+    },
+    "omitted": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "type": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+              "reason": {
+                "enum": [
+                  "type-not-built-in",
+                  "type-not-recorded",
+                  "name-not-usable",
+                  "definition-not-read",
+                  "column-not-covered",
+                  "too-many-columns",
+                  "managed-schema"
+                ]
+              }
+            },
+            "required": ["name", "type", "reason"],
+            "additionalProperties": false
+          }
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "schema": { "type": "string" },
+              "table": { "type": "string" },
+              "constraint": { "type": "string" },
+              "columns": { "type": "array", "items": { "type": "string" } },
+              "reason": {
+                "enum": [
+                  "type-not-built-in",
+                  "type-not-recorded",
+                  "name-not-usable",
+                  "definition-not-read",
+                  "column-not-covered",
+                  "too-many-columns",
+                  "managed-schema"
+                ]
+              }
+            },
+            "required": ["schema", "table", "constraint", "columns", "reason"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["columns", "keys"],
+      "additionalProperties": false
+    },
+    "coverage_complete": { "type": "boolean" }
+  },
+  "required": ["schema_version", "tool", "shims", "omitted", "coverage_complete"],
+  "additionalProperties": false
+}

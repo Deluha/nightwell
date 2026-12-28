@@ -1,0 +1,79 @@
+{
+  "coverage_complete": true,
+  "omitted": {
+    "columns": [],
+    "keys": []
+  },
+  "schema_version": 1,
+  "shims": [
+    {
+      "apply": "01-roles.apply.sql",
+      "because": {
+        "dependencies": 0,
+        "required_by": ["auth-helpers", "extensions-schema"],
+        "rules": ["db.roles.grant-to-api-role", "db.roles.policy-to-api-role"]
+      },
+      "id": "roles",
+      "remove": "01-roles.remove.sql",
+      "stage": "before-schema",
+      "title": "Stand-in roles",
+      "version": 1
+    },
+    {
+      "apply": "03-auth-helpers.apply.sql",
+      "because": {
+        "dependencies": 14,
+        "required_by": ["auth-users", "self-check"],
+        "rules": ["db.auth.helper-call"]
+      },
+      "id": "auth-helpers",
+      "remove": "03-auth-helpers.remove.sql",
+      "stage": "before-schema",
+      "title": "Auth helper functions",
+      "version": 1
+    },
+    {
+      "apply": "04-extensions-schema.apply.sql",
+      "because": {
+        "dependencies": 2,
+        "required_by": [],
+        "rules": ["db.ext.schema-qualified-call"]
+      },
+      "id": "extensions-schema",
+      "remove": "04-extensions-schema.remove.sql",
+      "stage": "before-schema",
+      "title": "A schema for extensions",
+      "version": 1
+    },
+    {
+      "apply": "05-auth-users.apply.sql",
+      "because": {
+        "dependencies": 4,
+        "required_by": [],
+        "rules": ["db.auth.users-foreign-key"]
+      },
+      "id": "auth-users",
+      "remove": "05-auth-users.remove.sql",
+      "stage": "before-schema",
+      "title": "Stand-in user table",
+      "version": 1
+    },
+    {
+      "apply": "06-self-check.apply.sql",
+      "because": {
+        "dependencies": 0,
+        "required_by": [],
+        "rules": []
+      },
+      "id": "self-check",
+      "remove": "06-self-check.remove.sql",
+      "stage": "before-schema",
+      "title": "Self-check of the contract",
+      "version": 1
+    }
+  ],
+  "tool": {
+    "name": "nightwell",
+    "version": "0.1.0-dev.0"
+  }
+}

@@ -23,16 +23,26 @@ import { keepFromPack, pseudonymize } from "../engine/pseudonymize.ts";
 import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
 import type { RulePack } from "../model/rule.ts";
-import type { RolePosture } from "../model/snapshot.ts";
+import type { CatalogSnapshot, RolePosture } from "../model/snapshot.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 import { explainRule, listReads, listRules, renderListing } from "../report/listings.ts";
+import { loadShims } from "../shims/load.ts";
+import { selectShims } from "../shims/select.ts";
+import { planShims, possibleNames, SCRIPT_FILE } from "../shims/write-plan.ts";
 import { toolVersion } from "../tool-version.ts";
 import { parseArguments, type Arguments } from "./args.ts";
 import { assertKnownRules } from "../model/config.ts";
 import { configWarnings, ConfigFileError, loadConfig, today, withConfig } from "./config.ts";
 import { databaseRequested, DEFAULT_DB_SOURCE, resolveDatabase } from "./db-source.ts";
 import { exitCodeFor, exitCodeForCoverage, EXIT_OK } from "./exit.ts";
-import { checkOutput, quote, readRegularFile, writeOutput } from "./files.ts";
+import {
+  checkOutput,
+  checkOutputDirectory,
+  quote,
+  readRegularFile,
+  writeOutput,
+  writeOutputDirectory,
+} from "./files.ts";
 import { helpFor } from "./help.ts";
 import type { Io } from "./io.ts";
 import { chooseFormat, renderOptions } from "./output.ts";
@@ -115,6 +125,14 @@ async function collect(args: Arguments, io: Io, api: Api, warn: Warn) {
   return snapshot;
 }
 
+/** The snapshot `--snapshot` names, with the weaker-scan warning it asks for. */
+function readSnapshot(path: string, api: Api, warn: Warn): CatalogSnapshot {
+  const text = readRegularFile(path, { maxBytes: MAX_DOCUMENT_BYTES, ownerOnly: false });
+  const snapshot = api.parseSnapshot(text);
+  warn(snapshot.header.connecting_role);
+  return snapshot;
+}
+
 function emit(text: string, args: Arguments, io: Io): void {
   if (args.out === undefined) {
     io.out(text);
@@ -187,9 +205,7 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
   const day = today(io);
   let snapshot = null;
   if (args.snapshot !== undefined) {
-    const text = readRegularFile(args.snapshot, { maxBytes: MAX_DOCUMENT_BYTES, ownerOnly: false });
-    snapshot = api.parseSnapshot(text);
-    warn(snapshot.header.connecting_role);
+    snapshot = readSnapshot(args.snapshot, api, warn);
   } else if (databaseRequested(given, io.env)) {
     snapshot = await collect(args, io, api, warn);
   }
@@ -270,6 +286,60 @@ async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): P
   return exitCodeForCoverage(incomplete, args.allowGaps);
 }
 
+/** What selection cannot see, said whatever was selected. */
+const BODY_LIMIT =
+  "nightwell: a function body held as text records no dependency, so a table or column that only such a body reads selects no shim and gets no column in the stand-in user table. Check those bodies yourself.\n";
+
+async function shimsCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
+  const given = args.out ?? "";
+  const out = resolve(io.cwd ?? process.cwd(), given);
+  const set = loadShims();
+  checkOutputDirectory(out, possibleNames(set), args.force);
+  const pack = loadPack(args, io, api);
+  const snapshot =
+    args.snapshot === undefined
+      ? await collect(args, io, api, warn)
+      : readSnapshot(args.snapshot, api, warn);
+  const report = api.analyze(snapshot, pack);
+  const incomplete = report.inputs.database === "incomplete";
+  const selection = selectShims(set, snapshot, report, {
+    noBypassRole: args.noBypassRole,
+    managedSchemas: pack.manifest.platform.managed_schemas,
+  });
+  const plan = planShims(set, selection, {
+    version: toolVersion(),
+    coverageComplete: !incomplete,
+  });
+  writeOutputDirectory(out, plan.files, (name) => SCRIPT_FILE.test(name), args.force);
+
+  io.err(`nightwell: wrote ${plan.files.length} files to ${quote(given)}\n`);
+  for (const { name, reason } of plan.output.omitted.columns) {
+    io.err(`nightwell: left out the column ${quote(name)}: ${reason}\n`);
+  }
+  for (const { schema, table, constraint, reason } of plan.output.omitted.keys) {
+    const key = quote(`${schema}.${table}.${constraint}`);
+    io.err(`nightwell: the foreign key ${key} is not covered: ${reason}\n`);
+  }
+  if (plan.output.shims.length === 0) {
+    io.err(
+      "nightwell: no shim was selected: no finding and no recorded dependency asks for one.\n",
+    );
+  } else {
+    const late = plan.output.shims.filter(({ stage }) => stage === "after-schema");
+    const after = late.map(({ apply }) => ` Apply ${apply} after your schema is loaded.`).join("");
+    io.err(
+      `nightwell: nothing was applied. Review the files, then apply them in the order of their numbers.${after}\n`,
+    );
+  }
+  io.err(BODY_LIMIT);
+  if (incomplete) {
+    io.err(
+      "nightwell: coverage is incomplete, so a shim may be missing; 'nightwell audit' lists each gap. Use --allow-gaps to accept it.\n",
+    );
+  }
+  return exitCodeForCoverage(incomplete, args.allowGaps);
+}
+
 function renderCommand(args: Arguments, io: Io, api: Api, warn: Warn): number {
   if (args.out !== undefined) checkOutput(args.out, args.force);
   const text = readRegularFile(args.input ?? "", {
@@ -326,6 +396,8 @@ export async function run(argv: readonly string[], io: Io, api: Api = publicApi)
         return await snapshotCommand(args, notes, api, warn);
       case "render":
         return renderCommand(args, notes, api, warn);
+      case "shims":
+        return await shimsCommand(args, notes, api, warn);
       case "rules":
         return rulesCommand(args, notes, api);
       case "reads":

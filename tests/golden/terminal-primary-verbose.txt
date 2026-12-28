@@ -17,37 +17,37 @@ Ties by area      redesign  replacement  |  extension  open-source  hosted-only 
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
 Dependency score by area
-Confidence  redesign  replacement  |  extension  open-source  hosted-only
+Confidence  redesign  replacement  |  extension  open-source  hosted-only  |  by shim  per item
 database: band medium, status incomplete, share 4/64 tied
   gaps: code not provided
-  certain          1           21  |         16            6            0
-  probable         0            3  |          2            1            0
-  possible         0            0  |          0            0            0
+  certain          1           21  |         16            6            0  |        0        22
+  probable         0            3  |          2            1            0  |        0         3
+  possible         0            0  |          0            0            0  |        0         0
 auth: band medium, status incomplete
   gaps: code not provided, project config not provided
-  certain          1           21  |          0           22            0
-  probable         1           11  |          0           12            0
-  possible         0            1  |          0            1            0
+  certain          1           21  |          0           22            0  |       14         8
+  probable         1           11  |          0           12            0  |        6         6
+  possible         0            1  |          0            1            0  |        0         1
 storage: band high, status incomplete
   gaps: code not provided, project config not provided
-  certain         10            0  |          0           10            0
-  probable         0            0  |          0            0            0
-  possible         0            0  |          0            0            0
+  certain         10            0  |          0           10            0  |        0        10
+  probable         0            0  |          0            0            0  |        0         0
+  possible         0            0  |          0            0            0  |        0         0
 realtime: band medium, status incomplete
   gaps: code not provided, project config not provided
-  certain          4            0  |          0            4            0
-  probable         3            0  |          0            3            0
-  possible         0            0  |          0            0            0
+  certain          4            0  |          0            4            0  |        0         4
+  probable         3            0  |          0            3            0  |        0         3
+  possible         0            0  |          0            0            0  |        0         0
 edge-functions: band medium, status incomplete
   gaps: code not provided, project config not provided
-  certain          2            0  |          0            2            0
-  probable         2            0  |          0            2            0
-  possible         0            0  |          0            0            0
+  certain          2            0  |          0            2            0  |        0         2
+  probable         2            0  |          0            2            0  |        0         2
+  possible         0            0  |          0            0            0  |        0         0
 rest: band high, status incomplete, share 39/39 tied
   gaps: code not provided, project config not provided
-  certain          0           74  |          0           74            0
-  probable         0            0  |          0            0            0
-  possible         0            0  |          0            0            0
+  certain          0           74  |          0           74            0  |       21        53
+  probable         0            0  |          0            0            0  |        0         0
+  possible         0            0  |          0            0            0  |        0         0
 Each confidence counts an item once; tie kinds are not added together. The score is not an effort or
 time estimate.
 
@@ -112,6 +112,7 @@ database
 auth
   Call to an auth helper function (db.auth.helper-call)
     severity: needs-replacement   tie kind: open-source-service   count: 28
+    shim: auth-helpers for 22
       public.profiles.profiles_insert_self  certain
       public.profiles.profiles_admin_all  certain
       public.profiles.profiles_update_own  certain
@@ -147,7 +148,7 @@ auth
     severity: needs-replacement   tie kind: open-source-service   count: 1
       public.members.members_select_own_setting  certain
   Foreign key to auth.users (db.auth.users-foreign-key)
-    severity: needs-replacement   tie kind: open-source-service   count: 4
+    severity: needs-replacement   tie kind: open-source-service   count: 4   shim: auth-users
       public.tasting_notes.tasting_notes_author_id_fkey  certain
       public.cellars.cellars_created_by_fkey  certain
       public.profiles.profiles_id_fkey  certain
@@ -245,7 +246,7 @@ rest
       authenticated (pgrst.cellar_partner_key)  certain
       authenticator (pgrst.db_pre_request)  certain
   Privilege granted to an API role (db.roles.grant-to-api-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 307
+    severity: needs-replacement   tie kind: open-source-service   count: 307   shim: roles for 271
       sequence public.grape_varieties_id_seq to service_role (SELECT)  certain
       default privileges of supabase_admin in public on sequence to authenticated (SELECT)  certain
       table public.profiles to authenticated (UPDATE)  certain
@@ -554,7 +555,7 @@ rest
       table public.members to service_role (DELETE)  certain
       default privileges of supabase_admin in public on table to anon (TRUNCATE)  certain
   Row-level security policy for an API role (db.roles.policy-to-api-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 24
+    severity: needs-replacement   tie kind: open-source-service   count: 24   shim: roles for 15
       public.cellars.cellars_insert_creator  certain
       public.profiles.profiles_admin_all  certain
       public.tasting_notes.tasting_notes_select_member  certain

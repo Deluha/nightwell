@@ -1000,7 +1000,12 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
   columns are the recorded ones, with types from a built-in list; a column of any other type is left out and
   named in the output. Each referenced set of columns other than `id` gets a unique constraint where
   `references/domain/shims.md` says it can have one; a foreign key to any other set is named in the output
-  and its finding is not marked covered (that marking arrives with selection).
+  and its finding is not marked covered.
+- `shims --no-bypass-role` writes the variant and the per-table policies in place of `roles`.
+- A script's number is the shim's position in the shipped index, so it is the same in every selection.
+- A script of an earlier selection that a run would not write refuses the run; no file is deleted.
+- A suppressed finding still selects its shim.
+- An item counts as covered by a shim only when every counted tie on it is.
 - No stub ships for a platform trigger function (as proposed); each such trigger is a finding of its own.
 - The helper functions keep the published bodies, including their order: the legacy per-claim setting wins over
   the claims document. They add an empty search path and an explicit execute grant, so the planner cannot inline

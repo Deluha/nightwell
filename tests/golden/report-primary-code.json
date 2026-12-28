@@ -1415,6 +1415,7 @@
       "message": "public.profiles.profiles_insert_self calls auth.role, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1451,6 +1452,7 @@
       "message": "public.profiles.profiles_admin_all calls auth.jwt, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1487,6 +1489,7 @@
       "message": "public.profiles.profiles_update_own calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1526,6 +1529,7 @@
       "message": "public.shelves.shelves_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1565,6 +1569,7 @@
       "message": "public.cellars.cellars_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1601,6 +1606,7 @@
       "message": "app_private.is_cellar_member(cellar uuid) calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1637,6 +1643,7 @@
       "message": "public.members.members_select_own calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1673,6 +1680,7 @@
       "message": "public.count_rows(target text) calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1709,6 +1717,7 @@
       "message": "public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) calls auth.role, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1748,6 +1757,7 @@
       "message": "public.bottles.bottles_update_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1784,6 +1794,7 @@
       "message": "public.cellars.cellars_insert_creator calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1856,6 +1867,7 @@
       "message": "public.cellar_stats calls auth.role, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1892,6 +1904,7 @@
       "message": "public.tasting_notes.tasting_notes_insert_author calls auth.email, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -1928,6 +1941,7 @@
       "message": "public.my_bottles calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2039,6 +2053,7 @@
       "message": "public.profiles.profiles_id_self calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2114,6 +2129,7 @@
       "message": "public.tasting_notes.tasting_notes_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2150,6 +2166,7 @@
       "message": "public.profiles.profiles_select_own calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2189,6 +2206,7 @@
       "message": "public.bottles.bottles_select_member reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2225,6 +2243,7 @@
       "message": "public.announce_pour(cellar uuid) reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2336,6 +2355,7 @@
       "message": "public.bottles.added_by calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2372,6 +2392,7 @@
       "message": "public.cellars.created_by calls auth.uid, which is defined by Supabase Auth.",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2408,6 +2429,7 @@
       "message": "public.cellar_summary(cellar uuid) reaches auth.uid through app_private.is_cellar_member(cellar uuid).",
       "rule_id": "db.auth.helper-call",
       "severity": "needs-replacement",
+      "shim": "auth-helpers",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2512,6 +2534,7 @@
       "message": "public.tasting_notes.tasting_notes_author_id_fkey references auth.users.",
       "rule_id": "db.auth.users-foreign-key",
       "severity": "needs-replacement",
+      "shim": "auth-users",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2544,6 +2567,7 @@
       "message": "public.cellars.cellars_created_by_fkey references auth.users.",
       "rule_id": "db.auth.users-foreign-key",
       "severity": "needs-replacement",
+      "shim": "auth-users",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2576,6 +2600,7 @@
       "message": "public.profiles.profiles_id_fkey references auth.users.",
       "rule_id": "db.auth.users-foreign-key",
       "severity": "needs-replacement",
+      "shim": "auth-users",
       "sources": [
         {
           "read": "2026-12-02",
@@ -2608,6 +2633,7 @@
       "message": "public.members.members_user_id_fkey references auth.users.",
       "rule_id": "db.auth.users-foreign-key",
       "severity": "needs-replacement",
+      "shim": "auth-users",
       "sources": [
         {
           "read": "2026-12-02",
@@ -9829,6 +9855,7 @@
       "message": "sequence public.grape_varieties_id_seq to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -9901,6 +9928,7 @@
       "message": "table public.profiles to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -9937,6 +9965,7 @@
       "message": "function public.##[group]fn() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -9973,6 +10002,7 @@
       "message": "table public.<script>alert(1)</script> to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10009,6 +10039,7 @@
       "message": "table public.profiles to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10045,6 +10076,7 @@
       "message": "table public.hostile_view to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10117,6 +10149,7 @@
       "message": "table public.archived_bottles to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10189,6 +10222,7 @@
       "message": "table public.bottles to authenticated (INSERT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10225,6 +10259,7 @@
       "message": "table public.tasting_notes to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10261,6 +10296,7 @@
       "message": "table public.hostile_view to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10297,6 +10333,7 @@
       "message": "function public.\u001b[31mfn() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10333,6 +10370,7 @@
       "message": "function public.custom_access_token_hook(event jsonb) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10369,6 +10407,7 @@
       "message": "table public.members to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10405,6 +10444,7 @@
       "message": "table public.cellars to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10441,6 +10481,7 @@
       "message": "table public.cellar_stats to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10477,6 +10518,7 @@
       "message": "table public.cellars to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10513,6 +10555,7 @@
       "message": "table public.hostile_view to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10585,6 +10628,7 @@
       "message": "table public.partner_feed to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10621,6 +10665,7 @@
       "message": "table public.grape_varieties to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10657,6 +10702,7 @@
       "message": "function public.::error file=x::fn() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10693,6 +10739,7 @@
       "message": "function public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10729,6 +10776,7 @@
       "message": "function public.canary_text_equals(text, text) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10765,6 +10813,7 @@
       "message": "default privileges of postgres in public on table to authenticated (MAINTAIN) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10801,6 +10850,7 @@
       "message": "default privileges of postgres in public on function to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10837,6 +10887,7 @@
       "message": "table public.grape_varieties to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10873,6 +10924,7 @@
       "message": "table public.archived_bottles to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10909,6 +10961,7 @@
       "message": "function public.##[group]fn() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10945,6 +10998,7 @@
       "message": "function public.helper_name_text() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -10981,6 +11035,7 @@
       "message": "table public.<script>alert(1)</script> to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11017,6 +11072,7 @@
       "message": "table public.partner_feed to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11053,6 +11109,7 @@
       "message": "table public.hostile_view to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11089,6 +11146,7 @@
       "message": "function public.bottle_age(vintage integer, in_year integer) to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11161,6 +11219,7 @@
       "message": "default privileges of postgres in public on sequence to authenticated (USAGE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11197,6 +11256,7 @@
       "message": "sequence public.bottles_id_seq to authenticated (USAGE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11233,6 +11293,7 @@
       "message": "table public.archived_bottles to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11269,6 +11330,7 @@
       "message": "table public.hostile_view to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11305,6 +11367,7 @@
       "message": "table public.<script>alert(1)</script> to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11341,6 +11404,7 @@
       "message": "sequence public.bottles_id_seq to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11377,6 +11441,7 @@
       "message": "table public.<script>alert(1)</script> to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11413,6 +11478,7 @@
       "message": "sequence public.grape_varieties_id_seq to anon (USAGE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11449,6 +11515,7 @@
       "message": "default privileges of postgres in public on table to authenticated (TRUNCATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11485,6 +11552,7 @@
       "message": "table public.archived_bottles to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11521,6 +11589,7 @@
       "message": "sequence public.grape_varieties_id_seq to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11557,6 +11626,7 @@
       "message": "function public.canary_text_equals(text, text) to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11593,6 +11663,7 @@
       "message": "table public.profiles to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11629,6 +11700,7 @@
       "message": "table public.cellars to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11665,6 +11737,7 @@
       "message": "table public.bottle_embeddings to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11773,6 +11846,7 @@
       "message": "table public.shelves to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11809,6 +11883,7 @@
       "message": "function public.now() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11845,6 +11920,7 @@
       "message": "table public.bottles to authenticated (DELETE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11881,6 +11957,7 @@
       "message": "table public.tasting_notes to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11917,6 +11994,7 @@
       "message": "table public.members to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11953,6 +12031,7 @@
       "message": "function public.new_share_code() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -11989,6 +12068,7 @@
       "message": "table public.grape_varieties to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12025,6 +12105,7 @@
       "message": "function public.helper_name_text() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12061,6 +12142,7 @@
       "message": "table public.tasting_notes to authenticated (DELETE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12133,6 +12215,7 @@
       "message": "function public.announce_pour(cellar uuid) to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12169,6 +12252,7 @@
       "message": "table public.profiles to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12205,6 +12289,7 @@
       "message": "table public.bottles to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12241,6 +12326,7 @@
       "message": "table public.shelves to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12277,6 +12363,7 @@
       "message": "table public.profiles to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12313,6 +12400,7 @@
       "message": "default privileges of postgres in public on sequence to service_role (USAGE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12349,6 +12437,7 @@
       "message": "default privileges of postgres in public on sequence to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12385,6 +12474,7 @@
       "message": "function public.new_share_code() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12421,6 +12511,7 @@
       "message": "function public.handle_new_user() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12457,6 +12548,7 @@
       "message": "table public.cellars to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12493,6 +12585,7 @@
       "message": "default privileges of postgres in public on table to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12529,6 +12622,7 @@
       "message": "function public.bottle_age(vintage integer, in_year integer) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12565,6 +12659,7 @@
       "message": "sequence public.tasting_notes_id_seq to anon (USAGE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12637,6 +12732,7 @@
       "message": "table public.tasting_notes to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12673,6 +12769,7 @@
       "message": "function public.now() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12709,6 +12806,7 @@
       "message": "table public.my_bottles to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12745,6 +12843,7 @@
       "message": "schema public to service_role (USAGE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12817,6 +12916,7 @@
       "message": "function public.public_cellar_count() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12853,6 +12953,7 @@
       "message": "table public.cellars to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12889,6 +12990,7 @@
       "message": "table public.shelves to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12925,6 +13027,7 @@
       "message": "table public.cellar_stats to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12961,6 +13064,7 @@
       "message": "table public.hostile_view to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -12997,6 +13101,7 @@
       "message": "table public.bottle_embeddings to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13033,6 +13138,7 @@
       "message": "table public.grape_varieties to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13069,6 +13175,7 @@
       "message": "table public.bottles to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13105,6 +13212,7 @@
       "message": "default privileges of postgres in public on table to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13141,6 +13249,7 @@
       "message": "sequence public.tasting_notes_id_seq to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13177,6 +13286,7 @@
       "message": "table public.cellar_stats to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13213,6 +13323,7 @@
       "message": "table public.grape_varieties to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13249,6 +13360,7 @@
       "message": "function public.reader_label() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13285,6 +13397,7 @@
       "message": "default privileges of postgres in public on table to anon (INSERT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13357,6 +13470,7 @@
       "message": "function public.cellar_summary(cellar uuid) to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13393,6 +13507,7 @@
       "message": "table public.my_bottles to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13429,6 +13544,7 @@
       "message": "table public.bottles to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13465,6 +13581,7 @@
       "message": "table public.cellars to authenticated (INSERT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13501,6 +13618,7 @@
       "message": "function app_private.cellar_from_topic(topic text) to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13537,6 +13655,7 @@
       "message": "function public.::error file=x::fn() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13573,6 +13692,7 @@
       "message": "table public.<script>alert(1)</script> to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13609,6 +13729,7 @@
       "message": "table public.members to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13645,6 +13766,7 @@
       "message": "default privileges of postgres in public on sequence to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13681,6 +13803,7 @@
       "message": "sequence public.grape_varieties_id_seq to authenticated (USAGE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13717,6 +13840,7 @@
       "message": "table public.##[group]nightwell to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13753,6 +13877,7 @@
       "message": "table public.shelves to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13789,6 +13914,7 @@
       "message": "default privileges of postgres in public on table to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13825,6 +13951,7 @@
       "message": "sequence public.bottles_id_seq to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13861,6 +13988,7 @@
       "message": "function public.cellar_summary(cellar uuid) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13897,6 +14025,7 @@
       "message": "default privileges of postgres in public on table to anon (DELETE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13933,6 +14062,7 @@
       "message": "sequence public.bottles_id_seq to service_role (USAGE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -13969,6 +14099,7 @@
       "message": "table public.profiles to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14041,6 +14172,7 @@
       "message": "function public.reader_label() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14077,6 +14209,7 @@
       "message": "table public.tasting_notes to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14149,6 +14282,7 @@
       "message": "default privileges of postgres in public on table to authenticated (DELETE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14185,6 +14319,7 @@
       "message": "table public.bottles to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14221,6 +14356,7 @@
       "message": "table public.grape_varieties to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14257,6 +14393,7 @@
       "message": "function public.reader_label() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14293,6 +14430,7 @@
       "message": "default privileges of postgres in public on table to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14329,6 +14467,7 @@
       "message": "function public.<script>fn</script>() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14365,6 +14504,7 @@
       "message": "table public.##[group]nightwell to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14401,6 +14541,7 @@
       "message": "sequence public.bottles_id_seq to anon (USAGE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14437,6 +14578,7 @@
       "message": "table public.archived_bottles to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14473,6 +14615,7 @@
       "message": "table public.bottle_embeddings to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14509,6 +14652,7 @@
       "message": "table public.members to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14545,6 +14689,7 @@
       "message": "table public.shelves to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14581,6 +14726,7 @@
       "message": "table public.bottle_embeddings to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14617,6 +14763,7 @@
       "message": "table public.partner_feed to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14653,6 +14800,7 @@
       "message": "table public.cellar_stats to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14689,6 +14837,7 @@
       "message": "function public.new_share_code() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14725,6 +14874,7 @@
       "message": "function public.count_rows(target text) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14761,6 +14911,7 @@
       "message": "table public.archived_bottles to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14797,6 +14948,7 @@
       "message": "table public.profiles to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14833,6 +14985,7 @@
       "message": "schema public to authenticated (USAGE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14869,6 +15022,7 @@
       "message": "table public.cellars to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14941,6 +15095,7 @@
       "message": "table public.cellar_stats to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -14977,6 +15132,7 @@
       "message": "default privileges of postgres in public on table to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15013,6 +15169,7 @@
       "message": "table public.shelves to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15049,6 +15206,7 @@
       "message": "table public.grape_varieties to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15085,6 +15243,7 @@
       "message": "table public.bottle_embeddings to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15121,6 +15280,7 @@
       "message": "sequence public.tasting_notes_id_seq to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15157,6 +15317,7 @@
       "message": "default privileges of postgres in public on table to authenticated (TRIGGER) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15193,6 +15354,7 @@
       "message": "table public.members to authenticated (DELETE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15265,6 +15427,7 @@
       "message": "table public.cellars to authenticated (DELETE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15301,6 +15464,7 @@
       "message": "default privileges of postgres in public on table to authenticated (INSERT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15337,6 +15501,7 @@
       "message": "table public.partner_feed to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15373,6 +15538,7 @@
       "message": "function public.now() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15409,6 +15575,7 @@
       "message": "table public.tasting_notes to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15445,6 +15612,7 @@
       "message": "table public.members to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15481,6 +15649,7 @@
       "message": "table public.partner_feed to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15517,6 +15686,7 @@
       "message": "sequence public.grape_varieties_id_seq to service_role (USAGE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15553,6 +15723,7 @@
       "message": "function public.fn'quote\"double`tick() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15589,6 +15760,7 @@
       "message": "table public.<script>alert(1)</script> to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15625,6 +15797,7 @@
       "message": "table public.my_bottles to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15661,6 +15834,7 @@
       "message": "table public.##[group]nightwell to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15697,6 +15871,7 @@
       "message": "default privileges of postgres in public on table to anon (TRUNCATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15769,6 +15944,7 @@
       "message": "table public.bottles to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15805,6 +15981,7 @@
       "message": "function public.search_bottles(q text) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15841,6 +16018,7 @@
       "message": "table public.cellars to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15877,6 +16055,7 @@
       "message": "table public.cellars to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15913,6 +16092,7 @@
       "message": "table public.cellar_stats to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15949,6 +16129,7 @@
       "message": "sequence public.bottles_id_seq to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -15985,6 +16166,7 @@
       "message": "sequence public.grape_varieties_id_seq to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16021,6 +16203,7 @@
       "message": "sequence public.tasting_notes_id_seq to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16057,6 +16240,7 @@
       "message": "default privileges of postgres in public on table to anon (REFERENCES) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16093,6 +16277,7 @@
       "message": "default privileges of postgres in public on sequence to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16129,6 +16314,7 @@
       "message": "table public.bottles to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16201,6 +16387,7 @@
       "message": "table public.bottles to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16237,6 +16424,7 @@
       "message": "sequence public.tasting_notes_id_seq to authenticated (USAGE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16273,6 +16461,7 @@
       "message": "table public.##[group]nightwell to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16309,6 +16498,7 @@
       "message": "table public.##[group]nightwell to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16345,6 +16535,7 @@
       "message": "function public.announce_pour(cellar uuid) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16381,6 +16572,7 @@
       "message": "table public.my_bottles to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16417,6 +16609,7 @@
       "message": "table public.tasting_notes to authenticated (INSERT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16453,6 +16646,7 @@
       "message": "table public.members to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16489,6 +16683,7 @@
       "message": "table public.bottle_embeddings to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16525,6 +16720,7 @@
       "message": "sequence public.grape_varieties_id_seq to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16597,6 +16793,7 @@
       "message": "function public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16633,6 +16830,7 @@
       "message": "function public.request_restock(bottle bigint) to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16669,6 +16867,7 @@
       "message": "default privileges of postgres in public on sequence to anon (USAGE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16705,6 +16904,7 @@
       "message": "table public.##[group]nightwell to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16741,6 +16941,7 @@
       "message": "default privileges of postgres in public on sequence to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16813,6 +17014,7 @@
       "message": "default privileges of postgres in public on table to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16849,6 +17051,7 @@
       "message": "function public.hostile_text() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16921,6 +17124,7 @@
       "message": "table public.tasting_notes to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16957,6 +17161,7 @@
       "message": "schema app_private to authenticated (USAGE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -16993,6 +17198,7 @@
       "message": "function public.http_request() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17065,6 +17271,7 @@
       "message": "table public.tasting_notes to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17101,6 +17308,7 @@
       "message": "default privileges of postgres in public on table to anon (TRIGGER) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17137,6 +17345,7 @@
       "message": "table public.grape_varieties to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17173,6 +17382,7 @@
       "message": "table public.partner_feed to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17209,6 +17419,7 @@
       "message": "table public.my_bottles to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17281,6 +17492,7 @@
       "message": "function public.canary_text_equals(text, text) to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17317,6 +17529,7 @@
       "message": "function public.broadcast_tasting_room() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17353,6 +17566,7 @@
       "message": "schema public to anon (USAGE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17425,6 +17639,7 @@
       "message": "table public.my_bottles to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17497,6 +17712,7 @@
       "message": "table public.members to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17533,6 +17749,7 @@
       "message": "function public.bottle_age(vintage integer, in_year integer) to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17569,6 +17786,7 @@
       "message": "table public.my_bottles to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17605,6 +17823,7 @@
       "message": "function public.hostile_text() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17641,6 +17860,7 @@
       "message": "table public.archived_bottles to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17677,6 +17897,7 @@
       "message": "function public.http_request() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17713,6 +17934,7 @@
       "message": "function public.search_bottles(q text) to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17749,6 +17971,7 @@
       "message": "default privileges of postgres in public on table to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17785,6 +18008,7 @@
       "message": "table public.hostile_view to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17821,6 +18045,7 @@
       "message": "sequence public.tasting_notes_id_seq to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17857,6 +18082,7 @@
       "message": "table public.cellars to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17929,6 +18155,7 @@
       "message": "function public.public_cellar_count() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -17965,6 +18192,7 @@
       "message": "sequence public.tasting_notes_id_seq to service_role (USAGE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18001,6 +18229,7 @@
       "message": "sequence public.tasting_notes_id_seq to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18037,6 +18266,7 @@
       "message": "default privileges of postgres in public on table to anon (MAINTAIN) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18073,6 +18303,7 @@
       "message": "table public.members to authenticated (INSERT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18109,6 +18340,7 @@
       "message": "table public.hostile_view to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18145,6 +18377,7 @@
       "message": "default privileges of postgres in public on table to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18181,6 +18414,7 @@
       "message": "sequence public.bottles_id_seq to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18217,6 +18451,7 @@
       "message": "function public.fn'quote\"double`tick() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18253,6 +18488,7 @@
       "message": "function public.handle_new_user() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18289,6 +18525,7 @@
       "message": "table public.profiles to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18325,6 +18562,7 @@
       "message": "default privileges of postgres in public on function to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18361,6 +18599,7 @@
       "message": "table public.bottles to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18397,6 +18636,7 @@
       "message": "default privileges of postgres in public on table to authenticated (REFERENCES) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18433,6 +18673,7 @@
       "message": "table public.bottle_embeddings to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18469,6 +18710,7 @@
       "message": "table public.shelves to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18505,6 +18747,7 @@
       "message": "function public.check_request() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18541,6 +18784,7 @@
       "message": "default privileges of postgres in public on sequence to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18577,6 +18821,7 @@
       "message": "table public.profiles to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18613,6 +18858,7 @@
       "message": "table public.shelves to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18649,6 +18895,7 @@
       "message": "default privileges of postgres in public on sequence to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18685,6 +18932,7 @@
       "message": "table public.my_bottles to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18721,6 +18969,7 @@
       "message": "function public.\u001b[31mfn() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18793,6 +19042,7 @@
       "message": "function public.http_request() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18829,6 +19079,7 @@
       "message": "sequence public.bottles_id_seq to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18901,6 +19152,7 @@
       "message": "table public.tasting_notes to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18937,6 +19189,7 @@
       "message": "function app_private.canary_policy_check() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -18973,6 +19226,7 @@
       "message": "default privileges of postgres in public on table to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19009,6 +19263,7 @@
       "message": "table public.bottles to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19045,6 +19300,7 @@
       "message": "function app_private.is_cellar_member(cellar uuid) to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19081,6 +19337,7 @@
       "message": "function public.<script>fn</script>() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19117,6 +19374,7 @@
       "message": "default privileges of postgres in public on table to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19189,6 +19447,7 @@
       "message": "table public.archived_bottles to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19261,6 +19520,7 @@
       "message": "table public.partner_feed to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19297,6 +19557,7 @@
       "message": "table public.tasting_notes to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19333,6 +19594,7 @@
       "message": "sequence public.grape_varieties_id_seq to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19405,6 +19667,7 @@
       "message": "default privileges of postgres in public on table to anon (UPDATE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19441,6 +19704,7 @@
       "message": "function public.::error file=x::fn() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19477,6 +19741,7 @@
       "message": "sequence public.bottles_id_seq to authenticated (UPDATE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19513,6 +19778,7 @@
       "message": "function public.public_cellar_count() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19549,6 +19815,7 @@
       "message": "table public.profiles to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19585,6 +19852,7 @@
       "message": "default privileges of postgres in public on table to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19621,6 +19889,7 @@
       "message": "sequence public.grape_varieties_id_seq to authenticated (SELECT) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19657,6 +19926,7 @@
       "message": "function public.##[group]fn() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19693,6 +19963,7 @@
       "message": "function public.handle_new_user() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19729,6 +20000,7 @@
       "message": "table public.<script>alert(1)</script> to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19765,6 +20037,7 @@
       "message": "table public.tasting_notes to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19837,6 +20110,7 @@
       "message": "table public.my_bottles to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19873,6 +20147,7 @@
       "message": "function public.helper_name_text() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19909,6 +20184,7 @@
       "message": "table public.##[group]nightwell to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -19981,6 +20257,7 @@
       "message": "sequence public.tasting_notes_id_seq to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20017,6 +20294,7 @@
       "message": "table public.members to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20053,6 +20331,7 @@
       "message": "table public.cellars to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20089,6 +20368,7 @@
       "message": "function public.\u001b[31mfn() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20125,6 +20405,7 @@
       "message": "table public.cellars to anon (SELECT) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20197,6 +20478,7 @@
       "message": "table public.partner_feed to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20233,6 +20515,7 @@
       "message": "function public.hostile_text() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20269,6 +20552,7 @@
       "message": "table public.cellar_stats to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20341,6 +20625,7 @@
       "message": "function public.fn'quote\"double`tick() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20377,6 +20662,7 @@
       "message": "default privileges of postgres in public on function to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20413,6 +20699,7 @@
       "message": "function public.check_request() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20449,6 +20736,7 @@
       "message": "table public.shelves to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20521,6 +20809,7 @@
       "message": "table public.##[group]nightwell to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20557,6 +20846,7 @@
       "message": "function public.<script>fn</script>() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20593,6 +20883,7 @@
       "message": "table public.cellar_stats to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20629,6 +20920,7 @@
       "message": "table public.members to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20665,6 +20957,7 @@
       "message": "function public.check_request() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20701,6 +20994,7 @@
       "message": "table public.bottles to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20737,6 +21031,7 @@
       "message": "table public.bottle_embeddings to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20773,6 +21068,7 @@
       "message": "table public.<script>alert(1)</script> to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20809,6 +21105,7 @@
       "message": "table public.members to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20881,6 +21178,7 @@
       "message": "public.cellars.cellars_insert_creator applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20917,6 +21215,7 @@
       "message": "public.profiles.profiles_admin_all applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20953,6 +21252,7 @@
       "message": "public.tasting_notes.tasting_notes_select_member applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -20989,6 +21289,7 @@
       "message": "public.tasting_notes.tasting_notes_insert_author applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21061,6 +21362,7 @@
       "message": "public.cellars.cellars_select_public applies to the role anon.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21097,6 +21399,7 @@
       "message": "public.profiles.profiles_select_own applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21133,6 +21436,7 @@
       "message": "public.grape_varieties.grape_varieties_partner_header applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21205,6 +21509,7 @@
       "message": "public.bottles.bottles_update_member applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21277,6 +21582,7 @@
       "message": "public.members.members_select_own applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21313,6 +21619,7 @@
       "message": "public.shelves.shelves_select_member applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21385,6 +21692,7 @@
       "message": "public.members.members_select_own_setting applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21457,6 +21765,7 @@
       "message": "public.cellars.cellars_select_member applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21529,6 +21838,7 @@
       "message": "public.profiles.profiles_update_own applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21565,6 +21875,7 @@
       "message": "public.profiles.profiles_insert_self applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -21601,6 +21912,7 @@
       "message": "public.bottles.bottles_select_member applies to the role authenticated.",
       "rule_id": "db.roles.policy-to-api-role",
       "severity": "needs-replacement",
+      "shim": "roles",
       "sources": [
         {
           "read": "2026-12-02",
@@ -23568,6 +23880,10 @@
         "ties": [
           {
             "confidence": "certain",
+            "resolutions": {
+              "per_item": 48,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 1,
               "needs-replacement": 47
@@ -23580,6 +23896,10 @@
           },
           {
             "confidence": "probable",
+            "resolutions": {
+              "per_item": 5,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 5
@@ -23592,6 +23912,10 @@
           },
           {
             "confidence": "possible",
+            "resolutions": {
+              "per_item": 1,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 1
@@ -23618,6 +23942,10 @@
         "ties": [
           {
             "confidence": "certain",
+            "resolutions": {
+              "per_item": 38,
+              "shim": 14
+            },
             "severities": {
               "needs-redesign": 16,
               "needs-replacement": 36
@@ -23630,6 +23958,10 @@
           },
           {
             "confidence": "probable",
+            "resolutions": {
+              "per_item": 5,
+              "shim": 6
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 11
@@ -23642,6 +23974,10 @@
           },
           {
             "confidence": "possible",
+            "resolutions": {
+              "per_item": 1,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 1
@@ -23668,6 +24004,10 @@
         "ties": [
           {
             "confidence": "certain",
+            "resolutions": {
+              "per_item": 24,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 24,
               "needs-replacement": 0
@@ -23680,6 +24020,10 @@
           },
           {
             "confidence": "probable",
+            "resolutions": {
+              "per_item": 0,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 0
@@ -23692,6 +24036,10 @@
           },
           {
             "confidence": "possible",
+            "resolutions": {
+              "per_item": 0,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 0
@@ -23718,6 +24066,10 @@
         "ties": [
           {
             "confidence": "certain",
+            "resolutions": {
+              "per_item": 11,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 11,
               "needs-replacement": 0
@@ -23730,6 +24082,10 @@
           },
           {
             "confidence": "probable",
+            "resolutions": {
+              "per_item": 3,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 3,
               "needs-replacement": 0
@@ -23742,6 +24098,10 @@
           },
           {
             "confidence": "possible",
+            "resolutions": {
+              "per_item": 0,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 0
@@ -23768,6 +24128,10 @@
         "ties": [
           {
             "confidence": "certain",
+            "resolutions": {
+              "per_item": 21,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 11,
               "needs-replacement": 10
@@ -23780,6 +24144,10 @@
           },
           {
             "confidence": "probable",
+            "resolutions": {
+              "per_item": 2,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 2,
               "needs-replacement": 0
@@ -23792,6 +24160,10 @@
           },
           {
             "confidence": "possible",
+            "resolutions": {
+              "per_item": 0,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 0
@@ -23821,6 +24193,10 @@
         "ties": [
           {
             "confidence": "certain",
+            "resolutions": {
+              "per_item": 63,
+              "shim": 21
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 84
@@ -23833,6 +24209,10 @@
           },
           {
             "confidence": "probable",
+            "resolutions": {
+              "per_item": 24,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 24
@@ -23845,6 +24225,10 @@
           },
           {
             "confidence": "possible",
+            "resolutions": {
+              "per_item": 0,
+              "shim": 0
+            },
             "severities": {
               "needs-redesign": 0,
               "needs-replacement": 0

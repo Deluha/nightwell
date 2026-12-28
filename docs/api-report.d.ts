@@ -332,6 +332,14 @@ export interface ConfidenceTies {
   severities: Record<TieSeverity, number>;
   /** Never added together. */
   tie_kinds: Record<TieKind, number>;
+  /**
+   * The same items by what resolves them: `shim` when every counted tie on the item names one, else
+   * `per_item`.
+   */
+  resolutions?: {
+    shim: number;
+    per_item: number;
+  };
 }
 /** The configuration file, `nightwell.config.json`. */
 export interface Config {
@@ -510,6 +518,8 @@ export interface Finding {
   suppression?: FindingSuppression;
   /** The database object the call of a code finding names, where the snapshot holds it. */
   reaches?: Subject;
+  /** The id of the compatibility shim that answers a database finding. */
+  shim?: string;
 }
 /** A suppression that matched the finding; the finding is kept, never removed. */
 export interface FindingSuppression {

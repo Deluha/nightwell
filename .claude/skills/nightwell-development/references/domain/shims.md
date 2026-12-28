@@ -7,15 +7,16 @@ in `ROADMAP.md`, Phase 6; each script's header states its own contract, limits a
 ## Format
 
 - `data/shims/index.yaml` (`schema/shim-index.schema.json`) lists the shims in apply order: `id`,
-  `version`, `title`, `stage`, `requires`, `variant_of`, `answers` (rule ids) and `objects`, the objects
-  the shim creates in creation order.
+  `version`, `title`, `stage`, `requires`, `variant_of`, `answers` (rule ids), optionally `asked_by` (rule
+  ids that select the shim without the shim answering them) and `objects`, the objects the shim creates in
+  creation order.
 - `data/shims/<id>.sql` holds the header, as SQL comments, then the body. `data/shims/guard.apply.sql` and
   `data/shims/guard.remove.sql` are shared by every shim.
 - `src/shims/load.ts` reads and checks them. It refuses a duplicate id, a requirement that is unknown or
   listed later (a requirement on a shim is also met by a variant of it listed earlier), a variant of an
   unknown shim or of itself, a missing file, an object twice in one shim or in two shims that are not
   variants of one another, a name whose shape does not fit its kind and a malformed rule id. A test checks
-  that the answered rule ids are in the built-in pack.
+  that the ids in `answers` and `asked_by` are in the built-in pack.
 - `src/shims/emit.ts` builds one shim's apply and removal script. It substitutes the placeholders of the
   shipped templates in one pass, so substituted text is never scanned again, and refuses an unknown one.
   Object names come from the index and are written as they stand. Their pattern lets none end a string or
@@ -43,16 +44,50 @@ in `ROADMAP.md`, Phase 6; each script's header states its own contract, limits a
 | `self-check`         | before | `nightwell_shim.self_check(claims_set)`, which reports breaches of the contract. |
 | `no-bypass-policies` | after  | For `roles-no-bypass`: one policy for `service_role` on each table.              |
 
-`extensions-schema` answers no rule on purpose, although `db.ext.schema-qualified-call` exists: the schema
-is empty, and whether the target offers the extension behind a reference is not known.
+`extensions-schema` answers no rule on purpose: the schema is empty, and whether the target offers the
+extension behind a reference is not known. It lists `db.ext.schema-qualified-call` in `asked_by`, so a
+column type or a function body that alone uses the schema selects it.
 
 `auth-users` answers `db.auth.users-foreign-key` with a primary key on `id` and a unique constraint for
 each other referenced set of columns that can have one. A set gets none when one of its columns was left
 out, a type cannot be unique or it has over 32 columns; a foreign key to such a set is named in the output
-and its finding is not marked covered (that marking arrives with selection).
+and its finding is not marked covered.
 
 Under `roles`, `service_role` bypasses row security, so `self_check` always reports that for a correct
 service session. The header of `data/shims/self-check.sql` states what it checks and what it does not.
+
+## Selection and output
+
+`nightwell shims` writes the shims one database needs. `src/shims/select.ts` chooses them from the snapshot
+and the report, `src/shims/write-plan.ts` lists the files; neither holds a name of the platform (R2).
+
+- A shim is selected when a finding's rule is in its `answers` or `asked_by`, when an object outside the managed schemas
+  has a recorded dependency on one of its objects (a column counts as its table), or, for a shim that lists a
+  schema, on an object of that schema that no shim lists. A suppressed finding still selects: a suppression
+  changes a report, not what the SQL needs.
+- `requires` is closed over. With `--no-bypass-role` a variant replaces its original and the after-schema
+  shims that require the variant join, unless there is nothing for them to cover; without the flag neither
+  is selected. `self-check` joins when anything is selected.
+- The stand-in user table gets the columns that objects outside the managed schemas depend on and a key for
+  each foreign key of theirs; a foreign key without a column list means `id`. A foreign key of a table of the
+  user's in a managed schema gets none and is listed as `managed-schema`; the analysis tells such a table
+  from the platform's own by the inventory, and a key it does not report is not listed. The policies of the variant go
+  to every table outside the managed schemas with row security enabled, extension tables apart.
+- A finding carries `shim` when its rule is answered, under the original's id also with the variant. It
+  carries none on an object of a managed schema, which the shims do not create, nor on a policy or a default
+  privilege that needs a role of the platform (the roles `db.roles.grant-to-platform-role` names), which no
+  shim creates. A role of the user's own does not count. A finding on a foreign key to the user table
+  carries it only when the key was created.
+- Columns and keys left out are listed with their reason in the index file and on standard error: a type that
+  is not built in or not recorded, a name no script can hold, a definition that cannot be read, a key over a
+  column left out or with more than 32 columns, a key of a table in a managed schema. A table name that cannot be written refuses the run (exit 2).
+- Files are `NN-<id>.apply.sql`, `NN-<id>.remove.sql`, `NN` the position in the shipped index, so it does not
+  change between selections, and an index file (`schema/shim-output.schema.json`). A script of an earlier
+  selection that a run would leave beside the new ones refuses the run, also with `--force`.
+
+- Limit: a function body held as text records no dependency. A table or column that only such a body reads
+  selects no shim and gets no column in the stand-in user table; where no rule matches the body either,
+  there is no finding. `shims` says so on standard error on every run.
 
 ## Guard and marker
 

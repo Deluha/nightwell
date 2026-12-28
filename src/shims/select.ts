@@ -2,6 +2,7 @@
 // from the shim index; the snapshot is hostile input, so what a script cannot take is left out and named.
 import { valueMatches } from "../engine/match.ts";
 import { compareText } from "../model/canonical.ts";
+import type { InventoryState } from "../model/enumerations.ts";
 import {
   defaultPrivilegeSubject,
   RELATION_SUBJECT_KINDS,
@@ -10,6 +11,7 @@ import {
   type Finding,
   type Subject,
 } from "../model/finding.ts";
+import type { PlatformInventory } from "../model/inventory.ts";
 import type { AuditReport } from "../model/report.ts";
 import type { Matcher, RulePack, ValueSpec } from "../model/rule.ts";
 import type { Shim, ShimBecause, ShimOmissions } from "../model/shim.ts";
@@ -24,6 +26,8 @@ const USER_TABLE_SHIM = "auth-users";
 const SELF_CHECK_SHIM = "self-check";
 /** The rule whose matcher lists the platform's own roles. */
 const PLATFORM_ROLE_RULE = "db.roles.grant-to-platform-role";
+/** Names of PostgreSQL itself, which an inventory lists and which are not the platform's. */
+const POSTGRESQL_ROLES: ReadonlySet<string> = new Set(["public", "postgres"]);
 
 const RELATION_KINDS: ReadonlySet<string> = new Set(Object.values(RELATION_SUBJECT_KINDS));
 const POLICY_TABLE_KINDS: ReadonlySet<string> = new Set(["table", "partitioned-table"]);
@@ -40,6 +44,8 @@ export interface Selection {
   selected: { id: string; because: ShimBecause }[];
   inputs: ShimInputs;
   omitted: ShimOmissions;
+  /** Keys of managed schemas to the user table that no inventory could tell from the platform's. */
+  unassessedKeys: number;
 }
 
 interface UserTable {
@@ -48,6 +54,7 @@ interface UserTable {
   omitted: ShimOmissions;
   /** The subject keys of the foreign keys whose referenced columns are unique in the stand-in. */
   covered: ReadonlySet<string>;
+  unassessedKeys: number;
 }
 
 /**
@@ -110,13 +117,15 @@ function userTable(
   snapshot: CatalogSnapshot,
   managed: ReadonlySet<string>,
   findings: readonly Finding[],
+  inventory: InventoryState,
 ): UserTable {
+  let unassessedKeys = 0;
   const omitted: ShimOmissions = { columns: [], keys: [] };
   const userColumns: UserTable["userColumns"] = [];
   const userKeys: string[][] = [];
   const covered = new Set<string>();
   const table = userTableName(set);
-  if (table === null) return { userColumns, userKeys, omitted, covered };
+  if (table === null) return { userColumns, userKeys, omitted, covered, unassessedKeys };
 
   const types = new Map(
     snapshot.relations
@@ -147,13 +156,18 @@ function userTable(
   }
 
   const read: { schema: string; table: string; constraint: string; columns: string[] }[] = [];
-  // The analysis reports a foreign key of a managed schema only when its table is not the platform's.
+  // The analysis reports a foreign key of a managed schema for a table the platform inventory does not
+  // list: the user's, or under an inventory that differs perhaps the platform's. With no inventory it
+  // reports none, so those keys are only counted.
   const reported = new Set(findings.map(({ subject }) => subjectKey(subject)));
   for (const constraint of snapshot.constraints) {
     const { schema, references } = constraint;
     if (constraint.kind !== "foreign-key") continue;
     if (references === null || `${references.schema}.${references.table}` !== table) continue;
-    if (managed.has(schema) && !reported.has(constraintKey(constraint))) continue;
+    if (managed.has(schema) && !reported.has(constraintKey(constraint))) {
+      if (inventory === "none") unassessedKeys += 1;
+      continue;
+    }
     const at = { schema, table: constraint.table, constraint: constraint.name };
     const columns = referencedColumns(constraint.definition.tokens, table, ["id"]);
     if (managed.has(schema)) {
@@ -182,7 +196,7 @@ function userTable(
       covered.add(constraintKey({ ...key, name: key.constraint }));
     }
   }
-  return { userColumns, userKeys, omitted, covered };
+  return { userColumns, userKeys, omitted, covered, unassessedKeys };
 }
 
 /** For each rule, the shim that answers it; a variant stands for its original. */
@@ -200,15 +214,42 @@ function namedRoles(matcher: Matcher): ValueSpec[] {
   return inner.flatMap(namedRoles);
 }
 
+/** Every role an inventory names, as a grantee or as the grantor of default privileges. */
+function inventoryRoles(inventory: PlatformInventory | null): string[] {
+  if (inventory === null) return [];
+  const named = inventory.objects.flatMap(({ kind, parent }) => {
+    if (kind !== "grant" && kind !== "default-privilege") return [];
+    const [first, grantee] = splitParent(parent ?? "", kind) ?? [];
+    return kind === "grant" ? [grantee] : [first, grantee];
+  });
+  return [...inventory.database_grants.map(({ grantee }) => grantee), ...named].filter(
+    (role) => role !== undefined,
+  );
+}
+
 /**
- * The subject keys of the policies and default privileges that need a role of the platform: no shim
- * creates one, so what is written for them does not load.
+ * The subject keys of the policies and default privileges that need a role of the platform, one the
+ * rule or the inventory names: no shim creates it, so what is written for them does not load.
  */
-function needingPlatformRole(snapshot: CatalogSnapshot, { rules }: RulePack): Set<string> {
+function needingPlatformRole(
+  set: ShimSet,
+  snapshot: CatalogSnapshot,
+  { rules }: RulePack,
+  inventory: PlatformInventory | null,
+): Set<string> {
   const specs = rules
     .filter(({ id }) => id === PLATFORM_ROLE_RULE)
     .flatMap(({ match }) => namedRoles(match));
-  const isPlatformRole = (role: string): boolean => specs.some((spec) => valueMatches(spec, role));
+  const listed = new Set(inventoryRoles(inventory));
+  const created = new Set(
+    set.shims.flatMap(({ objects }) =>
+      objects.filter(({ kind }) => kind === "role").map(({ name }) => name),
+    ),
+  );
+  const isPlatformRole = (role: string): boolean =>
+    !created.has(role) &&
+    !POSTGRESQL_ROLES.has(role) &&
+    (listed.has(role) || specs.some((spec) => valueMatches(spec, role)));
   const policies = snapshot.policies
     .filter(({ roles }) => roles.some(isPlatformRole))
     .map(({ schema, table, name }) =>
@@ -226,6 +267,46 @@ function needingPlatformRole(snapshot: CatalogSnapshot, { rules }: RulePack): Se
   return new Set([...policies, ...defaults]);
 }
 
+/**
+ * The subject keys of the objects with a recorded dependency on an object of a managed schema that no
+ * shim creates. In a schema that a shim creates empty, the objects are an extension's to create: only
+ * one the snapshot records as belonging to no extension counts there. A type is recorded nowhere.
+ */
+function needingMissingObject(
+  { shims }: ShimSet,
+  snapshot: CatalogSnapshot,
+  managed: ReadonlySet<string>,
+): Set<string> {
+  const objects = shims.flatMap((shim) => shim.objects);
+  const listed = new Set(objects.map(({ kind, name }) => `${kind} ${name}`));
+  const empty = new Set(
+    objects
+      .filter(
+        ({ kind, name }) =>
+          kind === "schema" && objects.every((one) => !one.name.startsWith(`${name}.`)),
+      )
+      .map(({ name }) => name),
+  );
+  const own = new Set(
+    [
+      ...snapshot.relations.map((one) => ({ ...one, target: `table ${one.schema}.${one.name}` })),
+      ...snapshot.routines.map((one) => ({
+        ...one,
+        target: `function ${one.schema}.${one.name}(${one.signature})`,
+      })),
+    ]
+      .filter(({ extension }) => extension === null)
+      .map(({ target }) => target),
+  );
+  const missing = ({ to }: CatalogSnapshot["dependencies"][number]): boolean => {
+    const schema = (to.kind === "schema" ? to.name : to.schema) ?? "";
+    const target = targetOf(to);
+    if (!managed.has(schema) || listed.has(target)) return false;
+    return !empty.has(schema) || own.has(target);
+  };
+  return new Set(snapshot.dependencies.filter(missing).map(({ from }) => subjectKey(from)));
+}
+
 /** The schema a subject stands in; a grant on a schema stands in the schema itself. */
 function schemaOf({ kind, schema, name, parent }: Subject): string | null {
   return kind === "grant" && splitParent(parent ?? "", kind)?.[0] === "schema" ? name : schema;
@@ -233,19 +314,25 @@ function schemaOf({ kind, schema, name, parent }: Subject): string | null {
 
 /**
  * The findings, each database finding naming the shim that answers it where the shims provide what its
- * object needs: not on an object of a managed schema, nor on one that needs a role of the platform. A
- * finding on a foreign key to the user table names the shim only when the stand-in gets that key.
+ * object needs: not on an object of a managed schema, nor on one that needs a role of the platform or,
+ * by a recorded dependency, an object of a managed schema that no shim creates. A finding on a foreign
+ * key to the user table names the shim only when the stand-in gets that key.
  */
 export function markShims(
   set: ShimSet,
   snapshot: CatalogSnapshot,
   findings: readonly Finding[],
   pack: RulePack,
+  inventory: PlatformInventory | null,
 ): Finding[] {
   const shimOf = answering(set);
   const managed = new Set(pack.manifest.platform.managed_schemas);
-  const { covered } = userTable(set, snapshot, managed, findings);
-  const needing = needingPlatformRole(snapshot, pack);
+  // What is covered does not depend on the state: it only decides what is counted as not assessed.
+  const { covered } = userTable(set, snapshot, managed, findings, "matched");
+  const needing = new Set([
+    ...needingPlatformRole(set, snapshot, pack, inventory),
+    ...needingMissingObject(set, snapshot, managed),
+  ]);
   return findings.map((finding) => {
     const shim = shimOf.get(finding.rule_id);
     if (shim === undefined || finding.location.input !== "database") return finding;
@@ -304,7 +391,7 @@ function policyTables(
 export function selectShims(
   set: ShimSet,
   snapshot: CatalogSnapshot,
-  report: Pick<AuditReport, "findings">,
+  report: Pick<AuditReport, "findings" | "platform">,
   options: SelectOptions,
 ): Selection {
   const { shims } = set;
@@ -355,7 +442,14 @@ export function selectShims(
   }
   if (selected.size > 0 && byId.has(SELF_CHECK_SHIM)) select(SELF_CHECK_SHIM);
 
-  const { userColumns, userKeys, omitted } = userTable(set, snapshot, managed, report.findings);
+  const inventory = report.platform?.inventory ?? "none";
+  const { userColumns, userKeys, omitted, unassessedKeys } = userTable(
+    set,
+    snapshot,
+    managed,
+    report.findings,
+    inventory,
+  );
   return {
     selected: shims.flatMap(({ id }) => {
       const because = selected.get(id);
@@ -365,5 +459,6 @@ export function selectShims(
     }),
     inputs: { userColumns, userKeys, policyTables: tables },
     omitted: selected.has(USER_TABLE_SHIM) ? omitted : { columns: [], keys: [] },
+    unassessedKeys,
   };
 }

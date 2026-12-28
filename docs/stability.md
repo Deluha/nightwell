@@ -219,7 +219,7 @@ covers the code data, which gains `database_links`.
   it holds an incomplete set, and the run is repeated with `--force`.
 - Selection reads findings and recorded dependencies. A function body held as text records none, so a table
   or column that only such a body reads selects no shim and gets no column in the stand-in user table.
-  Every run says so on standard error. `omitted.keys` and `omitted.columns` hold names of
+  Every run without `--quiet` says so on standard error. `omitted.keys` and `omitted.columns` hold names of
   the scanned database.
 - Within `schema_version` 1 the report gains `Finding.shim` and `score.areas[].ties[].resolutions`
   (`shim`, `per_item`), both optional: a report without them reads and renders as before. The exported types

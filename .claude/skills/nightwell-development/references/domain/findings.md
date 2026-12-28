@@ -96,8 +96,8 @@ is one call; what their callbacks receive is not followed unless it is for anoth
 not written as an identifier, or looks like a key, is `?`, and a symbol with such a part is null or the
 enclosing named one.
 
-A database finding whose rule a compatibility shim answers carries `shim`, the shim's id (`shims.md`). The
-key is present only then and changes no id, order, count, severity or confidence.
+A database finding whose rule a compatibility shim answers carries `shim`, the shim's id (`shims.md`, which also
+lists the exceptions). The key is present only then and changes no id, order, count, severity or confidence.
 
 A code finding of an audit with a database, scanned or from a snapshot, can carry `reaches`: the subject of the
 object its call names, built as the database subject of that object is. The key is present only then, and

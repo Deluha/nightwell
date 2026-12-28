@@ -15,10 +15,12 @@ import { EXIT_GAPS, EXIT_OK, EXIT_USAGE } from "../../src/cli/exit.ts";
 import { analyze, loadRulePack } from "../../src/index.ts";
 import { buildSchemas } from "../../src/model/index.ts";
 import { expectGolden } from "../report/golden.ts";
-import { routine } from "../engine/build.ts";
+import { relation, routine } from "../engine/build.ts";
+import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import {
   dependency,
   foreignKey,
+  referencing,
   snapshotWith,
   toFunction,
   toUserColumn,
@@ -224,4 +226,44 @@ describe("shims", () => {
       expect(run.err).toContain("The flag --out needs a path, not an empty value.");
     },
   );
+
+  const notAssessed = "were not assessed, because no platform inventory matched: ";
+  const mayBe = "the table may be the platform's";
+  /** The fixture with a key of a table of the user's, in a managed schema, to the user table. */
+  const withOwnKey = (): CatalogSnapshot => {
+    const fixture = JSON.parse(readFileSync(FIXTURE, "utf8")) as CatalogSnapshot;
+    const own = foreignKey("notes_fkey", referencing("id"), { schema: "auth", table: "notes" });
+    return {
+      ...fixture,
+      relations: [...fixture.relations, relation("auth", "notes")],
+      constraints: [...fixture.constraints, own],
+    };
+  };
+  const line = 'nightwell: the foreign key "auth.notes.notes_fkey" is not covered: managed-schema';
+
+  test("names a key of a managed schema when the inventory matches", async () => {
+    const { err } = await scan(["--out", tempDir()], withOwnKey());
+    expect(err).toContain(`${line}\n`);
+    expect(err).not.toContain(mayBe);
+    expect(err).not.toContain(notAssessed);
+  });
+
+  test("says the table may be the platform's when the inventory differs", async () => {
+    const snapshot = withOwnKey();
+    snapshot.extensions = snapshot.extensions.map((one) => ({ ...one, version: "0" }));
+    const { err } = await scan(["--out", tempDir()], snapshot);
+    expect(err).toContain(
+      `${line} (the platform inventory differs from this database, so ${mayBe})`,
+    );
+    expect(err).not.toContain(notAssessed);
+  });
+
+  test("counts the keys it cannot assess when no inventory matches", async () => {
+    const own = foreignKey("notes_fkey", referencing("id"), { schema: "auth", table: "notes" });
+    const { err } = await scan(["--out", tempDir()], snapshotWith({ constraints: [own] }));
+    expect(err).toContain(`${notAssessed}1.\n`);
+    expect(err).not.toContain("notes_fkey");
+    const none = await scan(["--out", tempDir()]);
+    expect(none.err).not.toContain(notAssessed);
+  });
 });

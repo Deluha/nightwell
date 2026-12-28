@@ -242,7 +242,7 @@ The score is computed after the rules: `analyzeWith` takes the shares from the f
 scores again once the code findings are joined, carrying the shares over (`score.md`).
 
 After suppressions, `analyze` sets `shim` on each database finding whose rule a shipped shim answers
-(`shims.md`); no rule file names a shim.
+(`shims.md`, which also lists the exceptions); no rule file names a shim.
 
 ## Facts
 

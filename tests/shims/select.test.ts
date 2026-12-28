@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { analyze, loadRulePack } from "../../src/index.ts";
 import { defaultPrivilegeSubject, type Finding, type Subject } from "../../src/model/finding.ts";
-import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
+import type { CatalogSnapshot, ObjectRef } from "../../src/model/snapshot.ts";
+import { detectPlatform } from "../../src/engine/platform.ts";
 import { loadShims } from "../../src/shims/load.ts";
 import { markShims, selectShims } from "../../src/shims/select.ts";
 import { policy, relation, routine } from "../engine/build.ts";
@@ -27,7 +28,12 @@ function select(
   findings: Finding[] = [],
   { noBypassRole = false } = {},
 ) {
-  return selectShims(set, snapshot, { findings }, { noBypassRole, managedSchemas: MANAGED });
+  return selectShims(
+    set,
+    snapshot,
+    { findings, platform: null },
+    { noBypassRole, managedSchemas: MANAGED },
+  );
 }
 const ids = (selection: ReturnType<typeof select>) => selection.selected.map(({ id }) => id);
 const because = (selection: ReturnType<typeof select>, id: string) =>
@@ -179,7 +185,7 @@ describe("the user table", () => {
         },
       }),
     );
-    const marked = markShims(set, snapshot, findings, loadRulePack());
+    const marked = markShims(set, snapshot, findings, loadRulePack(), null);
     expect(marked.map((one) => one.shim)).toEqual([
       "auth-users",
       "auth-users",
@@ -219,7 +225,7 @@ describe("a finding names the shim that answers its rule", () => {
     const found = finding("db.auth.helper-call", {
       location: { input: "code", file: "a.ts", line: 1, column: 1, symbol: null },
     });
-    expect(markShims(set, snapshot, [found], pack)[0]?.shim).toBeUndefined();
+    expect(markShims(set, snapshot, [found], pack, null)[0]?.shim).toBeUndefined();
   });
 });
 
@@ -315,7 +321,7 @@ describe("a finding is marked only where the shims provide what its object needs
       "roles",
     ],
   ])("%s", (_case, rule, subject, shim) => {
-    const [marked] = markShims(set, snapshot, [finding(rule, { subject })], loadRulePack());
+    const [marked] = markShims(set, snapshot, [finding(rule, { subject })], loadRulePack(), null);
     expect(marked?.shim).toBe(shim);
   });
 });
@@ -396,5 +402,107 @@ describe("what the user table leaves aside", () => {
     ]);
     // Without the analysis' word for it, a key of a managed schema is the platform's.
     expect(select(snapshot).omitted.keys.filter(({ schema }) => schema === "auth")).toEqual([]);
+  });
+});
+
+describe("a finding whose object needs one that no shim creates", () => {
+  const subject: Subject = {
+    kind: "policy",
+    schema: "public",
+    name: "p",
+    signature: null,
+    parent: "public.t",
+  };
+  const found = finding("db.roles.policy-to-api-role", { subject });
+  const needs = (to: ObjectRef, extra: Partial<CatalogSnapshot> = {}) =>
+    markShims(
+      set,
+      snapshotWith({ dependencies: [{ from: subject, to }], ...extra }),
+      [found],
+      loadRulePack(),
+      null,
+    )[0]?.shim;
+  const target = (kind: ObjectRef["kind"], schema: string | null, name: string) => ({
+    kind,
+    schema,
+    name,
+    signature: kind === "function" ? "" : null,
+    parent: null,
+  });
+
+  test("is not marked, while the same object without that dependency is", () => {
+    expect(needs(target("function", "storage", "foldername"))).toBeUndefined();
+    expect(markShims(set, snapshotWith(), [found], loadRulePack(), null)[0]?.shim).toBe("roles");
+  });
+
+  test.each([
+    ["a table of the platform", target("table", "auth", "sessions"), undefined],
+    ["a column of one", { ...toUserColumn("id"), parent: "auth.sessions" }, undefined],
+    ["a type of one", target("type", "auth", "oauth_client_type"), undefined],
+    ["a schema no shim creates", target("schema", null, "storage"), undefined],
+    ["a helper a shim creates", target("function", "auth", "uid"), "roles"],
+    ["the user table", toUserColumn("id"), "roles"],
+    ["a schema a shim creates", target("schema", null, "extensions"), "roles"],
+    ["a function an extension brings", target("function", "extensions", "digest"), "roles"],
+    ["a type in the extensions schema", target("type", "extensions", "citext"), "roles"],
+    ["an object of the user's", target("function", "public", "mine"), "roles"],
+  ])("by %s", (_case, to, shim) => {
+    expect(needs(to)).toBe(shim);
+  });
+
+  test("by a routine of the extensions schema that belongs to no extension", () => {
+    const routines = [routine("extensions", "platform_hook", "K:select")];
+    expect(needs(target("function", "extensions", "platform_hook"), { routines })).toBeUndefined();
+  });
+});
+
+describe("a role the platform inventory names", () => {
+  const fixture = JSON.parse(
+    readFileSync(SNAPSHOT_VARIANTS[17].snapshot, "utf8"),
+  ) as CatalogSnapshot;
+  const pack = loadRulePack();
+  const { inventory } = detectPlatform(fixture, pack.manifest, pack.inventories);
+  const created = ["anon", "authenticated", "service_role"];
+  const platform = fixture.roles
+    .map(({ name }) => name)
+    .filter((name) => name.startsWith("supabase_") && !created.includes(name));
+  const entry = (role: string) => ({
+    role,
+    schema: "public",
+    object_type: "table" as const,
+    grantee: "anon",
+    privilege: "SELECT",
+    grantable: false,
+  });
+  const marks = (role: string) =>
+    markShims(
+      set,
+      snapshotWith({ default_privileges: [entry(role)] }),
+      [finding("db.roles.grant-to-api-role", { subject: defaultPrivilegeSubject(entry(role)) })],
+      pack,
+      inventory,
+    )[0]?.shim;
+
+  test.each([...platform, "supabase_functions_admin"])("%s gets no mark", (role) => {
+    expect(marks(role)).toBeUndefined();
+  });
+
+  test.each(["postgres", "app_owner", ...created])("%s keeps it", (role) => {
+    expect(marks(role)).toBe("roles");
+  });
+
+  test("a policy for public and an API role keeps it", () => {
+    const snapshot = snapshotWith({
+      policies: [policy("public", "t", "p", "K:true", { roles: ["public", "anon"] })],
+    });
+    const subject: Subject = {
+      kind: "policy",
+      schema: "public",
+      name: "p",
+      signature: null,
+      parent: "public.t",
+    };
+    const found = finding("db.roles.policy-to-api-role", { subject });
+    expect(markShims(set, snapshot, [found], pack, inventory)[0]?.shim).toBe("roles");
   });
 });

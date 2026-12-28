@@ -290,6 +290,9 @@ async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): P
 const BODY_LIMIT =
   "nightwell: a function body held as text records no dependency, so a table or column that only such a body reads selects no shim and gets no column in the stand-in user table. Check those bodies yourself.\n";
 
+const MAYBE_PLATFORM =
+  " (the platform inventory differs from this database, so the table may be the platform's)";
+
 async function shimsCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   const given = args.out ?? "";
   const out = resolve(io.cwd ?? process.cwd(), given);
@@ -316,9 +319,16 @@ async function shimsCommand(args: Arguments, io: Io, api: Api, warn: Warn): Prom
   for (const { name, reason } of plan.output.omitted.columns) {
     io.err(`nightwell: left out the column ${quote(name)}: ${reason}\n`);
   }
+  const unsure = report.platform?.inventory === "differs" ? MAYBE_PLATFORM : "";
   for (const { schema, table, constraint, reason } of plan.output.omitted.keys) {
     const key = quote(`${schema}.${table}.${constraint}`);
-    io.err(`nightwell: the foreign key ${key} is not covered: ${reason}\n`);
+    const note = reason === "managed-schema" ? unsure : "";
+    io.err(`nightwell: the foreign key ${key} is not covered: ${reason}${note}\n`);
+  }
+  if (selection.unassessedKeys > 0) {
+    io.err(
+      `nightwell: foreign keys on managed-schema tables to the user table were not assessed, because no platform inventory matched: ${selection.unassessedKeys}.\n`,
+    );
   }
   if (plan.output.shims.length === 0) {
     io.err(

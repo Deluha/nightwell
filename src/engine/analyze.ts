@@ -191,6 +191,7 @@ function fromDatabase(
       configured?.today ?? "",
     ),
     pack,
+    inventory,
   );
 
   const coverage: CoverageEntry[] = [...snapshot.coverage];

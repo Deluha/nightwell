@@ -93,6 +93,72 @@ export function printedType(qualified: string): string {
   return [...TYPES].find(([, type]) => type.name === name)?.[0] ?? qualified;
 }
 
+/**
+ * The arguments of a signature, each a type, or `name type` as the routine list writes it: split at
+ * the commas outside quotes and parentheses.
+ */
+function argumentList(text: string): string[] {
+  const parts: string[] = [];
+  let [quoted, depth, from] = [false, 0, 0];
+  for (let at = 0; at < text.length; at++) {
+    const one = text[at];
+    if (one === '"') quoted = !quoted;
+    else if (quoted) continue;
+    else if (one === "(") depth++;
+    else if (one === ")") depth--;
+    else if (one === "," && depth === 0) {
+      parts.push(text.slice(from, at).trim());
+      from = at + 1;
+    }
+  }
+  return text === "" ? [] : [...parts, text.slice(from).trim()];
+}
+
+/**
+ * Whether two argument lists name the same types. `listed` may name its arguments and mark their
+ * modes, as the routine list does; its `OUT` arguments are no part of the identity. `types` holds
+ * types alone, printed or in `pg_catalog`, as a dependency, a comment's identity and the shim index
+ * do. An unnamed type of several words reads like a name and a type of its last words.
+ */
+export function sameArguments(listed: string, types: string): boolean {
+  const given = argumentList(listed).filter((one) => !one.startsWith("OUT "));
+  const wanted = argumentList(types).map((one) => printedType(one).replace(/^pg_catalog\./, ""));
+  return (
+    given.length === wanted.length &&
+    wanted.every((type, at) => given[at] === type || given[at]?.endsWith(` ${type}`) === true)
+  );
+}
+
+/** A signature `name(arguments)` in its two parts, or null for a name without one. */
+function parts(signature: string): { name: string; args: string } | null {
+  const open = signature.indexOf("(");
+  if (open < 0 || !signature.endsWith(")")) return null;
+  return { name: signature.slice(0, open), args: signature.slice(open + 1, -1) };
+}
+
+/** `sameArguments` for two signatures written `name(arguments)`; other names must be equal. */
+export function sameSignature(listed: string, types: string): boolean {
+  const one = parts(listed);
+  const other = parts(types);
+  if (one === null || other === null) return listed === types;
+  return one.name === other.name && sameArguments(one.args, other.args);
+}
+
+/**
+ * The signatures that share the text before their arguments, looked up by it, so that arguments are
+ * compared within one name and never across a whole list.
+ */
+export function byName(signatures: Iterable<string>): (like: string) => readonly string[] {
+  const name = (signature: string): string => signature.split("(", 1)[0] ?? signature;
+  const groups = new Map<string, string[]>();
+  for (const signature of signatures) {
+    const group = groups.get(name(signature));
+    if (group === undefined) groups.set(name(signature), [signature]);
+    else group.push(signature);
+  }
+  return (like) => groups.get(name(like)) ?? [];
+}
+
 /** Whether a unique constraint can cover a column of this type. False for a type not in the list. */
 export function canBeUnique(printed: string): boolean {
   return listed(printed).type?.keyable ?? false;

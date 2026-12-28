@@ -74,6 +74,18 @@ function select(
 }
 
 /**
+ * Whether every schema and role of the platform's signature is there. No shim creates all of them, so
+ * such a database is the platform, and a shim's marker takes nothing away from it.
+ */
+export function carriesSignature(snapshot: CatalogSnapshot, manifest: PackManifest): boolean {
+  const { schemas, roles } = manifest.platform.signature;
+  return (
+    schemas.every((name) => snapshot.schemas.some((schema) => schema.name === name)) &&
+    roles.every((name) => snapshot.roles.some((role) => role.name === name))
+  );
+}
+
+/**
  * What kind of database the snapshot is, and which platform inventory, if any, applies to it. Pure: the
  * snapshot's signals, the manifest's signature and the inventories decide, nothing else. A schema or
  * role in `shimmed` is a recognised shim's and no sign of the platform.
@@ -108,10 +120,10 @@ export function detectPlatform(
 
   if (coverageIncomplete(snapshot, "schemas") || coverageIncomplete(snapshot, "roles"))
     return done("unknown");
-  const present = [
-    ...schemas.filter((name) => schemasPresent.has(name) && !shimmed.schemas.has(name)),
-    ...roles.filter((name) => rolesPresent.has(name) && !shimmed.roles.has(name)),
-  ].length;
+  const present = carriesSignature(snapshot, manifest)
+    ? schemas.length + roles.length
+    : schemas.filter((name) => schemasPresent.has(name) && !shimmed.schemas.has(name)).length +
+      roles.filter((name) => rolesPresent.has(name) && !shimmed.roles.has(name)).length;
   if (present === 0) return done("not-supabase");
   if (present < schemas.length + roles.length) return done("unknown");
 

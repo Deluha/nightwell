@@ -28,6 +28,7 @@ describe.skipIf(!LIVE)("auditing a target that carries the shims", { timeout: 12
   const pack = loadRulePack();
   let connectionString = "";
   let chosen: string[] = [];
+  let inputs: Parameters<typeof emitShim>[2];
 
   const apply = (sql: string): Promise<string> =>
     ok("docker", ["exec", "-i", container, ...PSQL, "-q", "-v", "ON_ERROR_STOP=1", "-f", "-"], sql);
@@ -44,7 +45,7 @@ describe.skipIf(!LIVE)("auditing a target that carries the shims", { timeout: 12
       managedSchemas: pack.manifest.platform.managed_schemas,
     });
     chosen = selection.selected.map(({ id }) => id);
-    const inputs = { ...selection.inputs, policyTables: [{ schema: "public", name: "notes" }] };
+    inputs = { ...selection.inputs, policyTables: [{ schema: "public", name: "notes" }] };
     const stage = (id: string) => set.shims.find((shim) => shim.id === id)?.stage;
     const scripts = (after: boolean) =>
       chosen
@@ -85,15 +86,44 @@ describe.skipIf(!LIVE)("auditing a target that carries the shims", { timeout: 12
     expect(installed.filter(({ state }) => state === "in-use").length).toBeGreaterThan(0);
   });
 
-  test("states every shim removable once the dependents are gone", async () => {
+  test("removes every shim it states removable, round after round, until none is left", async () => {
     await apply(DROP);
-    const report = await audit();
+    let report = await audit();
     expect(report.platform?.deployment).toBe("not-supabase");
     expect(report.findings).toEqual([]);
-    const installed = report.installed_shims ?? [];
+    let installed = report.installed_shims ?? [];
     expect(installed.length).toBeGreaterThan(0);
-    expect(installed.map(({ state, dependents }) => ({ state, dependents }))).toEqual(
-      installed.map(() => ({ state: "removable", dependents: [] })),
+    // With the user's objects gone, only a requirement of another installed shim holds one.
+    const held = installed.filter((shim) =>
+      installed.some(
+        (other) =>
+          other.id !== shim.id &&
+          set.shims
+            .find(({ id }) => id === other.id)
+            ?.requires.some(
+              (id) =>
+                id === shim.id || id === set.shims.find((one) => one.id === shim.id)?.variant_of,
+            ),
+      ),
     );
+    expect(held.length).toBeGreaterThan(0);
+    expect(installed.filter(({ state }) => state === "in-use")).toEqual(held);
+    expect(installed.filter(({ state }) => state !== "in-use" && state !== "removable")).toEqual(
+      [],
+    );
+    expect(installed.flatMap(({ dependents }) => dependents)).toEqual([]);
+
+    while (installed.length > 0) {
+      const removable = installed.filter(({ state }) => state === "removable");
+      expect(removable.length).toBeGreaterThan(0);
+      // `apply` stops at the first error, so a script the guard refuses fails the test.
+      for (const { id } of removable) await apply(emitShim(set, id, inputs).remove);
+      report = await audit();
+      const left = report.installed_shims ?? [];
+      expect(left.length).toBeLessThan(installed.length);
+      installed = left;
+    }
+    expect(report.findings).toEqual([]);
+    expect(report.installed_shims).toBeUndefined();
   });
 });

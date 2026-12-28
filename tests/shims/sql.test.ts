@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { InputFormatError } from "../../src/model/errors.ts";
-import { builtInType, quoteIdentifier } from "../../src/shims/sql.ts";
+import { builtInType, quoteIdentifier, sameSignature } from "../../src/shims/sql.ts";
 
 describe("quoted identifiers", () => {
   test.each([
@@ -19,6 +19,31 @@ describe("quoted identifiers", () => {
   test.each(["", "a\u0000b"])("%j is refused", (name) => {
     expect(() => quoteIdentifier(name, "s")).toThrow(InputFormatError);
     expect(() => quoteIdentifier(name, "s")).toThrow('Shim "s": a name is empty');
+  });
+});
+
+describe("two signatures", () => {
+  test.each([
+    ["an OUT argument is no part of one", "f(a integer, OUT b text)", "f(integer)", true],
+    ["only OUT arguments", "f(OUT a text, OUT b oid)", "f()", true],
+    ["an INOUT argument is", "f(INOUT a integer)", "f(integer)", true],
+    ["a VARIADIC one is", "f(VARIADIC a text[])", "f(text[])", true],
+    ["an unnamed VARIADIC one", "f(VARIADIC text[])", "f(text[])", true],
+    ["a quoted name with a comma", 'f("a,b" integer, c text)', "f(integer,pg_catalog.text)", true],
+    ["a quoted type with a comma", 'f(a public."x,y")', 'f(public."x,y")', true],
+    ["a modifier with a comma", "f(a numeric(10,2))", "f(numeric(10,2))", true],
+    ["unnamed", "f(uuid, boolean)", "f(uuid,pg_catalog.bool)", true],
+    ["unnamed, of several words", "f(double precision)", "f(pg_catalog.float8)", true],
+    ["a type the list lacks", "f(a cstring)", "f(pg_catalog.cstring)", true],
+    ["another type", "f(a text)", "f(integer)", false],
+    ["another count", "f(a integer, b integer)", "f(integer)", false],
+    ["another name", "f(integer)", "g(integer)", false],
+    ["no closing parenthesis", "x(a", "x(b", false],
+    ["the same name without a signature", "x(a", "x(a", true],
+    ["a relation", "table public.t", "table public.t", true],
+    ["another relation", "table public.t", "table public.u", false],
+  ])("%s", (_case, listed, types, same) => {
+    expect(sameSignature(listed, types)).toBe(same);
   });
 });
 

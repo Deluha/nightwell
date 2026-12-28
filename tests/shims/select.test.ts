@@ -75,6 +75,12 @@ describe("what selects a shim", () => {
     }
   });
 
+  test("a dependency on a listed function, its argument types as a dependency prints them", () => {
+    const to = { ...toFunction("nightwell_shim", "self_check"), signature: "boolean" };
+    const selection = select(snapshotWith({ dependencies: [dependency(to)] }));
+    expect(because(selection, "self-check")?.dependencies).toBe(1);
+  });
+
   test("a dependency on an unlisted object of a listed schema", () => {
     const to = toFunction("extensions", "uuid_generate_v4");
     const selection = select(snapshotWith({ dependencies: [dependency(to)] }));
@@ -456,6 +462,50 @@ describe("a finding whose object needs one that no shim creates", () => {
   });
 });
 
+describe("a routine whose arguments are named", () => {
+  // The routine list writes `name type`, a dependency the type alone.
+  const to: ObjectRef = {
+    kind: "function",
+    schema: "extensions",
+    name: "platform_hook",
+    signature: "integer",
+    parent: null,
+  };
+  const routines = [routine("extensions", "platform_hook", "K:select", { signature: "x integer" })];
+  const marked = (rule: string, subject: Subject) =>
+    markShims(
+      set,
+      snapshotWith({ dependencies: [{ from: subject, to }], routines }),
+      [finding(rule, { subject })],
+      loadRulePack(),
+      null,
+    )[0]?.shim;
+
+  test.each<[string, Subject]>([
+    [
+      "a policy",
+      { kind: "policy", schema: "public", name: "p", signature: null, parent: "public.t" },
+    ],
+    ["a view", { kind: "view", schema: "public", name: "v", signature: null, parent: null }],
+  ])("is one that no shim creates, so %s on it is not marked", (_case, subject) => {
+    expect(marked("db.roles.policy-to-api-role", subject)).toBeUndefined();
+  });
+
+  test("one that an extension brings is left to the extension", () => {
+    const brought = [{ ...routines[0], extension: "e" }] as typeof routines;
+    const subject: Subject = {
+      kind: "view",
+      schema: "public",
+      name: "v",
+      signature: null,
+      parent: null,
+    };
+    const snapshot = snapshotWith({ dependencies: [{ from: subject, to }], routines: brought });
+    const found = finding("db.roles.policy-to-api-role", { subject });
+    expect(markShims(set, snapshot, [found], loadRulePack(), null)[0]?.shim).toBe("roles");
+  });
+});
+
 describe("a role the platform inventory names", () => {
   const fixture = JSON.parse(
     readFileSync(SNAPSHOT_VARIANTS[17].snapshot, "utf8"),
@@ -504,5 +554,55 @@ describe("a role the platform inventory names", () => {
     };
     const found = finding("db.roles.policy-to-api-role", { subject });
     expect(markShims(set, snapshot, [found], pack, inventory)[0]?.shim).toBe("roles");
+  });
+});
+
+describe("a function with a named argument that needs an object no shim creates", () => {
+  const subject: Subject = {
+    kind: "function",
+    schema: "public",
+    name: "f",
+    signature: "a uuid",
+    parent: null,
+  };
+  const from: ObjectRef = { ...subject, signature: "uuid" };
+  const marked = (...to: ObjectRef[]) =>
+    markShims(
+      set,
+      snapshotWith({ dependencies: to.map((one) => ({ from, to: one })) }),
+      [finding("db.auth.helper-call", { subject })],
+      loadRulePack(),
+      null,
+    )[0]?.shim;
+
+  test("is not marked, while one that needs only the helper is", () => {
+    expect(marked(toFunction("auth", "uid"))).toBe("auth-helpers");
+    expect(marked(toFunction("auth", "uid"), toTable("storage", "objects"))).toBeUndefined();
+  });
+});
+
+describe("the cost of marking", () => {
+  /** A database with `count` routines of the user's, each depending on one of an extensions schema. */
+  function large(count: number): CatalogSnapshot {
+    const numbers = Array.from({ length: count }, (_, at) => at);
+    return snapshotWith({
+      routines: numbers.map((at) => routine("extensions", `f${at}`, "K:select")),
+      dependencies: numbers.map((at) => dependency(toFunction("extensions", `f${at}`))),
+    });
+  }
+  const best = (snapshot: CatalogSnapshot): number => {
+    const pack = loadRulePack();
+    return Math.min(
+      ...[1, 2, 3].map(() => {
+        const started = performance.now();
+        markShims(set, snapshot, [], pack, null);
+        return performance.now() - started;
+      }),
+    );
+  };
+
+  // In proportion to the count: four times as much takes about four times as long, not sixteen.
+  test("grows with the dependencies, not with their square", { timeout: 120_000 }, () => {
+    expect(best(large(8000)) / best(large(2000))).toBeLessThan(10);
   });
 });

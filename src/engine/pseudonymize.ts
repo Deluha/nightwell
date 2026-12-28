@@ -3,7 +3,9 @@ import { lex, type LexToken } from "../collect/lexer.ts";
 import { compareText } from "../model/canonical.ts";
 import { splitParent, TABLE_SCOPED_KINDS, type Subject } from "../model/finding.ts";
 import type { Matcher, RulePack, ValueSpec } from "../model/rule.ts";
+import { SHIM_KEY_PATTERN, SHIM_KEY_PREFIX, SHIM_MARKER_PATTERN } from "../model/shim.ts";
 import type { CatalogSnapshot, Expression, Token } from "../model/snapshot.ts";
+import { loadShims } from "../shims/load.ts";
 import { RELATION_INTRODUCERS } from "./facts.ts";
 import { globMatches } from "./match.ts";
 import { leaves, listOf } from "./pack.ts";
@@ -249,7 +251,32 @@ function mapSnapshot(
   key: Uint8Array,
   user: Found,
 ): { mapped: CatalogSnapshot; found: Found } {
-  const kept = new Set<string>(snapshot.extensions.map((extension) => extension.name));
+  // What the shipped shims create is no user data, and recognising them needs their names.
+  const { shims } = loadShims();
+  const versions = new Map(shims.map(({ id, version }) => [id, version]));
+  const marker = new RegExp(SHIM_MARKER_PATTERN);
+  const created = shims.flatMap(({ objects }) => objects);
+  const kept = new Set<string>([
+    ...snapshot.extensions.map((extension) => extension.name),
+    ...created.filter(({ kind }) => kind === "role" || kind === "schema").map(({ name }) => name),
+  ]);
+  /** `schema.name` of each table and function a shim creates. */
+  const shimObjects = new Set(created.map(({ name }) => name.split("(")[0] ?? ""));
+  const userKey = new RegExp(SHIM_KEY_PATTERN);
+  /** Whether a number is written as the tool writes one, from 1 to `most`: it can carry no text. */
+  const within = (digits: string, most: number): boolean =>
+    String(Number(digits)) === digits && Number(digits) >= 1 && Number(digits) <= most;
+  /** A shipped shim's marker, of the shipped version or an older one. */
+  const isShipped = (value: string): boolean => {
+    const [, id = "", version = ""] = value.split(":");
+    return marker.test(value) && within(version, versions.get(id) ?? 0);
+  };
+  // The stand-in's keys are numbered from 1, so none is past the unique constraints its table has.
+  const uniques = new Map<string, number>();
+  for (const { schema, table, kind } of snapshot.constraints) {
+    const at = JSON.stringify([schema, table]);
+    if (kind === "unique") uniques.set(at, (uniques.get(at) ?? 0) + 1);
+  }
   const found: Found = { names: new Set(), routines: new Set() };
   const cache = new Map<string, string>();
   const name = (value: string): string => {
@@ -278,7 +305,10 @@ function mapSnapshot(
 
   /** Whether the platform's own object is `name` in `schema`, so that it stays as it is. */
   const platformOwn = (schema: string | null, value: string): boolean =>
-    schema !== null && (keep.platformSchemas.has(schema) || keep.listed(schema, value));
+    schema !== null &&
+    (keep.platformSchemas.has(schema) ||
+      keep.listed(schema, value) ||
+      shimObjects.has(`${schema}.${value}`));
   /** A name in a schema: it stays where it is the platform's own. */
   const nameIn = (schema: string | null, value: string): string =>
     platformOwn(schema, value) ? value : name(value);
@@ -523,7 +553,15 @@ function mapSnapshot(
       mapRow(row, {
         schema: name,
         table: (v, row) => nameIn(row.schema, v),
-        name,
+        name: (v, row) =>
+          shimObjects.has(`${row.schema}.${row.table}`) &&
+          userKey.test(v) &&
+          within(
+            v.slice(SHIM_KEY_PREFIX.length),
+            uniques.get(JSON.stringify([row.schema, row.table])) ?? 0,
+          )
+            ? v
+            : name(v),
         kind: same,
         definition: expression,
         references: nullable(tableRef),
@@ -621,8 +659,14 @@ function mapSnapshot(
     ),
     database_settings: list(setting),
     dependencies: list((row) => mapRow(row, { from: subject, to: subject })),
-    // A marker holds no scanned value, so it is kept.
-    comments: list((row) => mapRow(row, { on: subject, length_bucket: same, shim: same })),
+    // Only a shipped shim's marker is kept: any other id or version is text of the database's own.
+    comments: list((row) =>
+      mapRow(row, {
+        on: subject,
+        length_bucket: same,
+        shim: (v) => (typeof v === "string" && isShipped(v) ? v : null),
+      }),
+    ),
     cron_jobs: list((row) =>
       mapRow(row, {
         name,

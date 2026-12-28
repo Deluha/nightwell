@@ -442,7 +442,12 @@ function installed({ report, width }: Context): string[][] {
   const lines = shims.map(({ id, version, shipped_version: shipped, state, dependents }) => {
     const newer = state === "outdated" ? ` (${shipped} shipped)` : "";
     const count = dependents.length;
-    const use = `${count} ${count === 1 ? "object depends" : "objects depend"} on it`;
+    // In use with nothing listed: another shim, an unlisted dependent, a listed object without the
+    // marker or an incomplete read holds it.
+    const use =
+      state === "in-use" && count === 0
+        ? "no dependent object is listed"
+        : `${count} ${count === 1 ? "object depends" : "objects depend"} on it`;
     const text = `${id}  version ${version}${newer}  ${words(state)}: ${use}`;
     return `  ${encodeWithin(text, width - 2)}`;
   });

@@ -13,7 +13,7 @@ import {
 } from "../model/finding.ts";
 import type { PlatformInventory } from "../model/inventory.ts";
 import type { CatalogSnapshot, Token } from "../model/snapshot.ts";
-import { isShimGrant, isShimObject, type ShimObjects } from "../shims/recognise.ts";
+import { dottedRelations, isShimGrant, isShimObject, type ShimObjects } from "../shims/objects.ts";
 import { isName, isPunctuation, nameOf } from "../model/tokens.ts";
 import { coverageIncomplete } from "./platform.ts";
 
@@ -174,14 +174,21 @@ export function referencedNames(
 }
 
 /** The schema-qualified name at the start of a column's type text, without typmod or array marks. */
-function qualifiedType(type: string): string | null {
+export function typeName(type: string): { schema: string; name: string } | null {
   const part = '("(?:[^"]|"")+"|[^".\\s(\\[]+)';
   const match = new RegExp(`^${part}\\.${part}`).exec(type);
   if (match?.[1] === undefined || match[2] === undefined) return null;
   const plain = (text: string): string =>
     text.startsWith('"') ? text.slice(1, -1).replaceAll('""', '"') : text;
-  const schema = plain(match[1]);
-  return SYSTEM_SCHEMAS.has(schema) ? null : `${schema}.${plain(match[2])}`;
+  return { schema: plain(match[1]), name: plain(match[2]) };
+}
+
+/** `schema.name` of a column's type, unless it is PostgreSQL's own. */
+function qualifiedType(type: string): string | null {
+  const found = typeName(type);
+  return found === null || SYSTEM_SCHEMAS.has(found.schema)
+    ? null
+    : `${found.schema}.${found.name}`;
 }
 
 /** One entry per (kind, value, source): the strongest, then the static one. Sorted. */
@@ -438,6 +445,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
     );
   }
 
+  const dotted = dottedRelations(snapshot);
   for (const grant of snapshot.grants) {
     const schema = grant.on === "schema" ? grant.name : grant.schema;
     const objectName = grant.on === "column" ? columnGrantRelation(grant.name) : grant.name;
@@ -446,7 +454,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
       if (listedGrants.has(databaseGrantKey(grant))) continue;
       admitted.add(subjectKey(granted));
     } else if (isPlatformObject(schema, granted)) continue;
-    if (isShimGrant(shimmed, grant)) continue;
+    if (isShimGrant(shimmed, grant, dotted)) continue;
     if (ownerOf(grant, objectName) === grant.grantee || ownerUnknown(grant, objectName)) continue;
     if (grant.on === "function" && ownedFunctions.has(`${grant.schema}.${grant.name}`)) continue;
     if (

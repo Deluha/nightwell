@@ -7,6 +7,11 @@ export type ShimObjectKind = (typeof SHIM_OBJECT_KINDS)[number];
 
 export const SHIM_ID_PATTERN = "^[a-z0-9-]+$";
 
+/** The stand-in user table's unique constraints are this and a number. */
+export const SHIM_KEY_PREFIX = "users_key_";
+/** `data/shims/guard.remove.sql` holds the same pattern, and a test compares them. */
+export const SHIM_KEY_PATTERN = `^${SHIM_KEY_PREFIX}[0-9]+$`;
+
 /**
  * A comment that marks an object as a shim's: the shim's id and version. The one comment text that
  * leaves a scanned database; `queries/comments.sql` holds the same pattern, and a test compares them.

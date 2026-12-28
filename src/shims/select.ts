@@ -19,7 +19,7 @@ import type { CatalogSnapshot, ObjectRef, Token } from "../model/snapshot.ts";
 import { isName, isPunctuation, nameOf } from "../model/tokens.ts";
 import { emitShim, MAX_KEY_COLUMNS, usableColumn, type ShimInputs } from "./emit.ts";
 import type { ShimSet } from "./load.ts";
-import { builtInType } from "./sql.ts";
+import { builtInType, byName, sameSignature } from "./sql.ts";
 
 /** Nightwell's own ids: the shim whose table is filled from the scan, and the one that checks a setup. */
 const USER_TABLE_SHIM = "auth-users";
@@ -268,15 +268,16 @@ function needingPlatformRole(
 }
 
 /**
- * The subject keys of the objects with a recorded dependency on an object of a managed schema that no
+ * Whether a subject has a recorded dependency on an object of a managed schema that no
  * shim creates. In a schema that a shim creates empty, the objects are an extension's to create: only
- * one the snapshot records as belonging to no extension counts there. A type is recorded nowhere.
+ * one the snapshot records as belonging to no extension counts there. A type is recorded nowhere. A
+ * function is matched by its argument types: a dependency has them alone, a subject may name them.
  */
 function needingMissingObject(
   { shims }: ShimSet,
   snapshot: CatalogSnapshot,
   managed: ReadonlySet<string>,
-): Set<string> {
+): (subject: Subject) => boolean {
   const objects = shims.flatMap((shim) => shim.objects);
   const listed = new Set(objects.map(({ kind, name }) => `${kind} ${name}`));
   const empty = new Set(
@@ -287,24 +288,33 @@ function needingMissingObject(
       )
       .map(({ name }) => name),
   );
-  const own = new Set(
-    [
-      ...snapshot.relations.map((one) => ({ ...one, target: `table ${one.schema}.${one.name}` })),
-      ...snapshot.routines.map((one) => ({
-        ...one,
-        target: `function ${one.schema}.${one.name}(${one.signature})`,
-      })),
-    ]
-      .filter(({ extension }) => extension === null)
-      .map(({ target }) => target),
-  );
+  const own = [
+    ...snapshot.relations.map((one) => ({ ...one, target: `table ${one.schema}.${one.name}` })),
+    ...snapshot.routines.map((one) => ({
+      ...one,
+      target: `function ${one.schema}.${one.name}(${one.signature})`,
+    })),
+  ]
+    .filter(({ extension }) => extension === null)
+    .map(({ target }) => target);
+  const listedAt = byName(listed);
+  const ownAt = byName(own);
   const missing = ({ to }: CatalogSnapshot["dependencies"][number]): boolean => {
     const schema = (to.kind === "schema" ? to.name : to.schema) ?? "";
     const target = targetOf(to);
-    if (!managed.has(schema) || listed.has(target)) return false;
-    return !empty.has(schema) || own.has(target);
+    if (!managed.has(schema) || listedAt(target).some((one) => sameSignature(target, one))) {
+      return false;
+    }
+    return !empty.has(schema) || ownAt(target).some((one) => sameSignature(one, target));
   };
-  return new Set(snapshot.dependencies.filter(missing).map(({ from }) => subjectKey(from)));
+  const dependent = snapshot.dependencies.filter(missing).map(({ from }) => from);
+  const keys = new Set(dependent.filter(({ kind }) => kind !== "function").map(subjectKey));
+  const functionsAt = byName(dependent.filter(({ kind }) => kind === "function").map(targetOf));
+  return (subject) => {
+    if (subject.kind !== "function") return keys.has(subjectKey(subject));
+    const written = targetOf(subject);
+    return functionsAt(written).some((types) => sameSignature(written, types));
+  };
 }
 
 /** The schema a subject stands in; a grant on a schema stands in the schema itself. */
@@ -329,15 +339,14 @@ export function markShims(
   const managed = new Set(pack.manifest.platform.managed_schemas);
   // What is covered does not depend on the state: it only decides what is counted as not assessed.
   const { covered } = userTable(set, snapshot, managed, findings, "matched");
-  const needing = new Set([
-    ...needingPlatformRole(set, snapshot, pack, inventory),
-    ...needingMissingObject(set, snapshot, managed),
-  ]);
+  const needingRole = needingPlatformRole(set, snapshot, pack, inventory);
+  const needingObject = needingMissingObject(set, snapshot, managed);
   return findings.map((finding) => {
     const shim = shimOf.get(finding.rule_id);
     if (shim === undefined || finding.location.input !== "database") return finding;
     const key = subjectKey(finding.subject);
-    if (managed.has(schemaOf(finding.subject) ?? "") || needing.has(key)) return finding;
+    if (managed.has(schemaOf(finding.subject) ?? "")) return finding;
+    if (needingRole.has(key) || needingObject(finding.subject)) return finding;
     if (shim === USER_TABLE_SHIM && !covered.has(key)) return finding;
     return { ...finding, shim };
   });
@@ -356,7 +365,7 @@ function dependenciesServed(
   snapshot: CatalogSnapshot,
   managed: ReadonlySet<string>,
 ): (shim: Shim) => number {
-  const listed = new Set(
+  const listedAt = byName(
     shims.flatMap(({ objects }) => objects.map(({ kind, name }) => `${kind} ${name}`)),
   );
   const targets = snapshot.dependencies
@@ -364,9 +373,13 @@ function dependenciesServed(
     .map(({ to }) => ({ schema: to.schema, target: targetOf(to) }));
   return ({ objects }) => {
     const own = new Set(objects.map(({ kind, name }) => `${kind} ${name}`));
+    const ownAt = byName(own);
+    const among = (names: readonly string[], target: string): boolean =>
+      names.some((one) => sameSignature(target, one));
     return targets.filter(
       ({ schema, target }) =>
-        own.has(target) || (!listed.has(target) && own.has(`schema ${schema}`)),
+        among(ownAt(target), target) ||
+        (!among(listedAt(target), target) && own.has(`schema ${schema}`)),
     ).length;
   };
 }

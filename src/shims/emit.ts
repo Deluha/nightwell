@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { compareText } from "../model/canonical.ts";
 import { InputFormatError } from "../model/errors.ts";
-import type { Shim } from "../model/shim.ts";
+import { SHIM_KEY_PREFIX, type Shim } from "../model/shim.ts";
 import type { ShimSet } from "./load.ts";
 import { builtInType, canBeUnique, quoteIdentifier, quoteLiteral } from "./sql.ts";
 
@@ -113,7 +113,7 @@ function userTable(
     } else {
       number += 1;
       const names = key.map((name) => quoteIdentifier(name, id)).join(", ");
-      lines += `,\n  constraint users_key_${number} unique (${names})`;
+      lines += `,\n  constraint ${SHIM_KEY_PREFIX}${number} unique (${names})`;
     }
   }
   return { lines, omitted };

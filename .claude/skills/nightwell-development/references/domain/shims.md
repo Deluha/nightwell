@@ -133,19 +133,36 @@ takes every name from the shim index (R2).
   comment text.
 - Comments on roles are not read. The stand-in roles a shim lists count only when a marked schema that the
   same shim lists is present.
-- Hidden-object risk: whoever can set a comment on an object of an indexed name can mark it, and it then
-  leaves the findings. The names are fixed, and only those names can be hidden.
-- Recognised schemas and roles are subtracted before the platform fingerprint is counted. Recognised objects,
-  their columns and constraints, and grants on them give no finding. The user's findings stay, with `shim`.
+- Where every schema and role of the platform signature is present, recognition takes nothing away: no shim
+  creates them all, so the database is the platform, and no marker changes its deployment or findings.
+- Hidden-object risk: whoever can set comments on a database's objects can take the objects the shim index
+  names, and only those, out of the findings where the platform itself is absent.
+- Elsewhere recognised schemas and roles are subtracted before the platform fingerprint is counted, and
+  recognised objects, their columns and constraints, and grants on them give no finding. The user's findings
+  stay, with `shim`.
 - A shim is installed when an object it lists is recognised; its version is the oldest of its markers. A
   shim that lists no object (`no-bypass-policies`) is never recognised: its policies are reported as the
   user's, and as dependents of the stand-in role they are written for.
-- Dependents are the user's: a recorded dependency on a recognised object; what stands in a recognised
-  schema; policies to, grants and default privileges for or by, user mappings for and objects owned by a
-  stand-in role; and, as a body held as text records no dependency, a function whose body names a recognised
-  table or function.
+- Dependents are the user's: a recorded dependency on a recognised object; what stands in a recognised schema,
+  default privileges there included; a constraint on a stand-in table other than its primary key, not-null and
+  `users_key_<n>` constraints; a publication of a stand-in table or schema; an event trigger on a shim function;
+  policies to, grants and default privileges for or by, user mappings for, publications and objects owned by a
+  stand-in role; a role that is a member of a stand-in role or has one as member; and, as a body held as text
+  records no dependency, a function whose body names a recognised table or function. A column whose printed type
+  is in a recognised schema, or is a recognised table's row type, or an array of either, is one too.
+- A sequence in a shim's schema, or owned by a stand-in role, has no subject kind: it holds the shim
+  `in-use` without being listed.
 - The state is `outdated` when the shipped version is newer, whatever the dependents; else `in-use` with a
-  dependent, or when a query that the dependents are read from is incomplete; else `removable`.
+  dependent, when a schema, function or table its index entry lists stands without its own marker (another
+  shim's or a variant's does not count, as in the removal script; role comments are not read), when another
+  installed shim requires it (a variant counts as what it stands in for), or when a query that the dependents
+  are read from is incomplete; else `removable`. A required shim can be `in-use` with no dependent listed; the
+  report names no requiring shim, the index's `requires` does.
+- Not in the snapshot, so `removable` can stand although the removal script refuses: rows in a stand-in table;
+  an index, extended statistic or column-owned sequence on it that stands outside a shim's schema; an index or
+  an aggregate that uses a shim function; operators, collations and other objects without a list in a shim's
+  schema (a type there too, unless a column has it); a stand-in role's grants on, or ownership of, what the
+  snapshot does not list (types, languages, foreign servers, large objects, other databases).
 - Limit: a function body is the only text read for names. What only dynamic SQL, a scheduled command or
   the application names is not listed, so `removable` says no recorded or read dependent, not that
   removal is safe for the application. The removal script's own guard still applies.

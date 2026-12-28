@@ -548,6 +548,11 @@ export declare const GRANT_TARGETS: readonly [
 ];
 export declare const INPUTS: readonly ["database", "code", "project-config"];
 export declare const INPUT_STATUSES: readonly ["scanned", "not-provided", "incomplete"];
+/**
+ * What an audit says of a shim it finds installed. A newer shipped version reads `outdated` whatever
+ * depends on the shim; `removable` needs complete coverage and no dependent.
+ */
+export declare const INSTALLED_SHIM_STATES: readonly ["in-use", "removable", "outdated"];
 /** How a scanned database compares with the platform inventory the engine used. */
 export declare const INVENTORY_STATES: readonly ["matched", "differs", "none"];
 export interface IdSuppression {
@@ -564,6 +569,16 @@ export declare class InputFormatError extends ConfigurationError {
   constructor(message: string, file: string | null, problems: readonly string[]);
 }
 export type InputStatus = (typeof INPUT_STATUSES)[number];
+export interface InstalledShim {
+  id: string;
+  /** The oldest version a marker of the shim states. */
+  version: number;
+  shipped_version: number;
+  state: InstalledShimState;
+  /** The user's objects that depend on the shim, sorted. */
+  dependents: Subject[];
+}
+export type InstalledShimState = (typeof INSTALLED_SHIM_STATES)[number];
 export type InventoryState = (typeof INVENTORY_STATES)[number];
 /** The buckets a redacted string, a long number or a comment length falls into, shortest first. */
 export declare const LENGTH_BUCKETS: readonly ["0", "1-7", "8-31", "32-127", "128+"];
@@ -1154,22 +1169,7 @@ type ConfigKey =
     };
 /** What told the code scan to skip an entry of a scanned project. */
 declare const IGNORE_SOURCES: readonly ["default", "gitignore", "config"];
-/**
- * What an audit says of a shim it finds installed. A newer shipped version reads `outdated` whatever
- * depends on the shim; `removable` needs complete coverage and no dependent.
- */
-declare const INSTALLED_SHIM_STATES: readonly ["in-use", "removable", "outdated"];
 type IgnoreSource = (typeof IGNORE_SOURCES)[number];
-interface InstalledShim {
-  id: string;
-  /** The oldest version a marker of the shim states. */
-  version: number;
-  shipped_version: number;
-  state: InstalledShimState;
-  /** The user's objects that depend on the shim, sorted. */
-  dependents: Subject[];
-}
-type InstalledShimState = (typeof INSTALLED_SHIM_STATES)[number];
 interface Options {
   exposedSchemas?: readonly string[];
   /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */

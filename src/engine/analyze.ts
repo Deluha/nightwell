@@ -17,7 +17,7 @@ import { loadScoreDefinition } from "../score/load.ts";
 import type { ScoreDefinition } from "../model/score.ts";
 import { toolVersion } from "../tool-version.ts";
 import { extractFacts } from "./facts.ts";
-import { detectPlatform } from "./platform.ts";
+import { detectPlatform, carriesSignature } from "./platform.ts";
 import { runRules } from "./run.ts";
 import { suppress } from "./suppress.ts";
 
@@ -181,7 +181,7 @@ function fromDatabase(
     toolingSchemas: pack.manifest.platform.tooling_schemas,
     inventory: inventory ?? undefined,
     admitted,
-    shimmed: recognised.objects,
+    ...(carriesSignature(snapshot, pack.manifest) ? {} : { shimmed: recognised.objects }),
   });
   // An inventory that differs from the scan decided which objects are the platform's: what it let
   // through is stated no stronger than probable.

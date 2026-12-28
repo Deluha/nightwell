@@ -1,7 +1,7 @@
 // Which shims a scanned database already carries, and what of the user's still depends on each. An
 // object is a shim's only when its marker names a shipped shim that lists that very object, so a
 // marker alone cannot take an object out of a report. Every name comes from the shim index.
-import { referencedNames } from "../engine/facts.ts";
+import { referencedNames, typeName } from "../engine/facts.ts";
 import { coverageIncomplete } from "../engine/platform.ts";
 import { compareText } from "../model/canonical.ts";
 import {
@@ -12,20 +12,11 @@ import {
   type Subject,
 } from "../model/finding.ts";
 import type { InstalledShim } from "../model/report.ts";
-import { SHIM_MARKER_PATTERN, type Shim } from "../model/shim.ts";
+import { SHIM_KEY_PATTERN, SHIM_MARKER_PATTERN, type Shim } from "../model/shim.ts";
 import type { CatalogSnapshot } from "../model/snapshot.ts";
 import type { ShimSet } from "./load.ts";
-import { printedType } from "./sql.ts";
-
-/** The names of the recognised objects, as the snapshot's lists write them. */
-export interface ShimObjects {
-  schemas: ReadonlySet<string>;
-  roles: ReadonlySet<string>;
-  /** `schema.name`. */
-  tables: ReadonlySet<string>;
-  /** `schema.name(arguments)`, with the arguments both as the index and as the routine list write them. */
-  functions: ReadonlySet<string>;
-}
+import { dottedRelations, isShimGrant, isShimObject, type ShimObjects } from "./objects.ts";
+import { sameArguments, sameSignature } from "./sql.ts";
 
 export interface Recognition {
   objects: ShimObjects;
@@ -34,6 +25,7 @@ export interface Recognition {
 }
 
 const MARKER = new RegExp(SHIM_MARKER_PATTERN);
+const SHIM_KEY = new RegExp(SHIM_KEY_PATTERN);
 
 /** The queries whose rows name the recognised objects and what depends on them. */
 const NEEDED = [
@@ -41,6 +33,7 @@ const NEEDED = [
   "schemas",
   "roles",
   "relations",
+  "columns",
   "routines",
   "extensions",
   "dependencies",
@@ -51,34 +44,21 @@ const NEEDED = [
   "function-grants",
   "default-privileges",
   "user-mappings",
+  "database-grants",
+  "role-memberships",
+  "constraints",
+  "publications",
+  "publication-tables",
+  "publication-schemas",
+  "event-triggers",
 ] as const;
-
-/** The arguments of a signature, each a printed type name, or `name type` in the routine list. */
-const argumentList = (text: string): string[] => (text === "" ? [] : text.split(/, ?/));
-
-/**
- * The routine list writes arguments as `name type` and a comment's identity writes the types alone,
- * both in printed type names; the index writes the types in `pg_catalog`.
- */
-function sameArguments(listed: string, indexed: string): boolean {
-  const given = argumentList(listed);
-  const wanted = argumentList(indexed).map(printedType);
-  return (
-    given.length === wanted.length &&
-    wanted.every((type, at) => given[at] === type || given[at]?.endsWith(` ${type}`) === true)
-  );
-}
 
 /** Whether a comment is on the object an index entry names. */
 function isListed(object: Shim["objects"][number], on: Subject): boolean {
   if (object.kind === "role" || object.kind !== on.kind) return false;
   if (on.kind === "schema") return object.name === on.name;
   if (on.kind !== "function") return object.name === `${on.schema}.${on.name}`;
-  const [name, rest = ""] = object.name.split("(");
-  const printed = (text: string): string => argumentList(text).map(printedType).join(", ");
-  return (
-    name === `${on.schema}.${on.name}` && printed(on.signature ?? "") === printed(rest.slice(0, -1))
-  );
+  return sameSignature(`${on.schema}.${on.name}(${on.signature ?? ""})`, object.name);
 }
 
 interface Marked {
@@ -98,9 +78,25 @@ function markedObjects({ shims }: ShimSet, snapshot: CatalogSnapshot): Marked[] 
   });
 }
 
+/** Whether the snapshot holds the object an index entry names; no role, whose comment is not read. */
+function stands({ kind, name }: Shim["objects"][number], snapshot: CatalogSnapshot): boolean {
+  if (kind === "schema") return snapshot.schemas.some((schema) => schema.name === name);
+  if (kind === "table") {
+    return snapshot.relations.some((one) => `${one.schema}.${one.name}` === name);
+  }
+  return (
+    kind === "function" &&
+    snapshot.routines.some((one) =>
+      sameSignature(`${one.schema}.${one.name}(${one.signature})`, name),
+    )
+  );
+}
+
 interface Own {
   shim: Shim;
   version: number;
+  /** A listed object is there without this shim's marker, so its removal script refuses. */
+  unmarked: boolean;
   objects: ShimObjects & Record<keyof ShimObjects, Set<string>>;
 }
 
@@ -139,41 +135,13 @@ function byShim(set: ShimSet, snapshot: CatalogSnapshot): Own[] {
         if (kind === "role" && roles.has(name)) objects.roles.add(name);
       }
     }
-    return [{ shim, version: Math.min(...mine.map(({ version }) => version)), objects }];
+    // Another shim's marker does not count, a variant's included: the script asks for its own id.
+    const unmarked = shim.objects.some(
+      (object) => stands(object, snapshot) && !mine.some(({ on }) => isListed(object, on)),
+    );
+    const version = Math.min(...mine.map((one) => one.version));
+    return [{ shim, version, unmarked, objects }];
   });
-}
-
-const RELATION_PARTS: ReadonlySet<string> = new Set(["column", "column-default", "constraint"]);
-
-/** Whether a subject is a recognised object or a part of a recognised table. */
-export function isShimObject(objects: ShimObjects, subject: Subject): boolean {
-  const { kind, schema, name, signature, parent } = subject;
-  if (kind === "schema") return objects.schemas.has(name);
-  if (kind === "function") return objects.functions.has(`${schema}.${name}(${signature ?? ""})`);
-  if (RELATION_PARTS.has(kind)) return objects.tables.has(parent ?? "");
-  return kind === "table" && objects.tables.has(`${schema}.${name}`);
-}
-
-/** Whether a grant is on a recognised object. */
-export function isShimGrant(
-  objects: ShimObjects,
-  grant: CatalogSnapshot["grants"][number],
-): boolean {
-  switch (grant.on) {
-    case "schema":
-      return objects.schemas.has(grant.name);
-    case "function":
-      return objects.functions.has(`${grant.schema}.${grant.name}(${grant.signature ?? ""})`);
-    case "table":
-      return objects.tables.has(`${grant.schema}.${grant.name}`);
-    case "column":
-      // A column grant's name is the table and the column.
-      return [...objects.tables].some((table) =>
-        `${grant.schema}.${grant.name}`.startsWith(`${table}.`),
-      );
-    default:
-      return false;
-  }
 }
 
 /** The union of what every installed shim owns. */
@@ -211,8 +179,15 @@ const relationSubjects = ({
 }: CatalogSnapshot["relations"][number]): Subject[] =>
   kind === "sequence" ? [] : [named(RELATION_SUBJECT_KINDS[kind], schema, name)];
 
-/** What of the user's depends on the objects one shim owns; `all` is what every shim owns. */
-function dependentsOf(own: ShimObjects, all: ShimObjects, snapshot: CatalogSnapshot): Subject[] {
+/**
+ * What of the user's depends on the objects one shim owns; `all` is what every shim owns. `held` says
+ * that something depends on them that no subject kind names.
+ */
+function dependentsOf(
+  own: ShimObjects,
+  all: ShimObjects,
+  snapshot: CatalogSnapshot,
+): { dependents: Subject[]; held: boolean } {
   const found = new Map<string, Subject>();
   const add = (subject: Subject): void => {
     if (!isShimObject(all, subject)) found.set(subjectKey(subject), subject);
@@ -231,6 +206,13 @@ function dependentsOf(own: ShimObjects, all: ShimObjects, snapshot: CatalogSnaps
   }
   const inBodies = new Set([...found.values()].map(({ schema, name }) => `${schema}.${name}`));
 
+  const listedAt = new Map<string, typeof routines>();
+  for (const routine of routines) {
+    const name = `${routine.schema}.${routine.name}`;
+    const group = listedAt.get(name);
+    if (group === undefined) listedAt.set(name, [routine]);
+    else group.push(routine);
+  }
   for (const { from, to } of snapshot.dependencies) {
     const relation = to.kind === "column" ? (to.parent ?? "") : `${to.schema}.${to.name}`;
     const onOwned =
@@ -243,12 +225,47 @@ function dependentsOf(own: ShimObjects, all: ShimObjects, snapshot: CatalogSnaps
       continue;
     }
     // The two sources write a function's arguments differently: take the routine list's subject.
-    const listed = routines.filter(
-      ({ schema, name }) => schema === from.schema && name === from.name,
-    );
-    const [only, ...more] = listed;
+    const [only, ...more] = listedAt.get(`${from.schema}.${from.name}`) ?? [];
     if (only !== undefined && more.length === 0) add(routineSubject(only));
     else if (!inBodies.has(`${from.schema}.${from.name}`)) add(from);
+  }
+
+  // No dependency of a column on its type is read: the printed type says which it is.
+  for (const relation of snapshot.relations) {
+    if (relation.extension !== null) continue;
+    for (const column of relation.columns) {
+      const type = typeName(column.type);
+      if (
+        type !== null &&
+        (schemas.has(type.schema) || tables.has(`${type.schema}.${type.name}`))
+      ) {
+        add(named("column", relation.schema, column.name, `${relation.schema}.${relation.name}`));
+      }
+    }
+  }
+
+  // A constraint on an owned table goes with it only where the removal script exempts it.
+  for (const { schema, table, name, kind } of snapshot.constraints) {
+    const exempt =
+      kind === "primary-key" || kind === "not-null" || (kind === "unique" && SHIM_KEY.test(name));
+    if (exempt || !tables.has(`${schema}.${table}`)) continue;
+    const subject = named("constraint", schema, name, `${schema}.${table}`);
+    found.set(subjectKey(subject), subject);
+  }
+
+  for (const publication of snapshot.publications) {
+    if (
+      roles.has(publication.owner) ||
+      publication.schemas.some((schema) => schemas.has(schema)) ||
+      publication.tables.some(({ schema, table }) => tables.has(`${schema}.${table}`))
+    ) {
+      add(named("publication", null, publication.name));
+    }
+  }
+  for (const { name, routine } of snapshot.event_triggers) {
+    if (functions.has(`${routine.schema}.${routine.name}(${routine.signature})`)) {
+      add(named("event-trigger", null, name));
+    }
   }
 
   // What stands in an owned schema depends on it.
@@ -261,17 +278,28 @@ function dependentsOf(own: ShimObjects, all: ShimObjects, snapshot: CatalogSnaps
     if (schemas.has(extension.schema)) add(named("extension", extension.schema, extension.name));
   }
 
+  // Dropping a role ends its memberships, in both directions.
+  for (const { name, member_of } of snapshot.roles) {
+    for (const granted of member_of) {
+      if (roles.has(name) && !all.roles.has(granted)) add(named("role", null, granted));
+      if (roles.has(granted) && !all.roles.has(name)) add(named("role", null, name));
+    }
+  }
+
   // A role is not a dependency the dependencies query reads: what names or grants to it is listed.
   for (const policy of snapshot.policies) {
     if (policy.roles.some((role) => roles.has(role))) {
       add(named("policy", policy.schema, policy.name, `${policy.schema}.${policy.table}`));
     }
   }
+  const dotted = dottedRelations(snapshot);
   for (const grant of snapshot.grants) {
-    if (roles.has(grant.grantee) && !isShimGrant(all, grant)) add(grantSubject(grant));
+    const names = roles.has(grant.grantee) || roles.has(grant.grantor);
+    if (names && !isShimGrant(all, grant, dotted)) add(grantSubject(grant));
   }
   for (const entry of snapshot.default_privileges) {
-    if (roles.has(entry.grantee) || roles.has(entry.role)) add(defaultPrivilegeSubject(entry));
+    const names = roles.has(entry.grantee) || roles.has(entry.role);
+    if (names || schemas.has(entry.schema ?? "")) add(defaultPrivilegeSubject(entry));
   }
   for (const mapping of snapshot.user_mappings) {
     if (roles.has(mapping.role)) add(named("user-mapping", null, mapping.server, mapping.role));
@@ -288,19 +316,31 @@ function dependentsOf(own: ShimObjects, all: ShimObjects, snapshot: CatalogSnaps
   }
   for (const routine of routines) if (roles.has(routine.owner)) add(routineSubject(routine));
 
-  return [...found].sort(([a], [b]) => compareText(a, b)).map(([, subject]) => subject);
+  // A sequence has no subject kind here, so it holds its shim without being listed.
+  const held = snapshot.relations.some(
+    ({ kind, schema, owner, extension }) =>
+      kind === "sequence" && extension === null && (schemas.has(schema) || roles.has(owner)),
+  );
+  const dependents = [...found].sort(([a], [b]) => compareText(a, b)).map(([, subject]) => subject);
+  return { dependents, held };
 }
 
 export function recogniseShims(set: ShimSet, snapshot: CatalogSnapshot): Recognition {
   const owns = byShim(set, snapshot);
   const objects = union(owns);
   const incomplete = NEEDED.some((query) => coverageIncomplete(snapshot, query));
-  const installed = owns.map(({ shim, version, objects: own }): InstalledShim => {
-    const dependents = dependentsOf(own, objects, snapshot);
+  const installed = owns.map(({ shim, version, unmarked, objects: own }): InstalledShim => {
+    const { dependents, held } = dependentsOf(own, objects, snapshot);
+    // A requirement on a shim is also met by a variant of it.
+    const required = owns.some(
+      (other) =>
+        other.shim !== shim &&
+        other.shim.requires.some((id) => id === shim.id || id === shim.variant_of),
+    );
     const state =
       shim.version > version
         ? "outdated"
-        : dependents.length > 0 || incomplete
+        : dependents.length > 0 || held || unmarked || required || incomplete
           ? "in-use"
           : "removable";
     return { id: shim.id, version, shipped_version: shim.version, state, dependents };

@@ -1,5 +1,7 @@
 import { FEATURE_AREAS } from "./areas.ts";
 import {
+  AREA_SCORE_STATUSES,
+  BANDS,
   CATEGORIES,
   CONFIDENCES,
   CONNECTION_FAILURES,
@@ -18,6 +20,7 @@ import {
   SUBJECT_KINDS,
   TARGETS,
   TIE_KINDS,
+  TIE_SEVERITIES,
   TLS_STATES,
   IGNORE_SOURCES,
 } from "./enumerations.ts";
@@ -63,6 +66,7 @@ export const SCHEMA_NAMES = [
   "code-pack",
   "inventory",
   "config",
+  "score-definition",
 ] as const;
 export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
@@ -509,48 +513,74 @@ const codeReport = object({
   links_skipped: int,
 });
 
-const reportBody = object({
-  schema_version: { const: 1 },
-  tool: object({ name: { const: "nightwell" }, version: str }),
-  pack: object({
-    version: str,
-    format_version: int,
-    digest: { type: "string", pattern: DIGEST_PATTERN },
-    external: list(
+const counted = (keys: readonly string[]): Schema =>
+  object(Object.fromEntries(keys.map((key) => [key, int])));
+
+const areaScore: Schema = object({
+  area: oneOf(FEATURE_AREAS),
+  status: oneOf(AREA_SCORE_STATUSES),
+  gaps: list(object({ input: oneOf(INPUTS), status: oneOf(INPUT_STATUSES) })),
+  band: nullable(oneOf(BANDS)),
+  ties: nullable(
+    list(
       object({
-        name: { type: "string", pattern: PACK_NAME_PATTERN },
-        version: str,
-        digest: { type: "string", pattern: DIGEST_PATTERN },
+        confidence: oneOf(CONFIDENCES),
+        severities: counted(TIE_SEVERITIES),
+        tie_kinds: counted(TIE_KINDS),
       }),
     ),
-  }),
-  label: nullable(str),
-  config: nullable(
-    object({
-      path: str,
-      digest: { type: "string", pattern: DIGEST_PATTERN },
-      rules_off: list(object({ id: { type: "string", pattern: RULE_ID_PATTERN }, reason: str })),
-    }),
   ),
-  created_at: str,
-  tls: nullable(oneOf(TLS_STATES)),
-  connecting_role: nullable(ref("RolePosture")),
-  platform: nullable(
-    object({
-      deployment: oneOf(DEPLOYMENTS),
-      basis: list(oneOf(DEPLOYMENT_BASES)),
-      inventory: oneOf(INVENTORY_STATES),
-      hosted_reference: hostedReference,
-    }),
-  ),
-  inputs: object(Object.fromEntries(INPUTS.map((input) => [input, oneOf(INPUT_STATUSES)]))),
-  code: nullable(codeReport),
-  exposed_schemas: nullable(object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) })),
-  coverage: list(ref("CoverageEntry")),
-  rules: list(ruleSummary),
-  findings: list(ref("Finding")),
-  not_assessed: list(str),
+  share: nullable(object({ tied: int, total: int })),
 });
+
+const score: Schema = object({ definition_version: int, areas: list(areaScore) });
+
+const reportBody = object(
+  {
+    schema_version: { const: 1 },
+    tool: object({ name: { const: "nightwell" }, version: str }),
+    pack: object({
+      version: str,
+      format_version: int,
+      digest: { type: "string", pattern: DIGEST_PATTERN },
+      external: list(
+        object({
+          name: { type: "string", pattern: PACK_NAME_PATTERN },
+          version: str,
+          digest: { type: "string", pattern: DIGEST_PATTERN },
+        }),
+      ),
+    }),
+    label: nullable(str),
+    config: nullable(
+      object({
+        path: str,
+        digest: { type: "string", pattern: DIGEST_PATTERN },
+        rules_off: list(object({ id: { type: "string", pattern: RULE_ID_PATTERN }, reason: str })),
+      }),
+    ),
+    created_at: str,
+    tls: nullable(oneOf(TLS_STATES)),
+    connecting_role: nullable(ref("RolePosture")),
+    platform: nullable(
+      object({
+        deployment: oneOf(DEPLOYMENTS),
+        basis: list(oneOf(DEPLOYMENT_BASES)),
+        inventory: oneOf(INVENTORY_STATES),
+        hosted_reference: hostedReference,
+      }),
+    ),
+    inputs: object(Object.fromEntries(INPUTS.map((input) => [input, oneOf(INPUT_STATUSES)]))),
+    code: nullable(codeReport),
+    exposed_schemas: nullable(object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) })),
+    coverage: list(ref("CoverageEntry")),
+    rules: list(ruleSummary),
+    findings: list(ref("Finding")),
+    score,
+    not_assessed: list(str),
+  },
+  ["score"],
+);
 
 const ruleFileBody = object({
   schema_version: { const: 1 },
@@ -704,6 +734,31 @@ const configBody = object(
   ["label", "exposed_schemas", "format", "rules_off", "suppressions", "ignore"],
 );
 
+const atLeastOne: Schema = { type: "integer", minimum: 1 };
+const bandThreshold: Schema = object({ ties: atLeastOne, redesign: atLeastOne }, ["redesign"]);
+
+const scoreDefinitionBody = object({
+  schema_version: { const: 1 },
+  definition_version: atLeastOne,
+  band_confidences: { type: "array", items: oneOf(CONFIDENCES), minItems: 1 },
+  bands: object(
+    Object.fromEntries(
+      BANDS.filter((band) => band !== "none").map((band) => [band, bandThreshold]),
+    ),
+  ),
+  areas: object(
+    Object.fromEntries(
+      FEATURE_AREAS.map((area) => [
+        area,
+        object({
+          inputs: { type: "array", items: oneOf(INPUTS), minItems: 1 },
+          share: nullable(object({ outside_managed_schemas: bool, match: ref("Matcher") })),
+        }),
+      ]),
+    ),
+  ),
+});
+
 // The definitions each schema reaches, directly or through another definition.
 const NEEDS: Record<SchemaName, readonly string[]> = {
   report: ["Subject", "CoverageEntry", "RolePosture", "SourceRef", "Finding"],
@@ -714,6 +769,7 @@ const NEEDS: Record<SchemaName, readonly string[]> = {
   "code-pack": [],
   inventory: ["Subject"],
   config: ["Subject"],
+  "score-definition": ["ValueSpec", "Matcher"],
 };
 
 const BODIES: Record<SchemaName, Schema> = {
@@ -725,6 +781,7 @@ const BODIES: Record<SchemaName, Schema> = {
   "code-pack": codePackBody,
   inventory: inventoryBody,
   config: configBody,
+  "score-definition": scoreDefinitionBody,
 };
 
 // The release tag a package version belongs to: the version without any prerelease suffix.
@@ -755,5 +812,6 @@ export function buildSchemas(tag: string): Record<SchemaName, object> {
     "code-pack": build("code-pack"),
     inventory: build("inventory"),
     config: build("config"),
+    "score-definition": build("score-definition"),
   };
 }

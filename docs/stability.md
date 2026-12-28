@@ -196,6 +196,14 @@ A code finding can hold `reaches`, the database object its call names. The field
 so `schema_version` stays 1: a report without it reads as before, and ids do not change. A rule pack's digest
 covers the code data, which gains `database_links`.
 
+- The report gains `score` (`definition_version` and `areas`, one entry for each feature area with `status`,
+  `gaps`, `band`, `ties` and `share`), additive and optional, so `schema_version` stays 1: a report without it
+  reads as before. The score definition is `data/score/score.yaml` in the package
+  (`schema/score-definition.schema.json`, `schema_version` 1); no flag or option names another. A change to what
+  the score means raises `definition_version`. The score is not an effort or time estimate. The exported API
+  gains `BANDS`, `AREA_SCORE_STATUSES`, `TIE_SEVERITIES`, the types `Band`, `AreaScoreStatus`, `TieSeverity`,
+  `Score`, `AreaScore`, `ConfidenceTies` and `ScoreShare`, and `AuditReport.score`.
+
 ## Exit codes
 
 | Code | Meaning                                                                                     |

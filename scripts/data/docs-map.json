@@ -49,5 +49,9 @@
   {
     "area": ["src/index.ts", "docs/api-report.d.ts", "src/cli/**"],
     "doc": "docs/stability.md"
+  },
+  {
+    "area": ["src/score/**", "data/score/**"],
+    "doc": ".claude/skills/nightwell-development/references/domain/score.md"
   }
 ]

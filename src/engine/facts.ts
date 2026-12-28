@@ -2,6 +2,7 @@ import { confidenceRank, type Confidence, type Target } from "../model/enumerati
 import type { Fact, FactBase, FactKind, SubjectFacts } from "../model/facts.ts";
 import { compareText } from "../model/canonical.ts";
 import {
+  columnGrantRelation,
   databaseGrantKey,
   defaultPrivilegeSubject,
   grantSubject,
@@ -435,7 +436,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
 
   for (const grant of snapshot.grants) {
     const schema = grant.on === "schema" ? grant.name : grant.schema;
-    const objectName = grant.on === "column" ? (grant.name.split(".")[0] ?? "") : grant.name;
+    const objectName = grant.on === "column" ? columnGrantRelation(grant.name) : grant.name;
     const granted = grantSubject(grant);
     if (grant.on === "database" && options.inventory !== undefined) {
       if (listedGrants.has(databaseGrantKey(grant))) continue;

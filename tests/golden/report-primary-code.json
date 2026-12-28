@@ -23549,6 +23549,317 @@
     }
   ],
   "schema_version": 1,
+  "score": {
+    "areas": [
+      {
+        "area": "database",
+        "band": "high",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "incomplete"
+          }
+        ],
+        "share": {
+          "tied": 4,
+          "total": 64
+        },
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 1,
+              "needs-replacement": 47
+            },
+            "tie_kinds": {
+              "hosted-platform": 1,
+              "open-source-service": 31,
+              "postgres-extension": 16
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 5
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 3,
+              "postgres-extension": 2
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 1
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 1,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "auth",
+        "band": "high",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "incomplete"
+          }
+        ],
+        "share": null,
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 16,
+              "needs-replacement": 36
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 52,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 11
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 11,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 1
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 1,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "storage",
+        "band": "high",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "incomplete"
+          }
+        ],
+        "share": null,
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 24,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 24,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "realtime",
+        "band": "high",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "incomplete"
+          }
+        ],
+        "share": null,
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 11,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 11,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 3,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 3,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "edge-functions",
+        "band": "high",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "incomplete"
+          }
+        ],
+        "share": null,
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 11,
+              "needs-replacement": 10
+            },
+            "tie_kinds": {
+              "hosted-platform": 10,
+              "open-source-service": 11,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 2,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 2,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "rest",
+        "band": "high",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "incomplete"
+          }
+        ],
+        "share": {
+          "tied": 39,
+          "total": 39
+        },
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 84
+            },
+            "tie_kinds": {
+              "hosted-platform": 3,
+              "open-source-service": 81,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 24
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 24,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      }
+    ],
+    "definition_version": 1
+  },
   "tls": "none",
   "tool": {
     "name": "nightwell",

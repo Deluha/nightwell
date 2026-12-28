@@ -1,0 +1,622 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/score-definition.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "definition_version": { "type": "integer", "minimum": 1 },
+    "band_confidences": {
+      "type": "array",
+      "items": { "enum": ["certain", "probable", "possible"] },
+      "minItems": 1
+    },
+    "bands": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "object",
+          "properties": {
+            "ties": { "type": "integer", "minimum": 1 },
+            "redesign": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["ties"],
+          "additionalProperties": false
+        },
+        "medium": {
+          "type": "object",
+          "properties": {
+            "ties": { "type": "integer", "minimum": 1 },
+            "redesign": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["ties"],
+          "additionalProperties": false
+        },
+        "high": {
+          "type": "object",
+          "properties": {
+            "ties": { "type": "integer", "minimum": 1 },
+            "redesign": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["ties"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["low", "medium", "high"],
+      "additionalProperties": false
+    },
+    "areas": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "type": "object",
+          "properties": {
+            "inputs": {
+              "type": "array",
+              "items": { "enum": ["database", "code", "project-config"] },
+              "minItems": 1
+            },
+            "share": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "outside_managed_schemas": { "type": "boolean" },
+                    "match": { "$ref": "#/$defs/Matcher" }
+                  },
+                  "required": ["outside_managed_schemas", "match"],
+                  "additionalProperties": false
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["inputs", "share"],
+          "additionalProperties": false
+        },
+        "auth": {
+          "type": "object",
+          "properties": {
+            "inputs": {
+              "type": "array",
+              "items": { "enum": ["database", "code", "project-config"] },
+              "minItems": 1
+            },
+            "share": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "outside_managed_schemas": { "type": "boolean" },
+                    "match": { "$ref": "#/$defs/Matcher" }
+                  },
+                  "required": ["outside_managed_schemas", "match"],
+                  "additionalProperties": false
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["inputs", "share"],
+          "additionalProperties": false
+        },
+        "storage": {
+          "type": "object",
+          "properties": {
+            "inputs": {
+              "type": "array",
+              "items": { "enum": ["database", "code", "project-config"] },
+              "minItems": 1
+            },
+            "share": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "outside_managed_schemas": { "type": "boolean" },
+                    "match": { "$ref": "#/$defs/Matcher" }
+                  },
+                  "required": ["outside_managed_schemas", "match"],
+                  "additionalProperties": false
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["inputs", "share"],
+          "additionalProperties": false
+        },
+        "realtime": {
+          "type": "object",
+          "properties": {
+            "inputs": {
+              "type": "array",
+              "items": { "enum": ["database", "code", "project-config"] },
+              "minItems": 1
+            },
+            "share": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "outside_managed_schemas": { "type": "boolean" },
+                    "match": { "$ref": "#/$defs/Matcher" }
+                  },
+                  "required": ["outside_managed_schemas", "match"],
+                  "additionalProperties": false
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["inputs", "share"],
+          "additionalProperties": false
+        },
+        "edge-functions": {
+          "type": "object",
+          "properties": {
+            "inputs": {
+              "type": "array",
+              "items": { "enum": ["database", "code", "project-config"] },
+              "minItems": 1
+            },
+            "share": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "outside_managed_schemas": { "type": "boolean" },
+                    "match": { "$ref": "#/$defs/Matcher" }
+                  },
+                  "required": ["outside_managed_schemas", "match"],
+                  "additionalProperties": false
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["inputs", "share"],
+          "additionalProperties": false
+        },
+        "rest": {
+          "type": "object",
+          "properties": {
+            "inputs": {
+              "type": "array",
+              "items": { "enum": ["database", "code", "project-config"] },
+              "minItems": 1
+            },
+            "share": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "outside_managed_schemas": { "type": "boolean" },
+                    "match": { "$ref": "#/$defs/Matcher" }
+                  },
+                  "required": ["outside_managed_schemas", "match"],
+                  "additionalProperties": false
+                },
+                { "type": "null" }
+              ]
+            }
+          },
+          "required": ["inputs", "share"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["database", "auth", "storage", "realtime", "edge-functions", "rest"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["schema_version", "definition_version", "band_confidences", "bands", "areas"],
+  "additionalProperties": false,
+  "$defs": {
+    "ValueSpec": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "exact": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              ]
+            }
+          },
+          "required": ["exact"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "prefix": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              ]
+            }
+          },
+          "required": ["prefix"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "glob": {
+              "anyOf": [
+                { "type": "string" },
+                { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              ]
+            }
+          },
+          "required": ["glob"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Matcher": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "all": { "type": "array", "items": { "$ref": "#/$defs/Matcher" }, "minItems": 1 }
+          },
+          "required": ["all"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": { "type": "array", "items": { "$ref": "#/$defs/Matcher" }, "minItems": 1 }
+          },
+          "required": ["any"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "not": { "$ref": "#/$defs/Matcher" } },
+          "required": ["not"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "subject-kind": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "schema",
+                  "table",
+                  "column",
+                  "column-default",
+                  "constraint",
+                  "index",
+                  "policy",
+                  "rls",
+                  "function",
+                  "trigger",
+                  "view",
+                  "materialized-view",
+                  "grant",
+                  "default-privilege",
+                  "extension",
+                  "publication",
+                  "publication-table",
+                  "replica-identity",
+                  "role-setting",
+                  "cron-job",
+                  "vault-secret",
+                  "queue",
+                  "foreign-server",
+                  "user-mapping",
+                  "foreign-table",
+                  "bucket",
+                  "comment",
+                  "operator",
+                  "role",
+                  "event-trigger",
+                  "type",
+                  "security-label",
+                  "code-call",
+                  "code-import",
+                  "code-literal",
+                  "environment-name",
+                  "source-file",
+                  "config-key",
+                  "edge-function"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": ["subject-kind"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "in-schema": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["in-schema"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "calls-routine": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["calls-routine"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "references-relation": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["references-relation"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "references-type": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["references-type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "names-role": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["names-role"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "reads-setting": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["reads-setting"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "role-setting": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["role-setting"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "extension": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["extension"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "publication-member": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["publication-member"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "privilege": {
+              "type": "object",
+              "properties": {
+                "role": { "$ref": "#/$defs/ValueSpec" },
+                "privilege": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              },
+              "required": ["role", "privilege"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["privilege"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "exposed-schema": { "type": "boolean" } },
+          "required": ["exposed-schema"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-factory": {
+              "type": "object",
+              "properties": {
+                "package": { "$ref": "#/$defs/ValueSpec" },
+                "name": { "$ref": "#/$defs/ValueSpec" }
+              },
+              "required": ["package", "name"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["sdk-factory"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-call": {
+              "type": "string",
+              "pattern": "^(?=.{1,200}$)[^.*\\s]+(\\.(\\*|[^.*\\s]+))*$"
+            }
+          },
+          "required": ["sdk-call"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sdk-argument": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "position": { "type": "integer", "minimum": 1 },
+                    "value": { "$ref": "#/$defs/ValueSpec" },
+                    "member": { "type": "string" }
+                  },
+                  "required": ["position", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "position": { "type": "integer", "minimum": 1 },
+                    "present": { "const": true },
+                    "member": { "type": "string" }
+                  },
+                  "required": ["position", "present"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": { "type": "string" },
+                    "value": { "$ref": "#/$defs/ValueSpec" },
+                    "member": { "type": "string" }
+                  },
+                  "required": ["key", "value"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": { "type": "string" },
+                    "present": { "const": true },
+                    "member": { "type": "string" }
+                  },
+                  "required": ["key", "present"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["sdk-argument"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "imports-package": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["imports-package"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "environment-name": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["environment-name"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "url-literal": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": { "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" } },
+                  "required": ["host"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": { "path": { "type": "string", "pattern": "^/[^\\r\\n]{0,199}$" } },
+                  "required": ["path"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+                    "path": { "type": "string", "pattern": "^/[^\\r\\n]{0,199}$" }
+                  },
+                  "required": ["host", "path"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["url-literal"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "request-header": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+                "url": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+                      },
+                      "required": ["host"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "path": { "type": "string", "pattern": "^/[^\\r\\n]{0,199}$" }
+                      },
+                      "required": ["path"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "host": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" },
+                        "path": { "type": "string", "pattern": "^/[^\\r\\n]{0,199}$" }
+                      },
+                      "required": ["host", "path"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": ["name", "url"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["request-header"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "literal-prefix": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" } },
+          "required": ["literal-prefix"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "declares-type": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["declares-type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "project-path": { "$ref": "#/$defs/ValueSpec" } },
+          "required": ["project-path"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "config-key": {
+              "oneOf": [
+                { "type": "string", "pattern": "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "^(\\*|[^.*\\r\\n]+)(\\.(\\*|[^.*\\r\\n]+))*$"
+                    },
+                    "switch": { "type": "string", "pattern": "^[^\\r\\n]{1,200}$" }
+                  },
+                  "required": ["path", "switch"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["config-key"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

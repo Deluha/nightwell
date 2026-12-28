@@ -21,6 +21,8 @@ export type {
 } from "./model/config.ts";
 export { FEATURE_AREAS, type FeatureArea } from "./model/areas.ts";
 export {
+  AREA_SCORE_STATUSES,
+  BANDS,
   CATEGORIES,
   CONFIDENCES,
   CONNECTION_FAILURES,
@@ -41,7 +43,10 @@ export {
   SUBJECT_KINDS,
   TARGETS,
   TIE_KINDS,
+  TIE_SEVERITIES,
   TLS_STATES,
+  type AreaScoreStatus,
+  type Band,
   type Category,
   type Confidence,
   type ConnectionFailure,
@@ -62,6 +67,7 @@ export {
   type SubjectKind,
   type Target,
   type TieKind,
+  type TieSeverity,
   type TlsState,
 } from "./model/enumerations.ts";
 export {
@@ -90,6 +96,7 @@ export type {
   RenderOptions,
   RuleSummary,
 } from "./model/report.ts";
+export type { AreaScore, ConfidenceTies, Score, ScoreShare } from "./model/score.ts";
 export type { PlatformFingerprint, PlatformInventory } from "./model/inventory.ts";
 export type {
   ConnectionRules,

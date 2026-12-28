@@ -17413,6 +17413,337 @@
     }
   ],
   "schema_version": 1,
+  "score": {
+    "areas": [
+      {
+        "area": "database",
+        "band": "medium",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "not-provided"
+          }
+        ],
+        "share": {
+          "tied": 4,
+          "total": 64
+        },
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 1,
+              "needs-replacement": 21
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 6,
+              "postgres-extension": 16
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 3
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 1,
+              "postgres-extension": 2
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "auth",
+        "band": "medium",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "not-provided"
+          },
+          {
+            "input": "project-config",
+            "status": "not-provided"
+          }
+        ],
+        "share": null,
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 1,
+              "needs-replacement": 21
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 22,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 1,
+              "needs-replacement": 11
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 12,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 1
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 1,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "storage",
+        "band": "high",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "not-provided"
+          },
+          {
+            "input": "project-config",
+            "status": "not-provided"
+          }
+        ],
+        "share": null,
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 10,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 10,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "realtime",
+        "band": "medium",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "not-provided"
+          },
+          {
+            "input": "project-config",
+            "status": "not-provided"
+          }
+        ],
+        "share": null,
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 4,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 4,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 3,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 3,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "edge-functions",
+        "band": "medium",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "not-provided"
+          },
+          {
+            "input": "project-config",
+            "status": "not-provided"
+          }
+        ],
+        "share": null,
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 2,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 2,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 2,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 2,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      },
+      {
+        "area": "rest",
+        "band": "high",
+        "gaps": [
+          {
+            "input": "code",
+            "status": "not-provided"
+          },
+          {
+            "input": "project-config",
+            "status": "not-provided"
+          }
+        ],
+        "share": {
+          "tied": 39,
+          "total": 39
+        },
+        "status": "incomplete",
+        "ties": [
+          {
+            "confidence": "certain",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 74
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 74,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "probable",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          },
+          {
+            "confidence": "possible",
+            "severities": {
+              "needs-redesign": 0,
+              "needs-replacement": 0
+            },
+            "tie_kinds": {
+              "hosted-platform": 0,
+              "open-source-service": 0,
+              "postgres-extension": 0
+            }
+          }
+        ]
+      }
+    ],
+    "definition_version": 1
+  },
   "tls": "none",
   "tool": {
     "name": "nightwell",

@@ -19,6 +19,41 @@ Ties by area      redesign  replacement  |  extension  open-source  hosted-only 
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 Counted findings: 544 certain, 50 probable, 1 possible
 
+Dependency score by area
+Confidence  redesign  replacement  |  extension  open-source  hosted-only
+database: band high, status incomplete, share 4/64 tied
+  gaps: code incomplete
+  certain          1           47  |         16           31            1
+  probable         0            5  |          2            3            0
+  possible         0            1  |          0            1            0
+auth: band high, status incomplete
+  gaps: code incomplete
+  certain         16           36  |          0           52            0
+  probable         0           11  |          0           11            0
+  possible         0            1  |          0            1            0
+storage: band high, status incomplete
+  gaps: code incomplete
+  certain         24            0  |          0           24            0
+  probable         0            0  |          0            0            0
+  possible         0            0  |          0            0            0
+realtime: band high, status incomplete
+  gaps: code incomplete
+  certain         11            0  |          0           11            0
+  probable         3            0  |          0            3            0
+  possible         0            0  |          0            0            0
+edge-functions: band high, status incomplete
+  gaps: code incomplete
+  certain         11           10  |          0           11           10
+  probable         2            0  |          0            2            0
+  possible         0            0  |          0            0            0
+rest: band high, status incomplete, share 39/39 tied
+  gaps: code incomplete
+  certain          0           84  |          0           81            3
+  probable         0           24  |          0           24            0
+  possible         0            0  |          0            0            0
+Each confidence counts an item once; tie kinds are not added together. The score is not an effort or
+time estimate.
+
 Findings
 database
   Table query through a client (code.data.query)
@@ -252,7 +287,7 @@ rest
       public.cellars.cellars_insert_creator, public.profiles.profiles_admin_all,
       public.tasting_notes.tasting_notes_select_member (+21 more)
 
-Possible matches, by name and call shape (not counted above)
+Possible matches, by name and call shape (counted only as possible in the score)
 database
   Table query through a client (code.data.query)
     severity: needs-replacement   tie kind: open-source-service   count: 1

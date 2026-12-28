@@ -26,6 +26,9 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 
 `.claude/settings.json` holds the session's permissions and hooks; changing it is ask-first.
 
+Until 2026-12-30 (owner, 2026-12-28) edits to `package.json`, the skill documents and the registration files
+`scripts/data/docs-map.json` and `scripts/data/future-paths.json` do not prompt; the ask-first list still applies.
+
 - **Allow:** the verify command and its parts, a single test file through the test runner, and
   read-only git commands. The formatter is not on the allow list, so it prompts, because it
   rewrites files whose edits must ask.

@@ -25,6 +25,7 @@
   },
   "files": [
     "bin/",
+    "data/",
     "dist/",
     "packs/",
     "queries/",

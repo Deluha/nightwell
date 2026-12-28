@@ -11,6 +11,7 @@ import type {
   TlsState,
 } from "./enumerations.ts";
 import type { Finding } from "./finding.ts";
+import type { Score } from "./score.ts";
 import type { CoverageEntry, RolePosture } from "./snapshot.ts";
 
 export interface RuleSummary {
@@ -110,7 +111,28 @@ export interface AuditReport {
   rules: RuleSummary[];
   /** Sorted by area, rule id, then id. */
   findings: Finding[];
+  /** Absent from a report written before the score existed. */
+  score?: Score;
   not_assessed: string[];
+}
+
+/**
+ * The findings by how a report counts them: those an unexpired suppression takes out, then, of the
+ * rest, those of experimental rules and those of the other rules.
+ */
+export function splitFindings(
+  findings: readonly Finding[],
+  rules: readonly Pick<RuleSummary, "id" | "status">[],
+): { stable: Finding[]; experimental: Finding[]; suppressed: Finding[] } {
+  const apart = new Set(
+    rules.filter((rule) => rule.status === "experimental").map((rule) => rule.id),
+  );
+  const shown = findings.filter((finding) => finding.suppression?.expired !== false);
+  return {
+    stable: shown.filter((finding) => !apart.has(finding.rule_id)),
+    experimental: shown.filter((finding) => apart.has(finding.rule_id)),
+    suppressed: findings.filter((finding) => finding.suppression?.expired === false),
+  };
 }
 
 /** What a renderer may be told besides the report; every field has a default. */

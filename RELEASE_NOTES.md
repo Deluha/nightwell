@@ -370,3 +370,12 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - The code data of a rule pack gains `database_links`.
 - Known limit: a report over 64 MiB is refused by `render`, though `audit` writes it: about 48,000 findings reach
   that size.
+
+### Dependency score (Phase 5)
+
+- The report and the terminal summary give a dependency score for each feature area: a band (none, low,
+  medium or high), the items counted by confidence, severity and tie kind, and, for the database and REST
+  areas, the share of objects a tie touches. An area whose inputs were not scanned reads `not scanned`.
+- The thresholds are a judgement, not a measurement. The score is not an effort or time estimate, and
+  Nightwell gives none. There is no overall number.
+- The report gains the optional field `score`; `schema_version` stays 1.

@@ -9,6 +9,9 @@ import type { Finding } from "../model/finding.ts";
 import { NOT_ASSESSED, type AuditReport, type RuleSummary } from "../model/report.ts";
 import { packNameOf, type Rule, type RulePack } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
+import { computeScore, computeShares, type Shares } from "../score/compute.ts";
+import { loadScoreDefinition } from "../score/load.ts";
+import type { ScoreDefinition } from "../model/score.ts";
 import { toolVersion } from "../tool-version.ts";
 import { extractFacts } from "./facts.ts";
 import { detectPlatform } from "./platform.ts";
@@ -116,7 +119,7 @@ type DatabasePart = Pick<
   | "coverage"
   | "rules"
   | "findings"
-> & { status: InputStatus };
+> & { status: InputStatus; shares: Shares };
 
 function withoutDatabase(): DatabasePart {
   return {
@@ -130,6 +133,7 @@ function withoutDatabase(): DatabasePart {
     rules: [],
     findings: [],
     status: "not-provided",
+    shares: {},
   };
 }
 
@@ -152,6 +156,7 @@ function fromDatabase(
   pack: RulePack,
   options: Options,
   project: ProjectFacts,
+  definition: ScoreDefinition,
 ): DatabasePart {
   const configured = options.config;
   const settings = configured?.config;
@@ -218,6 +223,13 @@ function fromDatabase(
     rules,
     findings,
     status: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
+    shares: computeShares(
+      definition,
+      facts,
+      findings,
+      rules,
+      pack.manifest.platform.managed_schemas,
+    ),
   };
 }
 
@@ -249,8 +261,16 @@ export function analyzeWith(
       pack.rules.map((rule) => rule.id),
     );
   }
+  const definition = loadScoreDefinition();
   const database =
-    snapshot === null ? withoutDatabase() : fromDatabase(snapshot, pack, options, project);
+    snapshot === null
+      ? withoutDatabase()
+      : fromDatabase(snapshot, pack, options, project, definition);
+  const inputs: AuditReport["inputs"] = {
+    database: database.status,
+    code: "not-provided",
+    "project-config": "not-provided",
+  };
 
   return {
     schema_version: 1,
@@ -277,16 +297,17 @@ export function analyzeWith(
     tls: database.tls,
     connecting_role: database.connecting_role,
     platform: database.platform,
-    inputs: {
-      database: database.status,
-      code: "not-provided",
-      "project-config": "not-provided",
-    },
+    inputs,
     code: null,
     exposed_schemas: database.exposed_schemas,
     coverage: database.coverage,
     rules: database.rules,
     findings: database.findings,
+    score: computeScore(
+      definition,
+      { inputs, findings: database.findings, rules: database.rules },
+      database.shares,
+    ),
     not_assessed: [...NOT_ASSESSED],
   };
 }

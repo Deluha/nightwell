@@ -16,6 +16,41 @@ Ties by area      redesign  replacement  |  extension  open-source  hosted-only 
   total                 24          430  |         18          436            0  |         5
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
+Dependency score by area
+Confidence  redesign  replacement  |  extension  open-source  hosted-only
+database: band medium, status incomplete, share 4/64 tied
+  gaps: code not provided
+  certain          1           21  |         16            6            0
+  probable         0            3  |          2            1            0
+  possible         0            0  |          0            0            0
+auth: band medium, status incomplete
+  gaps: code not provided, project config not provided
+  certain          1           21  |          0           22            0
+  probable         1           11  |          0           12            0
+  possible         0            1  |          0            1            0
+storage: band high, status incomplete
+  gaps: code not provided, project config not provided
+  certain         10            0  |          0           10            0
+  probable         0            0  |          0            0            0
+  possible         0            0  |          0            0            0
+realtime: band medium, status incomplete
+  gaps: code not provided, project config not provided
+  certain          4            0  |          0            4            0
+  probable         3            0  |          0            3            0
+  possible         0            0  |          0            0            0
+edge-functions: band medium, status incomplete
+  gaps: code not provided, project config not provided
+  certain          2            0  |          0            2            0
+  probable         2            0  |          0            2            0
+  possible         0            0  |          0            0            0
+rest: band high, status incomplete, share 39/39 tied
+  gaps: code not provided, project config not provided
+  certain          0           74  |          0           74            0
+  probable         0            0  |          0            0            0
+  possible         0            0  |          0            0            0
+Each confidence counts an item once; tie kinds are not added together. The score is not an effort or
+time estimate.
+
 Findings
 database
   Scheduled job in pg_cron (db.cron.job)

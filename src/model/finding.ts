@@ -197,6 +197,14 @@ export function grantSubject(grant: {
   };
 }
 
+/**
+ * The relation name of a column grant's joined `relation.column` name. The joined name is ambiguous,
+ * so a relation whose own name contains a dot is cut at the first dot.
+ */
+export function columnGrantRelation(name: string): string {
+  return name.split(".")[0] ?? "";
+}
+
 /** One string per database-level grant (grantee and privilege), for maps and sets. */
 export function databaseGrantKey(grant: { grantee: string; privilege: string }): string {
   return JSON.stringify([grant.grantee, grant.privilege]);

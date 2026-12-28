@@ -20,11 +20,11 @@ offline suite.
 
 | File                                        | Holds                                                                                                                                                 |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/data/docs-map.json`                | The area-to-document map (R7)                                                                                                                         |
+| `scripts/data/docs-map.json`                | The area-to-document map (R7); the phase that adds a code home adds its entry                                                                         |
 | `scripts/data/production-dependencies.json` | The allowed production dependency tree: `pg`, `@babel/parser`, `smol-toml` and their dependencies, bundled into the package                           |
 | `queries/allow-list.json`                   | The relations with their columns, the functions with their signatures, the value functions, the settings and the types a collector query may use (R1) |
 | `queries/deny-list.json`                    | The relations and functions no query may name, even if the allow-list does; simple globs (R1)                                                         |
-| `scripts/data/future-paths.json`            | Paths the guidance names for phases not yet built; an entry fails once its path exists                                                                |
+| `scripts/data/future-paths.json`            | Paths the guidance names for phases not yet built; an entry fails once its path exists, so the phase that creates it removes the entry                |
 | `docs/api-report.d.ts`                      | The committed API report; `tests/api/report.test.ts` diffs it against a fresh one, and `npm run api-report` rewrites it                               |
 | `scripts/data/loaded-words.json`            | The reviewed list of words and phrases no rule text may contain (R11)                                                                                 |
 | `scripts/data/forbidden-identifiers.json`   | The R2 test list used until the rule pack exists (Phase 2)                                                                                            |

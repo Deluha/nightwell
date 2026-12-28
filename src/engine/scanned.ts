@@ -9,6 +9,8 @@ import { analyze, analyzeWith } from "./analyze.ts";
 import { joinCode, type DirectiveNote } from "./code.ts";
 import { projectFacts } from "./project-config.ts";
 import { mayBeShown } from "./shown.ts";
+import { computeScore, sharesOf } from "../score/compute.ts";
+import { loadScoreDefinition } from "../score/load.ts";
 
 export interface ScannedOptions {
   label: AuditReport["label"];
@@ -51,11 +53,14 @@ export async function scannedReport(
     code: scan.code,
     coverage: [...analysis.coverage, ...scan.coverage, ...scan.projectConfig.coverage],
   };
-  return joinCode(scanned, pack, scan, {
+  const joined = await joinCode(scanned, pack, scan, {
     ...(config === undefined ? {} : { config }),
     inline: options.inline,
     refuses,
     ...(options.check === undefined ? {} : { check: options.check }),
     ...(snapshot === null ? {} : { database: { snapshot, pack: code } }),
   });
+  // Scored again over what the files added; they change no share, which is of database objects.
+  const score = computeScore(loadScoreDefinition(), joined.report, sharesOf(analysis.score));
+  return { ...joined, report: { ...joined.report, score } };
 }

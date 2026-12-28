@@ -1,9 +1,12 @@
 -- Removes Nightwell shim roles, version 1 (Stand-in roles).
--- Refuses, changing nothing, when an object is not this shim's own or something depends on one.
--- A membership in one of its roles, or one that such a role holds in a role outside the shim, counts
--- as a dependent, the running role's own included; memberships between the shim's own roles do not.
+-- Refuses, changing nothing, when an object is not this shim's own, something depends on one or
+-- a stand-in table holds rows.
+-- A membership in one of its roles, or one that such a role holds in a role outside the shim,
+-- counts as a dependent, the running role's own included; memberships between the shim's own
+-- roles do not.
 -- PostgreSQL does not track calls inside function bodies held as text, so those are not listed.
 -- It authenticates nobody, stores no file and delivers no message.
+-- Run as a superuser.
 -- Run with: psql -v ON_ERROR_STOP=1 -f <file>
 -- Tested as a superuser on PostgreSQL 17 only.
 
@@ -13,6 +16,7 @@ begin;
 -- stand-in table holds rows.
 set local row_security = off;
 
+-- to_regclass raises on a function's name with a qualified argument type, so it sees table names only.
 do $nightwell$
 declare
   problems pg_catalog.text;
@@ -45,21 +49,23 @@ begin
     from wanted w where w.kind = 'function' and pg_catalog.to_regprocedure(w.name) is not null
     union all
     select w.kind, w.name, 'pg_catalog.pg_class'::pg_catalog.regclass,
-      pg_catalog.to_regclass(w.name),
-      pg_catalog.obj_description(pg_catalog.to_regclass(w.name), 'pg_class')
-    from wanted w where w.kind = 'table' and pg_catalog.to_regclass(w.name) is not null
+      pg_catalog.to_regclass(case when w.kind = 'table' then w.name end),
+      pg_catalog.obj_description(pg_catalog.to_regclass(case when w.kind = 'table' then w.name end), 'pg_class')
+    from wanted w where w.kind = 'table' and pg_catalog.to_regclass(case when w.kind = 'table' then w.name end) is not null
   ), dependents as (
     select pg_catalog.pg_describe_object(d.classid, d.objid, d.objsubid) as what, f.kind, f.name
     from found f
     join pg_catalog.pg_depend d on d.refclassid = f.classid and d.refobjid = f.objid
     where d.deptype in ('n', 'a')
       and not exists (select from found own where own.classid = d.classid and own.objid = d.objid)
-      -- The table's own key, not-null constraints and defaults are dropped with it.
+      -- The table's primary key, the unique constraints this shim names users_key_<n>, its not-null
+      -- constraints and its defaults are dropped with it. Any other unique constraint is a dependent.
       and not (d.classid = 'pg_catalog.pg_attrdef'::pg_catalog.regclass and d.deptype = 'a')
       and not exists (
         select from pg_catalog.pg_constraint c
         where d.classid = 'pg_catalog.pg_constraint'::pg_catalog.regclass and c.oid = d.objid
-          and c.conrelid = f.objid and c.contype in ('p', 'n')
+          and c.conrelid = f.objid
+          and (c.contype in ('p', 'n') or (c.contype = 'u' and c.conname ~ '^users_key_[0-9]+$'))
       )
     union
     select case
@@ -102,7 +108,7 @@ begin
       ('role', 'nightwell_service_login'),
       ('schema', 'nightwell_shim')
     ) as t(kind, name)
-    where t.kind = 'table' and pg_catalog.to_regclass(t.name) is not null
+    where t.kind = 'table' and pg_catalog.to_regclass(case when t.kind = 'table' then t.name end) is not null
   loop
     execute 'lock table ' || stand_in || ' in access exclusive mode';
     execute 'select exists (select from ' || stand_in || ')' into filled;

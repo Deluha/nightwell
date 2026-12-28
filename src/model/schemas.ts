@@ -781,7 +781,6 @@ const shimIndexBody = object({
           kind: oneOf(SHIM_OBJECT_KINDS),
           name: { type: "string", pattern: SHIM_OBJECT_PATTERN },
         }),
-        minItems: 1,
       },
     }),
     minItems: 1,

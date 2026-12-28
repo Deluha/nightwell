@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -33,8 +33,18 @@ const index = (...entries: Entry[]): string =>
 describe("the shim index", () => {
   test("the shipped shims load in apply order with their SQL", () => {
     const { shims, sql, guard } = loadShims();
-    expect(shims.map((shim) => shim.id)).toEqual(["roles", "auth-helpers"]);
-    expect([...sql.keys()]).toEqual(["roles", "auth-helpers"]);
+    const ids = [
+      "roles",
+      "roles-no-bypass",
+      "auth-helpers",
+      "extensions-schema",
+      "auth-users",
+      "self-check",
+      "no-bypass-policies",
+    ];
+    expect(shims.map((shim) => shim.id)).toEqual(ids);
+    expect([...sql.keys()]).toEqual(ids);
+    expect([...loadShims().perTable.keys()]).toEqual(["no-bypass-policies"]);
     expect(guard.apply).toContain("@objects@");
     expect(guard.remove).toContain("@objects@");
   });
@@ -50,9 +60,12 @@ describe("the shim index", () => {
     for (const text of loadShims().sql.values()) {
       for (const section of [
         "Stands in for:",
+        "Grants:",
         "Contract",
         "Does not do:",
         "Tested:",
+        "Run as a superuser.",
+        "Tested as a superuser on PostgreSQL 17 only.",
         "Source and licence:",
         "It authenticates nobody, stores no file and delivers no message.",
       ]) {
@@ -64,6 +77,19 @@ describe("the shim index", () => {
   test("variants may create the same object", () => {
     const text = index({ object: "r" }, { id: "b", variant_of: "a", object: "r" });
     expect(parseShimIndex(text).shims).toHaveLength(2);
+  });
+
+  test("a requirement is met by a variant of the required shim", () => {
+    const text = index(
+      { id: "b", variant_of: "a", object: "r" },
+      { id: "c", requires: "a" },
+      { object: "r" },
+    );
+    expect(parseShimIndex(text).shims).toHaveLength(3);
+  });
+
+  test("a shim may list no object", () => {
+    expect(parseShimIndex(index({ objects: "" })).shims[0]?.objects).toEqual([]);
   });
 
   const object = (kind: string, name: string): string => `{ kind: ${kind}, name: "${name}" }`;
@@ -106,15 +132,30 @@ describe("the shim index", () => {
     expect(() => parseShimIndex(text)).toThrow(InputFormatError);
   });
 
-  test.each(["roles.sql", "guard.remove.sql", "index.yaml"])("a missing %s is refused", (file) => {
+  test("an emptied objects list names the shim and the missing file", () => {
     const directory = mkdtempSync(join(tmpdir(), "nightwell-shims-"));
     try {
       cpSync("data/shims", directory, { recursive: true });
-      expect(loadShims(directory).shims).toHaveLength(2);
-      rmSync(join(directory, file));
-      expect(() => loadShims(directory)).toThrow(InputFormatError);
+      writeFileSync(join(directory, "index.yaml"), index({ id: "emptied", objects: "" }));
+      writeFileSync(join(directory, "emptied.sql"), "-- h\n");
+      expect(() => loadShims(directory)).toThrow(/emptied lists no object.*emptied\.table\.sql/);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
   });
+
+  test.each(["roles.sql", "no-bypass-policies.table.sql", "guard.remove.sql", "index.yaml"])(
+    "a missing %s is refused",
+    (file) => {
+      const directory = mkdtempSync(join(tmpdir(), "nightwell-shims-"));
+      try {
+        cpSync("data/shims", directory, { recursive: true });
+        expect(loadShims(directory).shims).toHaveLength(7);
+        rmSync(join(directory, file));
+        expect(() => loadShims(directory)).toThrow(InputFormatError);
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    },
+  );
 });

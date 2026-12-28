@@ -37,12 +37,13 @@ export interface Shim {
   version: number;
   title: string;
   stage: ShimStage;
+  /** Ids of shims listed earlier; a requirement on a shim is also met by a variant of it. */
   requires: string[];
   /** The shim this one is an alternative to; only such shims may create the same object. */
   variant_of: string | null;
   /** The ids of the rules whose findings the shim answers. */
   answers: string[];
-  /** In creation order. */
+  /** In creation order; empty when the statements are generated, one set for each table. */
   objects: ShimObject[];
 }
 

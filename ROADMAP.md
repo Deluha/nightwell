@@ -993,11 +993,14 @@ existing SQL valid — it authenticates nobody, stores no file and delivers no m
 
 Decided by the session under the owner's delegation; for the owner to ratify (2026-12-28):
 
-- Six shims ship: `roles`, `roles-no-bypass` (its variant), `auth-helpers`, `auth-users`, `extensions-schema`
-  and `self-check`. Their SQL and their index are data in `data/shims/`.
+- Seven shims ship: `roles`, `roles-no-bypass` (its variant), `auth-helpers`, `auth-users`,
+  `extensions-schema`, `self-check` and `no-bypass-policies`, the per-table policies the variant needs after
+  the schema is loaded. Their SQL and their index are data in `data/shims/`.
 - The `auth.users` stand-in ships and is emitted only when the audit records a dependency on that table. Its
   columns are the recorded ones, with types from a built-in list; a column of any other type is left out and
-  named in the output.
+  named in the output. Each referenced set of columns other than `id` gets a unique constraint where
+  `references/domain/shims.md` says it can have one; a foreign key to any other set is named in the output
+  and its finding is not marked covered (that marking arrives with selection).
 - No stub ships for a platform trigger function (as proposed); each such trigger is a finding of its own.
 - The helper functions keep the published bodies, including their order: the legacy per-claim setting wins over
   the claims document. They add an empty search path and an explicit execute grant, so the planner cannot inline
@@ -1005,7 +1008,8 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
 - A dedicated role that cannot log in, `nightwell_shim_owner`, owns the shim schemas and functions. The login
   roles are `nightwell_user_login` (a member of `anon` and `authenticated` only) and `nightwell_service_login`
   (a member of `service_role` only). Neither inherits, and both are created without a password.
-- A rule is listed as answered only when the shim answers every match of it. So `auth-helpers` does not list
+- Which rules a shim lists as answered follows the definition of `answers` in
+  `.claude/skills/nightwell-development/references/domain/shims.md`. Under it, `auth-helpers` does not list
   `db.auth.jwt-claim-setting`: that rule also matches the legacy settings, which the contract does not set.
 - The marker is the object's whole comment, `nightwell-shim:<shim id>:<version>`. An audit reads only whether a
   comment is such a marker, never its other text. A marked object counts as a shim only when the shipped index

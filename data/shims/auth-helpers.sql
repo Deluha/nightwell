@@ -29,6 +29,7 @@
 --   those.
 --
 -- Tested:
+--   Run as a superuser.
 --   Run with: psql -v ON_ERROR_STOP=1 -f <file>
 --   Tested as a superuser on PostgreSQL 17 only.
 --

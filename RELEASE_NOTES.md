@@ -382,4 +382,4 @@ Nothing is released yet. Entries are added phase by phase and become the release
 
 ### Compatibility shims (Phase 6)
 
-- Two shims ship as data, `roles` and `auth-helpers`, with a loader and an emitter of their apply and removal scripts; no command writes them yet.
+- Seven shims ship as data (`roles`, its variant `roles-no-bypass`, `auth-helpers`, `extensions-schema`, `auth-users`, `self-check` and `no-bypass-policies`), with a loader and an emitter of their apply and removal scripts; no command writes them yet.

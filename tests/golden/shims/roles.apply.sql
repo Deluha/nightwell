@@ -18,6 +18,7 @@
 --   statement timeouts.
 --
 -- Tested:
+--   Run as a superuser.
 --   Run with: psql -v ON_ERROR_STOP=1 -f <file>
 --   Tested as a superuser on PostgreSQL 17 only.
 --
@@ -30,6 +31,7 @@
 begin;
 
 -- Refuse, changing nothing, when an object this file creates already exists and is not this shim's own.
+-- to_regclass raises on a function's name with a qualified argument type, so it sees table names only.
 do $nightwell$
 declare
   problems pg_catalog.text;
@@ -53,8 +55,8 @@ begin
     select w.kind, w.name, pg_catalog.obj_description(pg_catalog.to_regprocedure(w.name), 'pg_proc')
     from wanted w where w.kind = 'function' and pg_catalog.to_regprocedure(w.name) is not null
     union all
-    select w.kind, w.name, pg_catalog.obj_description(pg_catalog.to_regclass(w.name), 'pg_class')
-    from wanted w where w.kind = 'table' and pg_catalog.to_regclass(w.name) is not null
+    select w.kind, w.name, pg_catalog.obj_description(pg_catalog.to_regclass(case when w.kind = 'table' then w.name end), 'pg_class')
+    from wanted w where w.kind = 'table' and pg_catalog.to_regclass(case when w.kind = 'table' then w.name end) is not null
   )
   select pg_catalog.string_agg(f.kind || ' ' || f.name, ', ' order by f.kind, f.name) into problems
   from found f

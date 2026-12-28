@@ -34,8 +34,7 @@
               },
               "required": ["kind", "name"],
               "additionalProperties": false
-            },
-            "minItems": 1
+            }
           }
         },
         "required": [

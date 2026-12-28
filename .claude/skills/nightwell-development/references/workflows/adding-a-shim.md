@@ -16,7 +16,9 @@ format and the guard are in `../domain/shims.md`; read it first.
 1. Search `data/shims/index.yaml` for a shim that already creates the object.
 2. Write `data/shims/<id>.sql`: the header (what it stands in for, a `Grants` line naming every grant and
    its roles, contract, what it does not do, how it was tested, source and licence), then the body. The
-   body runs twice without error and adds no marker comment: the emitter adds them. A function sets an
+   body runs twice without error (or refuses, as `auth-users` does) and adds no marker comment: the emitter
+   adds them, except in the per-table statements of a shim without objects. The header says to run the
+   script as a superuser. A function sets an
    empty `search_path` and runs with the caller's rights.
 3. Add the entry to the index, after the shims it requires, with its objects in creation order. Raise
    `version` when an object's behaviour changes.

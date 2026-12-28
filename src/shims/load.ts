@@ -17,24 +17,32 @@ export interface ShimSet {
   guard: { apply: string; remove: string };
   /** For each shim id, its header and body. */
   sql: ReadonlyMap<string, string>;
+  /** For each shim without objects, the statements written once for each table. */
+  perTable: ReadonlyMap<string, string>;
 }
 
 function refuse(problem: string, problems: string[] = [problem]): never {
   throw new InputFormatError(`${JSON.stringify(INDEX)}: ${problem}.`, INDEX, problems);
 }
 
-/** A shim requires only shims before it, and only variants of one shim create the same object. */
+/**
+ * A shim requires only shims before it, or variants of them before it, and only variants of one shim
+ * create the same object.
+ */
 function assertConsistent({ shims }: ShimIndex): void {
   const ids = new Set(shims.map((shim) => shim.id));
   const earlier = new Set<string>();
+  // The ids before the current shim, and those they are variants of.
+  const met = new Set<string>();
   const creators = new Map<string, string>();
   for (const shim of shims) {
     if (earlier.has(shim.id)) refuse(`the id ${shim.id} is listed twice`);
-    const missing = shim.requires.find((id) => !earlier.has(id));
+    const missing = shim.requires.find((id) => !met.has(id));
     if (missing !== undefined) {
       refuse(`${shim.id} requires ${missing}, which is not listed before it`);
     }
     earlier.add(shim.id);
+    met.add(shim.id).add(shim.variant_of ?? shim.id);
     if (shim.variant_of !== null && (shim.variant_of === shim.id || !ids.has(shim.variant_of))) {
       refuse(`${shim.id} is a variant of ${shim.variant_of}, which is not another shim`);
     }
@@ -74,5 +82,19 @@ export function loadShims(directory: string = DIRECTORY): ShimSet {
     shims,
     guard: { apply: read("guard.apply.sql", SQL), remove: read("guard.remove.sql", SQL) },
     sql: new Map(shims.map(({ id }) => [id, read(`${id}.sql`, SQL)])),
+    perTable: new Map(
+      shims
+        .filter(({ objects }) => objects.length === 0)
+        .map(({ id }) => {
+          try {
+            return [id, read(`${id}.table.sql`, SQL)];
+          } catch (error) {
+            if (!(error instanceof InputFormatError)) throw error;
+            return refuse(`${id} lists no object, and ${id}.table.sql cannot be used`, [
+              error.message,
+            ]);
+          }
+        }),
+    ),
   };
 }

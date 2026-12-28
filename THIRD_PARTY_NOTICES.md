@@ -35,6 +35,24 @@ and has no dependencies.
 SQL adapted from a Supabase repository, where the demo project or a shim uses any, carries a header
 naming its source and licence in the file itself.
 
+## Adapted SQL: supabase/postgres
+
+The statements of the shim `extensions-schema` (`data/shims/extensions-schema.sql`) are adapted from
+`migrations/db/init-scripts/00000000000000-initial-schema.sql` of supabase/postgres, and the role names and
+attributes of `data/shims/roles.sql` and `data/shims/roles-no-bypass.sql` follow it.
+
+```text
+The PostgreSQL License
+
+Copyright (c) 2020, Supabase
+
+Permission to use, copy, modify, and distribute this software and its documentation for any purpose, without fee, and without a written agreement is hereby granted, provided that the above copyright notice and this paragraph and the following two paragraphs appear in all copies.
+
+IN NO EVENT SHALL Supabase BE LIABLE TO ANY PARTY FOR DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING LOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS DOCUMENTATION, EVEN IF Supabase HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Supabase SPECIFICALLY DISCLAIMS ANY WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE. THE SOFTWARE PROVIDED HEREUNDER IS ON AN "AS IS" BASIS, AND Supabase HAS NO OBLIGATIONS TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
+```
+
 ## Adapted SQL: supabase/auth
 
 The shim `auth-helpers` (`data/shims/auth-helpers.sql`) is adapted from two migrations of supabase/auth.

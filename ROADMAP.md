@@ -1028,6 +1028,15 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
   after the contract's last step it reports a role claim that differs from the current role.
 - Output: `index.json` (versioned) with `NN-<shim id>.apply.sql` and `NN-<shim id>.remove.sql`. Nothing is
   overwritten without `--force`.
+- Three rules report a user's trigger on a managed table: `db.auth.table-trigger` (every table of `auth`
+  except `auth.users`), `db.storage.table-trigger` and `db.realtime.table-trigger`, each at severity
+  `needs-redesign`.
+- Two limits of those rules: a trigger that calls a function of the same platform schema as its table, as its
+  trigger function or in its WHEN condition, is not matched, and triggers on extension tables (`cron`,
+  `pgsodium`) are not covered.
+- Row 6's phrase "writes to this table fail on the target until this trigger is dropped or replaced" was tested
+  on stock PostgreSQL 17 and holds only when the function exists and what it calls is absent. With the function
+  absent, the trigger cannot be created. The finding says both.
 
 ### Phase 7 — Etraeus: migration plan and options
 

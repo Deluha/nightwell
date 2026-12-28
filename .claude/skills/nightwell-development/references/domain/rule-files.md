@@ -305,6 +305,10 @@ extension-owned relation, sequence or routine). A grant whose grantee is the obj
 too (owner privileges are implicit); so is a grant on a relation or routine that is missing from a `relations` or `routines` read that is not complete (its owner and extension are unknown). Policies and triggers on a table of a managed schema (users add
 them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included, are kept.
 
+The `table-trigger` rules (families `auth`, `storage`, `realtime`) match a kept trigger by its table's schema.
+A trigger that calls a function of that same schema, as its trigger function or in its WHEN condition, is not
+matched, so a user's trigger of that shape is not reported. Triggers on extension tables (`cron`, `pgsodium`) are not covered.
+
 What the pack's `platform.managed_schemas` skip depends on the platform inventory selected for the scan
 (`#platform-inventory`):
 

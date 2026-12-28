@@ -10,35 +10,35 @@ Code      files: 45 parsed, 0 skipped, 0 failed
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
   database               1           52  |         18           34            1  |        10
-  auth                  16           48  |          0           64            0  |         0
-  storage               24            0  |          0           24            0  |         0
-  realtime              14            0  |          0           14            0  |         0
+  auth                  17           48  |          0           65            0  |         0
+  storage               25            0  |          0           25            0  |         0
+  realtime              15            0  |          0           15            0  |         0
   edge-functions        13           10  |          0           13           10  |         0
   rest                   0          407  |          0          404            3  |         0
-  total                 68          517  |         18          553           14  |        10
+  total                 71          517  |         18          556           14  |        10
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
-Counted findings: 544 certain, 50 probable, 1 possible
+Counted findings: 547 certain, 50 probable, 1 possible
 
 Dependency score by area
 Confidence  redesign  replacement  |  extension  open-source  hosted-only  |  by shim  per item
-database: band high, status incomplete, share 4/64 tied
+database: band high, status incomplete, share 4/65 tied
   gaps: code incomplete
   certain          1           47  |         16           31            1  |        0        48
   probable         0            5  |          2            3            0  |        0         5
   possible         0            1  |          0            1            0  |        0         1
 auth: band high, status incomplete
   gaps: code incomplete
-  certain         16           36  |          0           52            0  |       14        38
+  certain         17           36  |          0           53            0  |       14        39
   probable         0           11  |          0           11            0  |        6         5
   possible         0            1  |          0            1            0  |        0         1
 storage: band high, status incomplete
   gaps: code incomplete
-  certain         24            0  |          0           24            0  |        0        24
+  certain         25            0  |          0           25            0  |        0        25
   probable         0            0  |          0            0            0  |        0         0
   possible         0            0  |          0            0            0  |        0         0
 realtime: band high, status incomplete
   gaps: code incomplete
-  certain         11            0  |          0           11            0  |        0        11
+  certain         12            0  |          0           12            0  |        0        12
   probable         3            0  |          0            3            0  |        0         3
   possible         0            0  |          0            0            0  |        0         0
 edge-functions: band high, status incomplete
@@ -256,6 +256,9 @@ auth
   Read of a JWT claim session setting (db.auth.jwt-claim-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 1
       public.members.members_select_own_setting  certain
+  Trigger on a table of the auth schema (db.auth.table-trigger)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      auth.identities.announce_sommelier_identity  certain
   Foreign key to auth.users (db.auth.users-foreign-key)
     severity: needs-replacement   tie kind: open-source-service   count: 4   shim: auth-users
       public.tasting_notes.tasting_notes_author_id_fkey  certain
@@ -311,6 +314,9 @@ storage
       storage.objects.labels_select_own_folder  certain
       storage.objects.labels_delete_own_folder  certain
       storage.objects.labels_update_own_folder  certain
+  Trigger on a table of the storage schema (db.storage.table-trigger)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      storage.objects.announce_label_upload  certain
 realtime
   Realtime broadcast (code.realtime.broadcast)
     severity: needs-redesign   tie kind: open-source-service   count: 4
@@ -339,6 +345,9 @@ realtime
     severity: needs-redesign   tie kind: open-source-service   count: 2
       public.tasting_notes  certain
       public.bottles  certain
+  Trigger on a table of the realtime schema (db.realtime.table-trigger)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      realtime.messages.announce_pour_message  certain
 edge-functions
   Edge function of the project (code.edge.function)
     severity: needs-redesign   tie kind: open-source-service   count: 4

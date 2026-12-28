@@ -13,7 +13,7 @@ rules:
     component:
       { name: "Supabase Postgres image (database webhooks, built on pg_net)", licence: PostgreSQL }
     rationale: "Database webhooks are triggers that run supabase_functions.http_request, which sends an HTTP request through pg_net. The webhooks guide describes this."
-    resolution: "The destination needs a function of the same name that sends the request, and a way to send HTTP requests from the database or from a service that listens for changes."
+    resolution: "The destination needs a function of the same name that sends the request, and a way to send HTTP requests from the database or from a service that listens for changes. Where the function is absent from the destination, the trigger cannot be created there; where the function exists but what it calls is absent, writes that fire the trigger fail."
     message: "{subject} is a trigger that calls {matched}."
     sources:
       - {

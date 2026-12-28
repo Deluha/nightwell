@@ -12,7 +12,7 @@ rules:
     verified: "2026-12-02"
     component: { name: Supabase Realtime, licence: Apache-2.0 }
     rationale: "Supabase Realtime authorises channel access through policies on realtime.messages, which can call realtime.topic. The authorization guide describes this."
-    resolution: "The destination needs a service that delivers messages to clients and applies its own access rules; the policy applies only if that service reads the same table."
+    resolution: "The destination needs a service that delivers messages to clients and applies its own access rules; the policy applies only if that service reads the same table. Plain PostgreSQL has no realtime schema and no realtime service, so no service enforces the policy there."
     message: "{subject} is a policy in the realtime schema."
     sources:
       - {
@@ -23,6 +23,29 @@ rules:
       all:
         - { subject-kind: [policy] }
         - { in-schema: { exact: realtime } }
+  - id: db.realtime.table-trigger
+    title: Trigger on a table of the realtime schema
+    area: realtime
+    category: policy-on-platform-table
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-28"
+    component: { name: Supabase Realtime, licence: Apache-2.0 }
+    rationale: "The table realtime.messages is created and owned by Supabase Realtime, in its own migrations. A trigger that calls a function of the realtime schema, as its trigger function or in its WHEN condition, is not matched, which leaves out the realtime triggers found on the pack's two verified images."
+    resolution: "The trigger fires only when something writes to the table it is on. Where the table the trigger is on is absent from the destination, the trigger cannot be created there."
+    message: "{subject} is a trigger on a table of the realtime schema."
+    sources:
+      - {
+          url: "https://github.com/supabase/realtime/blob/37995f69270e4aa69b8bb77163858bf6c3e25a06/lib/realtime/tenants/repo/migrations/20241030150047_messages_partitioning.ex",
+          read: 2026-12-28,
+        }
+    match:
+      all:
+        - { subject-kind: [trigger] }
+        - { in-schema: { exact: realtime } }
+        - { not: { calls-routine: { prefix: "realtime." } } }
   - id: db.realtime.publication-member
     title: Table in the supabase_realtime publication
     area: realtime

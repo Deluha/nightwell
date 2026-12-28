@@ -12656,7 +12656,7 @@
     {
       "detail": null,
       "query": "dependencies",
-      "rows": 956,
+      "rows": 972,
       "status": "complete"
     },
     {
@@ -12680,7 +12680,7 @@
     {
       "detail": null,
       "query": "function-grants",
-      "rows": 1588,
+      "rows": 1590,
       "status": "complete"
     },
     {
@@ -12746,13 +12746,13 @@
     {
       "detail": null,
       "query": "routine-privileges",
-      "rows": 2208,
+      "rows": 2212,
       "status": "complete"
     },
     {
       "detail": null,
       "query": "routines",
-      "rows": 552,
+      "rows": 553,
       "status": "complete"
     },
     {
@@ -12794,7 +12794,7 @@
     {
       "detail": null,
       "query": "triggers",
-      "rows": 20,
+      "rows": 28,
       "status": "complete"
     },
     {
@@ -20082,6 +20082,22 @@
     {
       "from": {
         "kind": "trigger",
+        "name": "announce_sommelier_identity",
+        "parent": "auth.identities",
+        "schema": "auth",
+        "signature": null
+      },
+      "to": {
+        "kind": "function",
+        "name": "announce_cellar_event",
+        "parent": null,
+        "schema": "app_private",
+        "signature": ""
+      }
+    },
+    {
+      "from": {
+        "kind": "trigger",
         "name": "on_auth_user_created",
         "parent": "auth.users",
         "schema": "auth",
@@ -20210,6 +20226,22 @@
     {
       "from": {
         "kind": "trigger",
+        "name": "announce_pour_message",
+        "parent": "realtime.messages",
+        "schema": "realtime",
+        "signature": null
+      },
+      "to": {
+        "kind": "function",
+        "name": "announce_cellar_event",
+        "parent": null,
+        "schema": "app_private",
+        "signature": ""
+      }
+    },
+    {
+      "from": {
+        "kind": "trigger",
         "name": "tr_check_filters",
         "parent": "realtime.subscription",
         "schema": "realtime",
@@ -20220,6 +20252,22 @@
         "name": "subscription_check_filters",
         "parent": null,
         "schema": "realtime",
+        "signature": ""
+      }
+    },
+    {
+      "from": {
+        "kind": "trigger",
+        "name": "announce_label_upload",
+        "parent": "storage.objects",
+        "schema": "storage",
+        "signature": null
+      },
+      "to": {
+        "kind": "function",
+        "name": "announce_cellar_event",
+        "parent": null,
+        "schema": "app_private",
         "signature": ""
       }
     },
@@ -21496,6 +21544,26 @@
       "privilege": "CREATE",
       "schema": null,
       "signature": null
+    },
+    {
+      "grantable": false,
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "name": "announce_cellar_event",
+      "on": "function",
+      "privilege": "EXECUTE",
+      "schema": "app_private",
+      "signature": ""
+    },
+    {
+      "grantable": false,
+      "grantee": "public",
+      "grantor": "postgres",
+      "name": "announce_cellar_event",
+      "on": "function",
+      "privilege": "EXECUTE",
+      "schema": "app_private",
+      "signature": ""
     },
     {
       "grantable": false,
@@ -57457,6 +57525,14 @@
   "privileges": [
     {
       "granted": ["EXECUTE"],
+      "name": "announce_cellar_event",
+      "on": "function",
+      "role": "anon",
+      "schema": "app_private",
+      "signature": ""
+    },
+    {
+      "granted": ["EXECUTE"],
       "name": "canary_policy_check",
       "on": "function",
       "role": "anon",
@@ -61254,6 +61330,14 @@
       "role": "anon",
       "schema": "supabase_functions",
       "signature": null
+    },
+    {
+      "granted": ["EXECUTE"],
+      "name": "announce_cellar_event",
+      "on": "function",
+      "role": "authenticated",
+      "schema": "app_private",
+      "signature": ""
     },
     {
       "granted": ["EXECUTE"],
@@ -65150,6 +65234,14 @@
       "role": "authenticated",
       "schema": "supabase_functions",
       "signature": null
+    },
+    {
+      "granted": ["EXECUTE"],
+      "name": "announce_cellar_event",
+      "on": "function",
+      "role": "service_role",
+      "schema": "app_private",
+      "signature": ""
     },
     {
       "granted": ["EXECUTE"],
@@ -69249,6 +69341,14 @@
     },
     {
       "granted": ["EXECUTE"],
+      "name": "announce_cellar_event",
+      "on": "function",
+      "role": "supabase_auth_admin",
+      "schema": "app_private",
+      "signature": ""
+    },
+    {
+      "granted": ["EXECUTE"],
       "name": "canary_policy_check",
       "on": "function",
       "role": "supabase_auth_admin",
@@ -73120,7 +73220,7 @@
   "redaction": {
     "comments": 378,
     "numbers": 0,
-    "strings": 1395
+    "strings": 1396
   },
   "relations": [
     {
@@ -88849,6 +88949,86 @@
     }
   ],
   "routines": [
+    {
+      "body": {
+        "tokens": [
+          {
+            "t": "keyword",
+            "v": "begin"
+          },
+          {
+            "t": "identifier",
+            "v": "perform"
+          },
+          {
+            "t": "identifier",
+            "v": "pg_catalog"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "pg_notify"
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "redacted-string",
+            "v": "8-31"
+          },
+          {
+            "t": "punctuation",
+            "v": ","
+          },
+          {
+            "t": "identifier",
+            "v": "tg_table_name"
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          },
+          {
+            "t": "punctuation",
+            "v": ";"
+          },
+          {
+            "t": "keyword",
+            "v": "return"
+          },
+          {
+            "t": "keyword",
+            "v": "null"
+          },
+          {
+            "t": "punctuation",
+            "v": ";"
+          },
+          {
+            "t": "keyword",
+            "v": "end"
+          },
+          {
+            "t": "punctuation",
+            "v": ";"
+          }
+        ]
+      },
+      "extension": null,
+      "kind": "function",
+      "language": "plpgsql",
+      "name": "announce_cellar_event",
+      "owner": "postgres",
+      "result_type": "trigger",
+      "schema": "app_private",
+      "search_path": [],
+      "security_definer": false,
+      "signature": ""
+    },
     {
       "body": {
         "tokens": [
@@ -192164,6 +192344,97 @@
           },
           {
             "t": "identifier",
+            "v": "announce_sommelier_identity"
+          },
+          {
+            "t": "keyword",
+            "v": "after"
+          },
+          {
+            "t": "keyword",
+            "v": "insert"
+          },
+          {
+            "t": "keyword",
+            "v": "on"
+          },
+          {
+            "t": "identifier",
+            "v": "auth"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "identities"
+          },
+          {
+            "t": "keyword",
+            "v": "for"
+          },
+          {
+            "t": "keyword",
+            "v": "each"
+          },
+          {
+            "t": "keyword",
+            "v": "row"
+          },
+          {
+            "t": "keyword",
+            "v": "execute"
+          },
+          {
+            "t": "keyword",
+            "v": "function"
+          },
+          {
+            "t": "identifier",
+            "v": "app_private"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "announce_cellar_event"
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          }
+        ]
+      },
+      "enabled": true,
+      "name": "announce_sommelier_identity",
+      "routine": {
+        "name": "announce_cellar_event",
+        "schema": "app_private",
+        "signature": ""
+      },
+      "schema": "auth",
+      "table": "identities"
+    },
+    {
+      "definition": {
+        "tokens": [
+          {
+            "t": "keyword",
+            "v": "create"
+          },
+          {
+            "t": "keyword",
+            "v": "trigger"
+          },
+          {
+            "t": "identifier",
             "v": "on_auth_user_created"
           },
           {
@@ -193022,6 +193293,97 @@
       },
       "schema": "public",
       "table": "grape_varieties"
+    },
+    {
+      "definition": {
+        "tokens": [
+          {
+            "t": "keyword",
+            "v": "create"
+          },
+          {
+            "t": "keyword",
+            "v": "trigger"
+          },
+          {
+            "t": "identifier",
+            "v": "announce_pour_message"
+          },
+          {
+            "t": "keyword",
+            "v": "after"
+          },
+          {
+            "t": "keyword",
+            "v": "insert"
+          },
+          {
+            "t": "keyword",
+            "v": "on"
+          },
+          {
+            "t": "identifier",
+            "v": "realtime"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "messages"
+          },
+          {
+            "t": "keyword",
+            "v": "for"
+          },
+          {
+            "t": "keyword",
+            "v": "each"
+          },
+          {
+            "t": "keyword",
+            "v": "row"
+          },
+          {
+            "t": "keyword",
+            "v": "execute"
+          },
+          {
+            "t": "keyword",
+            "v": "function"
+          },
+          {
+            "t": "identifier",
+            "v": "app_private"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "announce_cellar_event"
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          }
+        ]
+      },
+      "enabled": true,
+      "name": "announce_pour_message",
+      "routine": {
+        "name": "announce_cellar_event",
+        "schema": "app_private",
+        "signature": ""
+      },
+      "schema": "realtime",
+      "table": "messages"
     },
     {
       "definition": {
@@ -194072,6 +194434,97 @@
       },
       "schema": "storage",
       "table": "buckets"
+    },
+    {
+      "definition": {
+        "tokens": [
+          {
+            "t": "keyword",
+            "v": "create"
+          },
+          {
+            "t": "keyword",
+            "v": "trigger"
+          },
+          {
+            "t": "identifier",
+            "v": "announce_label_upload"
+          },
+          {
+            "t": "keyword",
+            "v": "after"
+          },
+          {
+            "t": "keyword",
+            "v": "insert"
+          },
+          {
+            "t": "keyword",
+            "v": "on"
+          },
+          {
+            "t": "keyword",
+            "v": "storage"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "keyword",
+            "v": "objects"
+          },
+          {
+            "t": "keyword",
+            "v": "for"
+          },
+          {
+            "t": "keyword",
+            "v": "each"
+          },
+          {
+            "t": "keyword",
+            "v": "row"
+          },
+          {
+            "t": "keyword",
+            "v": "execute"
+          },
+          {
+            "t": "keyword",
+            "v": "function"
+          },
+          {
+            "t": "identifier",
+            "v": "app_private"
+          },
+          {
+            "t": "punctuation",
+            "v": "."
+          },
+          {
+            "t": "identifier",
+            "v": "announce_cellar_event"
+          },
+          {
+            "t": "punctuation",
+            "v": "("
+          },
+          {
+            "t": "punctuation",
+            "v": ")"
+          }
+        ]
+      },
+      "enabled": true,
+      "name": "announce_label_upload",
+      "routine": {
+        "name": "announce_cellar_event",
+        "schema": "app_private",
+        "signature": ""
+      },
+      "schema": "storage",
+      "table": "objects"
     },
     {
       "definition": {

@@ -84,7 +84,7 @@ rules:
     verified: "2026-12-02"
     component: { name: Supabase Auth, licence: MIT }
     rationale: "Supabase Auth inserts rows into auth.users when a user signs up. The user-data guide shows a trigger on that table that copies a new row into a public table."
-    resolution: "Rows have to be created in the destination by a service that fills a users table, and the trigger fires only if that service writes to the table the trigger is on."
+    resolution: "Rows have to be created in the destination by a service that fills a users table. The trigger fires only when something writes to the table it is on; on the platform Supabase Auth does. Where auth.users is absent from the destination, the trigger cannot be created there."
     message: "{subject} is a trigger on {matched}."
     sources:
       - {
@@ -95,6 +95,34 @@ rules:
       all:
         - { subject-kind: [trigger] }
         - { references-relation: { exact: auth.users } }
+  - id: db.auth.table-trigger
+    title: Trigger on a table of the auth schema
+    area: auth
+    category: policy-on-platform-table
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-28"
+    component: { name: Supabase Auth, licence: MIT }
+    rationale: "The self-hosting restore guide says that policies and triggers added to tables in auth are not restored. The project migration guide says that changes made to the auth schema, such as added triggers, have to be restored separately. A trigger that calls a function of the auth schema, as its trigger function or in its WHEN condition, is not matched."
+    resolution: "The trigger fires only when something writes to the table it is on. Where the table the trigger is on is absent from the destination, the trigger cannot be created there."
+    message: "{subject} is a trigger on a table of the auth schema."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/762b2495774a2b7d55840105a67a8269339b698c/apps/docs/content/guides/self-hosting/restore-from-platform.mdx",
+          read: 2026-12-28,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/b103d6098b788fe42c5dfa2e0f7d0964b7a2f10a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx",
+          read: 2026-12-28,
+        }
+    match:
+      all:
+        - { subject-kind: [trigger] }
+        - { in-schema: { exact: auth } }
+        - { not: { calls-routine: { prefix: "auth." } } }
+        - { not: { references-relation: { exact: auth.users } } }
   - id: db.auth.hook-function
     title: Function granted to the Auth hook role
     area: auth

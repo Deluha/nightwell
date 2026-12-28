@@ -173,6 +173,9 @@ changelog:
       - db.auth.hook-function
       - db.storage.bucket
       - db.seclabel.pgsodium
+      - db.auth.table-trigger
+      - db.storage.table-trigger
+      - db.realtime.table-trigger
       - code.client.create
       - code.client.ssr
       - code.client.superseded-helper

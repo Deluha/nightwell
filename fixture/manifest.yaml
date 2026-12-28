@@ -1239,6 +1239,47 @@ entries:
     expected_rules: [db.roles.policy-to-api-role, db.storage.policy]
     pending: false
     oracle: { mode: not-in-dump }
+  - id: db.storage-objects-user-trigger
+    area: storage
+    kind: tie
+    description: "Trigger announce_label_upload on storage.objects calls a function of app_private"
+    location:
+      database:
+        - { object: trigger, schema: storage, table: objects, name: announce_label_upload }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/762b2495774a2b7d55840105a67a8269339b698c/apps/docs/content/guides/self-hosting/restore-from-platform.mdx", read: 2026-12-28 }
+      - { url: "https://github.com/supabase/supabase/blob/b103d6098b788fe42c5dfa2e0f7d0964b7a2f10a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx", read: 2026-12-28 }
+    note: "Unverified: the cited pages name user triggers on storage tables, and show no trigger on storage.objects."
+    expected_rules: [db.storage.table-trigger]
+    pending: false
+    oracle: { mode: not-in-dump }
+  - id: db.auth-identities-user-trigger
+    area: auth
+    kind: tie
+    description: "Trigger announce_sommelier_identity on auth.identities calls a function of app_private"
+    location:
+      database:
+        - { object: trigger, schema: auth, table: identities, name: announce_sommelier_identity }
+    sources:
+      - { url: "https://github.com/supabase/supabase/blob/762b2495774a2b7d55840105a67a8269339b698c/apps/docs/content/guides/self-hosting/restore-from-platform.mdx", read: 2026-12-28 }
+      - { url: "https://github.com/supabase/supabase/blob/b103d6098b788fe42c5dfa2e0f7d0964b7a2f10a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx", read: 2026-12-28 }
+    note: "Unverified: the cited pages name user triggers on auth tables, and show no trigger on auth.identities."
+    expected_rules: [db.auth.table-trigger]
+    pending: false
+    oracle: { mode: not-in-dump }
+  - id: db.realtime-messages-user-trigger
+    area: realtime
+    kind: tie
+    description: "Trigger announce_pour_message on realtime.messages calls a function of app_private"
+    location:
+      database:
+        - { object: trigger, schema: realtime, table: messages, name: announce_pour_message }
+    sources:
+      - { url: "https://github.com/supabase/realtime/blob/37995f69270e4aa69b8bb77163858bf6c3e25a06/lib/realtime/tenants/repo/migrations/20241030150047_messages_partitioning.ex", read: 2026-12-28 }
+    note: "Unverified: the cited migration shows that the service creates and owns realtime.messages; no source read shows a user trigger on it."
+    expected_rules: [db.realtime.table-trigger]
+    pending: false
+    oracle: { mode: not-in-dump }
   - id: code.client-browser
     area: auth
     kind: tie

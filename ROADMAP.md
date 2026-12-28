@@ -240,7 +240,7 @@ not guard against temp-table creation.
 | 2 — Trilliax: database scan, terminal and JSON | Merged | [#6](https://github.com/Deluha/nightwell/pull/6) |
 | 3 — Trilliax: database scan hardening | Merged | [#11](https://github.com/Deluha/nightwell/pull/11) |
 | 4 — Tel'arn: application code scan | Merged | [#17](https://github.com/Deluha/nightwell/pull/17) |
-| 5 — Krosus: dependency score | Not started | |
+| 5 — Krosus: dependency score | In review | [#21](https://github.com/Deluha/nightwell/pull/21) |
 | 6 — Elisande: compatibility shims and the portability proof | Not started | |
 | 7 — Etraeus: migration plan and options | Not started | |
 | 8 — Aluriel: HTML and Markdown report | Not started | |

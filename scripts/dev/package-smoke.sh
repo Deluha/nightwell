@@ -21,7 +21,10 @@ if [ "$actual" != "$expected" ]; then
   exit 1
 fi
 npx --no-install nightwell --help > /dev/null
-node --input-type=module -e 'await import("nightwell")'
+# The rule pack and the score's data are read from files that have to be in the package.
+node --input-type=module -e '
+const { analyze, loadRulePack } = await import("nightwell");
+analyze(null, loadRulePack());'
 # The parser starts a worker from a file of its own, which has to be in the package.
 node --input-type=module -e '
 const { createParser } = await import("./node_modules/nightwell/dist/codescan/parse.js");

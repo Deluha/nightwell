@@ -239,7 +239,7 @@ not guard against temp-table creation.
 | 1 — Skorpyron: the demo fixture | Merged | [#5](https://github.com/Deluha/nightwell/pull/5) |
 | 2 — Trilliax: database scan, terminal and JSON | Merged | [#6](https://github.com/Deluha/nightwell/pull/6) |
 | 3 — Trilliax: database scan hardening | Merged | [#11](https://github.com/Deluha/nightwell/pull/11) |
-| 4 — Tel'arn: application code scan | In review | [#17](https://github.com/Deluha/nightwell/pull/17) |
+| 4 — Tel'arn: application code scan | Merged | [#17](https://github.com/Deluha/nightwell/pull/17) |
 | 5 — Krosus: dependency score | Not started | |
 | 6 — Elisande: compatibility shims and the portability proof | Not started | |
 | 7 — Etraeus: migration plan and options | Not started | |
@@ -949,6 +949,22 @@ and policies outside managed schemas; REST layer: relations and routines reachab
 **share** of items that are tied. Code-only areas show no share. `probable` and `possible` findings are
 counted in separate columns. No single overall number. Properties tested: adding a tie never lowers a
 count or band; adding a control changes no band; raising a severity lowers nothing.
+
+Decided by the session under the owner's delegation; for the owner to ratify (2026-12-28):
+
+- The proposed definition is taken, per area and with no overall number.
+- Bands, on the count of distinct tied items: none (0), low (1 or more), medium (10 or more, or 3 or more
+  needing a redesign), high (50 or more, or 10 or more needing a redesign). The thresholds are a judgement,
+  not a measurement; they live in the score data.
+- `certain` and `probable` findings set the band together; `possible` ones never do. Each confidence has its
+  own column; an item found at two confidences is in both, so columns are never summed.
+- Suppressed findings, until they expire, and findings of experimental rules are left out, as in the terminal.
+- An area none of whose inputs was scanned is "not scanned" and carries no count, band or share. An area with
+  some input missing or partly read is "incomplete" and names that input.
+- A finding on part of a table (a column, default, constraint, trigger or row-security setting) counts towards
+  the share as its table. For the REST layer, exposure to the API roles is itself the tie, so its share is
+  close to everything whenever the rules run; it is shown because the definition declares it.
+- The split by resolution arrives with Phase 6: until a shim ships, every tie needs per-item work.
 
 ### Phase 6 — Elisande: compatibility shims and the portability proof
 

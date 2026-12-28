@@ -13,6 +13,7 @@ import {
 } from "../model/finding.ts";
 import type { PlatformInventory } from "../model/inventory.ts";
 import type { CatalogSnapshot, Token } from "../model/snapshot.ts";
+import { isShimGrant, isShimObject, type ShimObjects } from "../shims/recognise.ts";
 import { isName, isPunctuation, nameOf } from "../model/tokens.ts";
 import { coverageIncomplete } from "./platform.ts";
 
@@ -31,6 +32,8 @@ export interface ExtractOptions {
    * object of a managed schema is skipped.
    */
   inventory?: PlatformInventory | undefined;
+  /** The objects of recognised shims: they are no subject and no fact of the database. */
+  shimmed?: ShimObjects | undefined;
   /** Filled with the key of each subject admitted only because the inventory does not list it. */
   admitted?: Set<string> | undefined;
 }
@@ -160,6 +163,16 @@ function scan(tokens: readonly Token[], level: Confidence, searchPath: readonly 
   return found;
 }
 
+/** The `schema.name` of every routine and relation a token stream refers to. */
+export function referencedNames(
+  tokens: readonly Token[],
+  searchPath: readonly string[] | null,
+): string[] {
+  return scan(tokens, "probable", searchPath)
+    .filter(({ kind }) => kind === "calls-routine" || kind === "references-relation")
+    .map(({ value }) => value);
+}
+
 /** The schema-qualified name at the start of a column's type text, without typmod or array marks. */
 function qualifiedType(type: string): string | null {
   const part = '("(?:[^"]|"")+"|[^".\\s(\\[]+)';
@@ -200,6 +213,12 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   const inventoried = new Set(options.inventory?.objects.map(subjectKey));
   const listedGrants = new Set(options.inventory?.database_grants.map(databaseGrantKey));
   const admitted = options.admitted ?? new Set<string>();
+  const shimmed: ShimObjects = options.shimmed ?? {
+    schemas: new Set(),
+    roles: new Set(),
+    tables: new Set(),
+    functions: new Set(),
+  };
   // The tables of a managed schema that the inventory does not list: what hangs on one is admitted too.
   const admittedTables = new Set<string>();
   /** Whether what hangs on a table (a constraint, a publication membership) is the platform's. */
@@ -225,6 +244,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
   // One subject per identity: a second source of the same subject (a grant from another grantor, say)
   // adds its facts to the first.
   function add(subject: Subject, facts: Fact[], exposed = false): void {
+    if (isShimObject(shimmed, subject)) return;
     const key = subjectKey(subject);
     const held = drafts.get(key);
     if (held !== undefined) {
@@ -426,6 +446,7 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
       if (listedGrants.has(databaseGrantKey(grant))) continue;
       admitted.add(subjectKey(granted));
     } else if (isPlatformObject(schema, granted)) continue;
+    if (isShimGrant(shimmed, grant)) continue;
     if (ownerOf(grant, objectName) === grant.grantee || ownerUnknown(grant, objectName)) continue;
     if (grant.on === "function" && ownedFunctions.has(`${grant.schema}.${grant.name}`)) continue;
     if (
@@ -551,8 +572,12 @@ export function extractFacts(snapshot: CatalogSnapshot, options: ExtractOptions)
 
   const database = settle([
     ...snapshot.extensions.map((extension) => stated("extension", extension.name)),
-    ...snapshot.schemas.map((schema) => stated("in-schema", schema.name)),
-    ...snapshot.roles.map((role) => stated("names-role", role.name)),
+    ...snapshot.schemas
+      .filter((schema) => !shimmed.schemas.has(schema.name))
+      .map((schema) => stated("in-schema", schema.name)),
+    ...snapshot.roles
+      .filter((role) => !shimmed.roles.has(role.name))
+      .map((role) => stated("names-role", role.name)),
     ...snapshot.publications.map((publication) => stated("publication-member", publication.name)),
     ...snapshot.roles.flatMap((role) =>
       role.settings.map((setting) => stated("role-setting", setting.name)),

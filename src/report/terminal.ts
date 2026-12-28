@@ -435,6 +435,20 @@ function suppressedLines(suppressed: readonly Finding[], { report, width }: Cont
     );
 }
 
+/** One line for each installed shim; no section when the database carries none. */
+function installed({ report, width }: Context): string[][] {
+  const shims = report.installed_shims ?? [];
+  if (shims.length === 0) return [];
+  const lines = shims.map(({ id, version, shipped_version: shipped, state, dependents }) => {
+    const newer = state === "outdated" ? ` (${shipped} shipped)` : "";
+    const count = dependents.length;
+    const use = `${count} ${count === 1 ? "object depends" : "objects depend"} on it`;
+    const text = `${id}  version ${version}${newer}  ${words(state)}: ${use}`;
+    return `  ${encodeWithin(text, width - 2)}`;
+  });
+  return [["Installed shims", ...lines]];
+}
+
 /** The counts, the findings and the coverage gaps of what was scanned. */
 function results(context: Context): string[][] {
   const { report, width } = context;
@@ -473,6 +487,7 @@ function results(context: Context): string[][] {
     ...(suppressed.length === 0
       ? []
       : [["Suppressed (not listed or counted above)", ...suppressedLines(suppressed, context)]]),
+    ...installed(context),
     coverage(context),
   ];
 }

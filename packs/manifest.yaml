@@ -159,6 +159,7 @@ changelog:
       - db.roles.grant-to-api-role
       - db.roles.grant-to-platform-role
       - db.roles.policy-to-api-role
+      - db.roles.policy-to-platform-role
       - db.storage.policy
       - db.webhook.http-request-trigger
       - db.cron.job
@@ -173,6 +174,7 @@ changelog:
       - db.auth.hook-function
       - db.storage.bucket
       - db.seclabel.pgsodium
+      - db.ext.pgsodium-call
       - db.auth.table-trigger
       - db.storage.table-trigger
       - db.realtime.table-trigger

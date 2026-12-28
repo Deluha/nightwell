@@ -1037,6 +1037,27 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
 - Row 6's phrase "writes to this table fail on the target until this trigger is dropped or replaced" was tested
   on stock PostgreSQL 17 and holds only when the function exists and what it calls is absent. With the function
   absent, the trigger cannot be created. The finding says both.
+- An audit of a target recognises a shim object by its marker and the shipped index together. `outdated`
+  takes precedence over `removable`, and the dependents are listed in every state.
+- Incomplete coverage never gives `removable`: the shim then reads `in-use`, with or without a listed
+  dependent.
+- A recorded dependency covers, for this list, what stands in a shim's schema and what a stand-in role
+  owns. A shim that lists no object is not recognised, so the per-table policies keep their findings.
+- Portability proof (`tests/fixture/portability.live.test.ts`): a rule blocks loading when a manifest entry of
+  oracle mode `load-fails` expects it, leaving out the recorded cascades and every rule a `probe-same` entry
+  expects. An extension tie is met when the name it matched exists in `extensions` after the extensions the
+  stock image offers are installed there.
+- The policy cases on the fixture connect as `postgres` and switch role inside the transaction; on the stock
+  database they use the shipped login roles. Cases that write run in rolled-back transactions with explicit
+  ids, so the fixture keeps its rows and sequences.
+- The proof runs on PostgreSQL 17 only: the harness has no stock PostgreSQL 15 image.
+- What the proof expects is derived, never listed by object (`references/domain/shims.md`, "The portability
+  proof").
+- 2026-12-28: two rules close gaps the proof found: `db.roles.policy-to-platform-role` (`needs-replacement`)
+  and `db.ext.pgsodium-call` (`needs-redesign`).
+- 2026-12-28: default privileges set for a platform role and granted to no API role are not reported: the
+  platform's image creates them. The statements fail on a stock server.
+- 2026-12-28: `no-bypass-policies` skips a table that does not exist, with a warning, and applies the rest.
 
 ### Phase 7 — Etraeus: migration plan and options
 

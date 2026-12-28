@@ -1,6 +1,6 @@
 # Workflow: adding or changing a shim
 
-Draft. For any change to a shim in `data/shims/`: a new shim or a changed object, header or guard. The
+For any change to a shim in `data/shims/`: a new shim or a changed object, header or guard. The
 format and the guard are in `../domain/shims.md`; read it first.
 
 ## Preconditions
@@ -27,9 +27,11 @@ format and the guard are in `../domain/shims.md`; read it first.
 
 ## Verification
 
-- `npm run verify` passes, and `NIGHTWELL_LIVE=1 npx vitest run tests/shims` passes with Docker.
+- `npm run verify` passes, and with Docker and the fixture started,
+  `NIGHTWELL_LIVE=1 npx vitest run tests/shims tests/fixture/portability.live.test.ts` passes.
 
 ## Docs to update
 
-- `../domain/shims.md` when the format, the guard or the contract changes.
+- `../domain/shims.md` when the format, the guard or the contract changes, and its section on the
+  portability proof when what the proof covers changes.
 - `THIRD_PARTY_NOTICES.md` when code is adapted; the release-notes entry.

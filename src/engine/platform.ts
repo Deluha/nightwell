@@ -75,12 +75,17 @@ function select(
 
 /**
  * What kind of database the snapshot is, and which platform inventory, if any, applies to it. Pure: the
- * snapshot's signals, the manifest's signature and the inventories decide, nothing else.
+ * snapshot's signals, the manifest's signature and the inventories decide, nothing else. A schema or
+ * role in `shimmed` is a recognised shim's and no sign of the platform.
  */
 export function detectPlatform(
   snapshot: CatalogSnapshot,
   manifest: PackManifest,
   inventories: readonly PlatformInventory[] = [],
+  shimmed: { schemas: ReadonlySet<string>; roles: ReadonlySet<string> } = {
+    schemas: new Set(),
+    roles: new Set(),
+  },
 ): { platform: PlatformReport; inventory: PlatformInventory | null } {
   const { schemas, roles } = manifest.platform.signature;
   const schemasPresent = new Set(snapshot.schemas.map((schema) => schema.name));
@@ -104,8 +109,8 @@ export function detectPlatform(
   if (coverageIncomplete(snapshot, "schemas") || coverageIncomplete(snapshot, "roles"))
     return done("unknown");
   const present = [
-    ...schemas.filter((name) => schemasPresent.has(name)),
-    ...roles.filter((name) => rolesPresent.has(name)),
+    ...schemas.filter((name) => schemasPresent.has(name) && !shimmed.schemas.has(name)),
+    ...roles.filter((name) => rolesPresent.has(name) && !shimmed.roles.has(name)),
   ].length;
   if (present === 0) return done("not-supabase");
   if (present < schemas.length + roles.length) return done("unknown");

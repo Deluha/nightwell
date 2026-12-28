@@ -14,7 +14,7 @@ One direction of dependency: `cli` → everything; `model` ← everything; nothi
 | `src/report/`   | One renderer per output form                                                                                              | Phase 2                          |
 | `src/codescan/` | Static analysis of JavaScript and TypeScript                                                                              | Phase 4                          |
 | `src/score/`    | Dependency score per feature area                                                                                         | Phase 5                          |
-| `src/shims/`    | Selection and emission of shim SQL                                                                                        | Phase 6                          |
+| `src/shims/`    | Selection, emission and recognition of shim SQL                                                                           | Phase 6                          |
 | `src/plan/`     | The migration planner                                                                                                     | Phase 7                          |
 | `packs/`        | The built-in rule pack and the platform inventory (`packs/inventory/`)                                                    | Phase 2, 3                       |
 | `queries/`      | Catalog queries, the allow-lists and the deny-list                                                                        | Phase 2                          |

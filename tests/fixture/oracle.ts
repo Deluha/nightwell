@@ -75,7 +75,23 @@ export const PLATFORM_SCHEMAS: readonly string[] = [
 const PLATFORM_PREFIX = "supabase_";
 
 // SQLSTATEs of "that object does not exist": undefined table, function, object, schema, column.
-const MISSING_OBJECT_CODES = new Set(["42P01", "42883", "42704", "3F000", "42703"]);
+export const MISSING_OBJECT_CODES: ReadonlySet<string> = new Set(["42P01", "42883", "42704", "3F000", "42703"]);
+
+// The cascades the oracle records without counting them as proof: an entry whose own statement fails only
+// because an earlier object failed to load. Committed, so a new cascade is a decision, not a drift.
+export const EXPECTED_CASCADES: readonly string[] = [
+  "db.bottles-generated-column",
+  "db.bottles-quantity-check",
+  "db.broadcast-changes-trigger",
+  "db.cellars-is-public-column",
+  "db.fk-indexes",
+  "db.foreign-server-postgres-fdw",
+  "db.replica-identity-full",
+  "db.rls-enabled",
+  "db.rpc-search-bottles",
+  "db.view-security-invoker",
+  "db.webhook-trigger",
+];
 
 // What a probe on the fixture must never fail with: a missing object or a syntax error means a wrong probe.
 export const BROKEN_PROBE_CODES: ReadonlySet<string> = new Set([...MISSING_OBJECT_CODES, "42601"]);
@@ -713,7 +729,7 @@ function causeOf(
   return "unexplained";
 }
 
-const nameable = (created: Target[]): string[] =>
+export const nameable = (created: Target[]): string[] =>
   created.flatMap((one) => (NAMEABLE_KINDS.has(one.kind) && one.name !== undefined ? [one.name] : []));
 
 // The statement kinds whose failures on a platform role may be the platform's own grants.

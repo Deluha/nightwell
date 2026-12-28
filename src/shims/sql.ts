@@ -22,6 +22,12 @@ export function quoteIdentifier(name: string, shim: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
+/** A string literal, read the same whatever `standard_conforming_strings` is set to. */
+export function quoteLiteral(value: string): string {
+  const quoted = value.replaceAll("'", "''");
+  return quoted.includes("\\") ? `E'${quoted.replaceAll("\\", "\\\\")}'` : `'${quoted}'`;
+}
+
 /**
  * The built-in column types a stand-in takes: the printed name, the name in `pg_catalog`, and false
  * when the type has no default btree operator class, so no unique constraint covers it or its array.
@@ -79,6 +85,12 @@ function listed(printed: string) {
 export function builtInType(printed: string): string | null {
   const { array, type } = listed(printed);
   return type === undefined ? null : `pg_catalog.${type.name}${array ? "[]" : ""}`;
+}
+
+/** The printed name of a built-in type given as `pg_catalog.name`, or the given text when unlisted. */
+export function printedType(qualified: string): string {
+  const name = qualified.replace(/^pg_catalog\./, "");
+  return [...TYPES].find(([, type]) => type.name === name)?.[0] ?? qualified;
 }
 
 /** Whether a unique constraint can cover a column of this type. False for a type not in the list. */

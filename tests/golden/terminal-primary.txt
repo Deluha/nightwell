@@ -7,21 +7,21 @@ Platform  deployment: self hosted or local   inventory: matched
           hosted reference: none (rules proven on local boots only)
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               1           24  |         18            7            0  |         5
+  database               3           25  |         20            8            0  |         5
   auth                   3           33  |          0           36            0  |         0
   storage               11            0  |          0           11            0  |         0
   realtime               8            0  |          0            8            0  |         0
   edge-functions         4            0  |          0            4            0  |         0
   rest                   0          373  |          0          373            0  |         0
-  total                 27          430  |         18          439            0  |         5
+  total                 29          431  |         20          440            0  |         5
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
 
 Dependency score by area
 Confidence  redesign  replacement  |  extension  open-source  hosted-only  |  by shim  per item
-database: band medium, status incomplete, share 4/65 tied
+database: band medium, status incomplete, share 6/65 tied
   gaps: code not provided
-  certain          1           21  |         16            6            0  |        0        22
-  probable         0            3  |          2            1            0  |        0         3
+  certain          2           22  |         17            7            0  |        0        24
+  probable         1            3  |          3            1            0  |        0         4
   possible         0            0  |          0            0            0  |        0         0
 auth: band medium, status incomplete
   gaps: code not provided, project config not provided
@@ -56,6 +56,9 @@ database
   Scheduled job in pg_cron (db.cron.job)
     severity: needs-replacement   tie kind: postgres-extension   count: 2
       weekly-grape-sync, nightly-restock
+  Call to a pgsodium function (db.ext.pgsodium-call)
+    severity: needs-redesign   tie kind: postgres-extension   count: 2
+      private.sealed_notes_encrypt_secret_note(), private.decrypted_sealed_notes
   Reference to the extensions schema (db.ext.schema-qualified-call)
     severity: needs-replacement   tie kind: open-source-service   count: 4
       public.new_share_code(), public.shelves.id, public.shelves.shelves_layout_check (+1 more)
@@ -85,6 +88,9 @@ database
       schema public to supabase_auth_admin (USAGE),
       table public.members to supabase_auth_admin (SELECT),
       function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE)
+  Row-level security policy for a platform role (db.roles.policy-to-platform-role)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      public.members.members_select_auth_admin
   pgsodium security label (db.seclabel.pgsodium)
     severity: needs-redesign   tie kind: postgres-extension   count: 1
       private.sealed_notes.note

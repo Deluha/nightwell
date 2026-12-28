@@ -8,6 +8,7 @@ import type {
   RoutineRef,
 } from "../model/snapshot.ts";
 import { canonicalBytes, canonicalJson, compareText } from "../model/canonical.ts";
+import { SHIM_MARKER_PATTERN } from "../model/shim.ts";
 import { foldIdentifier, lex } from "./lexer.ts";
 import { lengthBucket, type Redactor } from "./redact.ts";
 import type { Row } from "./connection.ts";
@@ -255,6 +256,8 @@ const objectRef = (
   identity: string,
   viewKinds: ReadonlyMap<string, SubjectKind>,
 ): ObjectRef | null => identify(type, identity, viewKinds)?.object ?? null;
+
+const SHIM_MARKER = new RegExp(SHIM_MARKER_PATTERN);
 
 const DEPENDENCY_KINDS: ReadonlySet<SubjectKind> = new Set([
   "function",
@@ -645,9 +648,17 @@ export function buildSnapshot(rows: RowsByQuery, options: SnapshotOptions): Cata
   const comments = of("comments").flatMap((row) => {
     const on = objectRef(text(row, "object_type"), text(row, "object_identity"), viewKinds);
     const length = row["comment_length"];
+    const marker = textOrNull(row, "shim");
     return on === null
       ? []
-      : [{ on, length_bucket: lengthBucket(typeof length === "number" ? length : 0) }];
+      : [
+          {
+            on,
+            length_bucket: lengthBucket(typeof length === "number" ? length : 0),
+            // The query gives a marker only; a server that answers with other text is not believed.
+            shim: marker !== null && SHIM_MARKER.test(marker) ? marker : null,
+          },
+        ];
   });
 
   const cronJobs = of("cron-jobs").map((row) => {

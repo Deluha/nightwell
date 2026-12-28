@@ -17,7 +17,7 @@ import {
   type SchemaName,
 } from "../../src/model/index.ts";
 import { CONFIG_PATH_PATTERN, MEMBER_PATTERN, PACK_LINE_PATTERN } from "../../src/model/rule.ts";
-import { SHIM_OBJECT_PATTERN } from "../../src/model/shim.ts";
+import { SHIM_MARKER_PATTERN, SHIM_OBJECT_PATTERN } from "../../src/model/shim.ts";
 import { seededRandom } from "../collect/random.ts";
 import { rule, samples } from "./samples.ts";
 
@@ -42,6 +42,7 @@ const STRINGS: Record<string, string[]> = {
   [PACK_NAME_PATTERN]: ["team-rules", "acme"],
   [EXTERNAL_FILE_PATTERN]: ["team.yaml", "sub/rules_1.yaml"],
   "^/[^\\r\\n]{0,199}$": ["/rest/v1", "/a b"],
+  [SHIM_MARKER_PATTERN]: ["nightwell-shim:roles:1", "nightwell-shim:auth-helpers:123456"],
   [SHIM_OBJECT_PATTERN]: ["a_role", "a.f()", "a.g(boolean,pg_catalog.text)"],
 };
 const WORDS = ["a", "", "x y", "public", "select", "ünï", "a/b", "~0", "__proto__", "q\u0000z"];

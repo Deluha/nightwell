@@ -116,8 +116,71 @@ and the report, `src/shims/write-plan.ts` lists the files; neither holds a name 
 - A membership in a shim's role, or one that such a role holds in a role outside the shim, is a dependent,
   the one of the role running the script included. Memberships between the shim's own roles are not.
 - The guard of `no-bypass-policies` refuses a policy of its name without its marker, and drops its own.
+- `no-bypass-policies` skips a table that does not exist when it runs, with a warning that names it: the
+  table stays closed to `service_role` until the script is applied again. Any other failure, such as a
+  relation of that name that takes no policy, rolls back the whole script.
 - The scripts are run as a superuser.
 - PostgreSQL does not track calls inside function bodies held as text, so removal does not list them.
+
+## Shims on the target
+
+`recogniseShims` (`src/shims/recognise.ts`, pure) reads which shims a scanned database already carries. It
+takes every name from the shim index (R2).
+
+- An object is a shim's only when its whole comment is a marker (`nightwell-shim:<id>:<version>`, the id at
+  most 64 characters, the version at most 6 digits) **and** the shipped index lists that object under that
+  id. Any other marker is ignored and the object is reported like any other. The query sends no other
+  comment text.
+- Comments on roles are not read. The stand-in roles a shim lists count only when a marked schema that the
+  same shim lists is present.
+- Hidden-object risk: whoever can set a comment on an object of an indexed name can mark it, and it then
+  leaves the findings. The names are fixed, and only those names can be hidden.
+- Recognised schemas and roles are subtracted before the platform fingerprint is counted. Recognised objects,
+  their columns and constraints, and grants on them give no finding. The user's findings stay, with `shim`.
+- A shim is installed when an object it lists is recognised; its version is the oldest of its markers. A
+  shim that lists no object (`no-bypass-policies`) is never recognised: its policies are reported as the
+  user's, and as dependents of the stand-in role they are written for.
+- Dependents are the user's: a recorded dependency on a recognised object; what stands in a recognised
+  schema; policies to, grants and default privileges for or by, user mappings for and objects owned by a
+  stand-in role; and, as a body held as text records no dependency, a function whose body names a recognised
+  table or function.
+- The state is `outdated` when the shipped version is newer, whatever the dependents; else `in-use` with a
+  dependent, or when a query that the dependents are read from is incomplete; else `removable`.
+- Limit: a function body is the only text read for names. What only dynamic SQL, a scheduled command or
+  the application names is not listed, so `removable` says no recorded or read dependent, not that
+  removal is safe for the application. The removal script's own guard still applies.
+
+## The portability proof
+
+`tests/fixture/portability.live.test.ts` applies the fixture's shims to stock PostgreSQL 17, loads the
+non-managed schemas and runs one table of policy cases on both databases. Its claim is "policies on user
+tables outside managed schemas": those cases decide the same on both. Limits:
+
+- One demo project, PostgreSQL 17, and the roles `anon`, `authenticated` and `service_role`.
+- Nothing about managed schemas, about services (authentication, storage, delivery) or about function bodies.
+- A table that does not load has no policy to compare. A write that fires a trigger which needs a platform
+  function fails on the target although its policy would allow it.
+- Catalog comparisons see objects, the grants `pg_dumpall` writes and memberships; database-level grants of
+  `postgres` are not in that dump.
+- A plpgsql body that reads `auth.users` loads and fails when called, with no finding.
+- A policy that needs `storage.buckets` fails to load, and its finding does not name that table.
+- A partition's own row security gets no `no-bypass-policies` policy, since the snapshot rolls partitions up
+  to their root: under `roles-no-bypass` the service role reads the rows through the partitioned table, and
+  none from the partition itself.
+
+The test compares what fails to load with what the report says no shim covers. It derives what it expects
+from the pack, the shim index and the findings, never from a list of objects:
+
+- A rule that matches only on settings read cannot block creation: a setting is read when the expression or
+  body runs.
+- A finding read from a function body held as text does not block the load, because `pg_dump` turns
+  `check_function_bodies` off. The report still names the tie.
+- An object that needs a reported object which was not created is a dependent, a reported foreign server
+  (which a schema dump does not hold) included.
+- `alter default privileges` set for a platform role and granted to no API role is the platform's own: its
+  image's initial schema sets defaults in `public` for `supabase_admin`
+  ([source](https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql),
+  read 2026-12-28). Nightwell does not report it, and the statement fails on a stock server.
 
 ## Contract of the helpers
 

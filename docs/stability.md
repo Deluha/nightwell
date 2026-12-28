@@ -224,6 +224,9 @@ covers the code data, which gains `database_links`.
 - Within `schema_version` 1 the report gains `Finding.shim` and `score.areas[].ties[].resolutions`
   (`shim`, `per_item`), both optional: a report without them reads and renders as before. The exported types
   include both; no function is added.
+- Within `schema_version` 1 the report gains `installed_shims` and a snapshot's `comments` gain `shim`, both
+  optional: a report or snapshot without them reads as before. The exported types include both, with
+  `InstalledShim`, `InstalledShimState` and `INSTALLED_SHIM_STATES`.
 
 ## Exit codes
 

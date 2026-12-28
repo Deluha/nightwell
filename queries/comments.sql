@@ -1,5 +1,5 @@
 -- query: comments
--- purpose: The identity of each commented object and the length of its comment, never the text
+-- purpose: The identity of each commented object, the length of its comment and, only when the whole comment is a Nightwell shim marker, that marker; never other comment text
 -- min-server-version: 150000
 -- page: keyset
 -- deparse: false
@@ -9,7 +9,8 @@ select k.objoid::pg_catalog.int8 as page_key,
   o.object_schema as object_schema,
   o.object_name as object_name,
   o.object_identity as object_identity,
-  pg_catalog.length(d.description) as comment_length
+  pg_catalog.length(d.description) as comment_length,
+  case when d.description ~ '^nightwell-shim:[a-z0-9-]{1,64}:[0-9]{1,6}$' then d.description end as shim
 from (
   select d0.objoid
   from pg_catalog.pg_description d0

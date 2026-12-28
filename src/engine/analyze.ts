@@ -10,6 +10,7 @@ import { NOT_ASSESSED, type AuditReport, type RuleSummary } from "../model/repor
 import { packNameOf, type Rule, type RulePack } from "../model/rule.ts";
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
 import { loadShims } from "../shims/load.ts";
+import { recogniseShims } from "../shims/recognise.ts";
 import { markShims } from "../shims/select.ts";
 import { computeScore, computeShares, type Shares } from "../score/compute.ts";
 import { loadScoreDefinition } from "../score/load.ts";
@@ -121,6 +122,7 @@ type DatabasePart = Pick<
   | "coverage"
   | "rules"
   | "findings"
+  | "installed_shims"
 > & { status: InputStatus; shares: Shares };
 
 function withoutDatabase(): DatabasePart {
@@ -164,7 +166,14 @@ function fromDatabase(
   const settings = configured?.config;
   const off = new Set((settings?.rules_off ?? []).map((entry) => entry.rule));
   const exposed = exposedSchemas(snapshot, pack, options, project);
-  const { platform, inventory } = detectPlatform(snapshot, pack.manifest, pack.inventories);
+  const shims = loadShims();
+  const recognised = recogniseShims(shims, snapshot);
+  const { platform, inventory } = detectPlatform(
+    snapshot,
+    pack.manifest,
+    pack.inventories,
+    recognised.objects,
+  );
   const admitted = new Set<string>();
   const facts = extractFacts(snapshot, {
     exposedSchemas: exposed.values,
@@ -172,6 +181,7 @@ function fromDatabase(
     toolingSchemas: pack.manifest.platform.tooling_schemas,
     inventory: inventory ?? undefined,
     admitted,
+    shimmed: recognised.objects,
   });
   // An inventory that differs from the scan decided which objects are the platform's: what it let
   // through is stated no stronger than probable.
@@ -183,7 +193,7 @@ function fromDatabase(
   );
   const { capped } = ran;
   const findings = markShims(
-    loadShims(),
+    shims,
     snapshot,
     suppress(
       declared(ran.findings, project),
@@ -230,6 +240,7 @@ function fromDatabase(
     coverage,
     rules,
     findings,
+    ...(recognised.installed.length === 0 ? {} : { installed_shims: recognised.installed }),
     status: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
     shares: computeShares(
       definition,
@@ -317,5 +328,8 @@ export function analyzeWith(
       database.shares,
     ),
     not_assessed: [...NOT_ASSESSED],
+    ...(database.installed_shims === undefined
+      ? {}
+      : { installed_shims: database.installed_shims }),
   };
 }

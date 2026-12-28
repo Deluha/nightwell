@@ -311,7 +311,22 @@
       "required": ["definition_version", "areas"],
       "additionalProperties": false
     },
-    "not_assessed": { "type": "array", "items": { "type": "string" } }
+    "not_assessed": { "type": "array", "items": { "type": "string" } },
+    "installed_shims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "version": { "type": "integer", "minimum": 0 },
+          "shipped_version": { "type": "integer", "minimum": 0 },
+          "state": { "enum": ["in-use", "removable", "outdated"] },
+          "dependents": { "type": "array", "items": { "$ref": "#/$defs/Subject" } }
+        },
+        "required": ["id", "version", "shipped_version", "state", "dependents"],
+        "additionalProperties": false
+      }
+    }
   },
   "required": [
     "schema_version",

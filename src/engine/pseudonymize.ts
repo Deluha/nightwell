@@ -210,8 +210,10 @@ type Fields<T> = { [F in keyof T]-?: (value: T[F], row: T) => T[F] };
 
 function mapRow<T extends object>(row: T, fields: Fields<T>): T {
   const out = {} as T;
-  for (const field of Object.keys(fields) as (keyof T)[])
-    out[field] = fields[field](row[field], row);
+  for (const field of Object.keys(fields) as (keyof T)[]) {
+    // An optional field an older snapshot lacks stays absent.
+    if (Object.hasOwn(row, field)) out[field] = fields[field](row[field], row);
+  }
   return out;
 }
 
@@ -619,7 +621,8 @@ function mapSnapshot(
     ),
     database_settings: list(setting),
     dependencies: list((row) => mapRow(row, { from: subject, to: subject })),
-    comments: list((row) => mapRow(row, { on: subject, length_bucket: same })),
+    // A marker holds no scanned value, so it is kept.
+    comments: list((row) => mapRow(row, { on: subject, length_bucket: same, shim: same })),
     cron_jobs: list((row) =>
       mapRow(row, {
         name,

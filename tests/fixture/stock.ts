@@ -39,15 +39,20 @@ export async function stockImage(): Promise<string> {
   ).trim();
 }
 
-/** Starts a container with no published port and a throwaway password, and waits for its server. */
-export async function startStock(name: string, image: string): Promise<void> {
+/**
+ * Starts a container with a throwaway password and waits for its server. It publishes no port
+ * unless `publish` is set, and then only on the loopback address; the result is its connection string.
+ */
+export async function startStock(name: string, image: string, publish = false): Promise<string> {
+  const password = randomBytes(16).toString("hex");
   await ok("docker", [
     "run",
     "-d",
     "--name",
     name,
+    ...(publish ? ["-p", "127.0.0.1::5432"] : []),
     "-e",
-    `POSTGRES_PASSWORD=${randomBytes(16).toString("hex")}`,
+    `POSTGRES_PASSWORD=${password}`,
     image,
   ]);
   for (let attempt = 0; ; attempt++) {
@@ -56,4 +61,9 @@ export async function startStock(name: string, image: string): Promise<void> {
     if (attempt >= 60) throw new Error("the stock database did not become ready");
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
+  if (!publish) return "";
+  const address = (await ok("docker", ["port", name, "5432/tcp"])).split("\n")[0] ?? "";
+  const url = new URL(`postgresql://postgres@${address}/postgres?sslmode=disable`);
+  url.password = password;
+  return url.href;
 }

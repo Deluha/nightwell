@@ -7,6 +7,7 @@ db.auth.users-foreign-key  public.tasting_notes.tasting_notes_author_id_fkey ref
 db.auth.users-trigger  auth.users.on_auth_user_created is a trigger on auth.users.
 db.cron.job  weekly-grape-sync is a pg_cron job.
 db.cron.outbound-request  nightly-restock is a pg_cron job that calls net.http_post.
+db.ext.pgsodium-call  private.sealed_notes_encrypt_secret_note() calls pgsodium.crypto_aead_det_encrypt.
 db.ext.schema-qualified-call  public.new_share_code() refers to extensions.gen_random_bytes in the extensions schema.
 db.ext.ships-with-postgres  The extension pg_stat_statements is installed in the schema extensions.
 db.ext.supabase-maintained  The extension wrappers is installed in the schema extensions.
@@ -26,6 +27,7 @@ db.rest.pgrst-role-setting  The role setting authenticated (pgrst.cellar_partner
 db.roles.grant-to-api-role  sequence public.grape_varieties_id_seq to service_role (SELECT) grants a privilege to the role service_role.
 db.roles.grant-to-platform-role  schema public to supabase_auth_admin (USAGE) grants a privilege to the role supabase_auth_admin.
 db.roles.policy-to-api-role  public.cellars.cellars_insert_creator applies to the role authenticated.
+db.roles.policy-to-platform-role  public.members.members_select_auth_admin applies to the role supabase_auth_admin.
 db.seclabel.pgsodium  private.sealed_notes.note is a security label of the provider pgsodium.
 db.storage.bucket  labels is a storage bucket.
 db.storage.policy  storage.objects.cellar_photos_public_read is a policy in the storage schema.

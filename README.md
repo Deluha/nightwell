@@ -20,6 +20,24 @@ not see, and a plan for moving to plain PostgreSQL.
 - **Factual.** A tie is a dependency, not a defect. Every detection rule is written from public sources,
   cites them, and is proven against the demo project in this repository.
 
+## Shims and what is proven about them
+
+`nightwell shims` writes SQL that stands in for parts of the platform, so that existing SQL stays valid on
+stock PostgreSQL. You read and apply it. The claim tested against the demo project covers policies on user
+tables outside managed schemas: with the shims applied, one table of read and write cases decides the same on
+the demo project and on stock PostgreSQL 17.
+
+Its limits: one demo project, one PostgreSQL major, and nothing about managed schemas, platform services or
+function bodies. A table that does not load on the target has no policy to compare, and a write that fires a
+trigger which needs a platform function fails there. A plpgsql body that reads `auth.users` loads and fails
+when called, with no finding. A policy that needs `storage.buckets` fails to load, and its finding does not
+name that table.
+
+The same test checks that what fails to load is what the report says no shim covers, or depends on it; the
+platform's own default privileges, which Nightwell does not report, also fail there. With `--no-bypass-role`,
+the per-table policy script warns about a table that does not exist and leaves it closed to `service_role`;
+apply it again once the table exists. A partition's own row security gets no such policy.
+
 ## What it is not
 
 - **Not a security or performance linter.** Supabase's own advisors do that job.

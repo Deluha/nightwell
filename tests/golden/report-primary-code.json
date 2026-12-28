@@ -4320,6 +4320,70 @@
     },
     {
       "area": "database",
+      "category": "extension",
+      "confidence": "probable",
+      "evidence": {
+        "fact_source": "token-stream",
+        "matched": "pgsodium.crypto_aead_det_encrypt",
+        "path": []
+      },
+      "id": "2c3cf08ad6204173",
+      "location": {
+        "input": "database"
+      },
+      "message": "private.sealed_notes_encrypt_secret_note() calls pgsodium.crypto_aead_det_encrypt.",
+      "rule_id": "db.ext.pgsodium-call",
+      "severity": "needs-redesign",
+      "sources": [
+        {
+          "read": "2026-12-28",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "function",
+        "name": "sealed_notes_encrypt_secret_note",
+        "parent": null,
+        "schema": "private",
+        "signature": ""
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
+    },
+    {
+      "area": "database",
+      "category": "extension",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "pgsodium.crypto_aead_det_decrypt",
+        "path": []
+      },
+      "id": "4c9b194e3b33853d",
+      "location": {
+        "input": "database"
+      },
+      "message": "private.decrypted_sealed_notes calls pgsodium.crypto_aead_det_decrypt.",
+      "rule_id": "db.ext.pgsodium-call",
+      "severity": "needs-redesign",
+      "sources": [
+        {
+          "read": "2026-12-28",
+          "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx"
+        }
+      ],
+      "subject": {
+        "kind": "view",
+        "name": "decrypted_sealed_notes",
+        "parent": null,
+        "schema": "private",
+        "signature": null
+      },
+      "target": "static",
+      "tie_kind": "postgres-extension"
+    },
+    {
+      "area": "database",
       "category": "object-reference",
       "confidence": "probable",
       "evidence": {
@@ -5146,6 +5210,38 @@
         "parent": "function:supabase_storage_admin:EXECUTE",
         "schema": "extensions",
         "signature": "label text"
+      },
+      "target": "static",
+      "tie_kind": "open-source-service"
+    },
+    {
+      "area": "database",
+      "category": "role-reference",
+      "confidence": "certain",
+      "evidence": {
+        "fact_source": "catalog-dependency",
+        "matched": "supabase_auth_admin",
+        "path": []
+      },
+      "id": "bcf1bcaa92d82884",
+      "location": {
+        "input": "database"
+      },
+      "message": "public.members.members_select_auth_admin applies to the role supabase_auth_admin.",
+      "rule_id": "db.roles.policy-to-platform-role",
+      "severity": "needs-replacement",
+      "sources": [
+        {
+          "read": "2026-12-28",
+          "url": "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2"
+        }
+      ],
+      "subject": {
+        "kind": "policy",
+        "name": "members_select_auth_admin",
+        "parent": "public.members",
+        "schema": "public",
+        "signature": null
       },
       "target": "static",
       "tie_kind": "open-source-service"
@@ -23157,7 +23253,7 @@
     "The hosted platform's own operations"
   ],
   "pack": {
-    "digest": "sha256:ebc657347534800fc622aa8358d9df1e0d3a8fca4c2374ff53400b1ef7a50451",
+    "digest": "sha256:63f6b4e406a6912b457ab01eda91fb46bc35785a8a40f5d34394fcaf0c9f9875",
     "external": [],
     "format_version": 1,
     "version": "0.1.0"
@@ -23665,6 +23761,19 @@
     },
     {
       "component": {
+        "licence": "PostgreSQL (by text)",
+        "name": "pgsodium"
+      },
+      "id": "db.ext.pgsodium-call",
+      "pack": "built-in",
+      "rationale": "The pgsodium guide describes pgsodium as an extension that gives SQL access to libsodium's cryptographic algorithms and says it is pending deprecation. It says pgsodium and Vault share the same per-project root encryption key.",
+      "resolution": "The destination has to offer pgsodium and, for data encrypted with the project's key, that key; or the call has to be replaced.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Call to a pgsodium function"
+    },
+    {
+      "component": {
         "licence": "PostgreSQL",
         "name": "Supabase Postgres image"
       },
@@ -23912,6 +24021,19 @@
     },
     {
       "component": {
+        "licence": "PostgreSQL",
+        "name": "Supabase Postgres image"
+      },
+      "id": "db.roles.policy-to-platform-role",
+      "pack": "built-in",
+      "rationale": "The roles named here are on the reserved-role list of the supautils configuration in the Supabase Postgres image.",
+      "resolution": "A role of this name has to exist in the destination, or the policy has to name a role that exists there.",
+      "since": "0.1.0",
+      "status": "stable",
+      "title": "Row-level security policy for a platform role"
+    },
+    {
+      "component": {
         "licence": "PostgreSQL (by text)",
         "name": "pgsodium"
       },
@@ -24016,7 +24138,7 @@
           }
         ],
         "share": {
-          "tied": 4,
+          "tied": 6,
           "total": 65
         },
         "status": "incomplete",
@@ -24024,33 +24146,33 @@
           {
             "confidence": "certain",
             "resolutions": {
-              "per_item": 48,
+              "per_item": 50,
               "shim": 0
             },
             "severities": {
-              "needs-redesign": 1,
-              "needs-replacement": 47
+              "needs-redesign": 2,
+              "needs-replacement": 48
             },
             "tie_kinds": {
               "hosted-platform": 1,
-              "open-source-service": 31,
-              "postgres-extension": 16
+              "open-source-service": 32,
+              "postgres-extension": 17
             }
           },
           {
             "confidence": "probable",
             "resolutions": {
-              "per_item": 5,
+              "per_item": 6,
               "shim": 0
             },
             "severities": {
-              "needs-redesign": 0,
+              "needs-redesign": 1,
               "needs-replacement": 5
             },
             "tie_kinds": {
               "hosted-platform": 0,
               "open-source-service": 3,
-              "postgres-extension": 2
+              "postgres-extension": 3
             }
           },
           {

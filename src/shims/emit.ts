@@ -5,7 +5,7 @@ import { compareText } from "../model/canonical.ts";
 import { InputFormatError } from "../model/errors.ts";
 import type { Shim } from "../model/shim.ts";
 import type { ShimSet } from "./load.ts";
-import { builtInType, canBeUnique, quoteIdentifier } from "./sql.ts";
+import { builtInType, canBeUnique, quoteIdentifier, quoteLiteral } from "./sql.ts";
 
 /** What the scripts of some shims are generated from. */
 export interface ShimInputs {
@@ -141,6 +141,13 @@ function functionBodies({ shims, sql }: ShimSet, { id, requires }: Shim): string
   return rows.join(",\n      ");
 }
 
+/** A dollar-quoting tag that the text to be quoted does not hold, so a name cannot end the block. */
+function dollarTag(content: string): string {
+  let tag = "$nightwell_table$";
+  for (let n = 1; content.includes(tag); n += 1) tag = `$nightwell_table_${String(n)}$`;
+  return tag;
+}
+
 function script(parts: readonly string[]): string {
   return `${parts.map((part) => part.trim()).join("\n\n")}\n`;
 }
@@ -207,7 +214,12 @@ export function emitShim(
     );
     if (tables.size === 0) refuse(id, "no table is given");
     const each = [...tables].map((table) =>
-      filled(statements, id, { ...values, "@table@": () => table }).trim(),
+      filled(statements, id, {
+        ...values,
+        "@table@": () => table,
+        "@name@": () => quoteLiteral(table),
+        "@tag@": () => dollarTag(table),
+      }).trim(),
     );
     const own = filled(body, id, values);
     return {

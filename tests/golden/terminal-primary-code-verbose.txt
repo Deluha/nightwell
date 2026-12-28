@@ -9,22 +9,22 @@ Code      files: 45 parsed, 0 skipped, 0 failed
           ignored: 0 by default, 0 by .gitignore, 0 by the configuration; links skipped: 0
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               1           52  |         18           34            1  |        10
+  database               3           53  |         20           35            1  |        10
   auth                  17           48  |          0           65            0  |         0
   storage               25            0  |          0           25            0  |         0
   realtime              15            0  |          0           15            0  |         0
   edge-functions        13           10  |          0           13           10  |         0
   rest                   0          407  |          0          404            3  |         0
-  total                 71          517  |         18          556           14  |        10
+  total                 73          518  |         20          557           14  |        10
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
-Counted findings: 547 certain, 50 probable, 1 possible
+Counted findings: 549 certain, 51 probable, 1 possible
 
 Dependency score by area
 Confidence  redesign  replacement  |  extension  open-source  hosted-only  |  by shim  per item
-database: band high, status incomplete, share 4/65 tied
+database: band high, status incomplete, share 6/65 tied
   gaps: code incomplete
-  certain          1           47  |         16           31            1  |        0        48
-  probable         0            5  |          2            3            0  |        0         5
+  certain          2           48  |         17           32            1  |        0        50
+  probable         1            5  |          3            3            0  |        0         6
   possible         0            1  |          0            1            0  |        0         1
 auth: band high, status incomplete
   gaps: code incomplete
@@ -121,6 +121,10 @@ database
     severity: needs-replacement   tie kind: postgres-extension   count: 2
       weekly-grape-sync  certain
       nightly-restock  certain
+  Call to a pgsodium function (db.ext.pgsodium-call)
+    severity: needs-redesign   tie kind: postgres-extension   count: 2
+      private.sealed_notes_encrypt_secret_note()  probable
+      private.decrypted_sealed_notes  certain
   Reference to the extensions schema (db.ext.schema-qualified-call)
     severity: needs-replacement   tie kind: open-source-service   count: 4
       public.new_share_code()  probable
@@ -164,6 +168,9 @@ database
       schema public to supabase_auth_admin (USAGE)  certain
       table public.members to supabase_auth_admin (SELECT)  certain
       function extensions.cellar_label_checksum(… text) to supabase_storage_admin (EXECUTE)  certain
+  Row-level security policy for a platform role (db.roles.policy-to-platform-role)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      public.members.members_select_auth_admin  certain
   pgsodium security label (db.seclabel.pgsodium)
     severity: needs-redesign   tie kind: postgres-extension   count: 1
       private.sealed_notes.note  certain

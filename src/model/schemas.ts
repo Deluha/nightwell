@@ -12,6 +12,7 @@ import {
   FACT_SOURCES,
   INPUT_STATUSES,
   INPUTS,
+  INSTALLED_SHIM_STATES,
   INVENTORY_STATES,
   OUTPUT_FORMATS,
   RULE_STATUSES,
@@ -44,6 +45,7 @@ import {
 } from "./rule.ts";
 import {
   SHIM_ID_PATTERN,
+  SHIM_MARKER_PATTERN,
   SHIM_OBJECT_KINDS,
   SHIM_OBJECT_PATTERN,
   SHIM_OMISSION_REASONS,
@@ -491,7 +493,16 @@ const snapshotBody = object({
   ),
   database_settings: list(object({ name: str, database: nullable(str), value: ref("Expression") })),
   dependencies: list(object({ from: ref("Subject"), to: ref("Subject") })),
-  comments: list(object({ on: ref("Subject"), length_bucket: oneOf(LENGTH_BUCKETS) })),
+  comments: list(
+    object(
+      {
+        on: ref("Subject"),
+        length_bucket: oneOf(LENGTH_BUCKETS),
+        shim: nullable({ type: "string", pattern: SHIM_MARKER_PATTERN }),
+      },
+      ["shim"],
+    ),
+  ),
   cron_jobs: list(
     object({
       name: str,
@@ -594,8 +605,17 @@ const reportBody = object(
     findings: list(ref("Finding")),
     score,
     not_assessed: list(str),
+    installed_shims: list(
+      object({
+        id: { type: "string", pattern: SHIM_ID_PATTERN },
+        version: int,
+        shipped_version: int,
+        state: oneOf(INSTALLED_SHIM_STATES),
+        dependents: list(ref("Subject")),
+      }),
+    ),
   },
-  ["score"],
+  ["score", "installed_shims"],
 );
 
 const ruleFileBody = object({

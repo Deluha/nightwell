@@ -474,7 +474,18 @@ create policy nightwell_service_role on public.other to service_role using (true
   });
 
   test("hostile names reach the database as they are", async () => {
-    const names = ['a"b', "x@id@", "@objects@", "two\nlines", "a--b", "$nightwell$", ":'x'"];
+    const names = [
+      'a"b',
+      "x@id@",
+      "@objects@",
+      "two\nlines",
+      "a--b",
+      "$nightwell$",
+      ":'x'",
+      "it's a \\ back",
+      "$nightwell_table$$nightwell_table_1$",
+      'q"$nightwell_table$;\ndrop table t;--',
+    ];
     const hex = (all: string[]) =>
       all
         .toSorted()
@@ -831,6 +842,53 @@ grant execute on function nightwell_shim.self_check(bool) to bypass_only;`);
     ])("reports %s", async (_, claims, row) => {
       expect(await lines(under(claims), LOGIN)).toEqual([row]);
     });
+  });
+
+  test("a missing table is warned about and stays closed, and the others get their policies", async () => {
+    await installed("roles-no-bypass");
+    const gone = 'not "here" $nightwell_table$';
+    const secured = (name: string): string =>
+      `create table public.${quoteIdentifier(name, "test")} (body text);
+insert into public.${quoteIdentifier(name, "test")} values ('x');
+alter table public.${quoteIdentifier(name, "test")} enable row level security;
+grant select on public.${quoteIdentifier(name, "test")} to service_role;`;
+    const count = (name: string) =>
+      done(
+        `set role service_role; select count(*) from public.${quoteIdentifier(name, "test")};`,
+        SERVICE,
+      );
+    await done(secured("notes"));
+    await done(secured("shelves"));
+    const np = policies(...["notes", gone, "shelves"].map((name) => ({ schema: "public", name })), {
+      schema: "no such schema",
+      name: "t",
+    });
+    const first = await psql(np.apply);
+    expect(first.code, first.stderr).toBe(0);
+    expect(first.stderr).toContain(
+      `WARNING:  shim no-bypass-policies: table "public".${quoteIdentifier(gone, "test")} does not exist`,
+    );
+    expect(first.stderr).toContain('table "no such schema"."t" does not exist');
+    expect(await count("notes")).toBe("1");
+    expect(await count("shelves")).toBe("1");
+
+    await done(secured(gone));
+    expect(await count(gone)).toBe("0");
+    await done(np.apply);
+    expect(await count(gone)).toBe("1");
+
+    // A relation of the name that takes no policy fails the script, and nothing changes.
+    await done(`drop table public.${quoteIdentifier(gone, "test")};
+create view public.${quoteIdentifier(gone, "test")} as select body from public.notes;`);
+    const before = await dump();
+    expect(await refused(np.apply)).toContain("is not a table");
+    expect(await dump()).toBe(before);
+
+    await done(np.remove);
+    await done(`drop view public.${quoteIdentifier(gone, "test")};
+drop table public.notes, public.shelves;`);
+    await removed("roles-no-bypass");
+    expect(await catalogs()).toBe(empty);
   });
 
   test("the service role writes through the policies", async () => {

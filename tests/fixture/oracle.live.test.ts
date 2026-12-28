@@ -12,6 +12,7 @@ import { manifestEntries } from "./manifest.ts";
 import {
   BROKEN_PROBE_CODES,
   buildLoadScript,
+  EXPECTED_CASCADES,
   isManagedSchema,
   judge,
   oracleEntries,
@@ -31,22 +32,6 @@ import { ok, PSQL, run, startStock, stockImage } from "./stock.ts";
 
 const FIXTURE = "supabase_db_cellarbook";
 const READ_ONLY = "PGOPTIONS=-c default_transaction_read_only=on";
-
-// The cascades the oracle records without counting them as proof: an entry whose own statement fails only
-// because an earlier object failed to load. Committed, so a new cascade is a decision, not a drift.
-const EXPECTED_CASCADES: readonly string[] = [
-  "db.bottles-generated-column",
-  "db.bottles-quantity-check",
-  "db.broadcast-changes-trigger",
-  "db.cellars-is-public-column",
-  "db.fk-indexes",
-  "db.foreign-server-postgres-fdw",
-  "db.replica-identity-full",
-  "db.rls-enabled",
-  "db.rpc-search-bottles",
-  "db.view-security-invoker",
-  "db.webhook-trigger",
-];
 
 // A probe's outcome on one database: its rows as psql prints them, or the SQLSTATE it failed with.
 async function probe(container: string, sql: string, token: string): Promise<string> {

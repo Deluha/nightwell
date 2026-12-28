@@ -25,7 +25,19 @@ const INPUTS: ShimInputs = {
 };
 
 // Names that would break out of a script that did not quote them, or be substituted a second time.
-const HOSTILE = ['a"b', "x@id@", "@objects@", "two\nlines", "a--b", "$nightwell$", ":'x'"];
+const HOSTILE = [
+  'a"b',
+  "x@id@",
+  "@objects@",
+  "two\nlines",
+  "a--b",
+  "$nightwell$",
+  ":'x'",
+  "it's a \\ back",
+  "$nightwell_table$",
+  "$nightwell_table$$nightwell_table_1$",
+  'q"$nightwell_table$;\ndrop table t;--',
+];
 
 // Every top-level statement kind of each script, and no other.
 const KINDS: Record<string, { apply: string[]; remove: string[] }> = {
@@ -78,7 +90,7 @@ const KINDS: Record<string, { apply: string[]; remove: string[] }> = {
     remove: ["DoStmt", "DropStmt", "TransactionStmt", "VariableSetStmt"],
   },
   "no-bypass-policies": {
-    apply: ["CommentStmt", "CreatePolicyStmt", "DoStmt", "TransactionStmt"],
+    apply: ["DoStmt", "TransactionStmt"],
     remove: ["DoStmt", "TransactionStmt"],
   },
   "auth-helpers": {
@@ -97,6 +109,26 @@ const KINDS: Record<string, { apply: string[]; remove: string[] }> = {
 
 const statements = (sql: string): Node[] =>
   (parseSync(sql) as { stmts: { stmt: Node }[] }).stmts.map(({ stmt }) => stmt);
+
+/** The body of each `do` block, as PostgreSQL reads it: a block cut short by a name would differ. */
+const blocks = (sql: string): string[] =>
+  statements(sql).flatMap((statement) => {
+    const block = statement["DoStmt"] as
+      { args: { DefElem: { defname: string; arg: { String: { sval: string } } } }[] } | undefined;
+    return (block?.args ?? [])
+      .filter(({ DefElem }) => DefElem.defname === "as")
+      .map(({ DefElem }) => DefElem.arg.String.sval);
+  });
+
+/** What PostgreSQL reads from the first string literal that `to_regclass` is given. */
+function regclassArgument(body: string): string {
+  const literal = /to_regclass\((E?'(?:[^']|'')*')\) is null/.exec(body)?.[1] ?? "";
+  const [select] = statements(`select ${literal};`);
+  const { targetList } = select?.["SelectStmt"] as {
+    targetList: { ResTarget: { val: { A_Const: { sval: { sval: string } } } } }[];
+  };
+  return targetList[0]?.ResTarget.val.A_Const.sval.sval ?? "";
+}
 
 beforeAll(async () => {
   await loadModule();
@@ -271,17 +303,25 @@ describe("emission", () => {
     for (const name of HOSTILE) {
       const quoted = `"${name.replaceAll('"', '""')}"`;
       expect(users).toContain(`  ${quoted} pg_catalog.text`);
-      expect(policies).toContain(`on ${quoted}.${quoted} for all`);
     }
     expect(statements(users)).toHaveLength(statements(emitShim(set, "auth-users").apply).length);
-    expect(statements(policies).filter((one) => "CreatePolicyStmt" in one)).toHaveLength(
-      HOSTILE.length,
-    );
+    // The guard's block, then one for each table, and nothing a name added outside them.
+    const [, ...each] = blocks(policies);
+    expect(statements(policies)).toHaveLength(HOSTILE.length + 3);
+    expect(each).toHaveLength(HOSTILE.length);
+    const names = HOSTILE.map((name) => `"${name.replaceAll('"', '""')}"`);
+    const tables = names.map((quoted) => `${quoted}.${quoted}`);
+    expect(each.map(regclassArgument).sort()).toEqual([...tables].sort());
+    for (const body of each) {
+      const table = regclassArgument(body);
+      expect(body).toContain(`create policy nightwell_service_role on ${table} for all`);
+      expect(body).toContain(`comment on policy nightwell_service_role on ${table} is`);
+    }
   });
 
   test("the policies are written one table each, sorted", () => {
     const { apply } = emitShim(set, "no-bypass-policies", INPUTS);
-    const tables = [...apply.matchAll(/^create policy \w+ on (.+) for all /gm)];
+    const tables = [...apply.matchAll(/^\s*create policy \w+ on (.+) for all /gm)];
     expect(tables.map((match) => match[1])).toEqual(['"app"."T a"', '"public"."notes"']);
   });
 

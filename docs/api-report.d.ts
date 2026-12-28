@@ -70,6 +70,8 @@ export interface AuditReport {
   /** Absent from a report written before the score existed. */
   score?: Score;
   not_assessed: string[];
+  /** The shims the database carries; absent when none was recognised. */
+  installed_shims?: InstalledShim[];
 }
 /** How large an area's dependency is by the score definition, in ascending order. */
 export declare const BANDS: readonly ["none", "low", "medium", "high"];
@@ -266,9 +268,14 @@ export interface CatalogSnapshot {
     from: ObjectRef;
     to: ObjectRef;
   }[];
+  /**
+   * `shim` is the comment itself when the whole of it is a shim marker, else null; an older snapshot
+   * lacks the field.
+   */
   comments: {
     on: ObjectRef;
     length_bucket: LengthBucket;
+    shim?: string | null;
   }[];
   /**
    * Scheduled jobs; `command` is the command as redacted tokens, null when the row is over the field cap
@@ -1147,7 +1154,22 @@ type ConfigKey =
     };
 /** What told the code scan to skip an entry of a scanned project. */
 declare const IGNORE_SOURCES: readonly ["default", "gitignore", "config"];
+/**
+ * What an audit says of a shim it finds installed. A newer shipped version reads `outdated` whatever
+ * depends on the shim; `removable` needs complete coverage and no dependent.
+ */
+declare const INSTALLED_SHIM_STATES: readonly ["in-use", "removable", "outdated"];
 type IgnoreSource = (typeof IGNORE_SOURCES)[number];
+interface InstalledShim {
+  id: string;
+  /** The oldest version a marker of the shim states. */
+  version: number;
+  shipped_version: number;
+  state: InstalledShimState;
+  /** The user's objects that depend on the shim, sorted. */
+  dependents: Subject[];
+}
+type InstalledShimState = (typeof INSTALLED_SHIM_STATES)[number];
 interface Options {
   exposedSchemas?: readonly string[];
   /** Where `exposedSchemas` came from: a flag (the default) or the configuration file. */

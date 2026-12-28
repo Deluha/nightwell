@@ -8,6 +8,12 @@ export type ShimObjectKind = (typeof SHIM_OBJECT_KINDS)[number];
 export const SHIM_ID_PATTERN = "^[a-z0-9-]+$";
 
 /**
+ * A comment that marks an object as a shim's: the shim's id and version. The one comment text that
+ * leaves a scanned database; `queries/comments.sql` holds the same pattern, and a test compares them.
+ */
+export const SHIM_MARKER_PATTERN = "^nightwell-shim:[a-z0-9-]{1,64}:[0-9]{1,6}$";
+
+/**
  * A lowercase identifier with an optional schema and an optional argument list. A name is written into
  * SQL as it stands: the pattern lets none end a string or a statement. It does not exclude reserved
  * words, which would need quoting; a live test holds every shipped name to `quote_ident`.

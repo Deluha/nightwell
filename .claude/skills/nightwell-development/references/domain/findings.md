@@ -180,7 +180,9 @@ area (`score.md`); a report written before it existed has none. When no database
 gaps of the code scan and of the project configuration (all three empty from `analyze` itself) and `created_at` is the time of the run; which
 runs give none is decided by `databaseRequested` (`src/cli/db-source.ts`). A finding may carry `suppression` (`reason`,
 `expires`, `expired`, and `by: "inline"` when an inline directive suppressed it rather than the configuration
-file); a suppressed finding stays in the report.
+file); a suppressed finding stays in the report. The optional `installed_shims` lists each shim the database
+carries (`id`, `version`, `shipped_version`, `state`, `dependents` as subjects) and is absent when there is
+none; `state` is one of `INSTALLED_SHIM_STATES` (`shims.md#shims-on-the-target`).
 The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
 `exposed_schemas` (`config`), else from a role or database setting of the pack's
 `exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
@@ -299,7 +301,8 @@ platform lines, with the hosted reference; the counts; the dependency score by a
 split by resolution beside each row, or under it where the width does not allow); the
 findings grouped by area and rule; the
 `possible` and experimental sections; when any suppression has not expired, a block of its own counting the
-findings suppressed, by `<path>` or by inline directives; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
+findings suppressed, by `<path>` or by inline directives; when shims are installed, one line for each with its
+version, state and count of dependent objects; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
 (name, version, digest) and a note when a rule carries the wording `hosted-deployment-unknown` (a
 self-hosted wording exists, but the deployment is unknown, so the hosted one is used); the two fixed
 statements of R11; and the next-step commands. A finding whose suppression has not expired is left out of
@@ -377,5 +380,7 @@ Beside the objects, the snapshot holds three kinds of fact that are not objects:
   readable or holds no plain identifier. With the extension versions and the server version they are
   the platform fingerprint. The header's `platform_host` says whether the connection host matched the
   pack's platform host shapes; a snapshot read from a file keeps what the file says.
+- A comment's text is not held: it has a length bucket and `shim`, the whole comment when it is a shim
+  marker, else `null` (a snapshot written before the field has none).
 - `dependencies` and `comments` refer to objects by subject; a dependency on a sequence, or on an
   object of a kind not listed in `SUBJECT_KINDS`, is dropped.

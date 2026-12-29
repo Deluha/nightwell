@@ -159,6 +159,9 @@ export interface RenderOptions {
   color?: boolean;
   /** Terminal form only: the line width in characters. Default 100; less than 80 is read as 80. */
   width?: number;
-  /** Terminal form only: list every subject with its confidence and path. Default false. */
+  /**
+   * Terminal and Markdown forms: list every subject, not only the first of each rule; the terminal
+   * also states each one's confidence and path. Default false.
+   */
   verbose?: boolean;
 }

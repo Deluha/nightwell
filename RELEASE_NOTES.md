@@ -406,3 +406,13 @@ Nothing is released yet. Entries are added phase by phase and become the release
   is marked so, with the state (`outdated`, `in use`, `removable`); the plan object is unchanged.
 - An installed shim that is a variant names its original (`installed_shims[].variant_of`, optional;
   `schema_version` stays 1).
+
+### HTML and Markdown reports (Phase 8)
+
+- `audit` and `render` write the report as Markdown or as one self-contained HTML page (`--format markdown`
+  or `html`; for `audit` also the configuration file's `format`). The listings and `plan` take no new form.
+- Both forms hold the same sections: summary, coverage, what was not assessed, scores, findings, migration
+  plan, shims, suppressions, method, what a tie is and independence.
+- The HTML page loads nothing, carries a content security policy and filters the findings by area, severity,
+  confidence and tie kind; without scripts every finding is shown.
+- `--verbose` lists every subject in the Markdown report too.

@@ -38,6 +38,26 @@ platform's own default privileges, which Nightwell does not report, also fail th
 the per-table policy script warns about a table that does not exist and leaves it closed to `service_role`;
 apply it again once the table exists. A partition's own row security gets no such policy.
 
+## Report forms
+
+`audit` writes the report as a terminal summary, JSON, Markdown or one self-contained HTML page, chosen with
+`--format`; `render` writes a saved JSON report in any of these forms without scanning again.
+
+```sh
+nightwell audit --db env:NIGHTWELL_DATABASE_URL --format html --out report.html
+nightwell audit --db env:NIGHTWELL_DATABASE_URL --format markdown --out report.md
+nightwell audit --db env:NIGHTWELL_DATABASE_URL --format json --out report.json
+nightwell render report.json --format html --out report-again.html
+```
+
+The report describes your project's structure in every form: **treat it as confidential.** The HTML page
+loads nothing from the network. Markdown lists the first 20 subjects of each rule unless `--verbose` is
+given. JSON is the form for programs; the text and layout of the other forms may change in any release.
+
+![The top of the HTML report of the demo project: the title and rule pack version, links to the
+report's sections, and a summary that says which inputs were scanned, warns about the connecting role's
+rights and counts the ties by tie kind.](docs/images/report.png)
+
 ## What it is not
 
 - **Not a security or performance linter.** Supabase's own advisors do that job.

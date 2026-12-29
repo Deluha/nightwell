@@ -29,6 +29,9 @@ offline suite.
 | `scripts/data/loaded-words.json`            | The reviewed list of words and phrases no rule text may contain (R11)                                                                                 |
 | `scripts/data/forbidden-identifiers.json`   | The R2 test list used until the rule pack exists (Phase 2)                                                                                            |
 
+The map sends `data/report/**` to `domain/findings.md`. ESLint (`eslint.config.js`) runs on `data/report/*.js`
+without type-aware rules.
+
 `check-rules` and the fixture manifest test share the accepted sources and the earliest `read` date in
 `scripts/lib/accepted-sources.ts` (host and path rules; adding one is ask-first, R3). The findings over
 each snapshot variant are read, with the file read, in `scripts/lib/variants.ts`, so the checker stays pure.

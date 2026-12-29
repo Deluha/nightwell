@@ -706,7 +706,8 @@ export type MatcherKind = (typeof MATCHER_KINDS)[number];
 export declare abstract class NightwellError extends Error {
   abstract readonly kind: ErrorKind;
 }
-export declare const OUTPUT_FORMATS: readonly ["terminal", "json"];
+/** The forms of a report. */
+export declare const OUTPUT_FORMATS: readonly ["terminal", "json", "markdown", "html"];
 export type ObjectRef = Subject;
 export interface ObjectSuppression {
   rule: string;
@@ -894,7 +895,10 @@ export interface RenderOptions {
   color?: boolean;
   /** Terminal form only: the line width in characters. Default 100; less than 80 is read as 80. */
   width?: number;
-  /** Terminal form only: list every subject with its confidence and path. Default false. */
+  /**
+   * Terminal and Markdown forms: list every subject, not only the first of each rule; the terminal
+   * also states each one's confidence and path. Default false.
+   */
   verbose?: boolean;
 }
 /** What the connecting role may do, as four facts; the role's name is never kept. */

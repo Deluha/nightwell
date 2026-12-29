@@ -33,13 +33,19 @@ describe("plan", () => {
     }
   });
 
-  test("refuses an unknown format and a second argument, and other commands take no markdown", async () => {
+  test("refuses an unknown format and a second argument, and listings take no markdown or HTML", async () => {
     const format = await capture(["plan", "--format", "html"]);
     expect(format).toMatchObject({ code: EXIT_USAGE, out: "" });
     expect(format.err).toContain("The flag --format takes terminal, json or markdown.");
-    const audit = await capture(["audit", "--format", "markdown"]);
-    expect(audit.code).toBe(EXIT_USAGE);
-    expect(audit.err).toContain("The flag --format takes terminal or json.");
+    for (const argv of [
+      ["rules", "list", "--format", "markdown"],
+      ["rules", "explain", "db.vault.secret", "--format", "html"],
+      ["reads", "--format", "html"],
+    ]) {
+      const listing = await capture(argv);
+      expect(listing.code).toBe(EXIT_USAGE);
+      expect(listing.err).toContain("The flag --format takes terminal or json.");
+    }
     expect((await capture(["plan", "a", "b"])).code).toBe(EXIT_USAGE);
     expect((await capture(["audit", "--no-shims"])).code).toBe(EXIT_USAGE);
   });

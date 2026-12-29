@@ -64,3 +64,33 @@ export function encodeWithinMiddle(text: string, max: number, tail = ""): string
     .join("");
   return `${fitting(characters, room - end.length).join("")}…${end}`;
 }
+
+const HTML_ENTITIES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+/**
+ * Text for HTML, in an element or in a double-quoted attribute (R10): the characters the terminal
+ * escapes show as the same escapes, then markup characters become entities.
+ */
+export function encodeForHtml(text: string): string {
+  return encodeForTerminal(text).replace(/[&<>"']/g, (character) => HTML_ENTITIES[character] ?? "");
+}
+
+/**
+ * A link is made only to an https address that holds nothing a destination could be ended with, and
+ * no user information, which would make another host read as the address.
+ */
+export function linkable(url: string): boolean {
+  return (
+    encodeForTerminal(url) === url &&
+    /^https:\/\/[^\s<>"'`]+$/.test(url) &&
+    // An `@` before the path, even with nothing before it, which parsing would drop unseen.
+    !/^https:\/+[^/?#]*@/.test(url) &&
+    URL.canParse(url)
+  );
+}

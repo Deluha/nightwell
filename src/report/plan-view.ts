@@ -4,7 +4,8 @@ import { INPUTS, TIE_KINDS, type Input, type InputStatus } from "../model/enumer
 import type { Finding } from "../model/finding.ts";
 import type { OptionGroup, Plan, PlanStep } from "../model/plan.ts";
 import { splitFindings, type AuditReport, type InstalledShim } from "../model/report.ts";
-import { distinctEnd, groups, marked, placed, spaced } from "./terminal.ts";
+import { distinctEnd, groups, marked, placed } from "./select.ts";
+import { spaced } from "./wording.ts";
 
 /** How many subjects of a rule each form lists without --verbose. */
 export const SUBJECTS_LISTED = { terminal: 3, markdown: 20 } as const;
@@ -34,7 +35,9 @@ const MISSING: Partial<Record<Input, string>> = {
     "The project configuration was not read, so steps triggered by configuration findings are missing from the plan, not absent from the project.",
 };
 
-export const inputStates = ({ inputs }: AuditReport): { input: Input; state: string }[] =>
+export const inputStates = ({
+  inputs,
+}: Pick<AuditReport, "inputs">): { input: Input; state: string }[] =>
   INPUTS.map((input) => ({ input, state: STATE[inputs[input]] }));
 
 export const missingInputs = ({ inputs }: AuditReport): string[] =>
@@ -102,20 +105,24 @@ function shimsOf(report: AuditReport, step: PlanStep): StepView["shims"] {
 }
 
 /**
- * The entries of a step's interim-shim list, encoded by the form that asks. The scanned database may
- * be either side of the move, so a note says only that the shim is on it.
+ * The entries of a step's interim-shim list, each as the parts the asking form joins. The scanned
+ * database may be either side of the move, so a note says only that the shim is on it.
  */
-export function shimEntries(
+export function shimEntries<Part>(
   shims: StepView["shims"],
-  asId: (id: string) => string,
-  asText: (text: string) => string,
-): string[] {
+  asId: (id: string) => Part,
+  asText: (text: string) => Part,
+): Part[][] {
   return shims.map(({ id, installed }) => {
     const notes = installed.map((shim) => {
-      const held = `already on the scanned database: ${asText(spaced(shim.state))}`;
-      return shim.id === id ? held : `its variant ${asId(shim.id)} is ${held}`;
+      const held = [asText("already on the scanned database: "), asText(spaced(shim.state))];
+      return shim.id === id
+        ? held
+        : [asText("its variant "), asId(shim.id), asText(" is "), ...held];
     });
-    return notes.length === 0 ? asId(id) : `${asId(id)} (${notes.join("; ")})`;
+    if (notes.length === 0) return [asId(id)];
+    const joined = notes.flatMap((note, at) => (at === 0 ? note : [asText("; "), ...note]));
+    return [asId(id), asText(" ("), ...joined, asText(")")];
   });
 }
 

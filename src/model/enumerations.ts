@@ -167,11 +167,16 @@ export const MATCHER_KINDS = [
 ] as const;
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 
-export const OUTPUT_FORMATS = ["terminal", "json"] as const;
+/** The forms of a report. */
+export const OUTPUT_FORMATS = ["terminal", "json", "markdown", "html"] as const;
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
-/** The forms of `nightwell plan`: those of a report, and a checklist. */
-export const PLAN_FORMATS = [...OUTPUT_FORMATS, "markdown"] as const;
+/** The forms of a listing: `rules` and `reads`. */
+export const LISTING_FORMATS = ["terminal", "json"] as const;
+export type ListingFormat = (typeof LISTING_FORMATS)[number];
+
+/** The forms of `nightwell plan`: a checklist, and no HTML page. */
+export const PLAN_FORMATS = [...LISTING_FORMATS, "markdown"] as const;
 export type PlanFormat = (typeof PLAN_FORMATS)[number];
 
 export const ERROR_KINDS = ["usage", "configuration", "connection", "runtime"] as const;

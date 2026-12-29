@@ -140,7 +140,7 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "--format",
       argv: ["audit", "--snapshot", snapshotFile, "--format", url],
-      reaches: "The flag --format takes terminal or json.",
+      reaches: "The flag --format takes terminal, json, markdown or html.",
     },
     {
       slot: "--timeout",

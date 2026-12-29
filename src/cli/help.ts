@@ -76,8 +76,8 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
   format: {
     usage: "--format <form>",
     text: [
-      "terminal or json; the default is terminal on a terminal when --out is not given,",
-      "else json (plan: also markdown, and the default is terminal)",
+      "terminal or json (audit, render: also markdown or html; plan: also markdown); the",
+      "default is terminal on a terminal when --out is not given, else json (plan: terminal)",
     ],
   },
   out: {
@@ -109,6 +109,16 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
   },
 };
 
+const LISTING_FORMAT_HELP: FlagHelp = {
+  usage: "--format <form>",
+  text: ["terminal or json; the default is terminal on a terminal, else json"],
+};
+
+const REPORT_VERBOSE_HELP: FlagHelp = {
+  usage: "--verbose",
+  text: ["Print progress on standard error and list every subject (terminal and markdown)"],
+};
+
 /** Where a command's own help says something else about a flag. */
 const COMMAND_FLAG_HELP: Partial<Record<Command, Readonly<Record<string, FlagHelp>>>> = {
   plan: {
@@ -121,6 +131,10 @@ const COMMAND_FLAG_HELP: Partial<Record<Command, Readonly<Record<string, FlagHel
       text: ["Print progress on standard error and list every finding in the plan"],
     },
   },
+  audit: { verbose: REPORT_VERBOSE_HELP },
+  render: { verbose: REPORT_VERBOSE_HELP },
+  rules: { format: LISTING_FORMAT_HELP },
+  reads: { format: LISTING_FORMAT_HELP },
   shims: {
     out: {
       usage: "--out <dir>",

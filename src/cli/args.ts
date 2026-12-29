@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { isValidLabel, LABEL_RULE, SCHEMA_NAME_PATTERN } from "../model/config.ts";
 import {
+  LISTING_FORMATS,
   OUTPUT_FORMATS,
   PLAN_FORMATS,
   type OutputFormat,
@@ -240,7 +241,13 @@ export function parseArguments(argv: readonly string[]): Arguments {
     noInlineSuppressions: values["no-inline-suppressions"] ?? false,
     pseudonymize: values.pseudonymize ?? false,
     noBypassRole: values["no-bypass-role"] ?? false,
-    format: command === "plan" ? undefined : format(values.format, OUTPUT_FORMATS),
+    format:
+      command === "plan"
+        ? undefined
+        : format(
+            values.format,
+            command === "rules" || command === "reads" ? LISTING_FORMATS : OUTPUT_FORMATS,
+          ),
     planFormat: command === "plan" ? format(values.format, PLAN_FORMATS) : undefined,
     noShims: values["no-shims"] ?? false,
     directory: command === "plan" ? extra[0] : undefined,

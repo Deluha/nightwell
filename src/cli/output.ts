@@ -1,4 +1,4 @@
-import type { OutputFormat } from "../model/enumerations.ts";
+import type { ListingFormat, OutputFormat } from "../model/enumerations.ts";
 import type { RenderOptions } from "../model/report.ts";
 import type { Arguments } from "./args.ts";
 import type { Io } from "./io.ts";
@@ -7,6 +7,11 @@ import type { Io } from "./io.ts";
 export function chooseFormat(args: Arguments, io: Io): OutputFormat {
   if (args.format !== undefined) return args.format;
   return io.outIsTty === true && args.out === undefined ? "terminal" : "json";
+}
+
+/** The same choice for a listing, whose flag takes no other form. */
+export function chooseListingFormat(args: Arguments, io: Io): ListingFormat {
+  return chooseFormat(args, io) === "terminal" ? "terminal" : "json";
 }
 
 /**

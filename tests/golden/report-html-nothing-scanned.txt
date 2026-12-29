@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-JHnaG/OU5pb3t7YYvWVjNcSAnF0ZYQqPFYCEsCikp+o='; script-src 'sha256-nROj+fKFVExiguFKkbG9E2eePdK/TKJziMmxiuGjfag='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nightwell report</title>
+<style>:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --surface: #f2f2f2;
+  --text: #1a1a1a;
+  --muted: #4d4d4d;
+  --link: #0a4fa3;
+  --border: #6b6b6b;
+  --focus: #0a4fa3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121212;
+    --surface: #1f1f1f;
+    --text: #ececec;
+    --muted: #c2c2c2;
+    --link: #8cc2ff;
+    --border: #8a8a8a;
+    --focus: #8cc2ff;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --background: #ffffff;
+    --surface: #f2f2f2;
+    --text: #1a1a1a;
+    --muted: #4d4d4d;
+    --link: #0a4fa3;
+    --border: #6b6b6b;
+    --focus: #0a4fa3;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 75rem;
+  padding: 1rem;
+  background: var(--background);
+  color: var(--text);
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+/* A table that is wider than the page scrolls: its code must not shrink to a few letters a line. */
+@media screen {
+  td code,
+  th code {
+    display: inline-block;
+    width: max-content;
+    max-width: 24ch;
+  }
+}
+
+@media screen and (min-width: 60rem) {
+  td code,
+  th code {
+    max-width: 36ch;
+  }
+}
+
+a {
+  color: var(--link);
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.skip {
+  position: absolute;
+  left: -999em;
+}
+
+.skip:focus {
+  position: static;
+  display: inline-block;
+  min-height: 24px;
+}
+
+nav a {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.25;
+}
+
+h2 {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25rem;
+}
+
+.scroll {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 0.25rem;
+}
+
+th,
+td {
+  border: 1px solid var(--border);
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  background: var(--surface);
+}
+
+tbody th {
+  font-weight: normal;
+}
+
+.number {
+  text-align: right;
+}
+
+.warning {
+  border-left: 4px solid var(--border);
+  background: var(--surface);
+  padding: 0.5rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.filters[hidden] {
+  display: none;
+}
+
+.filters label {
+  display: block;
+}
+
+.filters select,
+.filters button {
+  min-width: 24px;
+  min-height: 2rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+}
+
+.filters p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+footer {
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  margin-top: 2rem;
+}
+
+@media screen {
+  .filtered {
+    display: none;
+  }
+}
+
+@media print {
+  nav,
+  .skip,
+  .filters {
+    display: none;
+  }
+
+  .scroll {
+    overflow: visible;
+  }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the report</a>
+<header>
+<h1>Nightwell report</h1>
+<p>Rule pack <code>0.1.0</code></p>
+</header>
+<nav aria-label="Contents">
+<ul>
+<li><a href="#summary">Summary</a></li>
+<li><a href="#inputs">Inputs and coverage gaps</a></li>
+<li><a href="#not-assessed">Not assessed</a></li>
+<li><a href="#scores">Scores</a></li>
+<li><a href="#findings">Findings</a></li>
+<li><a href="#plan">Migration plan</a></li>
+<li><a href="#shims">Compatibility shims</a></li>
+<li><a href="#suppressions">Suppressions</a></li>
+<li><a href="#method">Method</a></li>
+<li><a href="#ties">What a tie is</a></li>
+<li><a href="#independence">Independence</a></li>
+</ul>
+</nav>
+<main id="main" tabindex="-1">
+<section id="summary" aria-labelledby="summary-title">
+<h2 id="summary-title">Summary</h2>
+<ul>
+<li>database: not scanned</li>
+<li>code: not scanned</li>
+<li>project config: not scanned</li>
+</ul>
+<p>The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.</p>
+</section>
+<section id="inputs" aria-labelledby="inputs-title">
+<h2 id="inputs-title">Inputs and coverage gaps</h2>
+<div class="scroll" role="region" aria-labelledby="caption-1" tabindex="0">
+<table>
+<caption id="caption-1">Inputs</caption>
+<thead><tr><th scope="col">Input</th><th scope="col">State</th></tr></thead>
+<tbody>
+<tr><th scope="row">database</th><td>not scanned</td></tr>
+<tr><th scope="row">code</th><td>not scanned</td></tr>
+<tr><th scope="row">project config</th><td>not scanned</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="not-assessed" aria-labelledby="not-assessed-title">
+<h2 id="not-assessed-title">Not assessed</h2>
+<ul>
+<li>Authentication providers and their settings</li>
+<li>Storage and bucket settings</li>
+<li>Edge-function secrets</li>
+<li>Gateway and network configuration</li>
+<li>The project&#39;s dashboard settings</li>
+<li>Code in languages other than JavaScript and TypeScript</li>
+<li>The hosted platform&#39;s own operations</li>
+</ul>
+</section>
+<section id="scores" aria-labelledby="scores-title">
+<h2 id="scores-title">Scores</h2>
+<p>The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.</p>
+</section>
+<section id="findings" aria-labelledby="findings-title">
+<h2 id="findings-title">Findings</h2>
+<p>The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.</p>
+</section>
+<section id="plan" aria-labelledby="plan-title">
+<h2 id="plan-title">Migration plan</h2>
+<p>The database was not scanned, so steps triggered by database findings are missing from the plan, not absent from the project.</p>
+<p>The code was not scanned, so steps triggered by code findings are missing from the plan, not absent from the project.</p>
+<p>The project configuration was not read, so steps triggered by configuration findings are missing from the plan, not absent from the project.</p>
+<ul>
+<li>Nightwell recommends no destination.</li>
+<li>Steps in one layer have no order between them.</li>
+<li>Interim shims are assumed: where a step names a shim, the order marked so need not be kept.</li>
+</ul>
+<h3>Layer 1</h3>
+<section class="step">
+<h4>Confirm by hand what no scan reads</h4>
+<ul>
+<li>The report lists under not_assessed what Nightwell does not read. Confirm each of those by hand.</li>
+<li>Not assessed by Nightwell; confirm by hand.</li>
+</ul>
+</section>
+<section class="step">
+<h4>Check the destination&#39;s extensions</h4>
+<ul>
+<li>Check that every extension the database uses is available on the destination, and enable it there before the schema is loaded.</li>
+<li>Sources:<ul>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<section class="step">
+<h4>Add the destination&#39;s OAuth redirect URLs</h4>
+<ul>
+<li>Where a social sign-in provider allows one URL only, leave it as it is until the cut-over and change it then. Configure each provider on the destination, and in the provider&#39;s console add the redirect URL of the new host name beside the old one. Remove the old one only after the cut-over.</li>
+<li>Not assessed by Nightwell; confirm by hand.</li>
+<li>Sources:<ul>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<section class="step">
+<h4>Prepare mail and custom domains</h4>
+<ul>
+<li>Mail sending and custom domains are configured separately from the database. Before the cut-over only prepare: set up and verify mail sending for the destination, and write down the DNS records that will change. Records that verify mail sending may be added beside the existing ones; replace none that the source&#39;s mail uses. For a sender policy (SPF) record, extend the existing one, keeping what it already allows, rather than add a second one on the same name. Records that serve live traffic are switched at the cut-over.</li>
+<li>Not assessed by Nightwell; confirm by hand.</li>
+<li>Sources:<ul>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<section class="step">
+<h4>Decide what happens to sessions</h4>
+<ul>
+<li>On a self-hosted instance, access tokens signed with the source&#39;s secret are not valid. The restore guide says sessions are restored with the data dump, refresh tokens included: a client that holds one can exchange it for a new session, and deleting the restored sessions requires every user to sign in again. Restored refresh tokens are live credentials, and the dump that holds them, with password hashes and MFA factor secrets, is a secret. When restored sessions are to end, delete them on the destination after the final sync and before the cut-over.</li>
+<li>Not assessed by Nightwell; confirm by hand.</li>
+<li>Sources:<ul>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<h3>Layer 2</h3>
+<section class="step">
+<h4>Load the schema</h4>
+<ul>
+<li>The restore guide first resets the default privileges of the public schema: a self-hosted instance&#39;s defaults may be broader, and each restored object would keep those grants too. Do that before you load. Then load the schema into the destination database, and in the same load enable row level security on each table that has it on the source. The restore guide says its dump leaves out the definitions of the schemas Supabase maintains, such as auth, storage, cron and vault; that policies and triggers added to auth and storage tables, and cron jobs, are not restored; and that the restore does not report them as missing. If you applied interim shims, apply any marked after-schema once the schema is loaded.</li>
+<li>After:<ul>
+<li>Check the destination&#39;s extensions</li>
+</ul></li>
+<li>Sources:<ul>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx</code></a> (read 2026-12-28)</li>
+<li><a href="https://www.postgresql.org/docs/17/ddl-rowsecurity.html" rel="noreferrer noopener"><code>https://www.postgresql.org/docs/17/ddl-rowsecurity.html</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<h3>Layer 3</h3>
+<section class="step">
+<h4>Load the row level security policies</h4>
+<ul>
+<li>Load the policies, with the roles and functions their expressions name in place, before any data is loaded.</li>
+<li>Whether this step applies is unknown: the database was not completely scanned.</li>
+<li>After:<ul>
+<li>Load the schema</li>
+</ul></li>
+</ul>
+</section>
+<section class="step">
+<h4>Set the passwords of custom login roles</h4>
+<ul>
+<li>On the destination, set the passwords of custom database roles that have the LOGIN attribute; the dump does not include them.</li>
+<li>Not assessed by Nightwell; confirm by hand.</li>
+<li>After:<ul>
+<li>Load the schema</li>
+</ul></li>
+<li>Sources:<ul>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx</code></a> (read 2026-12-28)</li>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<h3>Layer 4</h3>
+<section class="step">
+<h4>Load the data</h4>
+<ul>
+<li>Triggers fire during a load unless they are switched off for it; the restore guide switches them off by setting session_replication_role to replica. Load users and storage metadata once, where the dump holds them too. Carry waiting queue messages once: if the dump holds them, leave them out of this load, or empty the destination&#39;s queues before the final copy. Then load the data with a role that row level security does not restrict: superusers and roles with BYPASSRLS bypass it, and table owners normally do. When the rows are loaded, and where the root key is not carried over, write the columns encrypted under it again from their plaintext; if a trigger encrypts them on the destination, note that one enabled the default way does not fire while session_replication_role is replica: set that trigger to ENABLE ALWAYS for this write, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. PostgreSQL says foreign keys are implemented as triggers, and that setting session_replication_role to replica also disables all foreign key checks: a load does not then report a missing user, so check for rows without a user.</li>
+<li>After:<ul>
+<li>Load the schema</li>
+<li>Load the row level security policies</li>
+</ul></li>
+<li>Sources:<ul>
+<li><a href="https://www.postgresql.org/docs/17/sql-altertable.html" rel="noreferrer noopener"><code>https://www.postgresql.org/docs/17/sql-altertable.html</code></a> (read 2026-12-28)</li>
+<li><a href="https://www.postgresql.org/docs/17/runtime-config-client.html" rel="noreferrer noopener"><code>https://www.postgresql.org/docs/17/runtime-config-client.html</code></a> (read 2026-12-28)</li>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx</code></a> (read 2026-12-28)</li>
+<li><a href="https://www.postgresql.org/docs/17/ddl-rowsecurity.html" rel="noreferrer noopener"><code>https://www.postgresql.org/docs/17/ddl-rowsecurity.html</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<h3>Layer 5</h3>
+<section class="step">
+<h4>Run both sides</h4>
+<ul>
+<li>The trials run on real users&#39; data: first send the destination&#39;s mail, payments and other calls to outside services to test accounts, or switch them off. Then run the destination beside the source and compare what they do before the cut-over. Writes made on one side are not on the other: keep the trial writes made on the destination out of what is kept.</li>
+<li>After:<ul>
+<li>Load the data</li>
+<li>Load the row level security policies</li>
+<li>Set the passwords of custom login roles</li>
+</ul></li>
+</ul>
+</section>
+<h3>Layer 6</h3>
+<section class="step">
+<h4>Verify the destination</h4>
+<ul>
+<li>The checks run on real users&#39; data: first send the destination&#39;s mail, payments and other calls to outside services to test accounts, or switch them off. Then check on the destination that tables, row counts, extensions and privileges match the source, row counts apart from what was written since the load, and that the application works against it. Keep the trial writes made while checking out of what is kept, as in the parallel run.</li>
+<li>After:<ul>
+<li>Load the data</li>
+<li>Load the row level security policies</li>
+<li>Run both sides</li>
+<li>Set the passwords of custom login roles</li>
+<li>Add the destination&#39;s OAuth redirect URLs</li>
+<li>Prepare mail and custom domains</li>
+</ul></li>
+<li>Sources:<ul>
+<li><a href="https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx" rel="noreferrer noopener"><code>https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<h3>Layer 7</h3>
+<section class="step">
+<h4>Stop writes on the source and carry over the rest</h4>
+<ul>
+<li>Rows, sign-ups, files and queued messages written on the source after the load are not on the destination. Stop the writers on the source first, its scheduled jobs and queue workers included. Keep the source closed to writes from now on. Keep the destination&#39;s queue consumers off until the cut-over: one started earlier could process a message twice. On the destination, switch triggers off, as for the load, while rows are copied or undone. PostgreSQL says foreign keys are implemented as triggers, and that setting session_replication_role to replica also disables all foreign key checks. Do not count on foreign keys to delete rows then: delete the rows that depend on a deleted row too. Undo what the trials of the parallel run and the verification added, changed or deleted there, in rows, files and queued messages, or load it again. Then carry over what was added, changed or deleted on the source since the load. If an earlier load filled the destination&#39;s queues, empty the destination&#39;s queues first. Then copy the waiting messages of the queues, each once. When the rows are copied, and where the root key is not carried over, read the plaintext of the columns encrypted under it on the source again, and write the columns encrypted under it again on the destination from that plaintext; if a trigger encrypts them on the destination, set it to ENABLE ALWAYS for this write as in the data load, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. Read again any stored secret that changed since it was read, and set it on the destination. Check again for rows without a user. Check each sequence on the destination against the highest value in its column: PostgreSQL says logical replication does not replicate sequence data, and that a switchover needs the sequences updated. Then compare the contents of both sides, not the row counts only, and the encrypted columns by their plaintext. Then delete the kept plaintext. If restored sessions are to end, delete them on the destination now, before the cut-over.</li>
+<li>After:<ul>
+<li>Verify the destination</li>
+<li>Load the data</li>
+<li>Run both sides</li>
+</ul></li>
+<li>Sources:<ul>
+<li><a href="https://www.postgresql.org/docs/17/sql-altertable.html" rel="noreferrer noopener"><code>https://www.postgresql.org/docs/17/sql-altertable.html</code></a> (read 2026-12-28)</li>
+<li><a href="https://www.postgresql.org/docs/17/runtime-config-client.html" rel="noreferrer noopener"><code>https://www.postgresql.org/docs/17/runtime-config-client.html</code></a> (read 2026-12-28)</li>
+<li><a href="https://www.postgresql.org/docs/17/logical-replication-restrictions.html" rel="noreferrer noopener"><code>https://www.postgresql.org/docs/17/logical-replication-restrictions.html</code></a> (read 2026-12-28)</li>
+</ul></li>
+</ul>
+</section>
+<h3>Layer 8</h3>
+<section class="step">
+<h4>Cut over</h4>
+<ul>
+<li>First set the destination&#39;s mail, payments and other calls to outside services back to their live accounts, or switch them on again. Then switch the application and its users to the destination: the clients, sign-in, and the active side of jobs, webhooks and outbound requests, together. Switch the DNS records that serve live traffic, change the redirect URL at providers that allow one only, and start the queue consumers. Where every user sets a new password, check that the reset route works as you switch. The source stays closed to writes from the final sync on: clients and cached DNS answers may still reach it after the switch.</li>
+<li>After:<ul>
+<li>Confirm by hand what no scan reads</li>
+<li>Load the data</li>
+<li>Run both sides</li>
+<li>Set the passwords of custom login roles</li>
+<li>Add the destination&#39;s OAuth redirect URLs</li>
+<li>Prepare mail and custom domains</li>
+<li>Decide what happens to sessions</li>
+<li>Verify the destination</li>
+<li>Stop writes on the source and carry over the rest</li>
+</ul></li>
+</ul>
+</section>
+<h3>Layer 9</h3>
+<section class="step">
+<h4>Rotate the keys and secrets</h4>
+<ul>
+<li>Rotate the passwords, keys and secrets that were used or copied during the move, except the encryption root key: keep it unless what is encrypted under it is first read in plaintext and encrypted again, since replacing it can leave that data unreadable. Give clients the new keys before the old ones are withdrawn, and expect a new token signing secret to end the access tokens already issued. Remove the old redirect URL at each social sign-in provider.</li>
+<li>Not assessed by Nightwell; confirm by hand.</li>
+<li>After:<ul>
+<li>Cut over</li>
+</ul></li>
+</ul>
+</section>
+<ul>
+<li>Unplanned findings (no step lists them): 0</li>
+<li>Suppressed findings left out: 0</li>
+</ul>
+</section>
+<section id="shims" aria-labelledby="shims-title">
+<h2 id="shims-title">Compatibility shims</h2>
+<p>The database was not scanned, so installed shims are not known.</p>
+<p>The plan names no shim.</p>
+</section>
+<section id="suppressions" aria-labelledby="suppressions-title">
+<h2 id="suppressions-title">Suppressions</h2>
+<p>No finding is suppressed.</p>
+</section>
+<section id="method" aria-labelledby="method-title">
+<h2 id="method-title">Method</h2>
+<ul>
+<li>Tool: nightwell <code>0.1.0-dev.0</code></li>
+<li>Scanned at: <code>2026-12-02T00:00:00.000Z</code></li>
+<li>Label: none</li>
+<li>TLS: no database was given</li>
+<li>Connecting role: no database was given</li>
+<li>Code: not scanned</li>
+<li>Configuration: none applied</li>
+<li>Rule pack: <code>0.1.0</code>, format 1, digest <code>sha256:63f6b4e406a6912b457ab01eda91fb46bc35785a8a40f5d34394fcaf0c9f9875</code></li>
+</ul>
+<p>This report describes the project&#39;s structure; treat it as confidential.</p>
+</section>
+<section id="ties" aria-labelledby="ties-title">
+<h2 id="ties-title">What a tie is</h2>
+<ul>
+<li>A tie is a dependency, not a defect.</li>
+<li>Nightwell is not a security or performance linter.</li>
+</ul>
+</section>
+<section id="independence" aria-labelledby="independence-title">
+<h2 id="independence-title">Independence</h2>
+<p>Not affiliated with Supabase. Nightwell is an independent project. It is not affiliated with, endorsed by or sponsored by Supabase. &quot;Supabase&quot; is a trademark of its owner and is used here only to describe what the tool examines.</p>
+</section>
+</main>
+<footer>
+<p>A tie is a dependency, not a defect.</p>
+<p>Nightwell is not a security or performance linter.</p>
+</footer>
+<script>/* global document */
+// The finding filters. Without this script the controls stay hidden and every finding is shown.
+(() => {
+  const box = document.querySelector(".filters");
+  if (box === null) return;
+  const selects = [...box.querySelectorAll("select")];
+  const rows = [...document.querySelectorAll("tr[data-area]")];
+  const groups = document.querySelectorAll(".group");
+  const shown = box.querySelector(".shown");
+
+  const apply = () => {
+    let visible = 0;
+    for (const row of rows) {
+      const hide = selects.some(
+        (select) => select.value !== "" && row.getAttribute(`data-${select.name}`) !== select.value,
+      );
+      row.classList.toggle("filtered", hide);
+      if (!hide) visible += 1;
+    }
+    for (const group of groups) {
+      group.classList.toggle(
+        "filtered",
+        group.querySelector("tr[data-area]:not(.filtered)") === null,
+      );
+    }
+    shown.textContent = `Showing ${visible} of ${rows.length} findings`;
+  };
+
+  for (const select of selects) select.addEventListener("change", apply);
+  box.querySelector("button").addEventListener("click", () => {
+    for (const select of selects) select.value = "";
+    apply();
+  });
+  apply();
+  box.hidden = false;
+})();
+</script>
+</body>
+</html>

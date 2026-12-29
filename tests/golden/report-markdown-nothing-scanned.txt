@@ -1,0 +1,209 @@
+# Nightwell report
+
+Rule pack `0.1.0`
+
+## Summary
+
+- database: not scanned
+- code: not scanned
+- project config: not scanned
+
+The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.
+
+## Inputs and coverage gaps
+
+**Inputs**
+
+| Input | State |
+| --- | --- |
+| database | not scanned |
+| code | not scanned |
+| project config | not scanned |
+
+## Not assessed
+
+- Authentication providers and their settings
+- Storage and bucket settings
+- Edge-function secrets
+- Gateway and network configuration
+- The project's dashboard settings
+- Code in languages other than JavaScript and TypeScript
+- The hosted platform's own operations
+
+## Scores
+
+The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.
+
+## Findings
+
+The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.
+
+## Migration plan
+
+The database was not scanned, so steps triggered by database findings are missing from the plan, not absent from the project.
+
+The code was not scanned, so steps triggered by code findings are missing from the plan, not absent from the project.
+
+The project configuration was not read, so steps triggered by configuration findings are missing from the plan, not absent from the project.
+
+- Nightwell recommends no destination.
+- Steps in one layer have no order between them.
+- Interim shims are assumed: where a step names a shim, the order marked so need not be kept.
+
+### Layer 1
+
+- [ ] **Confirm by hand what no scan reads**
+  - The report lists under not\_assessed what Nightwell does not read. Confirm each of those by hand.
+  - Not assessed by Nightwell; confirm by hand.
+- [ ] **Check the destination's extensions**
+  - Check that every extension the database uses is available on the destination, and enable it there before the schema is loaded.
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Add the destination's OAuth redirect URLs**
+  - Where a social sign-in provider allows one URL only, leave it as it is until the cut-over and change it then. Configure each provider on the destination, and in the provider's console add the redirect URL of the new host name beside the old one. Remove the old one only after the cut-over.
+  - Not assessed by Nightwell; confirm by hand.
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Prepare mail and custom domains**
+  - Mail sending and custom domains are configured separately from the database. Before the cut-over only prepare: set up and verify mail sending for the destination, and write down the DNS records that will change. Records that verify mail sending may be added beside the existing ones; replace none that the source's mail uses. For a sender policy (SPF) record, extend the existing one, keeping what it already allows, rather than add a second one on the same name. Records that serve live traffic are switched at the cut-over.
+  - Not assessed by Nightwell; confirm by hand.
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Decide what happens to sessions**
+  - On a self-hosted instance, access tokens signed with the source's secret are not valid. The restore guide says sessions are restored with the data dump, refresh tokens included: a client that holds one can exchange it for a new session, and deleting the restored sessions requires every user to sign in again. Restored refresh tokens are live credentials, and the dump that holds them, with password hashes and MFA factor secrets, is a secret. When restored sessions are to end, delete them on the destination after the final sync and before the cut-over.
+  - Not assessed by Nightwell; confirm by hand.
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+
+### Layer 2
+
+- [ ] **Load the schema**
+  - The restore guide first resets the default privileges of the public schema: a self-hosted instance's defaults may be broader, and each restored object would keep those grants too. Do that before you load. Then load the schema into the destination database, and in the same load enable row level security on each table that has it on the source. The restore guide says its dump leaves out the definitions of the schemas Supabase maintains, such as auth, storage, cron and vault; that policies and triggers added to auth and storage tables, and cron jobs, are not restored; and that the restore does not report them as missing. If you applied interim shims, apply any marked after-schema once the schema is loaded.
+  - After:
+    - Check the destination's extensions
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/ddl-rowsecurity.html> (read 2026-12-28)
+
+### Layer 3
+
+- [ ] **Load the row level security policies**
+  - Load the policies, with the roles and functions their expressions name in place, before any data is loaded.
+  - Whether this step applies is unknown: the database was not completely scanned.
+  - After:
+    - Load the schema
+- [ ] **Set the passwords of custom login roles**
+  - On the destination, set the passwords of custom database roles that have the LOGIN attribute; the dump does not include them.
+  - Not assessed by Nightwell; confirm by hand.
+  - After:
+    - Load the schema
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx> (read 2026-12-28)
+
+### Layer 4
+
+- [ ] **Load the data**
+  - Triggers fire during a load unless they are switched off for it; the restore guide switches them off by setting session\_replication\_role to replica. Load users and storage metadata once, where the dump holds them too. Carry waiting queue messages once: if the dump holds them, leave them out of this load, or empty the destination's queues before the final copy. Then load the data with a role that row level security does not restrict: superusers and roles with BYPASSRLS bypass it, and table owners normally do. When the rows are loaded, and where the root key is not carried over, write the columns encrypted under it again from their plaintext; if a trigger encrypts them on the destination, note that one enabled the default way does not fire while session\_replication\_role is replica: set that trigger to ENABLE ALWAYS for this write, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. PostgreSQL says foreign keys are implemented as triggers, and that setting session\_replication\_role to replica also disables all foreign key checks: a load does not then report a missing user, so check for rows without a user.
+  - After:
+    - Load the schema
+    - Load the row level security policies
+  - Sources:
+    - <https://www.postgresql.org/docs/17/sql-altertable.html> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/runtime-config-client.html> (read 2026-12-28)
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/ddl-rowsecurity.html> (read 2026-12-28)
+
+### Layer 5
+
+- [ ] **Run both sides**
+  - The trials run on real users' data: first send the destination's mail, payments and other calls to outside services to test accounts, or switch them off. Then run the destination beside the source and compare what they do before the cut-over. Writes made on one side are not on the other: keep the trial writes made on the destination out of what is kept.
+  - After:
+    - Load the data
+    - Load the row level security policies
+    - Set the passwords of custom login roles
+
+### Layer 6
+
+- [ ] **Verify the destination**
+  - The checks run on real users' data: first send the destination's mail, payments and other calls to outside services to test accounts, or switch them off. Then check on the destination that tables, row counts, extensions and privileges match the source, row counts apart from what was written since the load, and that the application works against it. Keep the trial writes made while checking out of what is kept, as in the parallel run.
+  - After:
+    - Load the data
+    - Load the row level security policies
+    - Run both sides
+    - Set the passwords of custom login roles
+    - Add the destination's OAuth redirect URLs
+    - Prepare mail and custom domains
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+
+### Layer 7
+
+- [ ] **Stop writes on the source and carry over the rest**
+  - Rows, sign-ups, files and queued messages written on the source after the load are not on the destination. Stop the writers on the source first, its scheduled jobs and queue workers included. Keep the source closed to writes from now on. Keep the destination's queue consumers off until the cut-over: one started earlier could process a message twice. On the destination, switch triggers off, as for the load, while rows are copied or undone. PostgreSQL says foreign keys are implemented as triggers, and that setting session\_replication\_role to replica also disables all foreign key checks. Do not count on foreign keys to delete rows then: delete the rows that depend on a deleted row too. Undo what the trials of the parallel run and the verification added, changed or deleted there, in rows, files and queued messages, or load it again. Then carry over what was added, changed or deleted on the source since the load. If an earlier load filled the destination's queues, empty the destination's queues first. Then copy the waiting messages of the queues, each once. When the rows are copied, and where the root key is not carried over, read the plaintext of the columns encrypted under it on the source again, and write the columns encrypted under it again on the destination from that plaintext; if a trigger encrypts them on the destination, set it to ENABLE ALWAYS for this write as in the data load, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. Read again any stored secret that changed since it was read, and set it on the destination. Check again for rows without a user. Check each sequence on the destination against the highest value in its column: PostgreSQL says logical replication does not replicate sequence data, and that a switchover needs the sequences updated. Then compare the contents of both sides, not the row counts only, and the encrypted columns by their plaintext. Then delete the kept plaintext. If restored sessions are to end, delete them on the destination now, before the cut-over.
+  - After:
+    - Verify the destination
+    - Load the data
+    - Run both sides
+  - Sources:
+    - <https://www.postgresql.org/docs/17/sql-altertable.html> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/runtime-config-client.html> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/logical-replication-restrictions.html> (read 2026-12-28)
+
+### Layer 8
+
+- [ ] **Cut over**
+  - First set the destination's mail, payments and other calls to outside services back to their live accounts, or switch them on again. Then switch the application and its users to the destination: the clients, sign-in, and the active side of jobs, webhooks and outbound requests, together. Switch the DNS records that serve live traffic, change the redirect URL at providers that allow one only, and start the queue consumers. Where every user sets a new password, check that the reset route works as you switch. The source stays closed to writes from the final sync on: clients and cached DNS answers may still reach it after the switch.
+  - After:
+    - Confirm by hand what no scan reads
+    - Load the data
+    - Run both sides
+    - Set the passwords of custom login roles
+    - Add the destination's OAuth redirect URLs
+    - Prepare mail and custom domains
+    - Decide what happens to sessions
+    - Verify the destination
+    - Stop writes on the source and carry over the rest
+
+### Layer 9
+
+- [ ] **Rotate the keys and secrets**
+  - Rotate the passwords, keys and secrets that were used or copied during the move, except the encryption root key: keep it unless what is encrypted under it is first read in plaintext and encrypted again, since replacing it can leave that data unreadable. Give clients the new keys before the old ones are withdrawn, and expect a new token signing secret to end the access tokens already issued. Remove the old redirect URL at each social sign-in provider.
+  - Not assessed by Nightwell; confirm by hand.
+  - After:
+    - Cut over
+
+- Unplanned findings (no step lists them): 0
+- Suppressed findings left out: 0
+
+## Compatibility shims
+
+The database was not scanned, so installed shims are not known.
+
+The plan names no shim.
+
+## Suppressions
+
+No finding is suppressed.
+
+## Method
+
+- Tool: nightwell `0.1.0-dev.0`
+- Scanned at: `2026-12-02T00:00:00.000Z`
+- Label: none
+- TLS: no database was given
+- Connecting role: no database was given
+- Code: not scanned
+- Configuration: none applied
+- Rule pack: `0.1.0`, format 1, digest `sha256:63f6b4e406a6912b457ab01eda91fb46bc35785a8a40f5d34394fcaf0c9f9875`
+
+This report describes the project's structure; treat it as confidential.
+
+## What a tie is
+
+- A tie is a dependency, not a defect.
+- Nightwell is not a security or performance linter.
+
+## Independence
+
+Not affiliated with Supabase. Nightwell is an independent project. It is not affiliated with, endorsed by or sponsored by Supabase. "Supabase" is a trademark of its owner and is used here only to describe what the tool examines.

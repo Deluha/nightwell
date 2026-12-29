@@ -66,11 +66,10 @@ test("the help lists each command with an example, the exit codes and the defaul
   }
 });
 
-// Shared wording that names a flag these commands reject: the exit codes block (--allow-gaps) and the
-// description of --format (--out).
+// Shared wording that names a flag these commands reject: the exit codes block (--allow-gaps).
 const FOREIGN_FLAGS: Partial<Record<Command, readonly string[]>> = {
-  rules: ["--allow-gaps", "--out"],
-  reads: ["--allow-gaps", "--out"],
+  rules: ["--allow-gaps"],
+  reads: ["--allow-gaps"],
 };
 
 test.each(COMMANDS)("the help of %s names no other command's flag", async (command) => {

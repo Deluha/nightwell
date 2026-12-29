@@ -29,7 +29,8 @@ the single home of what it covers: change a fact there and nowhere else.
 | Add or change a rule in the pack                                                                             | `references/workflows/adding-a-rule.md`            |
 | Add a collector query                                                                                        | `references/workflows/adding-a-collector-query.md` |
 | Add or change a shim                                                                                         | `references/workflows/adding-a-shim.md`            |
+| Add or change an output form of the report                                                                   | `references/workflows/adding-an-output-form.md`    |
 | Test routing and ask-first behaviour before a guidance change merges                                         | `evals/evals.json`                                 |
 
-Workflow files for later tasks (adding an output form, updating for a Supabase release,
-releasing) arrive with the phase that introduces the task; each gets its own row here.
+Workflow files for later tasks (updating for a Supabase release, releasing) arrive with the phase that
+introduces the task; each gets its own row here.

@@ -355,6 +355,28 @@ scanned and no rule matched the code that was read, and the coverage gaps follow
 configuration, a line says only ties found in the project's files are counted, and the sections follow as
 above.
 
+### The HTML and Markdown reports
+
+`render(report, "html")` (`src/report/html.ts`) and `render(report, "markdown", options)`
+(`src/report/markdown.ts`) write the same document, `documentOf(report)`, in this order: summary, inputs
+and coverage gaps, not assessed, scores, findings, migration plan, compatibility shims, suppressions,
+method (tool, scan, configuration, rule pack and the sources by rule), what a tie is, independence.
+
+- **Structure** is in `src/report/document.ts` (the block and inline types) and `src/report/sections.ts`
+  (what each section holds); the plan's part is `src/report/plan-blocks.ts`, which `plan --format markdown`
+  uses too.
+- **Selection** (counted, `possible`, experimental, suppressed, the grouping by area and rule, and what can
+  be counted without a database) is in `src/report/select.ts`, shared with the terminal.
+- **Wording** that more than one form says is in `src/report/wording.ts`.
+- **Escaping.** An inline is this tool's text, a value from outside (shown as code) or a link, and every one
+  is encoded. HTML uses `encodeForHtml` and Markdown `codeSpan`, `prose` and `markdownLink`
+  (`src/report/markdown-encode.ts`); both make a link only where `linkable` (`src/report/encode.ts`) allows.
+- A group's table has no "Evidence path", "Reaches" or "Shim" column when no finding of the group has a
+  value for it. Markdown lists the first 20 subjects of a rule unless `verbose` is set; HTML lists all.
+- The HTML page is one file: the style and the script of `data/report/` are put inside it, and the script
+  only filters the listed findings by area, severity, confidence and tie kind. Without it the filters stay
+  hidden and every finding is shown.
+
 ## The catalog snapshot
 
 `CatalogSnapshot` holds redacted text only: literals and long numbers are placeholders, definitions are

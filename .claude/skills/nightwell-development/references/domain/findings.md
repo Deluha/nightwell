@@ -181,7 +181,7 @@ gaps of the code scan and of the project configuration (all three empty from `an
 runs give none is decided by `databaseRequested` (`src/cli/db-source.ts`). A finding may carry `suppression` (`reason`,
 `expires`, `expired`, and `by: "inline"` when an inline directive suppressed it rather than the configuration
 file); a suppressed finding stays in the report. The optional `installed_shims` lists each shim the database
-carries (`id`, `version`, `shipped_version`, `state`, `dependents` as subjects) and is absent when there is
+carries (`id`, `variant_of` for a variant only, `version`, `shipped_version`, `state`, `dependents` as subjects) and is absent when there is
 none; `state` is one of `INSTALLED_SHIM_STATES` (`shims.md#shims-on-the-target`).
 The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
 `exposed_schemas` (`config`), else from a role or database setting of the pack's
@@ -305,7 +305,7 @@ findings suppressed, by `<path>` or by inline directives; when shims are install
 version, state and count of dependent objects; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
 (name, version, digest) and a note when a rule carries the wording `hosted-deployment-unknown` (a
 self-hosted wording exists, but the deployment is unknown, so the hosted one is used); the two fixed
-statements of R11; and the next-step commands. A finding whose suppression has not expired is left out of
+statements of R11; and the next-step commands. The last of those commands is `nightwell plan`; its output is described in `plan.md`. A finding whose suppression has not expired is left out of
 the listing and the counts, and the JSON report keeps it; an expired suppression shows its finding again,
 listed with ` (suppression expired)` after its subject. Without a database and with no findings, a
 sentence takes the place of the counts and findings, and coverage gaps are still listed.

@@ -25,6 +25,7 @@ import {
   TLS_STATES,
   IGNORE_SOURCES,
 } from "./enumerations.ts";
+import { FACTS_TRIGGERS, OPTION_AREAS, PLAN_ID_PATTERN } from "./plan.ts";
 import {
   DIGEST_PATTERN,
   IGNORE_LINE_PATTERN,
@@ -76,6 +77,8 @@ export const SCHEMA_NAMES = [
   "inventory",
   "config",
   "score-definition",
+  "plan-steps",
+  "plan-options",
   "shim-index",
   "shim-output",
 ] as const;
@@ -562,6 +565,64 @@ const areaScore: Schema = object({
 
 const score: Schema = object({ definition_version: int, areas: list(areaScore) });
 
+const planId: Schema = { type: "string", pattern: PLAN_ID_PATTERN };
+const findingIds = list({ type: "string", pattern: FINDING_ID_PATTERN });
+const flag: Schema = { const: true };
+const some = (items: Schema): Schema => ({ type: "array", items, minItems: 1 });
+const optionAreas = list(oneOf(OPTION_AREAS));
+const sourceRefs = list(ref("SourceRef"));
+
+const optionGroup: Schema = object({
+  area: oneOf(OPTION_AREAS),
+  kinds: some(
+    object({
+      id: planId,
+      title: str,
+      entries: some(
+        object(
+          {
+            name: str,
+            url: { type: "string", pattern: "^https://" },
+            licence: str,
+            checked: date,
+            keep_component: flag,
+          },
+          ["keep_component"],
+        ),
+      ),
+    }),
+  ),
+});
+
+const planReport: Schema = object({
+  definition_version: int,
+  shims_assumed: bool,
+  steps: list(
+    object({
+      id: planId,
+      title: str,
+      area: oneOf(FEATURE_AREAS),
+      summary: str,
+      assessed: bool,
+      layer: { type: "integer", minimum: 1 },
+      because: object(
+        { always: flag, rules: list(str), facts: oneOf(FACTS_TRIGGERS), shims: flag },
+        ["always", "rules", "facts", "shims"],
+      ),
+      findings: findingIds,
+      only_possible: int,
+      shims: list(shimId),
+      after: list(object({ step: planId, relaxed_by: shimId }, ["relaxed_by"])),
+      options: optionAreas,
+      sources: sourceRefs,
+    }),
+  ),
+  options: list(optionGroup),
+  unplanned: findingIds,
+  suppressed: int,
+  experimental: int,
+});
+
 const reportBody = object(
   {
     schema_version: { const: 1 },
@@ -604,18 +665,23 @@ const reportBody = object(
     rules: list(ruleSummary),
     findings: list(ref("Finding")),
     score,
+    plan: planReport,
     not_assessed: list(str),
     installed_shims: list(
-      object({
-        id: { type: "string", pattern: SHIM_ID_PATTERN },
-        version: int,
-        shipped_version: int,
-        state: oneOf(INSTALLED_SHIM_STATES),
-        dependents: list(ref("Subject")),
-      }),
+      object(
+        {
+          id: { type: "string", pattern: SHIM_ID_PATTERN },
+          variant_of: { type: "string", pattern: SHIM_ID_PATTERN },
+          version: int,
+          shipped_version: int,
+          state: oneOf(INSTALLED_SHIM_STATES),
+          dependents: list(ref("Subject")),
+        },
+        ["variant_of"],
+      ),
     ),
   },
-  ["score", "installed_shims"],
+  ["score", "installed_shims", "plan"],
 );
 
 const ruleFileBody = object({
@@ -795,6 +861,37 @@ const scoreDefinitionBody = object({
   ),
 });
 
+const planStepsBody = object({
+  schema_version: { const: 1 },
+  definition_version: atLeastOne,
+  steps: some(
+    object({
+      id: planId,
+      title: packLine,
+      area: oneOf(FEATURE_AREAS),
+      summary: str,
+      assessed: bool,
+      trigger: {
+        oneOf: [
+          oneOf(["always", "shims"]),
+          object({ rules: some(ruleId) }),
+          object({ facts: ref("Matcher") }),
+        ],
+      },
+      resolves: list(ruleId),
+      options: optionAreas,
+      sources: sourceRefs,
+      after: list(object({ step: planId, when: some(ruleId), shim: shimId }, ["when", "shim"])),
+    }),
+  ),
+});
+
+const planOptionsBody = object({
+  schema_version: { const: 1 },
+  criteria: some(str),
+  areas: some(optionGroup),
+});
+
 const shimIndexBody = object({
   schema_version: { const: 1 },
   shims: {
@@ -865,6 +962,8 @@ const NEEDS: Record<SchemaName, readonly string[]> = {
   inventory: ["Subject"],
   config: ["Subject"],
   "score-definition": ["ValueSpec", "Matcher"],
+  "plan-steps": ["SourceRef", "ValueSpec", "Matcher"],
+  "plan-options": [],
   "shim-index": [],
   "shim-output": [],
 };
@@ -879,6 +978,8 @@ const BODIES: Record<SchemaName, Schema> = {
   inventory: inventoryBody,
   config: configBody,
   "score-definition": scoreDefinitionBody,
+  "plan-steps": planStepsBody,
+  "plan-options": planOptionsBody,
   "shim-index": shimIndexBody,
   "shim-output": shimOutputBody,
 };
@@ -912,6 +1013,8 @@ export function buildSchemas(tag: string): Record<SchemaName, object> {
     inventory: build("inventory"),
     config: build("config"),
     "score-definition": build("score-definition"),
+    "plan-steps": build("plan-steps"),
+    "plan-options": build("plan-options"),
     "shim-index": build("shim-index"),
     "shim-output": build("shim-output"),
   };

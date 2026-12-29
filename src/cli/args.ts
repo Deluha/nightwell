@@ -1,35 +1,43 @@
 import { parseArgs } from "node:util";
 import { isValidLabel, LABEL_RULE, SCHEMA_NAME_PATTERN } from "../model/config.ts";
-import { OUTPUT_FORMATS, type OutputFormat } from "../model/enumerations.ts";
+import {
+  OUTPUT_FORMATS,
+  PLAN_FORMATS,
+  type OutputFormat,
+  type PlanFormat,
+} from "../model/enumerations.ts";
 import { UsageError } from "../model/errors.ts";
 import { encodeForTerminal as escapeForTerminal } from "../report/encode.ts";
 import { containsConnectionString } from "./files.ts";
 
-export const COMMANDS = ["audit", "snapshot", "render", "shims", "rules", "reads"] as const;
+export const COMMANDS = ["audit", "plan", "snapshot", "render", "shims", "rules", "reads"] as const;
 export type Command = (typeof COMMANDS)[number];
+
+const AUDIT_FLAGS: readonly string[] = [
+  "db",
+  "snapshot",
+  "ssl-ca",
+  "tls-no-verify",
+  "exposed-schemas",
+  "label",
+  "config",
+  "rules",
+  "timeout",
+  "allow-gaps",
+  "no-inline-suppressions",
+  "format",
+  "out",
+  "force",
+  "quiet",
+  "verbose",
+  "color",
+  "no-color",
+];
 
 /** The flags each command takes; every flag has one name across commands. */
 export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
-  audit: [
-    "db",
-    "snapshot",
-    "ssl-ca",
-    "tls-no-verify",
-    "exposed-schemas",
-    "label",
-    "config",
-    "rules",
-    "timeout",
-    "allow-gaps",
-    "no-inline-suppressions",
-    "format",
-    "out",
-    "force",
-    "quiet",
-    "verbose",
-    "color",
-    "no-color",
-  ],
+  audit: AUDIT_FLAGS,
+  plan: [...AUDIT_FLAGS, "no-shims"],
   snapshot: [
     "db",
     "ssl-ca",
@@ -80,7 +88,7 @@ export interface Arguments {
   tlsNoVerify: boolean;
   exposedSchemas: string[] | undefined;
   label: string | null;
-  /** The configuration file, as given; undefined means search upward from the working directory. */
+  /** The configuration file, as given; undefined means search upward from the working directory, or for `plan` from its directory. */
   config: string | undefined;
   /** The directory of an external rule pack, as given. */
   rules: string | undefined;
@@ -93,6 +101,12 @@ export interface Arguments {
   /** `shims` writes for services that allow no role bypassing row security. */
   noBypassRole: boolean;
   format: OutputFormat | undefined;
+  /** `--format` of `plan`, which has a form of its own. */
+  planFormat: PlanFormat | undefined;
+  /** `plan` assumes no interim shim. */
+  noShims: boolean;
+  /** The directory `plan` scans, as given; undefined is the working directory. */
+  directory: string | undefined;
   out: string | undefined;
   force: boolean;
   quiet: boolean;
@@ -130,6 +144,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
         "no-inline-suppressions": { type: "boolean" },
         pseudonymize: { type: "boolean" },
         "no-bypass-role": { type: "boolean" },
+        "no-shims": { type: "boolean" },
         format: { type: "string" },
         out: { type: "string" },
         force: { type: "boolean" },
@@ -171,6 +186,8 @@ export function parseArguments(argv: readonly string[]): Arguments {
       throw usage("The command 'rules explain' needs a rule id.");
     }
     if (beyond.length > 0) throw usage("Unexpected argument after the rule id.");
+  } else if (command === "plan" && !(values.help ?? false)) {
+    if (extra.length > 1) throw usage("Unexpected argument after the directory.");
   } else if (extra.length > 0) {
     throw usage("Unexpected argument after the command.");
   }
@@ -223,7 +240,10 @@ export function parseArguments(argv: readonly string[]): Arguments {
     noInlineSuppressions: values["no-inline-suppressions"] ?? false,
     pseudonymize: values.pseudonymize ?? false,
     noBypassRole: values["no-bypass-role"] ?? false,
-    format: format(values.format),
+    format: command === "plan" ? undefined : format(values.format, OUTPUT_FORMATS),
+    planFormat: command === "plan" ? format(values.format, PLAN_FORMATS) : undefined,
+    noShims: values["no-shims"] ?? false,
+    directory: command === "plan" ? extra[0] : undefined,
     out: values.out,
     force: values.force ?? false,
     quiet: values.quiet ?? false,
@@ -235,11 +255,15 @@ export function parseArguments(argv: readonly string[]): Arguments {
   };
 }
 
-function format(text: string | undefined): OutputFormat | undefined {
+function format<Form extends string>(
+  text: string | undefined,
+  forms: readonly Form[],
+): Form | undefined {
   if (text === undefined) return undefined;
-  const known = OUTPUT_FORMATS.find((candidate) => candidate === text);
+  const known = forms.find((candidate) => candidate === text);
   if (known === undefined) {
-    throw usage(`The flag --format takes ${OUTPUT_FORMATS.join(" or ")}.`);
+    const last = forms[forms.length - 1] ?? "";
+    throw usage(`The flag --format takes ${forms.slice(0, -1).join(", ")} or ${last}.`);
   }
   return known;
 }

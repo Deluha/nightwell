@@ -170,6 +170,10 @@ export type MatcherKind = (typeof MATCHER_KINDS)[number];
 export const OUTPUT_FORMATS = ["terminal", "json"] as const;
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
+/** The forms of `nightwell plan`: those of a report, and a checklist. */
+export const PLAN_FORMATS = [...OUTPUT_FORMATS, "markdown"] as const;
+export type PlanFormat = (typeof PLAN_FORMATS)[number];
+
 export const ERROR_KINDS = ["usage", "configuration", "connection", "runtime"] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 

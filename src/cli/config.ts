@@ -29,7 +29,7 @@ export class ConfigFileError extends InputFormatError {}
 
 export interface LoadedConfig {
   config: Config;
-  /** Relative to the working directory, POSIX separators. */
+  /** Relative to the scanned directory, POSIX separators. */
   path: string;
   digest: string;
 }
@@ -100,12 +100,16 @@ function problemMayBeShown(problem: string, keyShapes: readonly string[]): boole
   return [problem, unescaped, key].every((text) => mayBeShown(text, keyShapes));
 }
 
-/** The file `--config` names, else the one found upward; null when there is none. */
+/**
+ * The file `--config` names, else the one found upward from the scanned directory; null when there is
+ * none. The scanned directory is the working directory unless `directory` names another.
+ */
 export function loadConfig(
   args: Arguments,
   io: Io,
   parse: (text: string) => Config,
   keyShapes: readonly string[],
+  directory = ".",
 ): LoadedConfig | null {
   // Before `resolve` puts the working directory in front of it, where it no longer looks like one (R9).
   if (args.config !== undefined && containsConnectionString(args.config)) {
@@ -114,10 +118,11 @@ export function loadConfig(
     );
   }
   const cwd = resolve(io.cwd ?? process.cwd());
-  const file = args.config === undefined ? discover(cwd) : resolve(cwd, args.config);
+  const from = resolve(cwd, directory);
+  const file = args.config === undefined ? discover(from) : resolve(cwd, args.config);
   if (file === null) return null;
   const bytes = readRegularBytes(file, { maxBytes: MAX_CONFIG_BYTES, ownerOnly: false });
-  const path = relative(cwd, file).split(sep).join("/");
+  const path = relative(from, file).split(sep).join("/");
   let config: Config;
   try {
     config = parse(bytes.toString("utf8"));

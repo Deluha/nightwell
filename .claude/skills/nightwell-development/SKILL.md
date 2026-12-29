@@ -19,6 +19,7 @@ the single home of what it covers: change a fact there and nowhere else.
 | Findings, severities, confidence, tie kinds                                                                  | `references/domain/findings.md`                    |
 | The rule-file format and the matcher kinds                                                                   | `references/domain/rule-files.md`                  |
 | The dependency score: bands, shares, statuses                                                                | `references/domain/score.md`                       |
+| The migration plan: steps, edges, the options catalogue                                                      | `references/domain/plan.md`                        |
 | The compatibility shims: format, guard, marker, contract                                                     | `references/domain/shims.md`                       |
 | Run the gates, reach the fixture or the hosted database, handle an outside contribution, change a dependency | `references/qa-and-ci.md`                          |
 | Understand or change what a checker parses                                                                   | `references/checkers.md`                           |

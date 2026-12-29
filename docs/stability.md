@@ -17,6 +17,7 @@ may change in any release.
 | Command                 | Does                                                          | Flags                                                                                                                                                                                                                                                |
 | ----------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `audit`                 | Scans a database or reads a snapshot; writes the report       | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--config`, `--rules`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`, `--no-inline-suppressions` |
+| `plan [directory]`      | Scans as `audit` does; prints the migration plan alone        | the flags of `audit`, and `--no-shims`                                                                                                                                                                                                               |
 | `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--pseudonymize`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                                                     |
 | `shims --out <dir>`     | Writes the compatibility shims a database needs; applies none | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--rules`, `--no-bypass-role`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                 |
 | `rules list`            | Lists every rule in the pack, with its pack                   | `--rules`, `--format`                                                                                                                                                                                                                                |
@@ -26,11 +27,19 @@ may change in any release.
 
 - `--format` is `terminal` or `json`. The default is `terminal` when standard output is a terminal and
   `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
+- For `plan`, `--format` is `terminal`, `json` (the report as `audit --format json` writes it) or `markdown`
+  (a checklist), and the default is `terminal` wherever the output goes. A configuration file's `format` does
+  not apply to it. `--no-shims` plans without interim shims (`plan.shims_assumed` is then false). The
+  directory is the one whose code and configuration are read, the working directory when not given; the paths
+  of the other flags stay relative to the working directory. An empty argument, or a directory that cannot be read, is exit 2.
+  Without `--verbose` the two text forms list only the first subjects of each rule (3 in the terminal, 20 in
+  Markdown) and say how many are left out; the JSON report has every finding.
+  The wording and layout of the two text forms are not part of the contract.
 - `--out <file>` writes a new file with mode 600 and never overwrites one. `--force` replaces an existing
   regular file atomically; a symbolic link is never replaced or followed.
 - A report over 64 MiB is refused by `render`, though `audit` writes it: about 48,000 findings reach that size.
 - Results go to standard output; everything else goes to standard error. `--quiet` leaves only errors on
-  standard error; `--verbose` adds progress lines and lists every subject in the terminal summary.
+  standard error; `--verbose` adds progress lines and lists every subject in the terminal summary and in the plan.
 - Colour is on when standard output is a terminal and neither `NO_COLOR` (non-empty) nor `TERM=dumb` is
   set; `FORCE_COLOR` (non-empty, not `0`) turns it on. `--color` and `--no-color` override all of that, the
   last one given wins, and colour never goes into a file.
@@ -89,7 +98,7 @@ may change in any release.
 
 ## Configuration file
 
-`nightwell.config.json` is read by `audit` only; `snapshot` does not analyse, and `render` re-renders a saved
+`nightwell.config.json` is read by `audit` and `plan` only; `snapshot` does not analyse, and `render` re-renders a saved
 report without analysis. Its format is `schema/config.schema.json`, `schema_version` 1.
 
 - Keys: `label` and `exposed_schemas` (of the forms `--label` and `--exposed-schemas` take; the file also refuses
@@ -104,7 +113,7 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   finding with that id.
 - The file is strict: a key that is not listed is a schema error (exit 2). No key sets the rules directory,
   the connection, an output path or a severity. `paths` is not a key.
-- Discovery: from the working directory upward, stopping at and including the first directory that holds
+- Discovery: from the working directory (for `plan`, the directory it names) upward, stopping at and including the first directory that holds
   `.git`, never above it. With no `.git` in any ancestor only the working directory is looked in. The
   nearest file wins. `--config <file>` names a file and turns discovery off. A link is not followed, and a
   file over 64 KiB, that is not JSON, that nests deeper than 64 levels or that fails its schema is a
@@ -226,16 +235,25 @@ covers the code data, which gains `database_links`.
   include both; no function is added.
 - Within `schema_version` 1 the report gains `installed_shims` and a snapshot's `comments` gain `shim`, both
   optional: a report or snapshot without them reads as before. The exported types include both, with
-  `InstalledShim`, `InstalledShimState` and `INSTALLED_SHIM_STATES`.
+  `InstalledShim`, `InstalledShimState` and `INSTALLED_SHIM_STATES`. An installed shim that is a variant
+  names its original in the optional `variant_of`.
+- The report gains `plan` (`definition_version`, `shims_assumed`, `steps`, `options`, `unplanned`,
+  `experimental`, `suppressed`), additive and optional, so `schema_version` stays 1: a report
+  without it reads as before. Steps of one `layer` have no order among them. The plan's steps and
+  options ship as `data/plan/steps.yaml` and `data/plan/options.yaml`
+  (`schema/plan-steps.schema.json` and `schema/plan-options.schema.json`, each `schema_version` 1);
+  no flag or option names another. The exported API gains the types `Plan`, `PlanStep`, `PlanAfter`,
+  `PlanBecause`, `FactsTrigger`, `OptionArea`, `OptionGroup`, `OptionKind` and `OptionEntry`, and
+  `AuditReport.plan`.
 
 ## Exit codes
 
-| Code | Meaning                                                                                              |
-| ---- | ---------------------------------------------------------------------------------------------------- |
-| 0    | The command finished, whatever the scan found                                                        |
-| 2    | A usage or configuration error, including an input file that fails its schema                        |
-| 3    | A connection or runtime error, including a scan that passes its deadline                             |
-| 4    | Coverage is incomplete; `--allow-gaps` on `audit`, `snapshot`, `shims` or `render` turns this into 0 |
+| Code | Meaning                                                                                                      |
+| ---- | ------------------------------------------------------------------------------------------------------------ |
+| 0    | The command finished, whatever the scan found                                                                |
+| 2    | A usage or configuration error, including an input file that fails its schema                                |
+| 3    | A connection or runtime error, including a scan that passes its deadline                                     |
+| 4    | Coverage is incomplete; `--allow-gaps` on `audit`, `plan`, `snapshot`, `shims` or `render` turns this into 0 |
 
 When more than one applies, the order is 2, 3, then 4.
 

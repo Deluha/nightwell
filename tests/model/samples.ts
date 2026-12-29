@@ -248,6 +248,50 @@ export const shimOutput = {
   },
   coverage_complete: true,
 };
+const planSteps = {
+  schema_version: 1,
+  definition_version: 1,
+  steps: [
+    {
+      id: "a-step",
+      title: "t",
+      area: "database",
+      summary: "s",
+      assessed: true,
+      trigger: "always",
+      resolves: ["db.auth.helper-call"],
+      options: ["auth"],
+      sources: [{ url: "https://supabase.com/docs/guides/auth", read: "2026-12-28" }],
+      after: [{ step: "a-step", when: ["db.auth.helper-call"], shim: "a-shim" }],
+    },
+  ],
+};
+
+const planOptions = {
+  schema_version: 1,
+  criteria: ["A public link."],
+  areas: [
+    {
+      area: "auth",
+      kinds: [
+        {
+          id: "a-kind",
+          title: "t",
+          entries: [
+            {
+              name: "n",
+              url: "https://github.com/owner/name",
+              licence: "MIT",
+              checked: "2026-12-28",
+              keep_component: true,
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 export const samples = {
   report,
   snapshot,
@@ -258,6 +302,8 @@ export const samples = {
   inventory,
   config,
   "score-definition": scoreDefinition,
+  "plan-steps": planSteps,
+  "plan-options": planOptions,
   "shim-index": shimIndex,
   "shim-output": shimOutput,
 };

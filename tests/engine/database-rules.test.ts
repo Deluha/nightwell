@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { analyze, loadRulePack } from "../../src/index.ts";
+import { compareText } from "../../src/model/canonical.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import { emptySnapshot, policy, routine } from "./build.ts";
 
@@ -44,4 +45,16 @@ describe("db.ext.pgsodium-call", () => {
   test("a call to a schema of a similar name is not", () => {
     expect(calls("app", "K:select pgsodium_like . crypto_aead_det_decrypt ( x )")).toEqual([]);
   });
+});
+
+test("the two platform-role rules of the built-in pack name the same roles", () => {
+  const { rules } = loadRulePack();
+  const roles = (id: string): string[] => {
+    const match = JSON.stringify(rules.find((rule) => rule.id === id)?.match);
+    const list = /"names-role":\{"exact":(\[[^\]]*\])/.exec(match)?.[1] ?? "[]";
+    return (JSON.parse(list) as string[]).sort(compareText);
+  };
+  const granted = roles("db.roles.grant-to-platform-role");
+  expect(granted.length).toBeGreaterThan(1);
+  expect(roles("db.roles.policy-to-platform-role")).toEqual(granted);
 });

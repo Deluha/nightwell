@@ -361,7 +361,8 @@ export function recogniseShims(set: ShimSet, snapshot: CatalogSnapshot): Recogni
         : dependents.length > 0 || held || unmarked || required || incomplete
           ? "in-use"
           : "removable";
-    return { id: shim.id, version, shipped_version: shim.version, state, dependents };
+    const variant = shim.variant_of === null ? {} : { variant_of: shim.variant_of };
+    return { id: shim.id, ...variant, version, shipped_version: shim.version, state, dependents };
   });
   return { objects, installed };
 }

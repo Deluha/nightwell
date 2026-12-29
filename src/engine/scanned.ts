@@ -9,6 +9,8 @@ import { analyze, analyzeWith } from "./analyze.ts";
 import { joinCode, type DirectiveNote } from "./code.ts";
 import { projectFacts } from "./project-config.ts";
 import { mayBeShown } from "./shown.ts";
+import { computePlan, factTriggersOf, SHIMS_ASSUMED } from "../plan/compute.ts";
+import { shippedPlanDefinition } from "../plan/load.ts";
 import { computeScore, sharesOf } from "../score/compute.ts";
 import { loadScoreDefinition } from "../score/load.ts";
 
@@ -19,6 +21,8 @@ export interface ScannedOptions {
   config?: AnalysisConfig;
   /** Whether inline directives suppress. */
   inline: boolean;
+  /** Whether the plan assumes interim shims; by default it does. */
+  shims?: boolean;
   check?: () => void;
   /** The analysis of a run whose project configuration declares nothing. */
   analyze?: typeof analyze;
@@ -62,5 +66,11 @@ export async function scannedReport(
   });
   // Scored again over what the files added; they change no share, which is of database objects.
   const score = computeScore(loadScoreDefinition(), joined.report, sharesOf(analysis.score));
-  return { ...joined, report: { ...joined.report, score } };
+  // Planned again over the joined findings; the files state no fact about a database object.
+  const plan = computePlan(
+    shippedPlanDefinition(),
+    { ...joined.report, facts: factTriggersOf(analysis.plan) },
+    { shims: options.shims ?? SHIMS_ASSUMED },
+  );
+  return { ...joined, report: { ...joined.report, score, plan } };
 }

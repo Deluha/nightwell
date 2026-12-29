@@ -12,6 +12,7 @@ import type {
   TlsState,
 } from "./enumerations.ts";
 import type { Finding, Subject } from "./finding.ts";
+import type { Plan } from "./plan.ts";
 import type { Score } from "./score.ts";
 import type { CoverageEntry, RolePosture } from "./snapshot.ts";
 
@@ -114,6 +115,8 @@ export interface AuditReport {
   findings: Finding[];
   /** Absent from a report written before the score existed. */
   score?: Score;
+  /** Absent from a report written before the plan existed. */
+  plan?: Plan;
   not_assessed: string[];
   /** The shims the database carries; absent when none was recognised. */
   installed_shims?: InstalledShim[];
@@ -121,6 +124,8 @@ export interface AuditReport {
 
 export interface InstalledShim {
   id: string;
+  /** The shim this one stands in for; absent unless it is a variant. */
+  variant_of?: string;
   /** The oldest version a marker of the shim states. */
   version: number;
   shipped_version: number;

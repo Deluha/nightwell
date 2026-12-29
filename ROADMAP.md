@@ -241,8 +241,8 @@ not guard against temp-table creation.
 | 3 — Trilliax: database scan hardening | Merged | [#11](https://github.com/Deluha/nightwell/pull/11) |
 | 4 — Tel'arn: application code scan | Merged | [#17](https://github.com/Deluha/nightwell/pull/17) |
 | 5 — Krosus: dependency score | Merged | [#21](https://github.com/Deluha/nightwell/pull/21) |
-| 6 — Elisande: compatibility shims and the portability proof | In review | [#22](https://github.com/Deluha/nightwell/pull/22) |
-| 7 — Etraeus: migration plan and options | Not started | |
+| 6 — Elisande: compatibility shims and the portability proof | Merged | [#22](https://github.com/Deluha/nightwell/pull/22) |
+| 7 — Etraeus: migration plan and options | In review | [#23](https://github.com/Deluha/nightwell/pull/23) |
 | 8 — Aluriel: HTML and Markdown report | Not started | |
 | 9 — Tichondrius: lock-in gate, SARIF and drift watch | Not started | |
 | 10 — Release | Not started | |
@@ -1074,6 +1074,44 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
 
 Sign-off: the step list and its edges; the inclusion criteria and the options catalogue entry by entry;
 the checklist layout.
+
+Decided by the session under the owner's delegation; for the owner to ratify (2026-12-28):
+
+- Steps and edges are those of `data/plan/steps.yaml`, with `definition_version` 1; how they are read is in
+  `.claude/skills/nightwell-development/references/domain/plan.md`. Only direct edges count.
+- Inclusion criteria: a public link; a stated licence, a mixed one stated as mixed; maintained (a release or
+  commit in the twelve months before the date checked, not archived, not described by its own page as
+  superseded); the component itself listed where a tie is to an open source service; no vendor request
+  outside the criteria.
+- Entries, checked 2026-12-28. Auth: Authelia, Better Auth, Keycloak, Ory Kratos, Supabase Auth,
+  SuperTokens Core, ZITADEL. Storage: SeaweedFS, Supabase Storage, Versity S3 Gateway. Realtime:
+  Centrifugo, Debezium, Electric, NATS Server, Socket.IO, Supabase Realtime. Edge functions: Deno, Knative
+  Serving, Node.js, Supabase Edge Runtime, workerd. REST layer: Drizzle ORM, Hasura GraphQL Engine, Kysely,
+  PostGraphile, PostgREST, Prisma ORM.
+- Left out: NextAuth.js (its page points new projects to Better Auth); MinIO (archived); Garage and Ceph (no
+  release or commit date could be read); soketi (its README says it is updated infrequently); node-postgres
+  (no date read); OpenFaaS CE (non-commercial licence); job and queue tools (outside the catalogue's areas).
+- Sessions: Supabase's restore guide says sessions are restored with the dump, refresh tokens included. Step
+  `sessions-and-keys` says access tokens signed with the old secret stop verifying, restored refresh tokens
+  are live credentials, and the dump holds password hashes, MFA secrets and tokens and is itself a secret.
+  This replaces "new signing secrets end existing sessions" in commit 3 above.
+- Suppressed findings, until they expire, and ties of experimental rules are left out of the plan and counted
+  in it.
+- The order of the steps is corrected after review, so that following the layers neither loses nor exposes
+  data: policies are loaded before the data; a final step stops writes on the source and carries over the
+  rest before the cut-over; clients are only prepared earlier and are switched at the cut-over.
+- Putting the login service in place and moving sign-in to it are two steps. What sends webhooks and
+  outbound requests is provided before the schema; jobs, webhooks and requests stay inactive on the
+  destination until the cut-over, and both loads come after that.
+- Both sides run only after every step whose result the application uses. The final step stops the writers on
+  the source, reads changed secrets again, checks the sequences and ends restored sessions where decided.
+- The loader refuses a condition on a `portable` rule, a shim that does not answer the rule it relaxes, and
+  a resolved rule the step's trigger does not name.
+- Checklist layout: a head with the inputs, coverage gaps and the fixed statements; a heading per layer; one
+  `- [ ]` item per step, with its text, what it comes after, findings, interim shims, options and sources as
+  nested bullets, the subjects below their rule; last the unplanned and suppressed counts, each by tie kind,
+  and the portable findings left out. Each rule's count names its tie kind. Unless
+  `--verbose`, a rule lists 20 subjects in the checklist and 3 in the terminal, which has the same content.
 
 ### Phase 8 — Aluriel: HTML and Markdown report
 

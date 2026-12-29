@@ -100,6 +100,17 @@ export type {
   RuleSummary,
 } from "./model/report.ts";
 export type { AreaScore, ConfidenceTies, Score, ScoreShare } from "./model/score.ts";
+export type {
+  FactsTrigger,
+  OptionArea,
+  OptionEntry,
+  OptionGroup,
+  OptionKind,
+  Plan,
+  PlanAfter,
+  PlanBecause,
+  PlanStep,
+} from "./model/plan.ts";
 export type { PlatformFingerprint, PlatformInventory } from "./model/inventory.ts";
 export type {
   ConnectionRules,

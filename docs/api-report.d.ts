@@ -69,6 +69,8 @@ export interface AuditReport {
   findings: Finding[];
   /** Absent from a report written before the score existed. */
   score?: Score;
+  /** Absent from a report written before the plan existed. */
+  plan?: Plan;
   not_assessed: string[];
   /** The shims the database carries; absent when none was recognised. */
   installed_shims?: InstalledShim[];
@@ -507,6 +509,7 @@ export interface FactBase {
 /** The matcher kinds that test a fact; the other two test the subject itself. */
 export type FactKind = Exclude<MatcherKind, "subject-kind" | "exposed-schema">;
 export type FactSource = (typeof FACT_SOURCES)[number];
+export type FactsTrigger = (typeof FACTS_TRIGGERS)[number];
 export type FeatureArea = (typeof FEATURE_AREAS)[number];
 export interface Finding {
   id: string;
@@ -571,6 +574,8 @@ export declare class InputFormatError extends ConfigurationError {
 export type InputStatus = (typeof INPUT_STATUSES)[number];
 export interface InstalledShim {
   id: string;
+  /** The shim this one stands in for; absent unless it is a variant. */
+  variant_of?: string;
   /** The oldest version a marker of the shim states. */
   version: number;
   shipped_version: number;
@@ -709,6 +714,27 @@ export interface ObjectSuppression {
   reason: string;
   expires?: string;
 }
+/** The areas the options catalogue covers. */
+export type OptionArea = Exclude<FeatureArea, "database">;
+export interface OptionEntry {
+  name: string;
+  url: string;
+  licence: string;
+  /** The date the entry was checked against the criteria. */
+  checked: string;
+  /** Present when the entry is the service in use, run by the project itself. */
+  keep_component?: true;
+}
+export interface OptionGroup {
+  area: OptionArea;
+  kinds: OptionKind[];
+}
+export interface OptionKind {
+  id: string;
+  title: string;
+  /** In name order; the order is no ranking. */
+  entries: OptionEntry[];
+}
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 export declare const POLICY_COMMANDS: readonly ["all", "select", "insert", "update", "delete"];
 /** What a role's effective privileges are asked about: a relation, a routine or a schema's USAGE. */
@@ -755,6 +781,55 @@ export interface PackManifest {
       replaced_by: string[];
     }[];
   }[];
+}
+export interface Plan {
+  definition_version: number;
+  shims_assumed: boolean;
+  /**
+   * By layer. The steps of one layer have no order among themselves: the order they are listed in is
+   * that of the definition, for display only.
+   */
+  steps: PlanStep[];
+  /** The catalogue's entries for the areas the steps name. */
+  options: OptionGroup[];
+  /** The ids of findings no step lists, such as those of an external pack's rules. */
+  unplanned: string[];
+  /** How many suppressed findings that are ties were left out. */
+  suppressed: number;
+  /** How many ties of experimental rules were left out: no step lists them. */
+  experimental: number;
+}
+export interface PlanAfter {
+  step: string;
+  /** Present when the order need not be kept, because this shim stands in meanwhile. */
+  relaxed_by?: string;
+}
+/** Why a step is in the plan. */
+export interface PlanBecause {
+  always?: true;
+  /** The rules of the step's trigger that have findings. */
+  rules?: string[];
+  facts?: FactsTrigger;
+  shims?: true;
+}
+export interface PlanStep {
+  id: string;
+  title: string;
+  area: FeatureArea;
+  summary: string;
+  assessed: boolean;
+  /** From 1; a step's layer is above that of every step it has to come after. */
+  layer: number;
+  because: PlanBecause;
+  /** Finding ids. */
+  findings: string[];
+  /** How many of `findings` are only possible. */
+  only_possible: number;
+  /** The shims the step's findings carry; empty when shims are not assumed. */
+  shims: string[];
+  after: PlanAfter[];
+  options: OptionArea[];
+  sources: SourceRef[];
 }
 /** What marks one platform image: the server, its extensions and the newest migration of each service. */
 export interface PlatformFingerprint {
@@ -1167,6 +1242,8 @@ type ConfigKey =
       path: string;
       switch: string;
     };
+/** Whether a `facts` trigger is met, or cannot be told without a complete scan of the database. */
+declare const FACTS_TRIGGERS: readonly ["met", "unknown"];
 /** What told the code scan to skip an entry of a scanned project. */
 declare const IGNORE_SOURCES: readonly ["default", "gitignore", "config"];
 type IgnoreSource = (typeof IGNORE_SOURCES)[number];

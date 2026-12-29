@@ -46,6 +46,8 @@ const scan = (argv: string[], snapshot = NEEDY) =>
   capture(["shims", ...argv], { env: ENV, api: fakeCollector(snapshot).api });
 const read = (dir: string) =>
   Object.fromEntries(readdirSync(dir).map((name) => [name, readFileSync(join(dir, name), "utf8")]));
+/** Windows keeps no Unix permission bits. */
+const posix = process.platform !== "win32";
 const mode = (path: string) => lstatSync(path).mode & 0o777;
 
 describe("shims", () => {
@@ -72,8 +74,10 @@ describe("shims", () => {
     expect((await scan(["--out", second])).code).toBe(EXIT_OK);
     expect(readdirSync(first).sort()).toEqual(FILES);
     expect(read(first)).toEqual(read(second));
-    expect(mode(first)).toBe(0o700);
-    for (const name of FILES) expect(mode(join(first, name))).toBe(0o600);
+    if (posix) {
+      expect(mode(first)).toBe(0o700);
+      for (const name of FILES) expect(mode(join(first, name))).toBe(0o600);
+    }
   });
 
   test("writes the index of the fixture snapshot, valid against its schema", async () => {

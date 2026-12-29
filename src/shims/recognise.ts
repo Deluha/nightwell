@@ -16,7 +16,7 @@ import { SHIM_KEY_PATTERN, SHIM_MARKER_PATTERN, type Shim } from "../model/shim.
 import type { CatalogSnapshot } from "../model/snapshot.ts";
 import type { ShimSet } from "./load.ts";
 import { dottedRelations, isShimGrant, isShimObject, type ShimObjects } from "./objects.ts";
-import { sameArguments, sameSignature } from "./sql.ts";
+import { sameSignature, signatureKey } from "./sql.ts";
 
 export interface Recognition {
   objects: ShimObjects;
@@ -113,21 +113,20 @@ function byShim(set: ShimSet, snapshot: CatalogSnapshot): Own[] {
       tables: new Set<string>(),
       functions: new Set<string>(),
     };
+    const signed = new Set<string>();
     for (const { on } of mine) {
       if (on.kind === "schema") objects.schemas.add(on.name);
       else if (on.kind === "table") objects.tables.add(`${on.schema}.${on.name}`);
       else if (on.kind === "function") {
-        objects.functions.add(`${on.schema}.${on.name}(${on.signature ?? ""})`);
-        for (const routine of snapshot.routines) {
-          if (
-            routine.schema === on.schema &&
-            routine.name === on.name &&
-            sameArguments(routine.signature, on.signature ?? "")
-          ) {
-            objects.functions.add(`${on.schema}.${on.name}(${routine.signature})`);
-          }
-        }
+        const signature = `${on.schema}.${on.name}(${on.signature ?? ""})`;
+        objects.functions.add(signature);
+        signed.add(signatureKey(signature));
       }
+    }
+    // A comment names a function by its types; the routine list's way of writing it joins them.
+    for (const { schema, name, signature } of snapshot.routines) {
+      const written = `${schema}.${name}(${signature})`;
+      if (signed.has(signatureKey(written))) objects.functions.add(written);
     }
     // A role has no comment this tool reads: it stands with the marked schema its shim lists.
     if (objects.schemas.size > 0) {
@@ -189,6 +188,8 @@ function dependentsOf(
   snapshot: CatalogSnapshot,
 ): { dependents: Subject[]; held: boolean } {
   const found = new Map<string, Subject>();
+  // A column of the user's on another shim's table has no subject here, and still holds the type.
+  let columnOnShim = false;
   const add = (subject: Subject): void => {
     if (!isShimObject(all, subject)) found.set(subjectKey(subject), subject);
   };
@@ -239,7 +240,11 @@ function dependentsOf(
         type !== null &&
         (schemas.has(type.schema) || tables.has(`${type.schema}.${type.name}`))
       ) {
-        add(named("column", relation.schema, column.name, `${relation.schema}.${relation.name}`));
+        const table = `${relation.schema}.${relation.name}`;
+        const subject = named("column", relation.schema, column.name, table);
+        add(subject);
+        // Of a shim's type, the column is its own object: on another shim's table nothing lists it.
+        columnOnShim ||= !tables.has(table) && isShimObject(all, subject);
       }
     }
   }
@@ -317,12 +322,24 @@ function dependentsOf(
   for (const routine of routines) if (roles.has(routine.owner)) add(routineSubject(routine));
 
   // A sequence has no subject kind here, so it holds its shim without being listed.
-  const held = snapshot.relations.some(
-    ({ kind, schema, owner, extension }) =>
-      kind === "sequence" && extension === null && (schemas.has(schema) || roles.has(owner)),
-  );
+  const held =
+    columnOnShim ||
+    snapshot.relations.some(
+      ({ kind, schema, owner, extension }) =>
+        kind === "sequence" && extension === null && (schemas.has(schema) || roles.has(owner)),
+    );
   const dependents = [...found].sort(([a], [b]) => compareText(a, b)).map(([, subject]) => subject);
   return { dependents, held };
+}
+
+/** The ids a shim requires, directly or through other shims, installed or not. */
+function requirements(shim: Shim, { shims }: ShimSet): ReadonlySet<string> {
+  const ids = new Set(shim.requires);
+  // A set's walk reaches what is added to it on the way.
+  for (const id of ids) {
+    for (const next of shims.find((one) => one.id === id)?.requires ?? []) ids.add(next);
+  }
+  return ids;
 }
 
 export function recogniseShims(set: ShimSet, snapshot: CatalogSnapshot): Recognition {
@@ -332,11 +349,12 @@ export function recogniseShims(set: ShimSet, snapshot: CatalogSnapshot): Recogni
   const installed = owns.map(({ shim, version, unmarked, objects: own }): InstalledShim => {
     const { dependents, held } = dependentsOf(own, objects, snapshot);
     // A requirement on a shim is also met by a variant of it.
-    const required = owns.some(
-      (other) =>
-        other.shim !== shim &&
-        other.shim.requires.some((id) => id === shim.id || id === shim.variant_of),
-    );
+    // It holds through a shim that is not installed: what that one relied on stays relied on.
+    const required = owns.some((other) => {
+      if (other.shim === shim) return false;
+      const needed = requirements(other.shim, set);
+      return needed.has(shim.id) || (shim.variant_of !== null && needed.has(shim.variant_of));
+    });
     const state =
       shim.version > version
         ? "outdated"

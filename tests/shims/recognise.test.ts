@@ -14,7 +14,7 @@ import { loadShims } from "../../src/shims/load.ts";
 import { recogniseShims } from "../../src/shims/recognise.ts";
 import { printedType } from "../../src/shims/sql.ts";
 import { policy, relation, routine } from "../engine/build.ts";
-import { dependency, snapshotWith, toFunction, toTable } from "./build.ts";
+import { dependency, growth, snapshotWith, toFunction, toTable } from "./build.ts";
 
 const set = loadShims();
 const pack = loadRulePack();
@@ -325,6 +325,34 @@ describe("the state of an installed shim", () => {
     expect(installed(snapshot).get("roles-no-bypass")?.state).toBe("in-use");
   });
 
+  test("a requirement holds through a shim that is not installed", () => {
+    /** The states where only the listed shims are marked and nothing else of the others is there. */
+    const states = (kept: string[]) => {
+      const snapshot = shimmed();
+      snapshot.comments = snapshot.comments.filter(({ shim }) =>
+        kept.includes(shim?.split(":")[1] ?? ""),
+      );
+      const gone = ["auth", "extensions"];
+      // Unmarked, the self check's function would be the user's, in the roles' own schema.
+      if (!kept.includes("self-check")) gone.push("self_check");
+      snapshot.schemas = snapshot.schemas.filter(({ name }) => !gone.includes(name));
+      snapshot.relations = [];
+      snapshot.constraints = [];
+      snapshot.routines = snapshot.routines.filter(
+        ({ schema, name }) => !gone.includes(schema) && !gone.includes(name),
+      );
+      snapshot.grants = snapshot.grants.filter(
+        ({ name, schema }) => !gone.includes(schema ?? name) && !gone.includes(name),
+      );
+      return [...installed(snapshot)].map(([id, { state }]) => [id, state]);
+    };
+    expect(states(["roles"])).toEqual([["roles", "removable"]]);
+    expect(states(["roles", "self-check"])).toEqual([
+      ["roles", "in-use"],
+      ["self-check", "removable"],
+    ]);
+  });
+
   test("in use, with what depends on it: recorded, in a body, a policy to a role, a grant", () => {
     expect(installed(used()).get("auth-helpers")?.state).toBe("in-use");
     expect(names(used(), "auth-helpers")).toEqual(["function who", "policy own"]);
@@ -361,6 +389,7 @@ describe("the state of an installed shim", () => {
     "roles",
     "role-memberships",
     "relations",
+    "columns",
     "routines",
     "extensions",
     "dependencies",
@@ -594,6 +623,20 @@ describe("what of the user's holds a shim", () => {
       (s) => s.relations.push(typed('extensions."My ""type"(3)[]')),
       ["column c"],
     ],
+    [
+      "a column added to another shim's table, of a type in this shim's schema",
+      "extensions-schema",
+      (s) => {
+        const users = s.relations.find(({ name }) => name === "users");
+        users?.columns.push({
+          name: "c",
+          type: "extensions.citext",
+          default: null,
+          generated: null,
+        });
+      },
+      [],
+    ],
   ])("%s", (_case, id, change, listed) => {
     // Without the requirement, so that only the change can hold the shim.
     const alone = { ...set, shims: set.shims.map((shim) => ({ ...shim, requires: [] })) };
@@ -636,16 +679,37 @@ describe("what of the user's holds a shim", () => {
       }
       return snapshot;
     };
-    const best = (snapshot: CatalogSnapshot): number =>
-      Math.min(
-        ...[1, 2, 3].map(() => {
-          const started = performance.now();
-          recogniseShims(set, snapshot);
-          return performance.now() - started;
-        }),
-      );
-    expect(best(large(20_000)) / best(large(5000))).toBeLessThan(10);
+    const [small, big] = [large(2000), large(32_000)];
+    const ratio = growth(
+      () => recogniseShims(set, small),
+      () => recogniseShims(set, big),
+    );
+    expect(ratio).toBeLessThan(64);
   });
+
+  test(
+    "the cost grows with the column grants, not with their product with the dotted relations",
+    { timeout: 120_000 },
+    () => {
+      const large = (count: number): CatalogSnapshot => {
+        const snapshot = shimmed();
+        for (let at = 0; at < count; at++) {
+          snapshot.relations.push(relation("auth", `users.${at}`));
+          snapshot.grants.push({
+            ...grant("table", "auth", `users.c${at}`, "anon"),
+            on: "column" as const,
+          });
+        }
+        return snapshot;
+      };
+      const [small, big] = [large(2000), large(32_000)];
+      const ratio = growth(
+        () => recogniseShims(set, small),
+        () => recogniseShims(set, big),
+      );
+      expect(ratio).toBeLessThan(64);
+    },
+  );
 
   const unmark = (snapshot: CatalogSnapshot, name: string) => {
     snapshot.comments = snapshot.comments.filter(({ on }) => on.name !== name);
@@ -851,6 +915,79 @@ describe("a marker no shipped shim has", () => {
     const snapshot = shimmed();
     snapshot.comments = [{ on: onSchema("auth"), length_bucket: "8-31", shim: text }];
     expect(renamed(snapshot).comments.map(({ shim }) => shim)).toEqual([kept ? text : null]);
+  });
+
+  // A function named like the shim's is the shim's only as the shim declares it.
+  test.each([
+    ["customer_name text", false],
+    ["customer_name boolean", false],
+    ["claims_set boolean", true],
+    ["boolean", true],
+    ["claims_set boolean, OUT public.payroll_type", false],
+    ["boolean, OUT hr.salary_band", false],
+    ["claims_set payroll boolean", false],
+    ["hr.payroll boolean", false],
+    ["/*payroll*/ boolean", false],
+    ["claims_set 'payroll' boolean", false],
+  ])("the arguments %s of a function named like a shim's are kept: %s", (signature, kept) => {
+    const snapshot = shimmed();
+    const own = { schema: "nightwell_shim", name: "self_check", signature };
+    snapshot.routines = [routine(own.schema, own.name, "return 1 ;", { signature })];
+    snapshot.grants = [grant("function", own.schema, own.name, "anon", signature)];
+    snapshot.dependencies = [
+      { from: { kind: "function", ...own, parent: null }, to: toFunction("auth", "uid") },
+    ];
+    for (const one of snapshot.routines) one.result_type = "TABLE(payroll text)";
+    const after = renamed(snapshot);
+    const [made] = after.routines;
+    const written = [
+      made?.signature,
+      after.grants[0]?.signature,
+      after.dependencies[0]?.from.signature,
+    ];
+    expect(written.map((one) => one === signature)).toEqual([kept, kept, kept]);
+    // Its result type is the user's either way: no shim is recognised by it.
+    expect(JSON.stringify(after)).not.toMatch(/payroll|salary_band/);
+  });
+
+  test("a name that reads like a shim function's signature keeps none of the signature", () => {
+    const snapshot = shimmed();
+    const own = { schema: "auth", name: 'uid(OUT "', signature: "public.payroll_type)" };
+    snapshot.routines = [routine(own.schema, own.name, "return 1 ;", own)];
+    snapshot.grants = [grant("function", own.schema, own.name, "anon", own.signature)];
+    snapshot.dependencies = [
+      { from: { kind: "function", ...own, parent: null }, to: toFunction("auth", "uid") },
+    ];
+    expect(JSON.stringify(renamed(snapshot))).not.toContain("payroll");
+  });
+
+  const columnGrant = (name: string) => ({
+    ...grant("table", "auth", name, "anon"),
+    on: "column" as const,
+  });
+  const held = (name: string, columns: string[] = []) =>
+    relation("auth", name, {
+      columns: columns.map((one) => ({ name: one, type: "text", default: null, generated: null })),
+    });
+
+  test.each<[string, ReturnType<typeof held>[]]>([
+    ["listed", [held("users"), held("users.payroll")]],
+    ["not listed", [held("users")]],
+    [
+      "listed beside one that has such a column",
+      [held("users", ["payroll.c"]), held("users.payroll")],
+    ],
+  ])("a column grant on a dotted relation that is %s keeps no name of it", (_case, relations) => {
+    const snapshot = shimmed();
+    snapshot.relations = relations;
+    snapshot.grants = [columnGrant("users.payroll.c")];
+    expect(renamed(snapshot).grants[0]?.name).not.toContain("payroll");
+  });
+
+  test("a column grant on a shim's table keeps its name", () => {
+    const snapshot = shimmed();
+    snapshot.grants = [columnGrant("users.id")];
+    expect(renamed(snapshot).grants[0]?.name).toBe("users.id");
   });
 
   test("a key's number past the constraints of its table does not survive", () => {

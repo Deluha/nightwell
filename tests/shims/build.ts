@@ -67,3 +67,20 @@ export function snapshotWith(extra: Partial<CatalogSnapshot> = {}): CatalogSnaps
   snapshot.coverage = [{ query: "q", status: "complete", rows: 0, detail: null }];
   return { ...snapshot, ...extra };
 }
+
+/**
+ * How many times as long `large` takes as `small`, on inputs 16 times apart: linear code gives about 16
+ * and quadratic code about 256, so a limit of 64 is four times away from both and load decides neither.
+ * The warm-up keeps compilation out of the small run; the rounds interleave the two, so that a busy
+ * spell slows both, and the best of each is compared.
+ */
+export function growth(small: () => void, large: () => void): number {
+  const time = (run: () => void): number => {
+    const started = performance.now();
+    run();
+    return performance.now() - started;
+  };
+  small();
+  const rounds = [1, 2, 3, 4, 5].map(() => [time(small), time(large)] as const);
+  return Math.min(...rounds.map(([, one]) => one)) / Math.min(...rounds.map(([one]) => one));
+}

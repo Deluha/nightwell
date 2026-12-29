@@ -27,17 +27,19 @@ export function isShimObject(objects: ShimObjects, subject: Subject): boolean {
  * `schema.name` of each relation whose own name holds a dot: a grant on a column of one reads like a
  * grant on a column of a relation named by the part before the dot.
  */
-export function dottedRelations({ relations }: CatalogSnapshot): string[] {
-  return relations
-    .filter(({ name }) => name.includes("."))
-    .map(({ schema, name }) => `${schema}.${name}`);
+export function dottedRelations({ relations }: CatalogSnapshot): ReadonlySet<string> {
+  return new Set(
+    relations
+      .filter(({ name }) => name.includes("."))
+      .map(({ schema, name }) => `${schema}.${name}`),
+  );
 }
 
 /** Whether a grant is on a recognised object; `dotted` is `dottedRelations` of the same snapshot. */
 export function isShimGrant(
   objects: ShimObjects,
   grant: CatalogSnapshot["grants"][number],
-  dotted: readonly string[],
+  dotted: ReadonlySet<string>,
 ): boolean {
   switch (grant.on) {
     case "schema":
@@ -49,11 +51,13 @@ export function isShimGrant(
     case "column": {
       const table = `${grant.schema}.${columnGrantRelation(grant.name)}`;
       const written = `${grant.schema}.${grant.name}`;
+      if (!objects.tables.has(table)) return false;
       // A relation with a longer name that fits is the one granted on.
-      const longer = dotted.some(
-        (one) => one.length > table.length && written.startsWith(`${one}.`),
-      );
-      return !longer && objects.tables.has(table);
+      for (let at = written.indexOf(".", table.length + 1); at >= 0;) {
+        if (dotted.has(written.slice(0, at))) return false;
+        at = written.indexOf(".", at + 1);
+      }
+      return true;
     }
     default:
       return false;

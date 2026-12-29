@@ -42,8 +42,41 @@ describe("two signatures", () => {
     ["the same name without a signature", "x(a", "x(a", true],
     ["a relation", "table public.t", "table public.t", true],
     ["another relation", "table public.t", "table public.u", false],
+    ["an unnamed OUT argument", "f(a integer, OUT public.t)", "f(integer)", true],
+    ["an INOUT argument is not left out", "f(INOUT a integer)", "f()", false],
+    ["a quoted name with spaces and quotes", 'f("my ""own"", arg" text)', "f(text)", true],
+    [
+      "a quoted type with a space",
+      'f(a hr."My Type", hr."My Type")',
+      'f(hr."My Type",hr."My Type")',
+      true,
+    ],
+    ["a quoted type is not its last word", 'f(a hr."My Type")', 'f(Type")', false],
+    ["of several words, named", "f(a timestamp with time zone)", "f(pg_catalog.timestamptz)", true],
+    ["of several words, an array", "f(a character varying[])", "f(character varying[])", true],
+    ["of several words, unnamed array", "f(bit varying[])", "f(pg_catalog.varbit[])", true],
+    ["a pg_catalog array", "f(a double precision[])", "f(pg_catalog.float8[])", true],
+    ["an array is not its element", "f(a text[])", "f(text)", false],
+    ["a name is not part of a type", "f(a double precision)", "f(precision)", false],
+    ["a name that starts a type", "f(double integer)", "f(integer)", true],
+    ["a key is no other text", "f()", '["f"]', false],
   ])("%s", (_case, listed, types, same) => {
     expect(sameSignature(listed, types)).toBe(same);
+  });
+
+  test.each([
+    'f(a "b)',
+    'f(")',
+    "f(()",
+    "f())",
+    "f(,)",
+    "f([])",
+    'f(a "x", "y)',
+    "f(OUT ()",
+    "(",
+    ")",
+  ])("the unbalanced %s is read without a failure", (signature) => {
+    expect(sameSignature(signature, signature)).toBe(true);
   });
 });
 

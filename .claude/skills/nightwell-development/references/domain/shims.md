@@ -150,19 +150,21 @@ takes every name from the shim index (R2).
   stand-in role; a role that is a member of a stand-in role or has one as member; and, as a body held as text
   records no dependency, a function whose body names a recognised table or function. A column whose printed type
   is in a recognised schema, or is a recognised table's row type, or an array of either, is one too.
-- A sequence in a shim's schema, or owned by a stand-in role, has no subject kind: it holds the shim
-  `in-use` without being listed.
+- A sequence in a shim's schema, or owned by a stand-in role, has no subject kind: it holds the shim `in-use`
+  without being listed. So does a column of the user's whose type is in one shim's schema, or is a shim table's
+  row type, added to another shim's table: it is not listed because it counts as the shim's own object.
 - The state is `outdated` when the shipped version is newer, whatever the dependents; else `in-use` with a
-  dependent, when a schema, function or table its index entry lists stands without its own marker (another
-  shim's or a variant's does not count, as in the removal script; role comments are not read), when another
-  installed shim requires it (a variant counts as what it stands in for), or when a query that the dependents
-  are read from is incomplete; else `removable`. A required shim can be `in-use` with no dependent listed; the
-  report names no requiring shim, the index's `requires` does.
+  dependent, when a schema, function or table its index entry lists stands without its own marker (another shim's or
+  a variant's does not count, as in the removal script; role comments are not read), when another installed shim
+  requires it, directly or through shims that are not installed (a variant counts as what it stands in for), or when
+  a query that the dependents are read from is incomplete; else `removable`. A required shim can be `in-use` with no
+  dependent listed; the report names no requiring shim, the index's `requires` does.
 - Not in the snapshot, so `removable` can stand although the removal script refuses: rows in a stand-in table;
   an index, extended statistic or column-owned sequence on it that stands outside a shim's schema; an index or
   an aggregate that uses a shim function; operators, collations and other objects without a list in a shim's
   schema (a type there too, unless a column has it); a stand-in role's grants on, or ownership of, what the
-  snapshot does not list (types, languages, foreign servers, large objects, other databases).
+  snapshot does not list (types, languages, foreign servers, large objects, other databases); tables that
+  inherit from the stand-in table, tables created `of` its row type, and composite types with a field of it.
 - Limit: a function body is the only text read for names. What only dynamic SQL, a scheduled command or
   the application names is not listed, so `removable` says no recorded or read dependent, not that
   removal is safe for the application. The removal script's own guard still applies.

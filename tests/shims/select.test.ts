@@ -12,6 +12,7 @@ import { SNAPSHOT_VARIANTS } from "../snapshots/paths.ts";
 import {
   dependency,
   foreignKey,
+  growth,
   MANAGED,
   referencing,
   snapshotWith,
@@ -590,19 +591,90 @@ describe("the cost of marking", () => {
       dependencies: numbers.map((at) => dependency(toFunction("extensions", `f${at}`))),
     });
   }
-  const best = (snapshot: CatalogSnapshot): number => {
+
+  test("grows with the dependencies, not with their square", { timeout: 120_000 }, () => {
     const pack = loadRulePack();
-    return Math.min(
-      ...[1, 2, 3].map(() => {
-        const started = performance.now();
-        markShims(set, snapshot, [], pack, null);
-        return performance.now() - started;
+    const [small, big] = [large(4000), large(64_000)];
+    const ratio = growth(
+      () => markShims(set, small, [], pack, null),
+      () => markShims(set, big, [], pack, null),
+    );
+    expect(ratio).toBeLessThan(64);
+  });
+
+  /** `count` overloads of one name, each with a dependency of a policy and one on what no shim makes. */
+  function overloaded(count: number): [CatalogSnapshot, Finding[]] {
+    const numbers = Array.from({ length: count }, (_, at) => at);
+    const overload = (at: number) => ({ ...toFunction("extensions", "f"), signature: `t${at}` });
+    const snapshot = snapshotWith({
+      routines: numbers.map((at) =>
+        routine("extensions", "f", "K:select", { signature: `a t${at}` }),
+      ),
+      dependencies: numbers.flatMap((at) => [
+        {
+          ...dependency(overload(at)),
+          from: { ...toTable("public", `p${at}`), kind: "policy" as const },
+        },
+        { from: overload(at), to: toTable("auth", "sessions") },
+      ]),
+    });
+    const findings = numbers.map((at) =>
+      finding("db.functions.text-body", {
+        subject: {
+          kind: "function",
+          schema: "extensions",
+          name: "f",
+          signature: `a t${at}`,
+          parent: null,
+        },
       }),
     );
-  };
+    return [snapshot, findings];
+  }
 
-  // In proportion to the count: four times as much takes about four times as long, not sixteen.
-  test("grows with the dependencies, not with their square", { timeout: 120_000 }, () => {
-    expect(best(large(8000)) / best(large(2000))).toBeLessThan(10);
+  /**
+   * Each argument `a x x` could be read as `x` or as `x x`: `2^width` routines, and a dependency on
+   * each mix of the two readings.
+   */
+  function ambiguous(width: number): CatalogSnapshot {
+    const numbers = Array.from({ length: 2 ** width }, (_, at) => at);
+    const list = (argument: (at: number) => string) =>
+      Array.from({ length: width }, (_, at) => argument(at)).join(", ");
+    const signature = list(() => "a x x");
+    return snapshotWith({
+      routines: numbers.map(() => routine("extensions", "f", "K:select", { signature })),
+      dependencies: numbers.map((mix) =>
+        dependency({
+          ...toFunction("extensions", "f"),
+          signature: list((at) => ((mix >> at) & 1 ? "x x" : "x")),
+        }),
+      ),
+    });
+  }
+
+  test(
+    "grows with arguments that read two ways, not with every reading",
+    { timeout: 120_000 },
+    () => {
+      const pack = loadRulePack();
+      // 16 times the routines, about 23 times the text: a signature is as long as `width`.
+      const [small, big] = [ambiguous(9), ambiguous(13)];
+      const ratio = growth(
+        () => markShims(set, small, [], pack, null),
+        () => markShims(set, big, [], pack, null),
+      );
+      expect(ratio).toBeLessThan(64);
+    },
+  );
+
+  test("grows with the overloads of one name, not with their square", { timeout: 120_000 }, () => {
+    const pack = loadRulePack();
+    const [small, smallFindings] = overloaded(500);
+    const [big, bigFindings] = overloaded(8000);
+    const ratio = growth(
+      () => markShims(set, small, smallFindings, pack, null),
+      () => markShims(set, big, bigFindings, pack, null),
+    );
+    expect(ratio).toBeLessThan(64);
   });
 });

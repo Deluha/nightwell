@@ -19,7 +19,7 @@ import type { CatalogSnapshot, ObjectRef, Token } from "../model/snapshot.ts";
 import { isName, isPunctuation, nameOf } from "../model/tokens.ts";
 import { emitShim, MAX_KEY_COLUMNS, usableColumn, type ShimInputs } from "./emit.ts";
 import type { ShimSet } from "./load.ts";
-import { builtInType, byName, sameSignature } from "./sql.ts";
+import { builtInType, signatureKey } from "./sql.ts";
 
 /** Nightwell's own ids: the shim whose table is filled from the scan, and the one that checks a setup. */
 const USER_TABLE_SHIM = "auth-users";
@@ -297,23 +297,23 @@ function needingMissingObject(
   ]
     .filter(({ extension }) => extension === null)
     .map(({ target }) => target);
-  const listedAt = byName(listed);
-  const ownAt = byName(own);
+  const shimmed = new Set([...listed].map(signatureKey));
+  /** The objects the database has of its own. */
+  const present = new Set(own.map(signatureKey));
   const missing = ({ to }: CatalogSnapshot["dependencies"][number]): boolean => {
     const schema = (to.kind === "schema" ? to.name : to.schema) ?? "";
-    const target = targetOf(to);
-    if (!managed.has(schema) || listedAt(target).some((one) => sameSignature(target, one))) {
-      return false;
-    }
-    return !empty.has(schema) || ownAt(target).some((one) => sameSignature(one, target));
+    const target = signatureKey(targetOf(to));
+    if (!managed.has(schema) || shimmed.has(target)) return false;
+    return !empty.has(schema) || present.has(target);
   };
   const dependent = snapshot.dependencies.filter(missing).map(({ from }) => from);
   const keys = new Set(dependent.filter(({ kind }) => kind !== "function").map(subjectKey));
-  const functionsAt = byName(dependent.filter(({ kind }) => kind === "function").map(targetOf));
+  const functions = new Set(
+    dependent.filter(({ kind }) => kind === "function").map((from) => signatureKey(targetOf(from))),
+  );
   return (subject) => {
     if (subject.kind !== "function") return keys.has(subjectKey(subject));
-    const written = targetOf(subject);
-    return functionsAt(written).some((types) => sameSignature(written, types));
+    return functions.has(signatureKey(targetOf(subject)));
   };
 }
 
@@ -365,21 +365,19 @@ function dependenciesServed(
   snapshot: CatalogSnapshot,
   managed: ReadonlySet<string>,
 ): (shim: Shim) => number {
-  const listedAt = byName(
-    shims.flatMap(({ objects }) => objects.map(({ kind, name }) => `${kind} ${name}`)),
+  const listed = new Set(
+    shims.flatMap(({ objects }) =>
+      objects.map(({ kind, name }) => signatureKey(`${kind} ${name}`)),
+    ),
   );
   const targets = snapshot.dependencies
     .filter(({ from }) => !managed.has(from.schema ?? ""))
-    .map(({ to }) => ({ schema: to.schema, target: targetOf(to) }));
+    .map(({ to }) => ({ schema: to.schema, key: signatureKey(targetOf(to)) }));
   return ({ objects }) => {
     const own = new Set(objects.map(({ kind, name }) => `${kind} ${name}`));
-    const ownAt = byName(own);
-    const among = (names: readonly string[], target: string): boolean =>
-      names.some((one) => sameSignature(target, one));
+    const keys = new Set([...own].map(signatureKey));
     return targets.filter(
-      ({ schema, target }) =>
-        among(ownAt(target), target) ||
-        (!among(listedAt(target), target) && own.has(`schema ${schema}`)),
+      ({ schema, key }) => keys.has(key) || (!listed.has(key) && own.has(`schema ${schema}`)),
     ).length;
   };
 }

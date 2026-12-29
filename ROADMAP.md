@@ -241,7 +241,7 @@ not guard against temp-table creation.
 | 3 — Trilliax: database scan hardening | Merged | [#11](https://github.com/Deluha/nightwell/pull/11) |
 | 4 — Tel'arn: application code scan | Merged | [#17](https://github.com/Deluha/nightwell/pull/17) |
 | 5 — Krosus: dependency score | Merged | [#21](https://github.com/Deluha/nightwell/pull/21) |
-| 6 — Elisande: compatibility shims and the portability proof | Not started | |
+| 6 — Elisande: compatibility shims and the portability proof | In review | [#22](https://github.com/Deluha/nightwell/pull/22) |
 | 7 — Etraeus: migration plan and options | Not started | |
 | 8 — Aluriel: HTML and Markdown report | Not started | |
 | 9 — Tichondrius: lock-in gate, SARIF and drift watch | Not started | |

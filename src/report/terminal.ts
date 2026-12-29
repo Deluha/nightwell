@@ -28,8 +28,8 @@ const NOTE_ON_BLOCKS =
   "Severity and tie kind are two counts of the same ties; the blocks are not added together.";
 const NOT_ASSESSED_LABEL = "Not assessed: ";
 
-// R11: stated in every terminal summary.
-const STATEMENTS = [
+// R11: stated in every terminal summary and in both text forms of the plan.
+export const STATEMENTS = [
   "A tie is a dependency, not a defect.",
   "Nightwell is not a security or performance linter.",
 ];
@@ -37,6 +37,7 @@ const NEXT_STEPS = [
   "nightwell audit --format json --out report.json",
   "nightwell render report.json",
 ];
+const PLAN_STEP = "nightwell plan";
 const ADD_DATABASE = [`nightwell audit --db env:${DATABASE_VARIABLE}`];
 
 // Zero counts and empty lists would read as "no ties found", so this stands in their place.
@@ -72,7 +73,8 @@ interface Context {
   width: number;
 }
 
-const words = (value: string): string => encode(value).replaceAll("-", " ");
+export const spaced = (value: string): string => value.replaceAll("-", " ");
+const words = (value: string): string => spaced(encode(value));
 
 /** Greedy wrap of already encoded items; every line starts with the indent. */
 export function wrap(
@@ -281,7 +283,7 @@ interface Group {
   findings: Finding[];
 }
 
-function groups(findings: readonly Finding[]): Group[] {
+export function groups(findings: readonly Finding[]): Group[] {
   const result: Group[] = [];
   for (const area of FEATURE_AREAS) {
     const inArea = findings.filter((finding) => finding.area === area);
@@ -294,17 +296,18 @@ function groups(findings: readonly Finding[]): Group[] {
 
 const EXPIRED_MARKER = " (suppression expired)";
 /** A call of the code is told apart from another of its shape by its place. */
-function placed({ subject, location }: Finding): string {
+export function placed({ subject, location }: Finding): string {
   return location.input === "code"
     ? `${subject.name} at ${location.file}:${location.line}:${location.column}`
     : subjectDisplay(subject);
 }
 
-const marked = (finding: Finding): string =>
+/** The subject of a finding as a listing names it. */
+export const marked = (finding: Finding): string =>
   `${placed(finding)}${finding.suppression?.expired === true ? EXPIRED_MARKER : ""}`;
 
 /** What tells subjects of one rule apart at their end: the place of a call, the grantee of a grant. */
-function distinctEnd({ location }: Finding, subject: string): string {
+export function distinctEnd({ location }: Finding, subject: string): string {
   if (location.input === "code") return `${location.file}:${location.line}:${location.column}`;
   const at = subject.lastIndexOf(" to ");
   return at < 0 ? "" : subject.slice(at);
@@ -392,7 +395,7 @@ function findingsSection(title: string, findings: readonly Finding[], context: C
   return lines;
 }
 
-function coverage({ report, width }: Context): string[] {
+export function coverage({ report, width }: Pick<Context, "report" | "width">): string[] {
   const gaps = report.coverage.filter((entry) => entry.status !== "complete");
   if (gaps.length === 0) return ["Coverage gaps: none"];
   return [
@@ -554,7 +557,7 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
         : []),
     ],
     wrap(STATEMENTS, "", "", context.width),
-    (unscanned ? ADD_DATABASE : NEXT_STEPS).map(
+    [...(unscanned ? ADD_DATABASE : NEXT_STEPS), PLAN_STEP].map(
       (command, index) => `${index === 0 ? "Next: " : "      "}${command}`,
     ),
   ];

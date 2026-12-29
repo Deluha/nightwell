@@ -1,20 +1,23 @@
+import { assertKnownRules, type AnalysisConfig } from "../model/config.ts";
 import type {
   Deployment,
   ExposedSchemaSource,
   InputStatus,
   RuleWording,
 } from "../model/enumerations.ts";
-import { assertKnownRules, type AnalysisConfig } from "../model/config.ts";
 import type { Finding } from "../model/finding.ts";
+import type { PlanDefinition } from "../model/plan.ts";
 import { NOT_ASSESSED, type AuditReport, type RuleSummary } from "../model/report.ts";
 import { packNameOf, type Rule, type RulePack } from "../model/rule.ts";
+import type { ScoreDefinition } from "../model/score.ts";
 import type { CatalogSnapshot, CoverageEntry } from "../model/snapshot.ts";
+import { computePlan, factTriggers, SHIMS_ASSUMED, type FactTriggers } from "../plan/compute.ts";
+import { shippedPlanDefinition } from "../plan/load.ts";
+import { computeScore, computeShares, type Shares } from "../score/compute.ts";
+import { loadScoreDefinition } from "../score/load.ts";
 import { loadShims } from "../shims/load.ts";
 import { recogniseShims } from "../shims/recognise.ts";
 import { markShims } from "../shims/select.ts";
-import { computeScore, computeShares, type Shares } from "../score/compute.ts";
-import { loadScoreDefinition } from "../score/load.ts";
-import type { ScoreDefinition } from "../model/score.ts";
 import { toolVersion } from "../tool-version.ts";
 import { extractFacts } from "./facts.ts";
 import { detectPlatform, carriesSignature } from "./platform.ts";
@@ -123,9 +126,9 @@ type DatabasePart = Pick<
   | "rules"
   | "findings"
   | "installed_shims"
-> & { status: InputStatus; shares: Shares };
+> & { status: InputStatus; shares: Shares; triggers: FactTriggers };
 
-function withoutDatabase(): DatabasePart {
+function withoutDatabase(plan: PlanDefinition): DatabasePart {
   return {
     // With no snapshot to take the time from, the report is dated by this run.
     created_at: new Date().toISOString(),
@@ -138,6 +141,7 @@ function withoutDatabase(): DatabasePart {
     findings: [],
     status: "not-provided",
     shares: {},
+    triggers: factTriggers(plan, null, "not-provided", []),
   };
 }
 
@@ -161,6 +165,7 @@ function fromDatabase(
   options: Options,
   project: ProjectFacts,
   definition: ScoreDefinition,
+  plan: PlanDefinition,
 ): DatabasePart {
   const configured = options.config;
   const settings = configured?.config;
@@ -231,6 +236,8 @@ function fromDatabase(
       };
     });
 
+  const status = coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete";
+
   return {
     created_at: snapshot.header.created_at,
     tls: snapshot.header.tls,
@@ -241,7 +248,7 @@ function fromDatabase(
     rules,
     findings,
     ...(recognised.installed.length === 0 ? {} : { installed_shims: recognised.installed }),
-    status: coverage.every((entry) => entry.status === "complete") ? "scanned" : "incomplete",
+    status,
     shares: computeShares(
       definition,
       facts,
@@ -249,6 +256,7 @@ function fromDatabase(
       rules,
       pack.manifest.platform.managed_schemas,
     ),
+    triggers: factTriggers(plan, facts, status, pack.manifest.platform.managed_schemas),
   };
 }
 
@@ -281,10 +289,11 @@ export function analyzeWith(
     );
   }
   const definition = loadScoreDefinition();
+  const plan = shippedPlanDefinition();
   const database =
     snapshot === null
-      ? withoutDatabase()
-      : fromDatabase(snapshot, pack, options, project, definition);
+      ? withoutDatabase(plan)
+      : fromDatabase(snapshot, pack, options, project, definition, plan);
   const inputs: AuditReport["inputs"] = {
     database: database.status,
     code: "not-provided",
@@ -326,6 +335,11 @@ export function analyzeWith(
       definition,
       { inputs, findings: database.findings, rules: database.rules },
       database.shares,
+    ),
+    plan: computePlan(
+      plan,
+      { findings: database.findings, rules: database.rules, facts: database.triggers },
+      { shims: SHIMS_ASSUMED },
     ),
     not_assessed: [...NOT_ASSESSED],
     ...(database.installed_shims === undefined

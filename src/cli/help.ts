@@ -35,7 +35,8 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     usage: "--config <file>",
     text: [
       "Read this configuration file; the default is nightwell.config.json, searched",
-      "upward from the working directory to the repository root",
+      "upward from the working directory to the repository root;",
+      "for plan <directory> the search starts at that directory",
     ],
   },
   rules: {
@@ -71,11 +72,12 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
       "policies instead",
     ],
   },
+  "no-shims": { usage: "--no-shims", text: ["Plan without interim shims"] },
   format: {
     usage: "--format <form>",
     text: [
       "terminal or json; the default is terminal on a terminal when --out is not given,",
-      "else json",
+      "else json (plan: also markdown, and the default is terminal)",
     ],
   },
   out: {
@@ -109,6 +111,16 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
 
 /** Where a command's own help says something else about a flag. */
 const COMMAND_FLAG_HELP: Partial<Record<Command, Readonly<Record<string, FlagHelp>>>> = {
+  plan: {
+    format: {
+      usage: "--format <form>",
+      text: ["terminal (the default), json (the whole report) or markdown (a checklist)"],
+    },
+    verbose: {
+      usage: "--verbose",
+      text: ["Print progress on standard error and list every finding in the plan"],
+    },
+  },
   shims: {
     out: {
       usage: "--out <dir>",
@@ -129,6 +141,7 @@ const USAGE_WIDTH = 25;
 
 const SUMMARY: Readonly<Record<Command, string>> = {
   audit: "Scan a database or snapshot and the working directory's code",
+  plan: "Scan as audit does and print the migration plan alone",
   snapshot: "Scan a database and write the redacted catalog snapshot",
   render: "Write a saved JSON report in another form, without scanning",
   shims: "Write the compatibility shims one database needs, without applying them",
@@ -138,6 +151,7 @@ const SUMMARY: Readonly<Record<Command, string>> = {
 
 const USAGE: Readonly<Record<Command, string>> = {
   audit: "nightwell audit [options]",
+  plan: "nightwell plan [directory] [options]",
   snapshot: "nightwell snapshot --out <file> [options]",
   render: "nightwell render <report.json> [options]",
   shims: "nightwell shims --out <dir> [options]",
@@ -158,6 +172,16 @@ const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>
     [
       "nightwell audit --snapshot catalog.json --exposed-schemas public",
       "Analyse a snapshot without connecting",
+    ],
+  ],
+  plan: [
+    [
+      "nightwell plan",
+      "Print the steps of the migration plan for the working directory and database",
+    ],
+    [
+      "nightwell plan --snapshot catalog.json --format markdown --out plan.md",
+      "Write the plan of a snapshot as a checklist",
     ],
   ],
   snapshot: [
@@ -197,6 +221,11 @@ const NOTES: Partial<Record<Command, readonly string[]>> = {
   audit: [
     `audit scans no database when ${DATABASE_VARIABLE} is not set and none of`,
     "--db, --snapshot, --ssl-ca, --tls-no-verify, --exposed-schemas is given.",
+  ],
+  plan: [
+    "plan scans what audit scans, with the same configuration file; the file's format is not",
+    "applied. [directory] is the directory whose code and configuration are read; the default is",
+    "the working directory. Nightwell recommends no destination.",
   ],
   shims: [
     "shims scans no code and reads no configuration file. It applies nothing: review the",

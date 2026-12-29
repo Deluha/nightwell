@@ -155,6 +155,16 @@ const names = (snapshot: CatalogSnapshot, id: string) =>
     ?.dependents.map(({ kind, name }) => `${kind} ${name}`);
 
 describe("what is recognised", () => {
+  test("a variant says which shim it stands in for, and no other shim says anything", () => {
+    const marked = (id: string) =>
+      snapshotWith({
+        schemas: [schema("nightwell_shim")],
+        comments: [marker(onSchema("nightwell_shim"), id)],
+      });
+    expect(installed(marked("roles-no-bypass")).get("roles-no-bypass")?.variant_of).toBe("roles");
+    expect(installed(marked("roles")).get("roles")).not.toHaveProperty("variant_of");
+  });
+
   test("a marker with an unknown id marks nothing", () => {
     const snapshot = snapshotWith({
       schemas: [schema("auth")],

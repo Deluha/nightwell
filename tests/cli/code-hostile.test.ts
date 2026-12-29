@@ -144,6 +144,16 @@ async function outputs(root: string): Promise<{ all: string; runs: Captured[] }>
   return { all, runs };
 }
 
+/** The three forms of `plan`. */
+async function plans(root: string, flags: string[] = []): Promise<string> {
+  let all = "";
+  for (const format of ["terminal", "json", "markdown"]) {
+    const run = await capture(["plan", "--format", format, ...flags], { cwd: root });
+    all += run.out + run.err;
+  }
+  return all;
+}
+
 describe("no secret of a project's code is shown", () => {
   test("in any output, wherever it is planted", { timeout: 180_000 }, async () => {
     const root = write({ ...planted(NEVER_A_NAME, SECRETS), ...planted(NAMES, SHAPED) });
@@ -151,7 +161,12 @@ describe("no secret of a project's code is shown", () => {
     // The broken files are gaps, and the two last runs fail.
     expect(runs.map((run) => run.code)).toEqual([4, 4, 4, 4, 3, 2]);
     expect(all).toContain("code.data.query");
-    for (const { id, value } of SECRETS) expect(all.includes(value), id).toBe(false);
+    const planned = (await plans(root)) + (await plans(root, ["--verbose"]));
+    expect(planned).toContain("## Layer 1");
+    for (const { id, value } of SECRETS) {
+      expect(all.includes(value), id).toBe(false);
+      expect(planned.includes(value), id).toBe(false);
+    }
   });
 });
 
@@ -176,6 +191,15 @@ describe.skipIf(process.platform === "win32")("hostile names on the terminal", (
       expect(text).not.toMatch(/^INJECTED/m);
       // The names are there, encoded.
       expect(text).toContain("\\x1b");
+    }
+    for (const flags of [[], ["--verbose"]]) {
+      for (const format of ["terminal", "markdown"]) {
+        const run = await capture(["plan", "--format", format, ...flags], { cwd: root });
+        const text = run.out + run.err;
+        expect(ACTIVE.exec(text)?.[0]).toBeUndefined();
+        expect(text).not.toMatch(/^INJECTED/m);
+        expect(text).toContain("\\x1b");
+      }
     }
   });
 });

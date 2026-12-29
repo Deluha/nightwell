@@ -1,0 +1,166 @@
+# The options catalogue. Entries are in name order within a kind. Neither the order of the entries nor
+# that of the kinds is a ranking.
+schema_version: 1
+criteria:
+  - "A public link."
+  - "A stated licence; a mixed licence is stated as mixed."
+  - "Maintained: a release or a commit in the twelve months before the date checked, the repository not archived, and not described by its own page as superseded."
+  - "Where a tie is to an open source service, keeping that component, run by the project itself, is listed."
+  - "No entry is added at a vendor's request outside these criteria."
+areas:
+  - area: auth
+    kinds:
+      - id: identity-server
+        title: "Identity and access servers"
+        entries:
+          - name: "Authelia"
+            url: https://github.com/authelia/authelia
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+          - name: "Keycloak"
+            url: https://github.com/keycloak/keycloak
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+          - name: "Ory Kratos"
+            url: https://github.com/ory/kratos
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+          - name: "Supabase Auth"
+            url: https://github.com/supabase/auth
+            licence: "MIT"
+            checked: "2026-12-28"
+            keep_component: true
+          - name: "SuperTokens Core"
+            url: https://github.com/supertokens/supertokens-core
+            licence: "Apache-2.0; the ee/ directory is under a separate licence"
+            checked: "2026-12-28"
+          - name: "ZITADEL"
+            url: https://github.com/zitadel/zitadel
+            licence: "AGPL-3.0; some directories Apache-2.0 or MIT"
+            checked: "2026-12-28"
+      - id: library
+        title: "Authentication libraries used in the application"
+        entries:
+          - name: "Better Auth"
+            url: https://github.com/better-auth/better-auth
+            licence: "MIT"
+            checked: "2026-12-28"
+  - area: storage
+    kinds:
+      - id: object-storage
+        title: "Object storage with an S3 interface"
+        entries:
+          - name: "SeaweedFS"
+            url: https://github.com/seaweedfs/seaweedfs
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+          - name: "Supabase Storage"
+            url: https://github.com/supabase/storage
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+            keep_component: true
+          - name: "Versity S3 Gateway"
+            url: https://github.com/versity/versitygw
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+  - area: realtime
+    kinds:
+      - id: messaging-server
+        title: "Messaging servers"
+        entries:
+          - name: "Centrifugo"
+            url: https://github.com/centrifugal/centrifugo
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+          - name: "NATS Server"
+            url: https://github.com/nats-io/nats-server
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+          - name: "Supabase Realtime"
+            url: https://github.com/supabase/realtime
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+            keep_component: true
+      - id: messaging-library
+        title: "Messaging libraries used in the application"
+        entries:
+          - name: "Socket.IO"
+            url: https://github.com/socketio/socket.io
+            licence: "MIT"
+            checked: "2026-12-28"
+      - id: database-changes
+        title: "Streams of database changes"
+        entries:
+          - name: "Debezium"
+            url: https://github.com/debezium/debezium
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+          - name: "Electric"
+            url: https://github.com/neondatabase/electric
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+  - area: edge-functions
+    kinds:
+      - id: function-runtime
+        title: "Function runtimes"
+        entries:
+          - name: "Supabase Edge Runtime"
+            url: https://github.com/supabase/edge-runtime
+            licence: "MIT"
+            checked: "2026-12-28"
+            keep_component: true
+          - name: "workerd"
+            url: https://github.com/cloudflare/workerd
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+      - id: javascript-runtime
+        title: "JavaScript runtimes"
+        entries:
+          - name: "Deno"
+            url: https://github.com/denoland/deno
+            licence: "MIT"
+            checked: "2026-12-28"
+          - name: "Node.js"
+            url: https://github.com/nodejs/node
+            licence: "MIT"
+            checked: "2026-12-28"
+      - id: serverless-platform
+        title: "Serverless platforms"
+        entries:
+          - name: "Knative Serving"
+            url: https://github.com/knative/serving
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+  - area: rest
+    kinds:
+      - id: api-from-database
+        title: "API servers over the database"
+        entries:
+          - name: "Hasura GraphQL Engine"
+            url: https://github.com/hasura/graphql-engine
+            licence: "Mixed: Apache-2.0 and MIT"
+            checked: "2026-12-28"
+          - name: "PostGraphile"
+            url: https://github.com/graphile/crystal
+            licence: "MIT"
+            checked: "2026-12-28"
+          - name: "PostgREST"
+            url: https://github.com/PostgREST/postgrest
+            licence: "MIT"
+            checked: "2026-12-28"
+            keep_component: true
+      - id: query-library
+        title: "Database libraries for the project's own server code"
+        entries:
+          - name: "Drizzle ORM"
+            url: https://github.com/drizzle-team/drizzle-orm
+            licence: "Apache-2.0"
+            checked: "2026-12-28"
+          - name: "Kysely"
+            url: https://github.com/kysely-org/kysely
+            licence: "MIT"
+            checked: "2026-12-28"
+          - name: "Prisma ORM"
+            url: https://github.com/prisma/orm
+            licence: "Apache-2.0"
+            checked: "2026-12-28"

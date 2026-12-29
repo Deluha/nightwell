@@ -390,3 +390,19 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - A database finding that a shim covers names it (`shim`), and the score splits each confidence into items covered by a shim and items to resolve one by one (`resolutions`). Both fields are optional; `schema_version` stays 1.
 - Three new database rules report a trigger on a table of the `auth` (other than `auth.users`), `storage` or `realtime` schema, at severity `needs-redesign`. A trigger that calls a function of that same schema, as its trigger function or in its WHEN condition, is not matched, and triggers on extension tables are not covered. The resolutions of the storage and Realtime policy rules say that no service enforces the policy on plain PostgreSQL, and that of the `auth.users` trigger rule says what happens where the table is absent. The resolution of the database-webhook trigger rule says that the trigger cannot be created where its function is absent, and that writes which fire it fail where the function exists but what it calls is absent.
 - An audit of a database that carries the shims recognises them by their marker: their objects give no finding and do not count as the platform, and the report lists each installed shim with its state (`in-use`, `removable`, `outdated`) and what of yours still depends on it (`installed_shims`). The snapshot gains `comments[].shim`, which holds a comment only when it is wholly a shim marker. Both fields are optional; `schema_version` stays 1. The per-table policies of `no-bypass-policies` are not recognised.
+
+### Migration plan and options (Phase 7)
+
+- The report gains the optional field `plan`: the steps the scanned ties call for, in layers, each with its
+  findings, why it is there and what it comes after; `schema_version` stays 1. It gives no estimate and names
+  no destination.
+- An options catalogue ships as data for auth, storage, realtime, edge functions and the REST layer, with
+  published inclusion criteria; entries are listed by name, without ranking.
+- `nightwell plan [directory]` takes the inputs and flags of `audit` and prints the plan alone: in the
+  terminal, as JSON (the whole report) or as a Markdown checklist. `--no-shims` plans without interim shims.
+  Both text forms give counts of ties by tie kind and say how many portable findings are left out.
+  The terminal summary of `audit` points to the command.
+- In both text forms, a step's interim shim that is already on the scanned database, or has a variant there,
+  is marked so, with the state (`outdated`, `in use`, `removable`); the plan object is unchanged.
+- An installed shim that is a variant names its original (`installed_shims[].variant_of`, optional;
+  `schema_version` stays 1).

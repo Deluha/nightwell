@@ -1,0 +1,415 @@
+Nightwell plan · pack 0.1.0 · label: local
+The connecting role bypasses row security, owns user tables and can write to user tables; a
+least-privilege role is in sql/scanner-role.sql.
+Inputs    database: scanned   code: not scanned   project config: not scanned
+The code was not scanned, so steps triggered by code findings are missing from the plan, not absent
+from the project.
+The project configuration was not read, so steps triggered by configuration findings are missing
+from the plan, not absent from the project.
+Coverage gaps: none
+
+A tie is a dependency, not a defect. Nightwell is not a security or performance linter.
+Nightwell recommends no destination.
+Steps in one layer have no order between them.
+Interim shims are assumed: where a step names a shim, the order marked so need not be kept.
+
+Layer 1
+  Confirm by hand what no scan reads
+    The report lists under not_assessed what Nightwell does not read. Confirm each of those by hand.
+    Not assessed by Nightwell; confirm by hand.
+  Check the destination's extensions
+    Check that every extension the database uses is available on the destination, and enable it
+    there before the schema is loaded.
+    Findings
+      Reference to the extensions schema (open-source-service 4)
+        public.bottle_embeddings.flavour_embedding, public.new_share_code(), public.shelves.id,
+        and 1 more not listed
+      Extension maintained by Supabase (postgres-extension 6)
+        index_advisor, pg_graphql, pg_jsonschema, and 3 more not listed
+      Third-party open source extension (postgres-extension 4)
+        hypopg, pg_cron, pgmq, and 1 more not listed
+      Foreign server on a Wrappers wrapper (postgres-extension 1)
+        cellar_hello_server
+  Keep every user's id
+    Every user keeps the same id. Settle how before anything that refers to an id is loaded.
+  Decide what happens to passwords
+    Decide before the cut-over: carry the stored password hashes over to a login that can verify
+    them, or every user sets a new password. The hashes are in the encrypted_password column of
+    auth.users. Supabase's guide says Auth uses bcrypt; the source of its Auth server also verifies
+    Argon2 and Firebase scrypt hashes, told apart by their prefix. Where every user sets a new
+    password, the way to reset it has to work at the cut-over.
+    Options, auth
+      Identity and access servers: Authelia, Keycloak, Ory Kratos, Supabase Auth, SuperTokens Core,
+      ZITADEL
+      Authentication libraries used in the application: Better Auth
+  Settle the roles that grants and policies name
+    Provide on the destination the database roles that grants, policies and settings name, or
+    rewrite those statements for the destination's roles in what is loaded there. The source keeps
+    its own.
+    Findings
+      Privilege granted to a platform role (open-source-service 3)
+        function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE),
+        schema public to supabase_auth_admin (USAGE),
+        table public.members to supabase_auth_admin (SELECT)
+      Row-level security policy for a platform role (open-source-service 1)
+        public.members.members_select_auth_admin
+      User mapping for an API role (open-source-service 1)
+        cellar_archive (authenticated)
+      Role setting with a pgrst prefix (open-source-service 2)
+        authenticated (pgrst.cellar_partner_key), authenticator (pgrst.db_pre_request)
+      Privilege granted to an API role (open-source-service 307)
+        default privileges of postgres in public on function to anon (EXECUTE),
+        default privileges of postgres in public on function to authenticated (EXECUTE),
+        default privileges of postgres in public on function to service_role (EXECUTE),
+        and 304 more not listed
+      Row-level security policy for an API role (open-source-service 24)
+        public.bottles.bottles_select_member, public.bottles.bottles_update_member,
+        public.cellars.cellars_insert_creator, and 21 more not listed
+    Interim shims: roles
+  Replace the auth functions and claim settings
+    In what is loaded and deployed on the destination, rewrite the expressions that call the
+    platform's auth functions or read its token claim settings, or provide what they call. The
+    source keeps its own until the cut-over.
+    Findings
+      Call to an auth helper function (open-source-service 28)
+        app_private.is_cellar_member(cellar uuid),
+        public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer),
+        public.announce_pour(cellar uuid), and 25 more not listed
+      Read of a JWT claim session setting (open-source-service 1)
+        public.members.members_select_own_setting
+    Interim shims: auth-helpers
+  Repoint references to the user table
+    Give the foreign keys that point at the platform's user table a table of users to point at on
+    the destination.
+    Findings
+      Foreign key to auth.users (open-source-service 4)
+        public.cellars.cellars_created_by_fkey, public.members.members_user_id_fkey,
+        public.profiles.profiles_id_fkey, and 1 more not listed
+    Interim shims: auth-users
+  Put a realtime replacement in place
+    Put in place on the destination what replaces the subscriptions, broadcasts and presence that
+    the application uses. Prepare the application's changes here; they are tried in the parallel run
+    and go live at the cut-over.
+    Options, realtime
+      Messaging servers: Centrifugo, NATS Server, Supabase Realtime
+      Messaging libraries used in the application: Socket.IO
+      Streams of database changes: Debezium, Electric
+  Add the destination's OAuth redirect URLs
+    Where a social sign-in provider allows one URL only, leave it as it is until the cut-over and
+    change it then. Configure each provider on the destination, and in the provider's console add
+    the redirect URL of the new host name beside the old one. Remove the old one only after the
+    cut-over.
+    Not assessed by Nightwell; confirm by hand.
+  Prepare mail and custom domains
+    Mail sending and custom domains are configured separately from the database. Before the cut-over
+    only prepare: set up and verify mail sending for the destination, and write down the DNS records
+    that will change. Records that verify mail sending may be added beside the existing ones;
+    replace none that the source's mail uses. For a sender policy (SPF) record, extend the existing
+    one, keeping what it already allows, rather than add a second one on the same name. Records that
+    serve live traffic are switched at the cut-over.
+    Not assessed by Nightwell; confirm by hand.
+  Decide what happens to sessions
+    On a self-hosted instance, access tokens signed with the source's secret are not valid. The
+    restore guide says sessions are restored with the data dump, refresh tokens included: a client
+    that holds one can exchange it for a new session, and deleting the restored sessions requires
+    every user to sign in again. Restored refresh tokens are live credentials, and the dump that
+    holds them, with password hashes and MFA factor secrets, is a secret. When restored sessions are
+    to end, delete them on the destination after the final sync and before the cut-over.
+    Not assessed by Nightwell; confirm by hand.
+
+Layer 2
+  Apply the interim shims
+    Apply to the destination, before the schema, the shims that findings name, in their apply order;
+    a shim that the emitted index marks after-schema is applied once the schema is loaded. A shim
+    stands in for what the platform provided; the tie it covers remains until what uses it is
+    changed.
+    After: Check the destination's extensions
+    Interim shims: auth-helpers, auth-users, roles
+  Read the stored secrets on the source
+    Read the plaintext of the stored secrets on the source before the move. The encryption root key
+    is kept outside the database, so a dump loaded elsewhere cannot be decrypted without that key.
+    Columns with a pgsodium security label are encrypted under the same key, and so is data that
+    calls to pgsodium functions encrypted with the project's key: where the key is not carried over,
+    read the plaintext of both on the source too. Where the database calls pgsodium functions, the
+    destination has to offer pgsodium and, for data encrypted with the project's key, that key, or
+    the call has to be replaced. If the key is carried over, carry it over before anything is
+    encrypted on the destination, and only then create the secrets there: Supabase's backup and
+    restore guide says that overwriting a project's root key makes data encrypted under a different
+    key inaccessible. Without the key, create the vault secrets from their plaintext on the
+    destination, under its own key. The tables that hold the encrypted columns and data do not exist
+    there yet: keep those columns' plaintext safe, and that of the data the calls encrypted. It is
+    written into them after the data load, and deleted after the final sync.
+    After: Check the destination's extensions
+    Findings
+      Call to a pgsodium function (postgres-extension 2)
+        private.decrypted_sealed_notes, private.sealed_notes_encrypt_secret_note()
+      pgsodium security label (postgres-extension 1)
+        private.sealed_notes.note
+      Read of vault.decrypted_secrets (postgres-extension 1)
+        nightly-restock
+      Secret stored in Vault (postgres-extension 1)
+        restock_token
+  Put the login service in place
+    Put a login service in place on the destination, before the users are loaded into it.
+    After: Keep every user's id; Decide what happens to passwords
+    Options, auth
+      Identity and access servers: Authelia, Keycloak, Ory Kratos, Supabase Auth, SuperTokens Core,
+      ZITADEL
+      Authentication libraries used in the application: Better Auth
+  Provide what sends webhooks and outbound requests
+    Provide on the destination what sends the webhooks and outbound requests, under the names that
+    triggers and jobs call, before the schema is loaded: a trigger executes a function, so it cannot
+    be created where that function is missing. Switch a webhook on at the destination only at the
+    cut-over, with the function it calls deployed there.
+    After: Check the destination's extensions
+    Findings
+      Scheduled job sending an HTTP request (open-source-service 2)
+        nightly-restock, weekly-grape-sync
+      Trigger calling supabase_functions.http_request (open-source-service 2)
+        public.bottles.new_bottle_webhook, public.grape_varieties.grape_webhook
+
+Layer 3
+  Load the schema
+    The restore guide first resets the default privileges of the public schema: a self-hosted
+    instance's defaults may be broader, and each restored object would keep those grants too. Do
+    that before you load. Then load the schema into the destination database, and in the same load
+    enable row level security on each table that has it on the source. The restore guide says its
+    dump leaves out the definitions of the schemas Supabase maintains, such as auth, storage, cron
+    and vault; that policies and triggers added to auth and storage tables, and cron jobs, are not
+    restored; and that the restore does not report them as missing. If you applied interim shims,
+    apply any marked after-schema once the schema is loaded.
+    After: Check the destination's extensions; Apply the interim shims;
+      Read the stored secrets on the source; Provide what sends webhooks and outbound requests;
+      Settle the roles that grants and policies name; Replace the auth functions and claim settings;
+      Repoint references to the user table (need not be kept: shim auth-users stands in)
+
+Layer 4
+  Load the row level security policies
+    Load the policies, with the roles and functions their expressions name in place, before any data
+    is loaded.
+    After: Apply the interim shims; Load the schema;
+      Settle the roles that grants and policies name; Replace the auth functions and claim settings;
+      Repoint references to the user table (need not be kept: shim auth-users stands in)
+  Copy the stored files and their metadata
+    Keep the destination private, from before the first file is copied until the access rules for
+    its files are in force. Copy the files and their metadata, and leave the files on the source in
+    place. The metadata is in the storage.buckets and storage.objects tables, stored separately from
+    the files; the restore guide says storage objects are transferred separately from the database
+    dump, and that the dump holds the data of the storage schema: carry the metadata once, with the
+    data or with the files.
+    After: Keep every user's id; Load the schema
+    Findings
+      Storage bucket (open-source-service 2)
+        cellar-photos, labels
+      Trigger on a table of the storage schema (open-source-service 1)
+        storage.objects.announce_label_upload
+    Options, storage
+      Object storage with an S3 interface: SeaweedFS, Supabase Storage, Versity S3 Gateway
+  Leave the realtime objects off the destination
+    On the destination, leave out or replace the publication members, broadcast calls, realtime
+    policies and triggers on realtime tables. The source keeps its own until the cut-over.
+    After: Put a realtime replacement in place; Load the schema
+    Findings
+      Call to a realtime broadcast function (open-source-service 3)
+        public.announce_pour(cellar uuid), public.bottles.broadcast_tasting_room,
+        public.broadcast_tasting_room()
+      Policy in the realtime schema (open-source-service 2)
+        realtime.messages.cellar_members_receive_broadcast,
+        realtime.messages.cellar_members_track_presence
+      Table in the supabase_realtime publication (open-source-service 2)
+        public.bottles, public.tasting_notes
+      Trigger on a table of the realtime schema (open-source-service 1)
+        realtime.messages.announce_pour_message
+  Prepare the queues
+    Provide the queue extension on the destination or replace the queues: create the queues and
+    prepare their consumers, and start no consumer yet. Messages still waiting on the source are
+    carried over in the final sync.
+    After: Check the destination's extensions; Load the schema
+    Findings
+      Call to a pgmq function (postgres-extension 1)
+        public.request_restock(bottle bigint)
+      Message queue (postgres-extension 1)
+        restock_requests
+  Keep jobs and webhooks inactive on the destination
+    Schedule the jobs again on the destination as inactive, and keep jobs, webhooks and outbound
+    requests inactive there from the moment they are created until the cut-over, so that each runs
+    on one side only. The restore guide says cron jobs are left out of its dump, and that an active
+    job runs on its schedule from the moment it is created.
+    After: Load the schema
+    Findings
+      Scheduled job in pg_cron (postgres-extension 2)
+        nightly-restock, weekly-grape-sync
+  Set the passwords of custom login roles
+    On the destination, set the passwords of custom database roles that have the LOGIN attribute;
+    the dump does not include them.
+    Not assessed by Nightwell; confirm by hand.
+    After: Load the schema
+
+Layer 5
+  Load the users
+    Triggers on the user table fire during the user load too: before it, switch triggers off for
+    this load by setting session_replication_role to replica, as for the data load, and switch them
+    on again after it. Load the users with their ids, and their password hashes if those are carried
+    over. Where users go to a separate login service, the user table that the foreign keys point at
+    still has to be filled, ids first, before those keys are validated. The restore guide's data
+    dump holds password hashes, MFA factor secrets and active refresh tokens: treat it as a secret
+    and delete it after the last load.
+    After: Keep every user's id; Load the schema; Put the login service in place;
+      Keep jobs and webhooks inactive on the destination
+  Enforce the storage access rules
+    Enforce in the destination's replacement the access rules the storage policies express, before
+    those policies are retired there. The source keeps its policies until the cut-over.
+    After: Copy the stored files and their metadata
+    Findings
+      Policy in the storage schema (open-source-service 8)
+        storage.buckets.buckets_canary, storage.objects.cellar_photos_public_read,
+        storage.objects.labels_delete_own_folder, and 5 more not listed
+  Replace the calls through the REST API
+    For the destination, replace the data and procedure calls made through the platform's REST API,
+    and the exposure of relations and routines that it serves. The source's API and exposure serve
+    until the final sync closes the source to writes, and are not removed before the cut-over.
+    After: Settle the roles that grants and policies name; Load the schema;
+      Load the row level security policies
+    Findings
+      Relation exposed through the Data API (open-source-service 15)
+        public.##[group]nightwell, public.<script>alert(1)</script>, public.archived_bottles,
+        and 12 more not listed
+      Function exposed through the Data API (open-source-service 24)
+        public.\x1b[31mfn(), public.##[group]fn(), public.::error file=x::fn(),
+        and 21 more not listed
+    Options, rest
+      API servers over the database: Hasura GraphQL Engine, PostGraphile, PostgREST
+      Database libraries for the project's own server code: Drizzle ORM, Kysely, Prisma ORM
+
+Layer 6
+  Load the data
+    Triggers fire during a load unless they are switched off for it; the restore guide switches them
+    off by setting session_replication_role to replica. Load users and storage metadata once, where
+    the dump holds them too. Carry waiting queue messages once: if the dump holds them, leave them
+    out of this load, or empty the destination's queues before the final copy. Then load the data
+    with a role that row level security does not restrict: superusers and roles with BYPASSRLS
+    bypass it, and table owners normally do. When the rows are loaded, and where the root key is not
+    carried over, write the columns encrypted under it again from their plaintext; if a trigger
+    encrypts them on the destination, note that one enabled the default way does not fire while
+    session_replication_role is replica: set that trigger to ENABLE ALWAYS for this write, set it
+    back afterwards. Whether or not a trigger encrypts them, check that the stored values are not
+    plaintext. Then switch all triggers on again, whether or not any column was written this way.
+    PostgreSQL says foreign keys are implemented as triggers, and that setting
+    session_replication_role to replica also disables all foreign key checks: a load does not then
+    report a missing user, so check for rows without a user.
+    After: Keep every user's id; Read the stored secrets on the source; Load the schema;
+      Load the users; Load the row level security policies;
+      Keep jobs and webhooks inactive on the destination
+  Move sign-in to it
+    Move sign-in, sessions, user administration and auth hooks to the login service. Prepare the
+    code here; it is tried in the parallel run, and users are switched at the cut-over. The restore
+    guide says triggers added to auth tables are not restored by its dump, and that social sign-in
+    providers are configured again.
+    After: Put the login service in place; Load the users
+    Findings
+      Function granted to the Auth hook role (open-source-service 1)
+        function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)
+      Trigger on a table of the auth schema (open-source-service 1)
+        auth.identities.announce_sommelier_identity
+      Trigger on auth.users (open-source-service 1)
+        auth.users.on_auth_user_created
+    Options, auth
+      Identity and access servers: Authelia, Keycloak, Ory Kratos, Supabase Auth, SuperTokens Core,
+      ZITADEL
+      Authentication libraries used in the application: Better Auth
+
+Layer 7
+  Run both sides
+    The trials run on real users' data: first send the destination's mail, payments and other calls
+    to outside services to test accounts, or switch them off. Then run the destination beside the
+    source and compare what they do before the cut-over. Writes made on one side are not on the
+    other: keep the trial writes made on the destination out of what is kept.
+    After: Load the data; Keep jobs and webhooks inactive on the destination;
+      Load the row level security policies; Leave the realtime objects off the destination;
+      Enforce the storage access rules; Move sign-in to it; Put the login service in place;
+      Replace the calls through the REST API; Prepare the queues;
+      Put a realtime replacement in place; Set the passwords of custom login roles;
+      Copy the stored files and their metadata
+
+Layer 8
+  Verify the destination
+    The checks run on real users' data: first send the destination's mail, payments and other calls
+    to outside services to test accounts, or switch them off. Then check on the destination that
+    tables, row counts, extensions and privileges match the source, row counts apart from what was
+    written since the load, and that the application works against it. Keep the trial writes made
+    while checking out of what is kept, as in the parallel run.
+    After: Load the data; Load the row level security policies;
+      Copy the stored files and their metadata; Enforce the storage access rules;
+      Put a realtime replacement in place; Leave the realtime objects off the destination;
+      Put the login service in place; Move sign-in to it; Replace the calls through the REST API;
+      Prepare the queues; Keep jobs and webhooks inactive on the destination; Run both sides;
+      Set the passwords of custom login roles; Add the destination's OAuth redirect URLs;
+      Prepare mail and custom domains; Settle the roles that grants and policies name;
+      Replace the auth functions and claim settings;
+      Repoint references to the user table (need not be kept: shim auth-users stands in)
+
+Layer 9
+  Stop writes on the source and carry over the rest
+    Rows, sign-ups, files and queued messages written on the source after the load are not on the
+    destination. Stop the writers on the source first, its scheduled jobs and queue workers
+    included. Keep the source closed to writes from now on. Keep the destination's queue consumers
+    off until the cut-over: one started earlier could process a message twice. On the destination,
+    switch triggers off, as for the load, while rows are copied or undone. PostgreSQL says foreign
+    keys are implemented as triggers, and that setting session_replication_role to replica also
+    disables all foreign key checks. Do not count on foreign keys to delete rows then: delete the
+    rows that depend on a deleted row too. Undo what the trials of the parallel run and the
+    verification added, changed or deleted there, in rows, files and queued messages, or load it
+    again. Then carry over what was added, changed or deleted on the source since the load. If an
+    earlier load filled the destination's queues, empty the destination's queues first. Then copy
+    the waiting messages of the queues, each once. When the rows are copied, and where the root key
+    is not carried over, read the plaintext of the columns encrypted under it on the source again,
+    and write the columns encrypted under it again on the destination from that plaintext; if a
+    trigger encrypts them on the destination, set it to ENABLE ALWAYS for this write as in the data
+    load, set it back afterwards. Whether or not a trigger encrypts them, check that the stored
+    values are not plaintext. Then switch all triggers on again, whether or not any column was
+    written this way. Read again any stored secret that changed since it was read, and set it on the
+    destination. Check again for rows without a user. Check each sequence on the destination against
+    the highest value in its column: PostgreSQL says logical replication does not replicate sequence
+    data, and that a switchover needs the sequences updated. Then compare the contents of both
+    sides, not the row counts only, and the encrypted columns by their plaintext. Then delete the
+    kept plaintext. If restored sessions are to end, delete them on the destination now, before the
+    cut-over.
+    After: Verify the destination; Load the data; Load the users;
+      Copy the stored files and their metadata; Prepare the queues; Run both sides
+
+Layer 10
+  Cut over
+    First set the destination's mail, payments and other calls to outside services back to their
+    live accounts, or switch them on again. Then switch the application and its users to the
+    destination: the clients, sign-in, and the active side of jobs, webhooks and outbound requests,
+    together. Switch the DNS records that serve live traffic, change the redirect URL at providers
+    that allow one only, and start the queue consumers. Where every user sets a new password, check
+    that the reset route works as you switch. The source stays closed to writes from the final sync
+    on: clients and cached DNS answers may still reach it after the switch.
+    After: Confirm by hand what no scan reads; Decide what happens to passwords; Load the data;
+      Copy the stored files and their metadata; Put a realtime replacement in place;
+      Put the login service in place; Move sign-in to it; Replace the calls through the REST API;
+      Prepare the queues; Keep jobs and webhooks inactive on the destination; Run both sides;
+      Set the passwords of custom login roles; Add the destination's OAuth redirect URLs;
+      Prepare mail and custom domains; Decide what happens to sessions; Verify the destination;
+      Stop writes on the source and carry over the rest
+
+Layer 11
+  Rotate the keys and secrets
+    Rotate the passwords, keys and secrets that were used or copied during the move, except the
+    encryption root key: keep it unless what is encrypted under it is first read in plaintext and
+    encrypted again, since replacing it can leave that data unreadable. Give clients the new keys
+    before the old ones are withdrawn, and expect a new token signing secret to end the access
+    tokens already issued. Remove the old redirect URL at each social sign-in provider.
+    Not assessed by Nightwell; confirm by hand.
+    After: Cut over
+  Remove the interim shims
+    Remove the shims once nothing depends on what they stand in for.
+    After: Settle the roles that grants and policies name;
+      Replace the auth functions and claim settings; Repoint references to the user table; Cut over
+    Interim shims: auth-helpers, auth-users, roles
+
+Unplanned findings (no step lists them): 0
+Suppressed findings left out: 0
+Portable findings left out (not ties): 5
+--verbose lists every finding.

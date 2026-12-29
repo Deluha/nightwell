@@ -43,6 +43,7 @@ const STRINGS: Record<string, string[]> = {
   [EXTERNAL_FILE_PATTERN]: ["team.yaml", "sub/rules_1.yaml"],
   "^/[^\\r\\n]{0,199}$": ["/rest/v1", "/a b"],
   [SHIM_MARKER_PATTERN]: ["nightwell-shim:roles:1", "nightwell-shim:auth-helpers:123456"],
+  "^https://": ["https://example.com/a"],
   [SHIM_OBJECT_PATTERN]: ["a_role", "a.f()", "a.g(boolean,pg_catalog.text)"],
 };
 const WORDS = ["a", "", "x y", "public", "select", "ünï", "a/b", "~0", "__proto__", "q\u0000z"];

@@ -125,7 +125,8 @@ and the report, `src/shims/write-plan.ts` lists the files; neither holds a name 
 ## Shims on the target
 
 `recogniseShims` (`src/shims/recognise.ts`, pure) reads which shims a scanned database already carries. It
-takes every name from the shim index (R2).
+takes every name from the shim index (R2). An installed variant carries `variant_of` in the report, so a
+reader of the report needs no shim files.
 
 - An object is a shim's only when its whole comment is a marker (`nightwell-shim:<id>:<version>`, the id at
   most 64 characters, the version at most 6 digits) **and** the shipped index lists that object under that

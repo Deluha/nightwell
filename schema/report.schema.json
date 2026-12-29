@@ -311,6 +311,138 @@
       "required": ["definition_version", "areas"],
       "additionalProperties": false
     },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "definition_version": { "type": "integer", "minimum": 0 },
+        "shims_assumed": { "type": "boolean" },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+              "title": { "type": "string" },
+              "area": {
+                "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"]
+              },
+              "summary": { "type": "string" },
+              "assessed": { "type": "boolean" },
+              "layer": { "type": "integer", "minimum": 1 },
+              "because": {
+                "type": "object",
+                "properties": {
+                  "always": { "const": true },
+                  "rules": { "type": "array", "items": { "type": "string" } },
+                  "facts": { "enum": ["met", "unknown"] },
+                  "shims": { "const": true }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "findings": {
+                "type": "array",
+                "items": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+              },
+              "only_possible": { "type": "integer", "minimum": 0 },
+              "shims": {
+                "type": "array",
+                "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "step": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+                    "relaxed_by": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+                  },
+                  "required": ["step"],
+                  "additionalProperties": false
+                }
+              },
+              "options": {
+                "type": "array",
+                "items": { "enum": ["auth", "storage", "realtime", "edge-functions", "rest"] }
+              },
+              "sources": { "type": "array", "items": { "$ref": "#/$defs/SourceRef" } }
+            },
+            "required": [
+              "id",
+              "title",
+              "area",
+              "summary",
+              "assessed",
+              "layer",
+              "because",
+              "findings",
+              "only_possible",
+              "shims",
+              "after",
+              "options",
+              "sources"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "area": { "enum": ["auth", "storage", "realtime", "edge-functions", "rest"] },
+              "kinds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+                    "title": { "type": "string" },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": { "type": "string" },
+                          "url": { "type": "string", "pattern": "^https://" },
+                          "licence": { "type": "string" },
+                          "checked": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                          "keep_component": { "const": true }
+                        },
+                        "required": ["name", "url", "licence", "checked"],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1
+                    }
+                  },
+                  "required": ["id", "title", "entries"],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": ["area", "kinds"],
+            "additionalProperties": false
+          }
+        },
+        "unplanned": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+        },
+        "suppressed": { "type": "integer", "minimum": 0 },
+        "experimental": { "type": "integer", "minimum": 0 }
+      },
+      "required": [
+        "definition_version",
+        "shims_assumed",
+        "steps",
+        "options",
+        "unplanned",
+        "suppressed",
+        "experimental"
+      ],
+      "additionalProperties": false
+    },
     "not_assessed": { "type": "array", "items": { "type": "string" } },
     "installed_shims": {
       "type": "array",
@@ -318,6 +450,7 @@
         "type": "object",
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "variant_of": { "type": "string", "pattern": "^[a-z0-9-]+$" },
           "version": { "type": "integer", "minimum": 0 },
           "shipped_version": { "type": "integer", "minimum": 0 },
           "state": { "enum": ["in-use", "removable", "outdated"] },

@@ -17512,6 +17512,1748 @@
     "format_version": 1,
     "version": "0.1.0"
   },
+  "plan": {
+    "definition_version": 1,
+    "experimental": 0,
+    "options": [
+      {
+        "area": "auth",
+        "kinds": [
+          {
+            "entries": [
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Authelia",
+                "url": "https://github.com/authelia/authelia"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Keycloak",
+                "url": "https://github.com/keycloak/keycloak"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Ory Kratos",
+                "url": "https://github.com/ory/kratos"
+              },
+              {
+                "checked": "2026-12-28",
+                "keep_component": true,
+                "licence": "MIT",
+                "name": "Supabase Auth",
+                "url": "https://github.com/supabase/auth"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0; the ee/ directory is under a separate licence",
+                "name": "SuperTokens Core",
+                "url": "https://github.com/supertokens/supertokens-core"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "AGPL-3.0; some directories Apache-2.0 or MIT",
+                "name": "ZITADEL",
+                "url": "https://github.com/zitadel/zitadel"
+              }
+            ],
+            "id": "identity-server",
+            "title": "Identity and access servers"
+          },
+          {
+            "entries": [
+              {
+                "checked": "2026-12-28",
+                "licence": "MIT",
+                "name": "Better Auth",
+                "url": "https://github.com/better-auth/better-auth"
+              }
+            ],
+            "id": "library",
+            "title": "Authentication libraries used in the application"
+          }
+        ]
+      },
+      {
+        "area": "storage",
+        "kinds": [
+          {
+            "entries": [
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "SeaweedFS",
+                "url": "https://github.com/seaweedfs/seaweedfs"
+              },
+              {
+                "checked": "2026-12-28",
+                "keep_component": true,
+                "licence": "Apache-2.0",
+                "name": "Supabase Storage",
+                "url": "https://github.com/supabase/storage"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Versity S3 Gateway",
+                "url": "https://github.com/versity/versitygw"
+              }
+            ],
+            "id": "object-storage",
+            "title": "Object storage with an S3 interface"
+          }
+        ]
+      },
+      {
+        "area": "realtime",
+        "kinds": [
+          {
+            "entries": [
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Centrifugo",
+                "url": "https://github.com/centrifugal/centrifugo"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "NATS Server",
+                "url": "https://github.com/nats-io/nats-server"
+              },
+              {
+                "checked": "2026-12-28",
+                "keep_component": true,
+                "licence": "Apache-2.0",
+                "name": "Supabase Realtime",
+                "url": "https://github.com/supabase/realtime"
+              }
+            ],
+            "id": "messaging-server",
+            "title": "Messaging servers"
+          },
+          {
+            "entries": [
+              {
+                "checked": "2026-12-28",
+                "licence": "MIT",
+                "name": "Socket.IO",
+                "url": "https://github.com/socketio/socket.io"
+              }
+            ],
+            "id": "messaging-library",
+            "title": "Messaging libraries used in the application"
+          },
+          {
+            "entries": [
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Debezium",
+                "url": "https://github.com/debezium/debezium"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Electric",
+                "url": "https://github.com/neondatabase/electric"
+              }
+            ],
+            "id": "database-changes",
+            "title": "Streams of database changes"
+          }
+        ]
+      },
+      {
+        "area": "rest",
+        "kinds": [
+          {
+            "entries": [
+              {
+                "checked": "2026-12-28",
+                "licence": "Mixed: Apache-2.0 and MIT",
+                "name": "Hasura GraphQL Engine",
+                "url": "https://github.com/hasura/graphql-engine"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "MIT",
+                "name": "PostGraphile",
+                "url": "https://github.com/graphile/crystal"
+              },
+              {
+                "checked": "2026-12-28",
+                "keep_component": true,
+                "licence": "MIT",
+                "name": "PostgREST",
+                "url": "https://github.com/PostgREST/postgrest"
+              }
+            ],
+            "id": "api-from-database",
+            "title": "API servers over the database"
+          },
+          {
+            "entries": [
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Drizzle ORM",
+                "url": "https://github.com/drizzle-team/drizzle-orm"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "MIT",
+                "name": "Kysely",
+                "url": "https://github.com/kysely-org/kysely"
+              },
+              {
+                "checked": "2026-12-28",
+                "licence": "Apache-2.0",
+                "name": "Prisma ORM",
+                "url": "https://github.com/prisma/orm"
+              }
+            ],
+            "id": "query-library",
+            "title": "Database libraries for the project's own server code"
+          }
+        ]
+      }
+    ],
+    "shims_assumed": true,
+    "steps": [
+      {
+        "after": [],
+        "area": "database",
+        "assessed": false,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "confirm-unassessed",
+        "layer": 1,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "The report lists under not_assessed what Nightwell does not read. Confirm each of those by hand.",
+        "title": "Confirm by hand what no scan reads"
+      },
+      {
+        "after": [],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "always": true
+        },
+        "findings": [
+          "0dffe0a3c226dca3",
+          "15fa27de2925329f",
+          "5207644df2e7f09b",
+          "d6216085d893f78d",
+          "5c24613acbbedb37",
+          "5f4c9a9601fcbdcf",
+          "5f8ae692a86592dc",
+          "84fa6ce372b38444",
+          "9b63f40e2d2b8922",
+          "fee3abb608cd3051",
+          "474c373869113a5e",
+          "9c74467d4c2bc2be",
+          "ecc8ca10d2e37175",
+          "f1fccf30e891909c",
+          "25dfc4b9974f48e6"
+        ],
+        "id": "target-extensions",
+        "layer": 1,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "Check that every extension the database uses is available on the destination, and enable it there before the schema is loaded.",
+        "title": "Check the destination's extensions"
+      },
+      {
+        "after": [],
+        "area": "auth",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.auth.helper-call",
+            "db.auth.hook-function",
+            "db.auth.jwt-claim-setting",
+            "db.auth.table-trigger",
+            "db.auth.users-foreign-key",
+            "db.auth.users-trigger"
+          ]
+        },
+        "findings": [],
+        "id": "user-identity",
+        "layer": 1,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "Every user keeps the same id. Settle how before anything that refers to an id is loaded.",
+        "title": "Keep every user's id"
+      },
+      {
+        "after": [],
+        "area": "auth",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.auth.helper-call",
+            "db.auth.hook-function",
+            "db.auth.jwt-claim-setting",
+            "db.auth.table-trigger",
+            "db.auth.users-foreign-key",
+            "db.auth.users-trigger"
+          ]
+        },
+        "findings": [],
+        "id": "password-hashes",
+        "layer": 1,
+        "only_possible": 0,
+        "options": ["auth"],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/auth/password-security.mdx"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/auth/blob/bd9b93fdcfbe698e85298c3d2ffd4b108d7cecaa/internal/crypto/password.go"
+          }
+        ],
+        "summary": "Decide before the cut-over: carry the stored password hashes over to a login that can verify them, or every user sets a new password. The hashes are in the encrypted_password column of auth.users. Supabase's guide says Auth uses bcrypt; the source of its Auth server also verifies Argon2 and Firebase scrypt hashes, told apart by their prefix. Where every user sets a new password, the way to reset it has to work at the cut-over.",
+        "title": "Decide what happens to passwords"
+      },
+      {
+        "after": [],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.roles.grant-to-api-role",
+            "db.roles.policy-to-api-role",
+            "db.roles.grant-to-platform-role",
+            "db.roles.policy-to-platform-role",
+            "db.rest.pgrst-role-setting",
+            "db.fdw.user-mapping-api-role"
+          ]
+        },
+        "findings": [
+          "38688be85b14b5ac",
+          "a01e2991c01c4bb3",
+          "ee6fb6f9dcddc761",
+          "bcf1bcaa92d82884",
+          "4f00cae418c90858",
+          "c87d75996a40465b",
+          "e86f1ff1ec1d7c21",
+          "00c505dd39fa4150",
+          "023c055d3b7021fa",
+          "0291cb553c2ac8be",
+          "030b45b26bbf6bfe",
+          "037db25e282ec56f",
+          "040226785a16c6db",
+          "069cb6ab7eb11fd6",
+          "06bb30f915162ca0",
+          "0704e0eb9a2783eb",
+          "07fbba47c1997ecd",
+          "084bed413591fd89",
+          "087ef7e4fdaba72b",
+          "08ed825208d190e8",
+          "0c74157798e3c0a3",
+          "0c8ed7ad619fc9ff",
+          "0e24e54f6e84830e",
+          "0e935125b6f97d3c",
+          "0f04141cc33b9520",
+          "0f63f3923ce4082b",
+          "0fa26de35693710c",
+          "100db0c5b667918a",
+          "1147ba689405868e",
+          "1163d8c2b1a18767",
+          "1188caeaab0c9062",
+          "12ea04cc8fe818bc",
+          "132e5c84f1dbede7",
+          "13550ee1c7ff4b08",
+          "137badeea2362642",
+          "13b31ca1009c825a",
+          "155d49e98dc99e53",
+          "1acc4d6c6a3d06b3",
+          "1affbcedb40766a5",
+          "1d0201b7bb418803",
+          "1d96ae14692e6e7c",
+          "1edff168aea1f7b1",
+          "1f5e84114b395b9c",
+          "20d2d404dc8551f6",
+          "21094354f3aaa9b2",
+          "213be4e733e629b0",
+          "217afe0685eddb67",
+          "21c506d66235476e",
+          "226dd6a18b1e05c5",
+          "2397c161cf4e2ca4",
+          "244361cc163a7987",
+          "24ec68b4196a5dd2",
+          "25ae9bf3a9b4000e",
+          "275fafa76d41ec0d",
+          "27912774505e238f",
+          "27c276b1e65f29de",
+          "295232b672bba363",
+          "29965e87f3f9920d",
+          "2999414b8b85919c",
+          "29b89dc979cf498e",
+          "2aca578d9bf9e24b",
+          "2ae636ce89ce61d7",
+          "2b20f9a36518717b",
+          "2bff46c4ff9dca40",
+          "2c4df20c51dc86da",
+          "2cd8f8b48952e13b",
+          "2e5a647ce01a92f8",
+          "2f498a63ad5f195d",
+          "30eb269adf0f00f0",
+          "3167000f64b01023",
+          "33e8a18836a94d21",
+          "348e3fa0a93e305b",
+          "34aae8ba722c2ce6",
+          "34b0c1e7be73df0a",
+          "35c465a35261dd37",
+          "367bccd6a276b58e",
+          "36fe4bf6bc218b63",
+          "371f1d9fbef49105",
+          "381e7cc9bb4451ab",
+          "383a1f2b5d020842",
+          "38a8bcfe1c81949a",
+          "3931384e7cfcc03d",
+          "3a300b26b4e8e70e",
+          "3b6d63992ceab26e",
+          "3ba0f29abad2d58e",
+          "3c17679b1f5d12d7",
+          "3e9cec2360cb3e1c",
+          "3f35c635f8e3bcdf",
+          "40a0fee1d1ba90c4",
+          "416502e8ffb1c6e6",
+          "4320ce57213f5b65",
+          "4323fd948d7be264",
+          "43f7cf7d1dc8e2b1",
+          "450b5ce0d42ea917",
+          "4568180d2b9b2a6b",
+          "465df5ae107309f9",
+          "4880388417a1aafe",
+          "4898e3e0914a5ca4",
+          "48b4fa20d675f094",
+          "48e5e45770829fd9",
+          "48f1e1697e4d8ef0",
+          "4a077610c28d7dff",
+          "4b36f105618c88d0",
+          "4d224d09a96e39d0",
+          "4e3faec409e831ff",
+          "5034bda9867946f9",
+          "530a12cea47f093c",
+          "54cc940978e31603",
+          "54fb3e13a05f2ae9",
+          "550a4267fc21e6d8",
+          "554e66bdac887218",
+          "5568e3807a77f5b0",
+          "569c670b222a647a",
+          "57726d65030d2a14",
+          "58533b0005895d3d",
+          "58580c979ff1dfc0",
+          "5ad02d52d8bf2101",
+          "5cce843c07fe4337",
+          "5d2b08bcba7b8947",
+          "5d8e587421c895dd",
+          "5e1869c338af0d64",
+          "5ecb154c3895d3f9",
+          "5f6af09dde87858d",
+          "5f8557b4f0dacce4",
+          "5fdc42f1f44a5781",
+          "609ad9692dd05cf6",
+          "60ab754cf48fb589",
+          "624aca29fc0ad2ed",
+          "626756e1fc1b5ad9",
+          "62dfbed2f9cd315d",
+          "647a5d037be0bd0a",
+          "64911fea31648ce5",
+          "658cc3f0507ef66c",
+          "65a0e93d9811628a",
+          "66d9574ee731a72e",
+          "6744e4a47e6c8bfb",
+          "682ef5783a4ccc5e",
+          "69fbd53acb0e1f4b",
+          "6b0bd6afa0577b39",
+          "6b8ab9b2ecbdd6b1",
+          "6c5351a810b4649f",
+          "6c7451499d5c5016",
+          "6e1a868016a18049",
+          "6e7dea6ae62e03cb",
+          "6e81e7e175145da1",
+          "717f637d5a997aa4",
+          "72281063b6e5e68d",
+          "723279026baa365c",
+          "728330212f6a6373",
+          "72c5dfb47e234370",
+          "73d22d9a0b528032",
+          "752e98a8f3af30ba",
+          "76073d8a76bd408d",
+          "76087df8d6548a81",
+          "762813b42baf5810",
+          "7673e00d8beac8c6",
+          "7bcac4d6454aefc4",
+          "7cd113505489c831",
+          "7d2cd397b08f8930",
+          "7d5406b89ea6a0e8",
+          "7d9ea320461cc822",
+          "7e30f117e55ee169",
+          "7e9a1cf7dc0d0f9f",
+          "7ea003278e646408",
+          "7ed9ba545f32f140",
+          "7f80df4bcafb096c",
+          "81d9527036948d62",
+          "821eae7e5f55b95a",
+          "8237e9b82213eb00",
+          "82d07129d96bfab4",
+          "85d1397720ae95e5",
+          "85e34ac7ff49d8e2",
+          "869570b012a68f04",
+          "87040a0b3c602987",
+          "87fb61f0d8d54c0b",
+          "8808c914583dc2bc",
+          "886a0fc854dea364",
+          "8871d9cff0572302",
+          "8d1a71211a87816a",
+          "90e08a160ce4d8be",
+          "91c2fcc09d6bd542",
+          "91fa328b8956ad91",
+          "9228d94cfd3f733d",
+          "94ae3621997e1315",
+          "94d7fd860dd73a18",
+          "95d058adc6d45846",
+          "994da33cc65955dd",
+          "99c7d0db1ab9dc8f",
+          "99d00551b9c70336",
+          "9ac5ddb7ab0281a4",
+          "9b6ce484373651dc",
+          "9bb64977460b0c2a",
+          "9bf57c8c0d82ab07",
+          "9c5f4c4533b0d6dc",
+          "9d660f2384a872c5",
+          "9e50e7a72f5fe0be",
+          "9e5fd5df06bb75be",
+          "a033903c853a4a16",
+          "a12033bcd872c9be",
+          "a1434525fef0b699",
+          "a219db8755b59318",
+          "a33f373bfd5bf925",
+          "a4c434d4b20dee1d",
+          "a6b365fdaabdc99a",
+          "a754644e2d6452ae",
+          "a76967f4fde5e219",
+          "a852681153e513a3",
+          "a8cd6908bedd7245",
+          "a96077091a5342df",
+          "a98bd2ae01a75c0f",
+          "ab594f3a8edae607",
+          "ab60fb2e65e613aa",
+          "ad97377d7f5dafe0",
+          "afd9fcee904f44d4",
+          "b00c9aa6c3482912",
+          "b08fbaf4b55f9316",
+          "b3de7ed6e15dd73b",
+          "b4825ba5fd15e473",
+          "b56a87d860036f2c",
+          "b625d5129d8435f2",
+          "b72ee09e39a3fd5e",
+          "b7cd68a09d09ef88",
+          "b8005e0d1a7ca12c",
+          "b88334a97dd0a262",
+          "b8cd2e6abe90651c",
+          "b90a09708413ad59",
+          "b969313baaa397d3",
+          "ba214ad62059fa6d",
+          "baa5d8de86610f35",
+          "bcbfd54cc01b0155",
+          "c01f6ea54d0bdf5b",
+          "c03bf260e851cfb6",
+          "c06707d664989b59",
+          "c0fe83903e43206a",
+          "c1195d81d24632cc",
+          "c21154e44815e70d",
+          "c2f90d66c8d975f4",
+          "c3997e32f5b063b7",
+          "c3cda866bfa4904a",
+          "c41f34dfa8a3d20a",
+          "c6380985f3e6aeb8",
+          "c7f62569f0b3ff85",
+          "c8dd30d927a6e108",
+          "c919bc7a5d761e8d",
+          "ca7e5799ac09b70c",
+          "cc30eed007e51b6e",
+          "cc49533254cabcca",
+          "cccd3ac259038c2a",
+          "cd3bccc3d6927e6d",
+          "cdd32aafcafdce45",
+          "ce62e5d79e5c6337",
+          "ceb53ef7397e66a4",
+          "d5d7bde336846bd0",
+          "d7afd7eab5ecb73b",
+          "d7d5016958457c1d",
+          "da83ff3459e0bd7d",
+          "db3f16597ca7b080",
+          "dbd83cf4112ad714",
+          "dbdf01752ec8a35d",
+          "ddaeb051de54f4ec",
+          "ddaef829e4402ce0",
+          "dde5ad15e970b52a",
+          "debc83fda4617c97",
+          "dec9a55df74a90c6",
+          "decc1a6a37688292",
+          "e08bcf3d81cb2aed",
+          "e1bf5b3fcd07c98b",
+          "e24ea152544e3ade",
+          "e32c6568dde8f9ae",
+          "e357cf4fe2037664",
+          "e3d6dfd262c53318",
+          "e48fd173db12582a",
+          "e6477e8e1bdef241",
+          "e67f114099c2e2d2",
+          "e6c3577f04e7ca74",
+          "e714749699032d61",
+          "e7e50af3b88cf228",
+          "e89415507efa5f77",
+          "eae40ff428369a24",
+          "eb00808fab323ade",
+          "eb68b755bdb51816",
+          "eba8b53c1c7db315",
+          "ebd36201429c333a",
+          "eca179777725a1d6",
+          "ecde8c7233fb0388",
+          "edb75861272a7223",
+          "ee9a73c5b110fdc3",
+          "eeee6b3d002fdad5",
+          "ef602a08bcd57baf",
+          "efa6d20235f7aff0",
+          "f149fa8151451b8c",
+          "f170b1edecb92cd6",
+          "f222ca83b28d249f",
+          "f30fa6b6dfeb7407",
+          "f3d13e61f64c1627",
+          "f540168233129c48",
+          "f54e6a8fd525c0e5",
+          "f69e5881f5fac48a",
+          "f71dc07039b9ae60",
+          "f787dcfbb66f6e6e",
+          "f7b79fc148a77d5e",
+          "f8818ed205074faa",
+          "f8b77bb1c3553b4d",
+          "fa94e8b0a85c90ad",
+          "fb50808f4547dcde",
+          "fb90b2b5183c9c82",
+          "fcc0b30176cb11a0",
+          "fcf73e28e1f079d9",
+          "fd1a034b71f83289",
+          "fdbd5b37570ce8a8",
+          "fdf13299aba718fe",
+          "fed8e7f02a817379",
+          "ff32af209a897dfb",
+          "ff55ccf17472372b",
+          "0014f30f550882f4",
+          "1585d8865a8830f9",
+          "1e487d28ff0efe6e",
+          "258798e6789f747d",
+          "2c690d82a29fbf62",
+          "394438bba468e91f",
+          "41e1bb1f816a4e59",
+          "4358febda3442693",
+          "5cf2ede288c63c16",
+          "6619af04f5b7504c",
+          "7042e144d44df304",
+          "710b0e7d8db5492c",
+          "813979381e4f8e22",
+          "93cd86da93a52e26",
+          "9780b6a941f7bd1c",
+          "9c690e990621a3c5",
+          "9ea5adc42e16c634",
+          "ae2636b5b9175eae",
+          "aec6daa08df3c9db",
+          "b1df2252c1781f27",
+          "ba5524bfe4f3b861",
+          "cd0620abb3124c07",
+          "ee431e3adbe5667c",
+          "f0cb125531c0289d"
+        ],
+        "id": "api-roles",
+        "layer": 1,
+        "only_possible": 0,
+        "options": [],
+        "shims": ["roles"],
+        "sources": [],
+        "summary": "Provide on the destination the database roles that grants, policies and settings name, or rewrite those statements for the destination's roles in what is loaded there. The source keeps its own.",
+        "title": "Settle the roles that grants and policies name"
+      },
+      {
+        "after": [],
+        "area": "auth",
+        "assessed": true,
+        "because": {
+          "rules": ["db.auth.helper-call", "db.auth.jwt-claim-setting"]
+        },
+        "findings": [
+          "0888b05b2e7f66be",
+          "0dde630d49994ee8",
+          "114965da899d0d0c",
+          "16ea0854e6cfe666",
+          "1ebcf19e2c7bc861",
+          "243af934863e243f",
+          "3a2d556a8f42d683",
+          "42d4f76bbd520d7a",
+          "43ef8244d27707f8",
+          "44b29d601a50b92c",
+          "51faa20d8805c93d",
+          "71cb8ef87408d9d9",
+          "73f4dd6c440ef6e9",
+          "77270110c09c2d62",
+          "80bebc87df8801b3",
+          "95f80d427ea1d7d9",
+          "9e3bf198840082e9",
+          "a195208dc7cb4f31",
+          "a6203303920278eb",
+          "ac35317bfc725d86",
+          "b1cd00edbaffb806",
+          "c08c4c8b354a3418",
+          "c86943236db30483",
+          "d633b787a1cd4ce7",
+          "da2e6ce4d777dc24",
+          "de0ebe1c74e2bc4b",
+          "df792aeeef2c82e2",
+          "ede1436586dadffb",
+          "52b69556f73be9aa"
+        ],
+        "id": "auth-functions",
+        "layer": 1,
+        "only_possible": 1,
+        "options": [],
+        "shims": ["auth-helpers"],
+        "sources": [],
+        "summary": "In what is loaded and deployed on the destination, rewrite the expressions that call the platform's auth functions or read its token claim settings, or provide what they call. The source keeps its own until the cut-over.",
+        "title": "Replace the auth functions and claim settings"
+      },
+      {
+        "after": [],
+        "area": "auth",
+        "assessed": true,
+        "because": {
+          "rules": ["db.auth.users-foreign-key"]
+        },
+        "findings": [
+          "1c3cd12206381f43",
+          "4c7804ec98a39757",
+          "c7eb029a6bbfccf7",
+          "f01eaf35fb26c05b"
+        ],
+        "id": "user-table-references",
+        "layer": 1,
+        "only_possible": 0,
+        "options": [],
+        "shims": ["auth-users"],
+        "sources": [],
+        "summary": "Give the foreign keys that point at the platform's user table a table of users to point at on the destination.",
+        "title": "Repoint references to the user table"
+      },
+      {
+        "after": [],
+        "area": "realtime",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.realtime.broadcast-call",
+            "db.realtime.policy",
+            "db.realtime.publication-member",
+            "db.realtime.table-trigger"
+          ]
+        },
+        "findings": [],
+        "id": "realtime-replacement",
+        "layer": 1,
+        "only_possible": 0,
+        "options": ["realtime"],
+        "shims": [],
+        "sources": [],
+        "summary": "Put in place on the destination what replaces the subscriptions, broadcasts and presence that the application uses. Prepare the application's changes here; they are tried in the parallel run and go live at the cut-over.",
+        "title": "Put a realtime replacement in place"
+      },
+      {
+        "after": [],
+        "area": "auth",
+        "assessed": false,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "oauth-redirects",
+        "layer": 1,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "Where a social sign-in provider allows one URL only, leave it as it is until the cut-over and change it then. Configure each provider on the destination, and in the provider's console add the redirect URL of the new host name beside the old one. Remove the old one only after the cut-over.",
+        "title": "Add the destination's OAuth redirect URLs"
+      },
+      {
+        "after": [],
+        "area": "auth",
+        "assessed": false,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "mail-and-domains",
+        "layer": 1,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "Mail sending and custom domains are configured separately from the database. Before the cut-over only prepare: set up and verify mail sending for the destination, and write down the DNS records that will change. Records that verify mail sending may be added beside the existing ones; replace none that the source's mail uses. For a sender policy (SPF) record, extend the existing one, keeping what it already allows, rather than add a second one on the same name. Records that serve live traffic are switched at the cut-over.",
+        "title": "Prepare mail and custom domains"
+      },
+      {
+        "after": [],
+        "area": "auth",
+        "assessed": false,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "sessions-and-keys",
+        "layer": 1,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "On a self-hosted instance, access tokens signed with the source's secret are not valid. The restore guide says sessions are restored with the data dump, refresh tokens included: a client that holds one can exchange it for a new session, and deleting the restored sessions requires every user to sign in again. Restored refresh tokens are live credentials, and the dump that holds them, with password hashes and MFA factor secrets, is a secret. When restored sessions are to end, delete them on the destination after the final sync and before the cut-over.",
+        "title": "Decide what happens to sessions"
+      },
+      {
+        "after": [
+          {
+            "step": "target-extensions"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "shims": true
+        },
+        "findings": [],
+        "id": "interim-shims",
+        "layer": 2,
+        "only_possible": 0,
+        "options": [],
+        "shims": ["auth-helpers", "auth-users", "roles"],
+        "sources": [],
+        "summary": "Apply to the destination, before the schema, the shims that findings name, in their apply order; a shim that the emitted index marks after-schema is applied once the schema is loaded. A shim stands in for what the platform provided; the tie it covers remains until what uses it is changed.",
+        "title": "Apply the interim shims"
+      },
+      {
+        "after": [
+          {
+            "step": "target-extensions"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.vault.decrypted-read",
+            "db.vault.secret",
+            "db.seclabel.pgsodium",
+            "db.ext.pgsodium-call"
+          ]
+        },
+        "findings": [
+          "2c3cf08ad6204173",
+          "4c9b194e3b33853d",
+          "7c0d770b470360d9",
+          "d0ad9b2190fb6726",
+          "63a6c44eb69d135e"
+        ],
+        "id": "secrets",
+        "layer": 2,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/database/vault.mdx"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx"
+          }
+        ],
+        "summary": "Read the plaintext of the stored secrets on the source before the move. The encryption root key is kept outside the database, so a dump loaded elsewhere cannot be decrypted without that key. Columns with a pgsodium security label are encrypted under the same key, and so is data that calls to pgsodium functions encrypted with the project's key: where the key is not carried over, read the plaintext of both on the source too. Where the database calls pgsodium functions, the destination has to offer pgsodium and, for data encrypted with the project's key, that key, or the call has to be replaced. If the key is carried over, carry it over before anything is encrypted on the destination, and only then create the secrets there: Supabase's backup and restore guide says that overwriting a project's root key makes data encrypted under a different key inaccessible. Without the key, create the vault secrets from their plaintext on the destination, under its own key. The tables that hold the encrypted columns and data do not exist there yet: keep those columns' plaintext safe, and that of the data the calls encrypted. It is written into them after the data load, and deleted after the final sync.",
+        "title": "Read the stored secrets on the source"
+      },
+      {
+        "after": [
+          {
+            "step": "user-identity"
+          },
+          {
+            "step": "password-hashes"
+          }
+        ],
+        "area": "auth",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.auth.helper-call",
+            "db.auth.hook-function",
+            "db.auth.jwt-claim-setting",
+            "db.auth.table-trigger",
+            "db.auth.users-foreign-key",
+            "db.auth.users-trigger"
+          ]
+        },
+        "findings": [],
+        "id": "auth-service",
+        "layer": 2,
+        "only_possible": 0,
+        "options": ["auth"],
+        "shims": [],
+        "sources": [],
+        "summary": "Put a login service in place on the destination, before the users are loaded into it.",
+        "title": "Put the login service in place"
+      },
+      {
+        "after": [
+          {
+            "step": "target-extensions"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "rules": ["db.webhook.http-request-trigger", "db.cron.outbound-request"]
+        },
+        "findings": [
+          "0aa0d19ea6f928d0",
+          "6c602c948337d1b6",
+          "19ddbf14ae370058",
+          "466fe423b95a2f0d"
+        ],
+        "id": "outbound-senders",
+        "layer": 2,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://www.postgresql.org/docs/17/sql-createtrigger.html"
+          }
+        ],
+        "summary": "Provide on the destination what sends the webhooks and outbound requests, under the names that triggers and jobs call, before the schema is loaded: a trigger executes a function, so it cannot be created where that function is missing. Switch a webhook on at the destination only at the cut-over, with the function it calls deployed there.",
+        "title": "Provide what sends webhooks and outbound requests"
+      },
+      {
+        "after": [
+          {
+            "step": "target-extensions"
+          },
+          {
+            "step": "interim-shims"
+          },
+          {
+            "step": "secrets"
+          },
+          {
+            "step": "outbound-senders"
+          },
+          {
+            "step": "api-roles"
+          },
+          {
+            "step": "auth-functions"
+          },
+          {
+            "relaxed_by": "auth-users",
+            "step": "user-table-references"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "schema-load",
+        "layer": 3,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://www.postgresql.org/docs/17/ddl-rowsecurity.html"
+          }
+        ],
+        "summary": "The restore guide first resets the default privileges of the public schema: a self-hosted instance's defaults may be broader, and each restored object would keep those grants too. Do that before you load. Then load the schema into the destination database, and in the same load enable row level security on each table that has it on the source. The restore guide says its dump leaves out the definitions of the schemas Supabase maintains, such as auth, storage, cron and vault; that policies and triggers added to auth and storage tables, and cron jobs, are not restored; and that the restore does not report them as missing. If you applied interim shims, apply any marked after-schema once the schema is loaded.",
+        "title": "Load the schema"
+      },
+      {
+        "after": [
+          {
+            "step": "interim-shims"
+          },
+          {
+            "step": "schema-load"
+          },
+          {
+            "step": "api-roles"
+          },
+          {
+            "step": "auth-functions"
+          },
+          {
+            "relaxed_by": "auth-users",
+            "step": "user-table-references"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "facts": "met"
+        },
+        "findings": [],
+        "id": "policies-load",
+        "layer": 4,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "Load the policies, with the roles and functions their expressions name in place, before any data is loaded.",
+        "title": "Load the row level security policies"
+      },
+      {
+        "after": [
+          {
+            "step": "user-identity"
+          },
+          {
+            "step": "schema-load"
+          }
+        ],
+        "area": "storage",
+        "assessed": true,
+        "because": {
+          "rules": ["db.storage.bucket", "db.storage.policy", "db.storage.table-trigger"]
+        },
+        "findings": ["7c3271b4f0134ab8", "a833139cb2fdd91b", "b42a230ec5cde61c"],
+        "id": "storage-objects",
+        "layer": 4,
+        "only_possible": 0,
+        "options": ["storage"],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/storage/management/download-objects.mdx"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "Keep the destination private, from before the first file is copied until the access rules for its files are in force. Copy the files and their metadata, and leave the files on the source in place. The metadata is in the storage.buckets and storage.objects tables, stored separately from the files; the restore guide says storage objects are transferred separately from the database dump, and that the dump holds the data of the storage schema: carry the metadata once, with the data or with the files.",
+        "title": "Copy the stored files and their metadata"
+      },
+      {
+        "after": [
+          {
+            "step": "realtime-replacement"
+          },
+          {
+            "step": "schema-load"
+          }
+        ],
+        "area": "realtime",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.realtime.broadcast-call",
+            "db.realtime.policy",
+            "db.realtime.publication-member",
+            "db.realtime.table-trigger"
+          ]
+        },
+        "findings": [
+          "4dd64cbad31259be",
+          "8f494ed1efd7396a",
+          "f15e9c78d837d4ce",
+          "05286e42ca581bf0",
+          "ba30a0be9811c03d",
+          "a61de4980be0c64c",
+          "ed16fe1434708328",
+          "4735fc8ce3b88190"
+        ],
+        "id": "realtime-retire",
+        "layer": 4,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "On the destination, leave out or replace the publication members, broadcast calls, realtime policies and triggers on realtime tables. The source keeps its own until the cut-over.",
+        "title": "Leave the realtime objects off the destination"
+      },
+      {
+        "after": [
+          {
+            "step": "target-extensions"
+          },
+          {
+            "step": "schema-load"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "rules": ["db.queue.call", "db.queue.queue"]
+        },
+        "findings": ["68b39b9006834f26", "9e80d6b52eb19181"],
+        "id": "queues",
+        "layer": 4,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "Provide the queue extension on the destination or replace the queues: create the queues and prepare their consumers, and start no consumer yet. Messages still waiting on the source are carried over in the final sync.",
+        "title": "Prepare the queues"
+      },
+      {
+        "after": [
+          {
+            "step": "schema-load"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "rules": ["db.cron.job", "db.cron.outbound-request", "db.webhook.http-request-trigger"]
+        },
+        "findings": ["18a6d97bb3ec6c83", "6ad29a3c7d07a673"],
+        "id": "jobs-single-side",
+        "layer": 4,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "Schedule the jobs again on the destination as inactive, and keep jobs, webhooks and outbound requests inactive there from the moment they are created until the cut-over, so that each runs on one side only. The restore guide says cron jobs are left out of its dump, and that an active job runs on its schedule from the moment it is created.",
+        "title": "Keep jobs and webhooks inactive on the destination"
+      },
+      {
+        "after": [
+          {
+            "step": "schema-load"
+          }
+        ],
+        "area": "database",
+        "assessed": false,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "login-role-passwords",
+        "layer": 4,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx"
+          }
+        ],
+        "summary": "On the destination, set the passwords of custom database roles that have the LOGIN attribute; the dump does not include them.",
+        "title": "Set the passwords of custom login roles"
+      },
+      {
+        "after": [
+          {
+            "step": "user-identity"
+          },
+          {
+            "step": "schema-load"
+          },
+          {
+            "step": "auth-service"
+          },
+          {
+            "step": "jobs-single-side"
+          }
+        ],
+        "area": "auth",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.auth.helper-call",
+            "db.auth.hook-function",
+            "db.auth.jwt-claim-setting",
+            "db.auth.table-trigger",
+            "db.auth.users-foreign-key",
+            "db.auth.users-trigger"
+          ]
+        },
+        "findings": [],
+        "id": "user-load",
+        "layer": 5,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "Triggers on the user table fire during the user load too: before it, switch triggers off for this load by setting session_replication_role to replica, as for the data load, and switch them on again after it. Load the users with their ids, and their password hashes if those are carried over. Where users go to a separate login service, the user table that the foreign keys point at still has to be filled, ids first, before those keys are validated. The restore guide's data dump holds password hashes, MFA factor secrets and active refresh tokens: treat it as a secret and delete it after the last load.",
+        "title": "Load the users"
+      },
+      {
+        "after": [
+          {
+            "step": "storage-objects"
+          }
+        ],
+        "area": "storage",
+        "assessed": true,
+        "because": {
+          "rules": ["db.storage.policy"]
+        },
+        "findings": [
+          "074c9c6f108793b1",
+          "2cda309307a97d50",
+          "30148504b923f00d",
+          "90386aded151e775",
+          "9244d45fb0e784be",
+          "b5f00efaa0a9973e",
+          "bfc0740af5af5a6a",
+          "e0e40424c78cc198"
+        ],
+        "id": "storage-access",
+        "layer": 5,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "Enforce in the destination's replacement the access rules the storage policies express, before those policies are retired there. The source keeps its policies until the cut-over.",
+        "title": "Enforce the storage access rules"
+      },
+      {
+        "after": [
+          {
+            "step": "api-roles"
+          },
+          {
+            "step": "schema-load"
+          },
+          {
+            "step": "policies-load"
+          }
+        ],
+        "area": "rest",
+        "assessed": true,
+        "because": {
+          "rules": ["db.rest.exposed-relation", "db.rest.exposed-routine"]
+        },
+        "findings": [
+          "1106045cb91c8fcb",
+          "28834237e1181368",
+          "29a7808a88263b5a",
+          "3213f69a137bef33",
+          "3f811fc11f1aae98",
+          "5183b087f247617b",
+          "57e82ee8e17cc2dd",
+          "5b7fb2a7477d3366",
+          "63e1627478e755cd",
+          "6624e9c7cd265150",
+          "bbde4093eb5f9401",
+          "c3361d124c284bfd",
+          "ce69db3c0e9bec19",
+          "dc9d10d35602239c",
+          "dcbb08bb896be084",
+          "0055d9d70d4ed71b",
+          "0d705c7889c45473",
+          "1665e22e3c1d2efb",
+          "2506d72a6dbae46f",
+          "2b49ff4e0211c0ea",
+          "2fef3670744ff22b",
+          "3fe70c8e24c4e4fb",
+          "4c858db298fae493",
+          "4c8c6ed81a595d4a",
+          "6924b665981da230",
+          "69a0bd1f3430f412",
+          "6aa2e1a928b63829",
+          "746d9e0bd3bb0914",
+          "7dbf20b088ecfb11",
+          "7dd87a55dcb0a2b5",
+          "91e65cef297468fc",
+          "9bfcaeb9029a007d",
+          "9e87e78187ce81ab",
+          "a95998ccf322c52a",
+          "c7c249b0cd2eedbc",
+          "cb93fa09023e0267",
+          "d57b6f8eb8106e12",
+          "de8f7548d3bda56e",
+          "f577cfaa4082f89c"
+        ],
+        "id": "api-layer",
+        "layer": 5,
+        "only_possible": 0,
+        "options": ["rest"],
+        "shims": [],
+        "sources": [],
+        "summary": "For the destination, replace the data and procedure calls made through the platform's REST API, and the exposure of relations and routines that it serves. The source's API and exposure serve until the final sync closes the source to writes, and are not removed before the cut-over.",
+        "title": "Replace the calls through the REST API"
+      },
+      {
+        "after": [
+          {
+            "step": "user-identity"
+          },
+          {
+            "step": "secrets"
+          },
+          {
+            "step": "schema-load"
+          },
+          {
+            "step": "user-load"
+          },
+          {
+            "step": "policies-load"
+          },
+          {
+            "step": "jobs-single-side"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "data-load",
+        "layer": 6,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://www.postgresql.org/docs/17/sql-altertable.html"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://www.postgresql.org/docs/17/runtime-config-client.html"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://www.postgresql.org/docs/17/ddl-rowsecurity.html"
+          }
+        ],
+        "summary": "Triggers fire during a load unless they are switched off for it; the restore guide switches them off by setting session_replication_role to replica. Load users and storage metadata once, where the dump holds them too. Carry waiting queue messages once: if the dump holds them, leave them out of this load, or empty the destination's queues before the final copy. Then load the data with a role that row level security does not restrict: superusers and roles with BYPASSRLS bypass it, and table owners normally do. When the rows are loaded, and where the root key is not carried over, write the columns encrypted under it again from their plaintext; if a trigger encrypts them on the destination, note that one enabled the default way does not fire while session_replication_role is replica: set that trigger to ENABLE ALWAYS for this write, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. PostgreSQL says foreign keys are implemented as triggers, and that setting session_replication_role to replica also disables all foreign key checks: a load does not then report a missing user, so check for rows without a user.",
+        "title": "Load the data"
+      },
+      {
+        "after": [
+          {
+            "step": "auth-service"
+          },
+          {
+            "step": "user-load"
+          }
+        ],
+        "area": "auth",
+        "assessed": true,
+        "because": {
+          "rules": [
+            "db.auth.helper-call",
+            "db.auth.hook-function",
+            "db.auth.jwt-claim-setting",
+            "db.auth.table-trigger",
+            "db.auth.users-foreign-key",
+            "db.auth.users-trigger"
+          ]
+        },
+        "findings": ["7446a2097f97ee85", "ca648b597e067c1d", "d6d17fbd2aff0ce9"],
+        "id": "sign-in",
+        "layer": 6,
+        "only_possible": 0,
+        "options": ["auth"],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "Move sign-in, sessions, user administration and auth hooks to the login service. Prepare the code here; it is tried in the parallel run, and users are switched at the cut-over. The restore guide says triggers added to auth tables are not restored by its dump, and that social sign-in providers are configured again.",
+        "title": "Move sign-in to it"
+      },
+      {
+        "after": [
+          {
+            "step": "data-load"
+          },
+          {
+            "step": "jobs-single-side"
+          },
+          {
+            "step": "policies-load"
+          },
+          {
+            "step": "realtime-retire"
+          },
+          {
+            "step": "storage-access"
+          },
+          {
+            "step": "sign-in"
+          },
+          {
+            "step": "auth-service"
+          },
+          {
+            "step": "api-layer"
+          },
+          {
+            "step": "queues"
+          },
+          {
+            "step": "realtime-replacement"
+          },
+          {
+            "step": "login-role-passwords"
+          },
+          {
+            "step": "storage-objects"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "parallel-run",
+        "layer": 7,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "The trials run on real users' data: first send the destination's mail, payments and other calls to outside services to test accounts, or switch them off. Then run the destination beside the source and compare what they do before the cut-over. Writes made on one side are not on the other: keep the trial writes made on the destination out of what is kept.",
+        "title": "Run both sides"
+      },
+      {
+        "after": [
+          {
+            "step": "data-load"
+          },
+          {
+            "step": "policies-load"
+          },
+          {
+            "step": "storage-objects"
+          },
+          {
+            "step": "storage-access"
+          },
+          {
+            "step": "realtime-replacement"
+          },
+          {
+            "step": "realtime-retire"
+          },
+          {
+            "step": "auth-service"
+          },
+          {
+            "step": "sign-in"
+          },
+          {
+            "step": "api-layer"
+          },
+          {
+            "step": "queues"
+          },
+          {
+            "step": "jobs-single-side"
+          },
+          {
+            "step": "parallel-run"
+          },
+          {
+            "step": "login-role-passwords"
+          },
+          {
+            "step": "oauth-redirects"
+          },
+          {
+            "step": "mail-and-domains"
+          },
+          {
+            "step": "api-roles"
+          },
+          {
+            "step": "auth-functions"
+          },
+          {
+            "relaxed_by": "auth-users",
+            "step": "user-table-references"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "verification",
+        "layer": 8,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx"
+          }
+        ],
+        "summary": "The checks run on real users' data: first send the destination's mail, payments and other calls to outside services to test accounts, or switch them off. Then check on the destination that tables, row counts, extensions and privileges match the source, row counts apart from what was written since the load, and that the application works against it. Keep the trial writes made while checking out of what is kept, as in the parallel run.",
+        "title": "Verify the destination"
+      },
+      {
+        "after": [
+          {
+            "step": "verification"
+          },
+          {
+            "step": "data-load"
+          },
+          {
+            "step": "user-load"
+          },
+          {
+            "step": "storage-objects"
+          },
+          {
+            "step": "queues"
+          },
+          {
+            "step": "parallel-run"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "final-sync",
+        "layer": 9,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [
+          {
+            "read": "2026-12-28",
+            "url": "https://www.postgresql.org/docs/17/sql-altertable.html"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://www.postgresql.org/docs/17/runtime-config-client.html"
+          },
+          {
+            "read": "2026-12-28",
+            "url": "https://www.postgresql.org/docs/17/logical-replication-restrictions.html"
+          }
+        ],
+        "summary": "Rows, sign-ups, files and queued messages written on the source after the load are not on the destination. Stop the writers on the source first, its scheduled jobs and queue workers included. Keep the source closed to writes from now on. Keep the destination's queue consumers off until the cut-over: one started earlier could process a message twice. On the destination, switch triggers off, as for the load, while rows are copied or undone. PostgreSQL says foreign keys are implemented as triggers, and that setting session_replication_role to replica also disables all foreign key checks. Do not count on foreign keys to delete rows then: delete the rows that depend on a deleted row too. Undo what the trials of the parallel run and the verification added, changed or deleted there, in rows, files and queued messages, or load it again. Then carry over what was added, changed or deleted on the source since the load. If an earlier load filled the destination's queues, empty the destination's queues first. Then copy the waiting messages of the queues, each once. When the rows are copied, and where the root key is not carried over, read the plaintext of the columns encrypted under it on the source again, and write the columns encrypted under it again on the destination from that plaintext; if a trigger encrypts them on the destination, set it to ENABLE ALWAYS for this write as in the data load, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. Read again any stored secret that changed since it was read, and set it on the destination. Check again for rows without a user. Check each sequence on the destination against the highest value in its column: PostgreSQL says logical replication does not replicate sequence data, and that a switchover needs the sequences updated. Then compare the contents of both sides, not the row counts only, and the encrypted columns by their plaintext. Then delete the kept plaintext. If restored sessions are to end, delete them on the destination now, before the cut-over.",
+        "title": "Stop writes on the source and carry over the rest"
+      },
+      {
+        "after": [
+          {
+            "step": "confirm-unassessed"
+          },
+          {
+            "step": "password-hashes"
+          },
+          {
+            "step": "data-load"
+          },
+          {
+            "step": "storage-objects"
+          },
+          {
+            "step": "realtime-replacement"
+          },
+          {
+            "step": "auth-service"
+          },
+          {
+            "step": "sign-in"
+          },
+          {
+            "step": "api-layer"
+          },
+          {
+            "step": "queues"
+          },
+          {
+            "step": "jobs-single-side"
+          },
+          {
+            "step": "parallel-run"
+          },
+          {
+            "step": "login-role-passwords"
+          },
+          {
+            "step": "oauth-redirects"
+          },
+          {
+            "step": "mail-and-domains"
+          },
+          {
+            "step": "sessions-and-keys"
+          },
+          {
+            "step": "verification"
+          },
+          {
+            "step": "final-sync"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "cut-over",
+        "layer": 10,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "First set the destination's mail, payments and other calls to outside services back to their live accounts, or switch them on again. Then switch the application and its users to the destination: the clients, sign-in, and the active side of jobs, webhooks and outbound requests, together. Switch the DNS records that serve live traffic, change the redirect URL at providers that allow one only, and start the queue consumers. Where every user sets a new password, check that the reset route works as you switch. The source stays closed to writes from the final sync on: clients and cached DNS answers may still reach it after the switch.",
+        "title": "Cut over"
+      },
+      {
+        "after": [
+          {
+            "step": "cut-over"
+          }
+        ],
+        "area": "database",
+        "assessed": false,
+        "because": {
+          "always": true
+        },
+        "findings": [],
+        "id": "key-rotation",
+        "layer": 11,
+        "only_possible": 0,
+        "options": [],
+        "shims": [],
+        "sources": [],
+        "summary": "Rotate the passwords, keys and secrets that were used or copied during the move, except the encryption root key: keep it unless what is encrypted under it is first read in plaintext and encrypted again, since replacing it can leave that data unreadable. Give clients the new keys before the old ones are withdrawn, and expect a new token signing secret to end the access tokens already issued. Remove the old redirect URL at each social sign-in provider.",
+        "title": "Rotate the keys and secrets"
+      },
+      {
+        "after": [
+          {
+            "step": "api-roles"
+          },
+          {
+            "step": "auth-functions"
+          },
+          {
+            "step": "user-table-references"
+          },
+          {
+            "step": "cut-over"
+          }
+        ],
+        "area": "database",
+        "assessed": true,
+        "because": {
+          "shims": true
+        },
+        "findings": [],
+        "id": "remove-shims",
+        "layer": 11,
+        "only_possible": 0,
+        "options": [],
+        "shims": ["auth-helpers", "auth-users", "roles"],
+        "sources": [],
+        "summary": "Remove the shims once nothing depends on what they stand in for.",
+        "title": "Remove the interim shims"
+      }
+    ],
+    "suppressed": 0,
+    "unplanned": []
+  },
   "platform": {
     "basis": ["signature-schemas", "signature-roles"],
     "deployment": "self-hosted-or-local",

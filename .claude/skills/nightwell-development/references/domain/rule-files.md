@@ -239,7 +239,8 @@ shows as its role; the evidence keeps the whole value) and `{schema}` the subjec
 has none; the text is not encoded there, the renderers encode it. Findings are sorted by area, rule id, then id. Deprecated rules still run.
 
 The score is computed after the rules: `analyzeWith` takes the shares from the facts, and `scannedReport`
-scores again once the code findings are joined, carrying the shares over (`score.md`).
+scores again once the code findings are joined, carrying the shares over (`score.md`). The plan is computed after
+the score, from the findings, the rules and the `facts` triggers taken from the snapshot (`plan.md`).
 
 After suppressions, `analyze` sets `shim` on each database finding whose rule a shipped shim answers
 (`shims.md`, which also lists the exceptions); no rule file names a shim.

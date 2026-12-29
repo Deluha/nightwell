@@ -1,0 +1,798 @@
+# The steps of the migration plan. How a step is added:
+# .claude/skills/nightwell-development/references/domain/plan.md
+schema_version: 1
+definition_version: 1
+steps:
+  - id: confirm-unassessed
+    title: "Confirm by hand what no scan reads"
+    area: database
+    summary: "The report lists under not_assessed what Nightwell does not read. Confirm each of those by hand."
+    assessed: false
+    trigger: always
+    resolves: []
+    options: []
+    sources: []
+    after: []
+  - id: target-extensions
+    title: "Check the destination's extensions"
+    area: database
+    summary: "Check that every extension the database uses is available on the destination, and enable it there before the schema is loaded."
+    assessed: true
+    trigger: always
+    resolves:
+      [
+        db.ext.schema-qualified-call,
+        db.ext.supabase-maintained,
+        db.ext.third-party,
+        db.fdw.wrappers-server,
+      ]
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after: []
+  - id: user-identity
+    title: "Keep every user's id"
+    area: auth
+    summary: "Every user keeps the same id. Settle how before anything that refers to an id is loaded."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            db.auth.helper-call,
+            db.auth.hook-function,
+            db.auth.jwt-claim-setting,
+            db.auth.table-trigger,
+            db.auth.users-foreign-key,
+            db.auth.users-trigger,
+            code.auth.admin,
+            code.auth.mfa,
+            code.auth.session,
+            code.auth.sign-in,
+            config.auth.hook,
+            code.client.ssr,
+            code.client.superseded-helper,
+          ],
+      }
+    resolves: []
+    options: []
+    sources: []
+    after: []
+  - id: password-hashes
+    title: "Decide what happens to passwords"
+    area: auth
+    summary: "Decide before the cut-over: carry the stored password hashes over to a login that can verify them, or every user sets a new password. The hashes are in the encrypted_password column of auth.users. Supabase's guide says Auth uses bcrypt; the source of its Auth server also verifies Argon2 and Firebase scrypt hashes, told apart by their prefix. Where every user sets a new password, the way to reset it has to work at the cut-over."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            db.auth.helper-call,
+            db.auth.hook-function,
+            db.auth.jwt-claim-setting,
+            db.auth.table-trigger,
+            db.auth.users-foreign-key,
+            db.auth.users-trigger,
+            code.auth.admin,
+            code.auth.mfa,
+            code.auth.session,
+            code.auth.sign-in,
+            config.auth.hook,
+            code.client.ssr,
+            code.client.superseded-helper,
+          ],
+      }
+    resolves: []
+    options: [auth]
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/auth/password-security.mdx
+        read: "2026-12-28"
+      - url: https://github.com/supabase/auth/blob/bd9b93fdcfbe698e85298c3d2ffd4b108d7cecaa/internal/crypto/password.go
+        read: "2026-12-28"
+    after: []
+  - id: interim-shims
+    title: "Apply the interim shims"
+    area: database
+    summary: "Apply to the destination, before the schema, the shims that findings name, in their apply order; a shim that the emitted index marks after-schema is applied once the schema is loaded. A shim stands in for what the platform provided; the tie it covers remains until what uses it is changed."
+    assessed: true
+    trigger: shims
+    resolves: []
+    options: []
+    sources: []
+    after:
+      - { step: target-extensions }
+  - id: api-roles
+    title: "Settle the roles that grants and policies name"
+    area: database
+    summary: "Provide on the destination the database roles that grants, policies and settings name, or rewrite those statements for the destination's roles in what is loaded there. The source keeps its own."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            db.roles.grant-to-api-role,
+            db.roles.policy-to-api-role,
+            db.roles.grant-to-platform-role,
+            db.roles.policy-to-platform-role,
+            db.rest.pgrst-role-setting,
+            db.fdw.user-mapping-api-role,
+          ],
+      }
+    resolves:
+      [
+        db.roles.grant-to-api-role,
+        db.roles.policy-to-api-role,
+        db.roles.grant-to-platform-role,
+        db.roles.policy-to-platform-role,
+        db.rest.pgrst-role-setting,
+        db.fdw.user-mapping-api-role,
+      ]
+    options: []
+    sources: []
+    after: []
+  - id: auth-functions
+    title: "Replace the auth functions and claim settings"
+    area: auth
+    summary: "In what is loaded and deployed on the destination, rewrite the expressions that call the platform's auth functions or read its token claim settings, or provide what they call. The source keeps its own until the cut-over."
+    assessed: true
+    trigger: { rules: [db.auth.helper-call, db.auth.jwt-claim-setting] }
+    resolves: [db.auth.helper-call, db.auth.jwt-claim-setting]
+    options: []
+    sources: []
+    after: []
+  - id: user-table-references
+    title: "Repoint references to the user table"
+    area: auth
+    summary: "Give the foreign keys that point at the platform's user table a table of users to point at on the destination."
+    assessed: true
+    trigger: { rules: [db.auth.users-foreign-key] }
+    resolves: [db.auth.users-foreign-key]
+    options: []
+    sources: []
+    after: []
+  - id: secrets
+    title: "Read the stored secrets on the source"
+    area: database
+    summary: "Read the plaintext of the stored secrets on the source before the move. The encryption root key is kept outside the database, so a dump loaded elsewhere cannot be decrypted without that key. Columns with a pgsodium security label are encrypted under the same key, and so is data that calls to pgsodium functions encrypted with the project's key: where the key is not carried over, read the plaintext of both on the source too. Where the database calls pgsodium functions, the destination has to offer pgsodium and, for data encrypted with the project's key, that key, or the call has to be replaced. If the key is carried over, carry it over before anything is encrypted on the destination, and only then create the secrets there: Supabase's backup and restore guide says that overwriting a project's root key makes data encrypted under a different key inaccessible. Without the key, create the vault secrets from their plaintext on the destination, under its own key. The tables that hold the encrypted columns and data do not exist there yet: keep those columns' plaintext safe, and that of the data the calls encrypted. It is written into them after the data load, and deleted after the final sync."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [db.vault.decrypted-read, db.vault.secret, db.seclabel.pgsodium, db.ext.pgsodium-call],
+      }
+    resolves: [db.vault.decrypted-read, db.vault.secret, db.seclabel.pgsodium, db.ext.pgsodium-call]
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx
+        read: "2026-12-28"
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/database/vault.mdx
+        read: "2026-12-28"
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+      - url: https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx
+        read: "2026-12-28"
+    after:
+      - { step: target-extensions }
+  - id: schema-load
+    title: "Load the schema"
+    area: database
+    summary: "The restore guide first resets the default privileges of the public schema: a self-hosted instance's defaults may be broader, and each restored object would keep those grants too. Do that before you load. Then load the schema into the destination database, and in the same load enable row level security on each table that has it on the source. The restore guide says its dump leaves out the definitions of the schemas Supabase maintains, such as auth, storage, cron and vault; that policies and triggers added to auth and storage tables, and cron jobs, are not restored; and that the restore does not report them as missing. If you applied interim shims, apply any marked after-schema once the schema is loaded."
+    assessed: true
+    trigger: always
+    resolves: []
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+      - url: https://www.postgresql.org/docs/17/ddl-rowsecurity.html
+        read: "2026-12-28"
+    after:
+      - { step: target-extensions }
+      - { step: interim-shims }
+      - { step: secrets }
+      - { step: outbound-senders }
+      - {
+          step: api-roles,
+          when: [db.roles.grant-to-api-role, db.roles.policy-to-api-role],
+          shim: roles,
+        }
+      - {
+          step: api-roles,
+          when:
+            [
+              db.roles.grant-to-platform-role,
+              db.roles.policy-to-platform-role,
+              db.rest.pgrst-role-setting,
+              db.fdw.user-mapping-api-role,
+            ],
+        }
+      - { step: auth-functions, when: [db.auth.helper-call], shim: auth-helpers }
+      - { step: user-table-references, when: [db.auth.users-foreign-key], shim: auth-users }
+  - id: user-load
+    title: "Load the users"
+    area: auth
+    summary: "Triggers on the user table fire during the user load too: before it, switch triggers off for this load by setting session_replication_role to replica, as for the data load, and switch them on again after it. Load the users with their ids, and their password hashes if those are carried over. Where users go to a separate login service, the user table that the foreign keys point at still has to be filled, ids first, before those keys are validated. The restore guide's data dump holds password hashes, MFA factor secrets and active refresh tokens: treat it as a secret and delete it after the last load."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            db.auth.helper-call,
+            db.auth.hook-function,
+            db.auth.jwt-claim-setting,
+            db.auth.table-trigger,
+            db.auth.users-foreign-key,
+            db.auth.users-trigger,
+            code.auth.admin,
+            code.auth.mfa,
+            code.auth.session,
+            code.auth.sign-in,
+            config.auth.hook,
+            code.client.ssr,
+            code.client.superseded-helper,
+          ],
+      }
+    resolves: []
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after:
+      - { step: user-identity }
+      - { step: schema-load }
+      - { step: auth-service }
+      - { step: jobs-single-side }
+  - id: data-load
+    title: "Load the data"
+    area: database
+    summary: "Triggers fire during a load unless they are switched off for it; the restore guide switches them off by setting session_replication_role to replica. Load users and storage metadata once, where the dump holds them too. Carry waiting queue messages once: if the dump holds them, leave them out of this load, or empty the destination's queues before the final copy. Then load the data with a role that row level security does not restrict: superusers and roles with BYPASSRLS bypass it, and table owners normally do. When the rows are loaded, and where the root key is not carried over, write the columns encrypted under it again from their plaintext; if a trigger encrypts them on the destination, note that one enabled the default way does not fire while session_replication_role is replica: set that trigger to ENABLE ALWAYS for this write, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. PostgreSQL says foreign keys are implemented as triggers, and that setting session_replication_role to replica also disables all foreign key checks: a load does not then report a missing user, so check for rows without a user."
+    assessed: true
+    trigger: always
+    resolves: []
+    options: []
+    sources:
+      - url: https://www.postgresql.org/docs/17/sql-altertable.html
+        read: "2026-12-28"
+      - url: https://www.postgresql.org/docs/17/runtime-config-client.html
+        read: "2026-12-28"
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+      - url: https://www.postgresql.org/docs/17/ddl-rowsecurity.html
+        read: "2026-12-28"
+    after:
+      - { step: user-identity }
+      - { step: secrets }
+      - { step: schema-load }
+      - { step: user-load }
+      - { step: policies-load }
+      - { step: jobs-single-side }
+  - id: policies-load
+    title: "Load the row level security policies"
+    area: database
+    summary: "Load the policies, with the roles and functions their expressions name in place, before any data is loaded."
+    assessed: true
+    trigger: { facts: { subject-kind: [policy] } }
+    resolves: []
+    options: []
+    sources: []
+    after:
+      - { step: interim-shims }
+      - { step: schema-load }
+      - {
+          step: api-roles,
+          when: [db.roles.grant-to-api-role, db.roles.policy-to-api-role],
+          shim: roles,
+        }
+      - {
+          step: api-roles,
+          when:
+            [
+              db.roles.grant-to-platform-role,
+              db.roles.policy-to-platform-role,
+              db.rest.pgrst-role-setting,
+              db.fdw.user-mapping-api-role,
+            ],
+        }
+      - { step: auth-functions, when: [db.auth.helper-call], shim: auth-helpers }
+      - { step: auth-functions, when: [db.auth.jwt-claim-setting] }
+      - { step: user-table-references, when: [db.auth.users-foreign-key], shim: auth-users }
+  - id: storage-objects
+    title: "Copy the stored files and their metadata"
+    area: storage
+    summary: "Keep the destination private, from before the first file is copied until the access rules for its files are in force. Copy the files and their metadata, and leave the files on the source in place. The metadata is in the storage.buckets and storage.objects tables, stored separately from the files; the restore guide says storage objects are transferred separately from the database dump, and that the dump holds the data of the storage schema: carry the metadata once, with the data or with the files."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            db.storage.bucket,
+            db.storage.policy,
+            db.storage.table-trigger,
+            code.storage.bucket,
+            code.storage.object,
+            config.storage.bucket,
+          ],
+      }
+    resolves:
+      [
+        db.storage.bucket,
+        db.storage.table-trigger,
+        code.storage.bucket,
+        code.storage.object,
+        config.storage.bucket,
+      ]
+    options: [storage]
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/storage/management/download-objects.mdx
+        read: "2026-12-28"
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after:
+      - { step: user-identity }
+      - { step: schema-load }
+  - id: storage-access
+    title: "Enforce the storage access rules"
+    area: storage
+    summary: "Enforce in the destination's replacement the access rules the storage policies express, before those policies are retired there. The source keeps its policies until the cut-over."
+    assessed: true
+    trigger: { rules: [db.storage.policy] }
+    resolves: [db.storage.policy]
+    options: []
+    sources: []
+    after:
+      - { step: storage-objects }
+  - id: realtime-replacement
+    title: "Put a realtime replacement in place"
+    area: realtime
+    summary: "Put in place on the destination what replaces the subscriptions, broadcasts and presence that the application uses. Prepare the application's changes here; they are tried in the parallel run and go live at the cut-over."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            code.realtime.broadcast,
+            code.realtime.postgres-changes,
+            code.realtime.presence,
+            db.realtime.broadcast-call,
+            db.realtime.policy,
+            db.realtime.publication-member,
+            db.realtime.table-trigger,
+          ],
+      }
+    resolves: [code.realtime.broadcast, code.realtime.postgres-changes, code.realtime.presence]
+    options: [realtime]
+    sources: []
+    after: []
+  - id: realtime-retire
+    title: "Leave the realtime objects off the destination"
+    area: realtime
+    summary: "On the destination, leave out or replace the publication members, broadcast calls, realtime policies and triggers on realtime tables. The source keeps its own until the cut-over."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            db.realtime.broadcast-call,
+            db.realtime.policy,
+            db.realtime.publication-member,
+            db.realtime.table-trigger,
+          ],
+      }
+    resolves:
+      [
+        db.realtime.broadcast-call,
+        db.realtime.policy,
+        db.realtime.publication-member,
+        db.realtime.table-trigger,
+      ]
+    options: []
+    sources: []
+    after:
+      - { step: realtime-replacement }
+      - { step: schema-load }
+  - id: auth-service
+    title: "Put the login service in place"
+    area: auth
+    summary: "Put a login service in place on the destination, before the users are loaded into it."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            db.auth.helper-call,
+            db.auth.hook-function,
+            db.auth.jwt-claim-setting,
+            db.auth.table-trigger,
+            db.auth.users-foreign-key,
+            db.auth.users-trigger,
+            code.auth.admin,
+            code.auth.mfa,
+            code.auth.session,
+            code.auth.sign-in,
+            config.auth.hook,
+            code.client.ssr,
+            code.client.superseded-helper,
+          ],
+      }
+    resolves: []
+    options: [auth]
+    sources: []
+    after:
+      - { step: user-identity }
+      - { step: password-hashes }
+  - id: sign-in
+    title: "Move sign-in to it"
+    area: auth
+    summary: "Move sign-in, sessions, user administration and auth hooks to the login service. Prepare the code here; it is tried in the parallel run, and users are switched at the cut-over. The restore guide says triggers added to auth tables are not restored by its dump, and that social sign-in providers are configured again."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            db.auth.helper-call,
+            db.auth.hook-function,
+            db.auth.jwt-claim-setting,
+            db.auth.table-trigger,
+            db.auth.users-foreign-key,
+            db.auth.users-trigger,
+            code.auth.admin,
+            code.auth.mfa,
+            code.auth.session,
+            code.auth.sign-in,
+            config.auth.hook,
+            code.client.ssr,
+            code.client.superseded-helper,
+          ],
+      }
+    resolves:
+      [
+        code.auth.admin,
+        code.auth.mfa,
+        code.auth.session,
+        code.auth.sign-in,
+        config.auth.hook,
+        db.auth.hook-function,
+        db.auth.table-trigger,
+        db.auth.users-trigger,
+        code.client.ssr,
+        code.client.superseded-helper,
+      ]
+    options: [auth]
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after:
+      - { step: auth-service }
+      - { step: user-load }
+  - id: client-configuration
+    title: "Prepare the clients for the destination"
+    area: database
+    summary: "Prepare the application's configuration, environment variables, addresses, connection strings and keys for the destination, ready but not live: they are switched at the cut-over. The restore guide says new signing secrets and API keys are generated for a self-hosted instance."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            code.client.create,
+            code.env.project-variable,
+            code.gateway.host,
+            code.gateway.key-prefix,
+            code.gateway.path,
+            code.gateway.pooler-host,
+          ],
+      }
+    resolves:
+      [
+        code.client.create,
+        code.env.project-variable,
+        code.gateway.host,
+        code.gateway.key-prefix,
+        code.gateway.path,
+        code.gateway.pooler-host,
+      ]
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after: []
+  - id: api-layer
+    title: "Replace the calls through the REST API"
+    area: rest
+    summary: "For the destination, replace the data and procedure calls made through the platform's REST API, and the exposure of relations and routines that it serves. The source's API and exposure serve until the final sync closes the source to writes, and are not removed before the cut-over."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            code.data.query,
+            code.data.embedded-select,
+            code.data.filter-string,
+            code.rpc.call,
+            db.rest.exposed-relation,
+            db.rest.exposed-routine,
+            config.rest.exposed-schemas,
+          ],
+      }
+    resolves:
+      [
+        code.data.query,
+        code.data.embedded-select,
+        code.data.filter-string,
+        code.rpc.call,
+        db.rest.exposed-relation,
+        db.rest.exposed-routine,
+        config.rest.exposed-schemas,
+      ]
+    options: [rest]
+    sources: []
+    after:
+      - { step: api-roles }
+      - { step: schema-load }
+      - { step: policies-load }
+  - id: functions
+    title: "Deploy the functions on the destination"
+    area: edge-functions
+    summary: "Deploy the Edge Functions on the destination and give them their configuration and secrets again. The source's functions keep running until the final sync closes the source to writes, and are not removed before the cut-over. Functions receive some variables by default, such as SUPABASE_URL and SUPABASE_DB_URL; where the code reads them, the new place has to provide them."
+    assessed: true
+    trigger:
+      {
+        rules:
+          [
+            code.edge.function,
+            code.functions.invoke,
+            config.functions.settings,
+            code.env.injected-variable,
+          ],
+      }
+    resolves:
+      [
+        code.edge.function,
+        code.functions.invoke,
+        config.functions.settings,
+        code.env.injected-variable,
+      ]
+    options: [edge-functions]
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/functions/secrets.mdx
+        read: "2026-12-28"
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after:
+      - { step: secrets }
+  - id: queues
+    title: "Prepare the queues"
+    area: database
+    summary: "Provide the queue extension on the destination or replace the queues: create the queues and prepare their consumers, and start no consumer yet. Messages still waiting on the source are carried over in the final sync."
+    assessed: true
+    trigger: { rules: [db.queue.call, db.queue.queue] }
+    resolves: [db.queue.call, db.queue.queue]
+    options: []
+    sources: []
+    after:
+      - { step: target-extensions }
+      - { step: schema-load }
+  - id: outbound-senders
+    title: "Provide what sends webhooks and outbound requests"
+    area: database
+    summary: "Provide on the destination what sends the webhooks and outbound requests, under the names that triggers and jobs call, before the schema is loaded: a trigger executes a function, so it cannot be created where that function is missing. Switch a webhook on at the destination only at the cut-over, with the function it calls deployed there."
+    assessed: true
+    trigger: { rules: [db.webhook.http-request-trigger, db.cron.outbound-request] }
+    resolves: [db.webhook.http-request-trigger, db.cron.outbound-request]
+    options: []
+    sources:
+      - url: https://www.postgresql.org/docs/17/sql-createtrigger.html
+        read: "2026-12-28"
+    after:
+      - { step: target-extensions }
+  - id: jobs-single-side
+    title: "Keep jobs and webhooks inactive on the destination"
+    area: database
+    summary: "Schedule the jobs again on the destination as inactive, and keep jobs, webhooks and outbound requests inactive there from the moment they are created until the cut-over, so that each runs on one side only. The restore guide says cron jobs are left out of its dump, and that an active job runs on its schedule from the moment it is created."
+    assessed: true
+    trigger: { rules: [db.cron.job, db.cron.outbound-request, db.webhook.http-request-trigger] }
+    resolves: [db.cron.job]
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after:
+      - { step: schema-load }
+  - id: parallel-run
+    title: "Run both sides"
+    area: database
+    summary: "The trials run on real users' data: first send the destination's mail, payments and other calls to outside services to test accounts, or switch them off. Then run the destination beside the source and compare what they do before the cut-over. Writes made on one side are not on the other: keep the trial writes made on the destination out of what is kept."
+    assessed: true
+    trigger: always
+    resolves: []
+    options: []
+    sources: []
+    after:
+      - { step: data-load }
+      - { step: jobs-single-side }
+      - { step: policies-load }
+      - { step: realtime-retire }
+      - { step: storage-access }
+      - { step: sign-in }
+      - { step: auth-service }
+      - { step: api-layer }
+      - { step: functions }
+      - { step: client-configuration }
+      - { step: queues }
+      - { step: realtime-replacement }
+      - { step: login-role-passwords }
+      - { step: storage-objects }
+  - id: login-role-passwords
+    title: "Set the passwords of custom login roles"
+    area: database
+    summary: "On the destination, set the passwords of custom database roles that have the LOGIN attribute; the dump does not include them."
+    assessed: false
+    trigger: always
+    resolves: []
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx
+        read: "2026-12-28"
+    after:
+      - { step: schema-load }
+  - id: oauth-redirects
+    title: "Add the destination's OAuth redirect URLs"
+    area: auth
+    summary: "Where a social sign-in provider allows one URL only, leave it as it is until the cut-over and change it then. Configure each provider on the destination, and in the provider's console add the redirect URL of the new host name beside the old one. Remove the old one only after the cut-over."
+    assessed: false
+    trigger: always
+    resolves: []
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after: []
+  - id: mail-and-domains
+    title: "Prepare mail and custom domains"
+    area: auth
+    summary: "Mail sending and custom domains are configured separately from the database. Before the cut-over only prepare: set up and verify mail sending for the destination, and write down the DNS records that will change. Records that verify mail sending may be added beside the existing ones; replace none that the source's mail uses. For a sender policy (SPF) record, extend the existing one, keeping what it already allows, rather than add a second one on the same name. Records that serve live traffic are switched at the cut-over."
+    assessed: false
+    trigger: always
+    resolves: []
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after: []
+  - id: sessions-and-keys
+    title: "Decide what happens to sessions"
+    area: auth
+    summary: "On a self-hosted instance, access tokens signed with the source's secret are not valid. The restore guide says sessions are restored with the data dump, refresh tokens included: a client that holds one can exchange it for a new session, and deleting the restored sessions requires every user to sign in again. Restored refresh tokens are live credentials, and the dump that holds them, with password hashes and MFA factor secrets, is a secret. When restored sessions are to end, delete them on the destination after the final sync and before the cut-over."
+    assessed: false
+    trigger: always
+    resolves: []
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after: []
+  - id: verification
+    title: "Verify the destination"
+    area: database
+    summary: "The checks run on real users' data: first send the destination's mail, payments and other calls to outside services to test accounts, or switch them off. Then check on the destination that tables, row counts, extensions and privileges match the source, row counts apart from what was written since the load, and that the application works against it. Keep the trial writes made while checking out of what is kept, as in the parallel run."
+    assessed: true
+    trigger: always
+    resolves: []
+    options: []
+    sources:
+      - url: https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx
+        read: "2026-12-28"
+    after:
+      - { step: data-load }
+      - { step: policies-load }
+      - { step: storage-objects }
+      - { step: storage-access }
+      - { step: realtime-replacement }
+      - { step: realtime-retire }
+      - { step: auth-service }
+      - { step: sign-in }
+      - { step: client-configuration }
+      - { step: api-layer }
+      - { step: functions }
+      - { step: queues }
+      - { step: jobs-single-side }
+      - { step: parallel-run }
+      - { step: login-role-passwords }
+      - { step: oauth-redirects }
+      - { step: mail-and-domains }
+      - {
+          step: api-roles,
+          when: [db.roles.grant-to-api-role, db.roles.policy-to-api-role],
+          shim: roles,
+        }
+      - {
+          step: api-roles,
+          when:
+            [
+              db.roles.grant-to-platform-role,
+              db.roles.policy-to-platform-role,
+              db.rest.pgrst-role-setting,
+              db.fdw.user-mapping-api-role,
+            ],
+        }
+      - { step: auth-functions, when: [db.auth.helper-call], shim: auth-helpers }
+      - { step: auth-functions, when: [db.auth.jwt-claim-setting] }
+      - { step: user-table-references, when: [db.auth.users-foreign-key], shim: auth-users }
+  - id: final-sync
+    title: "Stop writes on the source and carry over the rest"
+    area: database
+    summary: "Rows, sign-ups, files and queued messages written on the source after the load are not on the destination. Stop the writers on the source first, its scheduled jobs and queue workers included. Keep the source closed to writes from now on. Keep the destination's queue consumers off until the cut-over: one started earlier could process a message twice. On the destination, switch triggers off, as for the load, while rows are copied or undone. PostgreSQL says foreign keys are implemented as triggers, and that setting session_replication_role to replica also disables all foreign key checks. Do not count on foreign keys to delete rows then: delete the rows that depend on a deleted row too. Undo what the trials of the parallel run and the verification added, changed or deleted there, in rows, files and queued messages, or load it again. Then carry over what was added, changed or deleted on the source since the load. If an earlier load filled the destination's queues, empty the destination's queues first. Then copy the waiting messages of the queues, each once. When the rows are copied, and where the root key is not carried over, read the plaintext of the columns encrypted under it on the source again, and write the columns encrypted under it again on the destination from that plaintext; if a trigger encrypts them on the destination, set it to ENABLE ALWAYS for this write as in the data load, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. Read again any stored secret that changed since it was read, and set it on the destination. Check again for rows without a user. Check each sequence on the destination against the highest value in its column: PostgreSQL says logical replication does not replicate sequence data, and that a switchover needs the sequences updated. Then compare the contents of both sides, not the row counts only, and the encrypted columns by their plaintext. Then delete the kept plaintext. If restored sessions are to end, delete them on the destination now, before the cut-over."
+    assessed: true
+    trigger: always
+    resolves: []
+    options: []
+    sources:
+      - url: https://www.postgresql.org/docs/17/sql-altertable.html
+        read: "2026-12-28"
+      - url: https://www.postgresql.org/docs/17/runtime-config-client.html
+        read: "2026-12-28"
+      - url: https://www.postgresql.org/docs/17/logical-replication-restrictions.html
+        read: "2026-12-28"
+    after:
+      - { step: verification }
+      - { step: data-load }
+      - { step: user-load }
+      - { step: storage-objects }
+      - { step: queues }
+      - { step: parallel-run }
+  - id: cut-over
+    title: "Cut over"
+    area: database
+    summary: "First set the destination's mail, payments and other calls to outside services back to their live accounts, or switch them on again. Then switch the application and its users to the destination: the clients, sign-in, and the active side of jobs, webhooks and outbound requests, together. Switch the DNS records that serve live traffic, change the redirect URL at providers that allow one only, and start the queue consumers. Where every user sets a new password, check that the reset route works as you switch. The source stays closed to writes from the final sync on: clients and cached DNS answers may still reach it after the switch."
+    assessed: true
+    trigger: always
+    resolves: []
+    options: []
+    sources: []
+    after:
+      - { step: confirm-unassessed }
+      - { step: password-hashes }
+      - { step: data-load }
+      - { step: storage-objects }
+      - { step: realtime-replacement }
+      - { step: auth-service }
+      - { step: sign-in }
+      - { step: client-configuration }
+      - { step: api-layer }
+      - { step: functions }
+      - { step: queues }
+      - { step: jobs-single-side }
+      - { step: parallel-run }
+      - { step: login-role-passwords }
+      - { step: oauth-redirects }
+      - { step: mail-and-domains }
+      - { step: sessions-and-keys }
+      - { step: verification }
+      - { step: final-sync }
+  - id: key-rotation
+    title: "Rotate the keys and secrets"
+    area: database
+    summary: "Rotate the passwords, keys and secrets that were used or copied during the move, except the encryption root key: keep it unless what is encrypted under it is first read in plaintext and encrypted again, since replacing it can leave that data unreadable. Give clients the new keys before the old ones are withdrawn, and expect a new token signing secret to end the access tokens already issued. Remove the old redirect URL at each social sign-in provider."
+    assessed: false
+    trigger: always
+    resolves: []
+    options: []
+    sources: []
+    after:
+      - { step: cut-over }
+  - id: remove-shims
+    title: "Remove the interim shims"
+    area: database
+    summary: "Remove the shims once nothing depends on what they stand in for."
+    assessed: true
+    trigger: shims
+    resolves: []
+    options: []
+    sources: []
+    after:
+      - { step: api-roles }
+      - { step: auth-functions }
+      - { step: user-table-references }
+      - { step: cut-over }

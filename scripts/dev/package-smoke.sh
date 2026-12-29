@@ -21,6 +21,7 @@ if [ "$actual" != "$expected" ]; then
   exit 1
 fi
 npx --no-install nightwell --help > /dev/null
+npx --no-install nightwell plan --snapshot "$root/tests/snapshots/fixture-pg17.json" > /dev/null
 # The rule pack and the score's data are read from files that have to be in the package.
 node --input-type=module -e '
 const { analyze, loadRulePack } = await import("nightwell");

@@ -5,9 +5,9 @@ the project configuration and the JavaScript or TypeScript code depends on Supab
 not see, and a plan for moving to plain PostgreSQL.
 
 > **Status: in development.** No release exists yet. This build scans a database and reports its ties
-> (`audit`, `snapshot`, `render`, `shims`, `rules`, `reads`), and it reads and parses the JavaScript and TypeScript of the working
+> (`audit`, `plan`, `snapshot`, `render`, `shims`, `rules`, `reads`), and it reads and parses the JavaScript and TypeScript of the working
 > directory, follows its client calls, reads the project configuration (`supabase/config.toml`, `config.json` or
-> `config.jsonc`) and reports the ties of both. The migration plan is not built yet. The first release is planned in [ROADMAP.md](ROADMAP.md), and
+> `config.jsonc`) and reports the ties of both. `plan` orders the work those ties call for. The first release is planned in [ROADMAP.md](ROADMAP.md), and
 > [RELEASE_NOTES.md](RELEASE_NOTES.md) records what has been built so far.
 
 ## What it is

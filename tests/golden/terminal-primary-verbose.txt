@@ -611,3 +611,4 @@ A tie is a dependency, not a defect. Nightwell is not a security or performance 
 
 Next: nightwell audit --format json --out report.json
       nightwell render report.json
+      nightwell plan

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import process from "node:process";
 import { loadReadList } from "../collect/queries.ts";
@@ -25,6 +26,8 @@ import type { AuditReport } from "../model/report.ts";
 import type { RulePack } from "../model/rule.ts";
 import type { CatalogSnapshot, RolePosture } from "../model/snapshot.ts";
 import { encodeForTerminal } from "../report/encode.ts";
+import { renderPlanMarkdown } from "../report/plan-markdown.ts";
+import { renderPlanTerminal } from "../report/plan-terminal.ts";
 import { explainRule, listReads, listRules, renderListing } from "../report/listings.ts";
 import { loadShims } from "../shims/load.ts";
 import { selectShims } from "../shims/select.ts";
@@ -142,9 +145,9 @@ function emit(text: string, args: Arguments, io: Io): void {
   }
 }
 
-/** Prints the report in the chosen form and returns the exit code its coverage asks for. */
-function present(report: AuditReport, args: Arguments, io: Io, api: Api): number {
-  emit(api.render(report, chooseFormat(args, io), renderOptions(args, io)), args, io);
+/** Writes what was made of a report and returns the exit code its coverage asks for. */
+function finish(text: string, report: AuditReport, args: Arguments, io: Io): number {
+  emit(text, args, io);
   const incomplete = Object.values(report.inputs).includes("incomplete");
   if (incomplete) {
     io.err(
@@ -152,6 +155,31 @@ function present(report: AuditReport, args: Arguments, io: Io, api: Api): number
     );
   }
   return exitCodeForCoverage(incomplete, args.allowGaps);
+}
+
+/** Prints the report in the chosen form. */
+function present(report: AuditReport, args: Arguments, io: Io, api: Api): number {
+  const text = api.render(report, chooseFormat(args, io), renderOptions(args, io));
+  return finish(text, report, args, io);
+}
+
+const NOT_A_DIRECTORY =
+  "The directory given to 'plan' cannot be read as a directory. Check the path and its permissions.";
+const EMPTY_DIRECTORY =
+  "The directory given to 'plan' is empty. Name one, or leave the argument out to use the working directory.";
+
+/** The directory `plan` names, refused before any scan when it is none. */
+function scannedDirectory(given: Arguments, io: Io): string {
+  const cwd = resolve(io.cwd ?? process.cwd());
+  if (given.directory === undefined) return cwd;
+  if (given.directory === "") throw new UsageError(EMPTY_DIRECTORY);
+  const directory = resolve(cwd, given.directory);
+  try {
+    if (statSync(directory).isDirectory()) return directory;
+  } catch {
+    // The argument is not echoed: it may be a connection string put in the wrong place (R9).
+  }
+  throw new UsageError(NOT_A_DIRECTORY);
 }
 
 /** The built-in pack, with the external pack `--rules` names when it is given. */
@@ -189,13 +217,15 @@ function directiveWarnings(notes: readonly DirectiveNote[], ignored: number): st
   return lines;
 }
 
-async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
+/** The one path of `audit` and `plan`: the report, and the arguments with the configuration's. */
+async function auditReport(given: Arguments, io: Io, api: Api, warn: Warn) {
   if (given.out !== undefined) checkOutput(given.out, given.force);
   const deadline = performance.now() + (given.timeoutMs ?? DEADLINE_DEFAULT_MS);
   // The file is read and checked before any scan, so a mistake in it costs no connection.
   const pack = loadPack(given, io, api);
   const { code } = loadCodePack();
-  const loaded = loadConfig(given, io, api.parseConfig, code.key_shapes);
+  const root = scannedDirectory(given, io);
+  const loaded = loadConfig(given, io, api.parseConfig, code.key_shapes, root);
   if (loaded !== null)
     assertKnownRules(
       loaded.config,
@@ -214,7 +244,6 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     cancelled(io.signal);
     if (performance.now() >= deadline) throw new DeadlineError(DEADLINE_PASSED);
   };
-  const root = resolve(io.cwd ?? process.cwd());
   // Before the analysis: the project's configuration says some of what it needs.
   const scan = await scanProject({
     root,
@@ -236,6 +265,7 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
         }),
     ...(loaded === null ? {} : { config: { ...loaded, today: day } }),
     inline: !args.noInlineSuppressions,
+    shims: !args.noShims,
     check,
     analyze: api.analyze,
     analysed: (analysis) => {
@@ -265,7 +295,28 @@ async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     }
   }
   for (const line of directiveWarnings(notes, ignored)) io.err(line);
+  return { report, args };
+}
+
+async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
+  const { report, args } = await auditReport(given, io, api, warn);
   return present(report, args, io, api);
+}
+
+async function planCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
+  const { report, args } = await auditReport(given, io, api, warn);
+  const { plan } = report;
+  // Every report of a scan carries a plan.
+  if (plan === undefined) throw new Error("no plan");
+  // The configuration's `format` is that of `audit`'s report: it does not choose the plan's form.
+  const format = given.planFormat ?? "terminal";
+  const text =
+    format === "json"
+      ? api.render(report, "json")
+      : format === "markdown"
+        ? renderPlanMarkdown(report, plan, renderOptions(args, io))
+        : renderPlanTerminal(report, plan, renderOptions(args, io));
+  return finish(text, report, args, io);
 }
 
 async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
@@ -402,6 +453,8 @@ export async function run(argv: readonly string[], io: Io, api: Api = publicApi)
     switch (args.command) {
       case "audit":
         return await auditCommand(args, notes, api, warn);
+      case "plan":
+        return await planCommand(args, notes, api, warn);
       case "snapshot":
         return await snapshotCommand(args, notes, api, warn);
       case "render":

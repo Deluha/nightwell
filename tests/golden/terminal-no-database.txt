@@ -15,3 +15,4 @@ Rule pack: 0.1.0
 A tie is a dependency, not a defect. Nightwell is not a security or performance linter.
 
 Next: nightwell audit --db env:NIGHTWELL_DATABASE_URL
+      nightwell plan

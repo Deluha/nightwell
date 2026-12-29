@@ -5,7 +5,6 @@
 // declared oracle mode (tests/fixture/oracle.ts). The fixture is only read: pg_dump and read-only probes.
 // Output carries entry ids, modes, statuses, SQLSTATEs and counts, never an object name, a message or a probe
 // row (R9, R10: the dump holds hostile names and canary values).
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { loadModule } from "libpg-query";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -13,6 +12,7 @@ import { manifestEntries } from "./manifest.ts";
 import {
   BROKEN_PROBE_CODES,
   buildLoadScript,
+  EXPECTED_CASCADES,
   isManagedSchema,
   judge,
   oracleEntries,
@@ -28,54 +28,10 @@ import {
   type ProbeComparison,
   type Statement,
 } from "./oracle.ts";
+import { ok, PSQL, run, startStock, stockImage } from "./stock.ts";
 
 const FIXTURE = "supabase_db_cellarbook";
 const READ_ONLY = "PGOPTIONS=-c default_transaction_read_only=on";
-const PSQL = ["psql", "-U", "postgres", "-d", "postgres", "-X"];
-
-interface Run {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-}
-
-function run(command: string, args: string[], input = ""): Promise<Run> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args);
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
-    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
-    child.on("error", reject);
-    child.on("close", (code) => {
-      resolve({ code, stdout, stderr });
-    });
-    child.stdin.end(input);
-  });
-}
-
-async function ok(command: string, args: string[], input = ""): Promise<string> {
-  const result = await run(command, args, input);
-  // stderr can carry object names from the dump, so it is not part of the message
-  if (result.code !== 0) throw new Error(`${command} ${args[0] ?? ""} exited with ${String(result.code)}`);
-  return result.stdout;
-}
-
-// The cascades the oracle records without counting them as proof: an entry whose own statement fails only
-// because an earlier object failed to load. Committed, so a new cascade is a decision, not a drift.
-const EXPECTED_CASCADES: readonly string[] = [
-  "db.bottles-generated-column",
-  "db.bottles-quantity-check",
-  "db.broadcast-changes-trigger",
-  "db.cellars-is-public-column",
-  "db.fk-indexes",
-  "db.foreign-server-postgres-fdw",
-  "db.replica-identity-full",
-  "db.rls-enabled",
-  "db.rpc-search-bottles",
-  "db.view-security-invoker",
-  "db.webhook-trigger",
-];
 
 // A probe's outcome on one database: its rows as psql prints them, or the SQLSTATE it failed with.
 async function probe(container: string, sql: string, token: string): Promise<string> {
@@ -95,26 +51,6 @@ const outcomeOf = (output: string, token: string): string => {
   const code = failureOf(output, token);
   return code === undefined ? `rows ${output}` : `err ${code}`;
 };
-
-async function startStock(name: string, image: string): Promise<void> {
-  await ok("docker", [
-    "run",
-    "-d",
-    "--name",
-    name,
-    "-e",
-    `POSTGRES_PASSWORD=${randomBytes(16).toString("hex")}`,
-    image,
-  ]);
-  for (let attempt = 0; ; attempt++) {
-    const ready = await run("docker", ["exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]);
-    if (ready.code === 0) break;
-    if (attempt >= 60) throw new Error("the stock database did not become ready");
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  // The dump creates schema public itself; stock PostgreSQL ships an empty one.
-  await ok("docker", ["exec", name, ...PSQL, "-c", "drop schema public"]);
-}
 
 describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("the oracle", () => {
   const token = randomBytes(8).toString("hex");
@@ -154,12 +90,12 @@ describe.skipIf(process.env["NIGHTWELL_LIVE"] !== "1")("the oracle", () => {
     ]);
     statements = splitDump(dump);
 
-    // The stock databases: the pinned image under its local tag, no published port, a throwaway password.
-    const image = (
-      await ok("bash", ["-c", ". scripts/fixture/lib.sh; pull_pinned STOCK_PG17 >&2; repo_tag STOCK_PG17"])
-    ).trim();
-    await startStock(bareStock, image);
-    await startStock(rolesStock, image);
+    // The stock databases. The dump creates schema public itself; stock PostgreSQL ships an empty one.
+    const image = await stockImage();
+    for (const stock of [bareStock, rolesStock]) {
+      await startStock(stock, image);
+      await ok("docker", ["exec", stock, ...PSQL, "-c", "drop schema public"]);
+    }
 
     // The roles the dump names that stock lacks, as plain NOLOGIN stand-ins in the `roles` container only.
     // Each name goes in as a psql variable, never into the SQL text.

@@ -64,6 +64,7 @@ describe("counts", () => {
     );
     expect(found.ties?.[0]).toEqual({
       confidence: "certain",
+      resolutions: { shim: 0, per_item: 1 },
       severities: { "needs-replacement": 0, "needs-redesign": 1 },
       tie_kinds: { "postgres-extension": 0, "open-source-service": 0, "hosted-platform": 1 },
     });
@@ -391,5 +392,41 @@ describe("shares", () => {
     );
     expect(area(score, "rest").share).toEqual({ tied: 1, total: 2 });
     expect(area(score, "auth").share).toBeNull();
+  });
+});
+
+describe("the split by resolution", () => {
+  const split = (findings: Parameters<typeof scoreOf>[0], name: "database" | "auth" = "database") =>
+    area(scoreOf(findings), name).ties?.map((entry) => entry.resolutions);
+  const covered = { shim: "auth-users" };
+
+  test("an item is covered only when every counted tie on it is", () => {
+    expect(split([dbFinding("a", covered)])?.[0]).toEqual({ shim: 1, per_item: 0 });
+    expect(split([dbFinding("a", covered), dbFinding("a")])?.[0]).toEqual({
+      shim: 0,
+      per_item: 1,
+    });
+  });
+
+  test.each([{ area: "auth" as const }, { confidence: "possible" as const }])(
+    "an uncovered tie of the item elsewhere counts too: %o",
+    (elsewhere) => {
+      const ties = split([dbFinding("a", covered), dbFinding("a", elsewhere)]);
+      expect(ties?.[0]).toEqual({ shim: 0, per_item: 1 });
+    },
+  );
+
+  test("the two sum to the items of each confidence", () => {
+    const findings = Array.from({ length: 60 }, (_, i) =>
+      dbFinding(`f${i % 17}`, {
+        ...(i % 3 === 0 ? covered : {}),
+        severity: i % 5 === 0 ? "needs-redesign" : "needs-replacement",
+        confidence: i % 4 === 0 ? "possible" : "certain",
+      }),
+    );
+    for (const entry of area(scoreOf(findings), "database").ties ?? []) {
+      const items = Object.values(entry.severities).reduce((a, b) => a + b, 0);
+      expect((entry.resolutions?.shim ?? 0) + (entry.resolutions?.per_item ?? 0)).toBe(items);
+    }
   });
 });

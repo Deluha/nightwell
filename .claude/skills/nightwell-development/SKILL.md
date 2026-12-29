@@ -19,6 +19,7 @@ the single home of what it covers: change a fact there and nowhere else.
 | Findings, severities, confidence, tie kinds                                                                  | `references/domain/findings.md`                    |
 | The rule-file format and the matcher kinds                                                                   | `references/domain/rule-files.md`                  |
 | The dependency score: bands, shares, statuses                                                                | `references/domain/score.md`                       |
+| The compatibility shims: format, guard, marker, contract                                                     | `references/domain/shims.md`                       |
 | Run the gates, reach the fixture or the hosted database, handle an outside contribution, change a dependency | `references/qa-and-ci.md`                          |
 | Understand or change what a checker parses                                                                   | `references/checkers.md`                           |
 | Search before coding, brief a subagent, record a decision, apply the lessons loop                            | `references/recipes.md`                            |
@@ -26,7 +27,8 @@ the single home of what it covers: change a fact there and nowhere else.
 | Change the fixture: a planted feature, a control, a canary, a pin                                            | `references/workflows/changing-the-fixture.md`     |
 | Add or change a rule in the pack                                                                             | `references/workflows/adding-a-rule.md`            |
 | Add a collector query                                                                                        | `references/workflows/adding-a-collector-query.md` |
+| Add or change a shim                                                                                         | `references/workflows/adding-a-shim.md`            |
 | Test routing and ask-first behaviour before a guidance change merges                                         | `evals/evals.json`                                 |
 
-Workflow files for later tasks (adding a shim, adding an output form, updating for a Supabase release,
+Workflow files for later tasks (adding an output form, updating for a Supabase release,
 releasing) arrive with the phase that introduces the task; each gets its own row here.

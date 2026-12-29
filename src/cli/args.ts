@@ -5,7 +5,7 @@ import { UsageError } from "../model/errors.ts";
 import { encodeForTerminal as escapeForTerminal } from "../report/encode.ts";
 import { containsConnectionString } from "./files.ts";
 
-export const COMMANDS = ["audit", "snapshot", "render", "rules", "reads"] as const;
+export const COMMANDS = ["audit", "snapshot", "render", "shims", "rules", "reads"] as const;
 export type Command = (typeof COMMANDS)[number];
 
 /** The flags each command takes; every flag has one name across commands. */
@@ -43,6 +43,22 @@ export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
     "verbose",
   ],
   render: ["allow-gaps", "format", "out", "force", "quiet", "verbose", "color", "no-color"],
+  shims: [
+    "db",
+    "snapshot",
+    "ssl-ca",
+    "tls-no-verify",
+    "timeout",
+    "rules",
+    "no-bypass-role",
+    "allow-gaps",
+    "out",
+    "force",
+    "quiet",
+    "verbose",
+    "color",
+    "no-color",
+  ],
   rules: ["rules", "format"],
   reads: ["format"],
 };
@@ -74,6 +90,8 @@ export interface Arguments {
   noInlineSuppressions: boolean;
   /** `snapshot` replaces every name a person chose by a pseudonym before it writes. */
   pseudonymize: boolean;
+  /** `shims` writes for services that allow no role bypassing row security. */
+  noBypassRole: boolean;
   format: OutputFormat | undefined;
   out: string | undefined;
   force: boolean;
@@ -111,6 +129,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
         "allow-gaps": { type: "boolean" },
         "no-inline-suppressions": { type: "boolean" },
         pseudonymize: { type: "boolean" },
+        "no-bypass-role": { type: "boolean" },
         format: { type: "string" },
         out: { type: "string" },
         force: { type: "boolean" },
@@ -172,8 +191,15 @@ export function parseArguments(argv: readonly string[]): Arguments {
   ) {
     throw usage("The flags --ssl-ca and --tls-no-verify cannot be used with --snapshot.");
   }
+  if (values.out === "" && !values.help) {
+    throw usage("The flag --out needs a path, not an empty value.");
+  }
   if (command === "snapshot" && values.out === undefined && !values.help) {
     throw usage("The command 'snapshot' needs --out <file>.");
+  }
+
+  if (command === "shims" && values.out === undefined && !values.help) {
+    throw usage("The command 'shims' needs --out <dir>.");
   }
 
   if (values.force && values.out === undefined) {
@@ -196,6 +222,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
     allowGaps: values["allow-gaps"] ?? false,
     noInlineSuppressions: values["no-inline-suppressions"] ?? false,
     pseudonymize: values.pseudonymize ?? false,
+    noBypassRole: values["no-bypass-role"] ?? false,
     format: format(values.format),
     out: values.out,
     force: values.force ?? false,

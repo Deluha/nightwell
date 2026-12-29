@@ -4,7 +4,9 @@ import {
   constants,
   fstatSync,
   lstatSync,
+  mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -38,6 +40,7 @@ const NO_FOLLOW = (constants as Partial<typeof constants>).O_NOFOLLOW;
 const POSIX = process.platform !== "win32";
 const GROUP_OR_OTHERS = 0o077;
 const OWNER_ONLY_MODE = 0o600;
+const DIRECTORY_MODE = 0o700;
 
 export interface ReadLimits {
   maxBytes: number;
@@ -164,4 +167,68 @@ export function writeOutput(path: string, text: string, force: boolean): void {
   } finally {
     closeSync(fd);
   }
+}
+
+function notDirectory(path: string): ConfigurationError {
+  return new ConfigurationError(
+    `The path ${quote(path)} is not a directory. Give the path of a directory.`,
+  );
+}
+
+/** The directory's entries, or null when there is nothing at the path. A link is refused. */
+function entries(path: string): string[] | null {
+  let stat;
+  try {
+    stat = lstatSync(path);
+  } catch {
+    return null;
+  }
+  if (stat.isSymbolicLink()) throw link(path);
+  if (!stat.isDirectory()) throw notDirectory(path);
+  try {
+    return readdirSync(path);
+  } catch {
+    throw new ConfigurationError(
+      `The directory ${quote(path)} cannot be read. Check the path and its permissions.`,
+    );
+  }
+}
+
+/** Checks every file a run could write into the directory, which need not exist yet. */
+export function checkOutputDirectory(path: string, names: readonly string[], force: boolean): void {
+  if (entries(path) === null) return;
+  for (const name of names) checkOutput(join(path, name), force);
+}
+
+/**
+ * Writes the files into the directory in the given order, each as `writeOutput` does, creating the
+ * directory with mode 0700 when it is absent. Nothing is written when a file is taken without
+ * `force`, or when the directory holds a file `isOwn` claims that this run does not write.
+ */
+export function writeOutputDirectory(
+  path: string,
+  files: readonly { name: string; text: string }[],
+  isOwn: (name: string) => boolean,
+  force: boolean,
+): void {
+  if (entries(path) === null) {
+    try {
+      mkdirSync(path, { mode: DIRECTORY_MODE });
+    } catch {
+      throw new ConfigurationError(
+        `The directory ${quote(path)} cannot be created. Check that its parent exists.`,
+      );
+    }
+  }
+  const written = new Set(files.map(({ name }) => name));
+  const stale = (entries(path) ?? []).filter((name) => isOwn(name) && !written.has(name)).sort();
+  for (const { name } of files) checkOutput(join(path, name), force);
+  const [first] = stale;
+  if (first !== undefined) {
+    const more = stale.length > 1 ? ` and ${stale.length - 1} more like it` : "";
+    throw new ConfigurationError(
+      `The directory ${quote(path)} holds ${quote(first)}${more}, which this run does not write. Remove what an earlier run left, or choose another directory.`,
+    );
+  }
+  for (const { name, text } of files) writeOutput(join(path, name), text, force);
 }

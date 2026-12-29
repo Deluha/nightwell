@@ -12,7 +12,7 @@ rules:
     verified: "2026-12-02"
     component: { name: Supabase Storage, licence: Apache-2.0 }
     rationale: "Supabase Storage keeps object metadata in tables of the storage schema and decides access through policies on them. The helper functions storage.filename, storage.foldername and storage.extension are defined there."
-    resolution: "The destination needs a storage service with its own access rules; the policy applies only if that service keeps its metadata in the same tables."
+    resolution: "The destination needs a storage service with its own access rules; the policy applies only if that service keeps its metadata in the same tables. Plain PostgreSQL has no storage schema and no storage service, so no service enforces the policy there."
     message: "{subject} is a policy in the storage schema."
     sources:
       - {
@@ -27,6 +27,33 @@ rules:
       all:
         - { subject-kind: [policy] }
         - { in-schema: { exact: storage } }
+  - id: db.storage.table-trigger
+    title: Trigger on a table of the storage schema
+    area: storage
+    category: policy-on-platform-table
+    severity: needs-redesign
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-28"
+    component: { name: Supabase Storage, licence: Apache-2.0 }
+    rationale: "The self-hosting restore guide says that policies and triggers added to tables in storage are not restored. The project migration guide says that changes made to the storage schema, such as added triggers, have to be restored separately. A trigger that calls a function of the storage schema, as its trigger function or in its WHEN condition, is not matched, which leaves out the storage triggers found on the pack's two verified images."
+    resolution: "The trigger fires only when something writes to the table it is on. Where the table the trigger is on is absent from the destination, the trigger cannot be created there."
+    message: "{subject} is a trigger on a table of the storage schema."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/762b2495774a2b7d55840105a67a8269339b698c/apps/docs/content/guides/self-hosting/restore-from-platform.mdx",
+          read: 2026-12-28,
+        }
+      - {
+          url: "https://github.com/supabase/supabase/blob/b103d6098b788fe42c5dfa2e0f7d0964b7a2f10a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx",
+          read: 2026-12-28,
+        }
+    match:
+      all:
+        - { subject-kind: [trigger] }
+        - { in-schema: { exact: storage } }
+        - { not: { calls-routine: { prefix: "storage." } } }
   - id: db.storage.bucket
     title: Storage bucket
     area: storage

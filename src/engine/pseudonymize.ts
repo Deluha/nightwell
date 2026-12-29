@@ -3,7 +3,10 @@ import { lex, type LexToken } from "../collect/lexer.ts";
 import { compareText } from "../model/canonical.ts";
 import { splitParent, TABLE_SCOPED_KINDS, type Subject } from "../model/finding.ts";
 import type { Matcher, RulePack, ValueSpec } from "../model/rule.ts";
+import { SHIM_KEY_PATTERN, SHIM_KEY_PREFIX, SHIM_MARKER_PATTERN } from "../model/shim.ts";
 import type { CatalogSnapshot, Expression, Token } from "../model/snapshot.ts";
+import { loadShims } from "../shims/load.ts";
+import { printedType } from "../shims/sql.ts";
 import { RELATION_INTRODUCERS } from "./facts.ts";
 import { globMatches } from "./match.ts";
 import { leaves, listOf } from "./pack.ts";
@@ -13,12 +16,13 @@ import { leaves, listOf } from "./pack.ts";
 // knows stays, because a rule could no longer match its pseudonym: a value a rule matches, the
 // platform's own data, and the names of the extensions. What an inventory lists stays by position
 // only: a relation, a routine or a grant keeps its own name when (schema, name) is an inventory pair
-// or its schema is a platform schema, and so do the columns of such a relation, the signature of such a
-// routine, and a name after `schema .` in SQL text. The same word elsewhere is a person's name. One map
-// takes each name to its pseudonym, so every reference stays consistent. The pseudonym is a prefix and
-// the first 12 hex digits of HMAC-SHA256(key, name); the key is the caller's and is never stored here,
-// so a pseudonym cannot be reversed without it. A keyword is renamed where it is the name of an object
-// or of an argument that the snapshot holds, which a first pass collects.
+// or its schema is a platform schema, and so do the columns of such a relation, the signature and the
+// result type of such a routine, and a name after `schema .` in SQL text. The same word elsewhere is a
+// person's name. One map takes each name to its pseudonym, so every reference stays consistent. The
+// pseudonym is a prefix and the first 12 hex digits of HMAC-SHA256(key, name); the key is the
+// caller's and is never stored here, so a pseudonym cannot be reversed without it. A keyword is renamed
+// where it is the name of an object or of an argument that the snapshot holds, which a first pass
+// collects.
 
 /** What stays as it is. */
 export interface Keep {
@@ -155,6 +159,31 @@ export function keepFromPack(pack: RulePack): Keep {
   };
 }
 
+/** A function's declaration in a shim's SQL: its schema, its name and its argument list. */
+const DECLARATION = /^create or replace function ([a-z0-9_]+)\.([a-z0-9_]+)\(([^()]*)\)/gm;
+
+/**
+ * The signature texts each function of `listed` can have, by `[schema, name]`: the types of its
+ * declaration alone, and after the argument names, both as the catalog prints them.
+ */
+function shimSignatures(
+  listed: readonly string[],
+  sql: ReadonlyMap<string, string>,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const names = new Set(listed.map((one) => one.slice(0, one.indexOf("("))));
+  const made = new Map<string, Set<string>>();
+  for (const script of sql.values()) {
+    for (const [, schema = "", name = "", list = ""] of script.matchAll(DECLARATION)) {
+      if (!names.has(`${schema}.${name}`)) continue;
+      const args = list === "" ? [] : list.split(",").map((one) => one.trim().split(" "));
+      const types = args.map(([, type = ""]) => printedType(type));
+      const named = args.map(([argument = ""], at) => `${argument} ${types[at] ?? ""}`);
+      made.set(JSON.stringify([schema, name]), new Set([types.join(", "), named.join(", ")]));
+    }
+  }
+  return made;
+}
+
 /** Multi-word built-in types, which start with a word that could also be an argument name. */
 const MULTI_WORD_TYPE: Readonly<Record<string, ReadonlySet<string>>> = {
   double: new Set(["precision"]),
@@ -210,8 +239,10 @@ type Fields<T> = { [F in keyof T]-?: (value: T[F], row: T) => T[F] };
 
 function mapRow<T extends object>(row: T, fields: Fields<T>): T {
   const out = {} as T;
-  for (const field of Object.keys(fields) as (keyof T)[])
-    out[field] = fields[field](row[field], row);
+  for (const field of Object.keys(fields) as (keyof T)[]) {
+    // An optional field an older snapshot lacks stays absent.
+    if (Object.hasOwn(row, field)) out[field] = fields[field](row[field], row);
+  }
   return out;
 }
 
@@ -247,7 +278,39 @@ function mapSnapshot(
   key: Uint8Array,
   user: Found,
 ): { mapped: CatalogSnapshot; found: Found } {
-  const kept = new Set<string>(snapshot.extensions.map((extension) => extension.name));
+  // What the shipped shims create is no user data, and recognising them needs their names.
+  const { shims, sql } = loadShims();
+  const versions = new Map(shims.map(({ id, version }) => [id, version]));
+  const marker = new RegExp(SHIM_MARKER_PATTERN);
+  const created = shims.flatMap(({ objects }) => objects);
+  const kept = new Set<string>([
+    ...snapshot.extensions.map((extension) => extension.name),
+    ...created.filter(({ kind }) => kind === "role" || kind === "schema").map(({ name }) => name),
+  ]);
+  /** `schema.name` of each table and function a shim creates. */
+  const shimObjects = new Set(created.map(({ name }) => name.split("(")[0] ?? ""));
+  const signatures = shimSignatures(
+    created.filter(({ kind }) => kind === "function").map(({ name }) => name),
+    sql,
+  );
+  /** Whether a signature is, to the letter, one the shim's function has: it then holds no user text. */
+  const asShipped = (schema: string, of: string, signature: string): boolean =>
+    signatures.get(JSON.stringify([schema, of]))?.has(signature) === true;
+  const userKey = new RegExp(SHIM_KEY_PATTERN);
+  /** Whether a number is written as the tool writes one, from 1 to `most`: it can carry no text. */
+  const within = (digits: string, most: number): boolean =>
+    String(Number(digits)) === digits && Number(digits) >= 1 && Number(digits) <= most;
+  /** A shipped shim's marker, of the shipped version or an older one. */
+  const isShipped = (value: string): boolean => {
+    const [, id = "", version = ""] = value.split(":");
+    return marker.test(value) && within(version, versions.get(id) ?? 0);
+  };
+  // The stand-in's keys are numbered from 1, so none is past the unique constraints its table has.
+  const uniques = new Map<string, number>();
+  for (const { schema, table, kind } of snapshot.constraints) {
+    const at = JSON.stringify([schema, table]);
+    if (kind === "unique") uniques.set(at, (uniques.get(at) ?? 0) + 1);
+  }
   const found: Found = { names: new Set(), routines: new Set() };
   const cache = new Map<string, string>();
   const name = (value: string): string => {
@@ -276,7 +339,16 @@ function mapSnapshot(
 
   /** Whether the platform's own object is `name` in `schema`, so that it stays as it is. */
   const platformOwn = (schema: string | null, value: string): boolean =>
-    schema !== null && (keep.platformSchemas.has(schema) || keep.listed(schema, value));
+    schema !== null &&
+    (keep.platformSchemas.has(schema) ||
+      keep.listed(schema, value) ||
+      shimObjects.has(`${schema}.${value}`));
+  /** Whether an inventory or a platform schema makes a function the platform's. */
+  const inventoried = (schema: string, value: string): boolean =>
+    keep.platformSchemas.has(schema) || keep.listed(schema, value);
+  /** Whether a function's signature stays in clear: of a shim's own, only the declared one does. */
+  const signatureOwn = (schema: string | null, value: string, signature: string): boolean =>
+    schema !== null && (inventoried(schema, value) || asShipped(schema, value, signature));
   /** A name in a schema: it stays where it is the platform's own. */
   const nameIn = (schema: string | null, value: string): string =>
     platformOwn(schema, value) ? value : name(value);
@@ -299,7 +371,7 @@ function mapSnapshot(
     return made === word ? piece : made;
   };
 
-  /** SQL text such as a type or an argument list: names rewritten, literals dropped. */
+  /** SQL text such as a type or an argument list: names rewritten, literals and comments dropped. */
   const text = (value: string): string => {
     const { tokens, exceeded } = lex(value);
     if (exceeded) return name(value);
@@ -330,6 +402,7 @@ function mapSnapshot(
           : keywordName(piece, call, pieceAt(tokens[index - 1]));
       } else if (token.kind === "quoted-identifier") out += renamed(piece, true);
       else if (token.kind === "string") out += "''";
+      else if (token.kind === "comment") out += " ";
       else out += piece;
     });
     return out + value.slice(at);
@@ -386,21 +459,44 @@ function mapSnapshot(
     schema !== null && value.startsWith(`${schema}.`)
       ? `${name(schema)}.${nameIn(schema, value.slice(schema.length + 1))}`
       : name(value);
-  /** The table of a column grant's `table.column` name, else the whole name. */
-  const tableOfGrant = (on: string, value: string): string =>
-    on === "column" && value.includes(".") ? value.slice(0, value.indexOf(".")) : value;
+  const columns = new Map(
+    snapshot.relations.map((relation) => [
+      JSON.stringify([relation.schema, relation.name]),
+      new Set(relation.columns.map((column) => column.name)),
+    ]),
+  );
+  /**
+   * The two parts of a column grant's `table.column` name. Either part may hold a dot: the relations
+   * the snapshot lists say where it splits, and null says they do not settle it.
+   */
+  const columnParts = (schema: string | null, value: string): [string, string] | null => {
+    const all: [string, string][] = [];
+    for (let at = value.indexOf("."); at >= 0; at = value.indexOf(".", at + 1)) {
+      all.push([value.slice(0, at), value.slice(at + 1)]);
+    }
+    const fitting = all.filter(([table, column]) => {
+      const held = columns.get(JSON.stringify([schema, table]));
+      return held !== undefined && (!column.includes(".") || held.has(column));
+    });
+    const [only, ...more] = fitting.length === 0 ? all : fitting;
+    return only !== undefined && more.length === 0 ? only : null;
+  };
   /** Whether a grant or privilege is on an object that stays: a schema or a database never does. */
-  const grantOwn = (on: string, schema: string | null, value: string): boolean =>
-    on !== "schema" && on !== "database" && platformOwn(schema, tableOfGrant(on, value));
+  const grantOwn = (on: string, schema: string | null, value: string): boolean => {
+    if (on === "schema" || on === "database") return false;
+    if (on !== "column" || !value.includes(".")) return platformOwn(schema, value);
+    const table = columnParts(schema, value)?.[0];
+    return table !== undefined && platformOwn(schema, table);
+  };
   /** A grant's object name: `table.column` for a column; a column of a kept table stays. */
   const grantName = (on: string, schema: string | null, value: string): string => {
     if (grantOwn(on, schema, value)) return value;
     if (on !== "column") return name(value);
-    const dot = value.indexOf(".");
-    return dot < 0 ? name(value) : `${name(value.slice(0, dot))}.${name(value.slice(dot + 1))}`;
+    const parts = columnParts(schema, value);
+    return parts === null ? name(value) : `${name(parts[0])}.${name(parts[1])}`;
   };
   const grantSignature = (on: string, row: { schema: string | null; name: string }, v: string) =>
-    grantOwn(on, row.schema, row.name) ? v : text(v);
+    grantOwn(on, row.schema, row.name) && signatureOwn(row.schema, row.name, v) ? v : text(v);
 
   /** Whether a subject's own name is the platform's, so that its name and signature stay. */
   const subjectOwn = (row: Subject): boolean => {
@@ -441,7 +537,10 @@ function mapSnapshot(
         }
         return subjectOwn(row) ? v : name(v);
       },
-      signature: (v, row) => (v === null ? null : subjectOwn(row) ? v : text(v)),
+      signature: (v, row) => {
+        if (v === null) return null;
+        return subjectOwn(row) && signatureOwn(row.schema, row.name, v) ? v : text(v);
+      },
       parent: (v, row) => (v === null ? null : parentOf(row, v)),
     });
   /** A routine as a trigger names it: its signature stays with a routine that is the platform's. */
@@ -449,7 +548,7 @@ function mapSnapshot(
     mapRow(value, {
       schema: name,
       name: (v, row) => nameIn(row.schema, v),
-      signature: (v, row) => (platformOwn(row.schema, row.name) ? v : text(v)),
+      signature: (v, row) => (signatureOwn(row.schema, row.name, v) ? v : text(v)),
     });
   /** A setting's name, part by part: the pack's own parts stay, a custom setting's do not. */
   const settingName = (value: string): string => value.split(".").map(name).join(".");
@@ -521,7 +620,15 @@ function mapSnapshot(
       mapRow(row, {
         schema: name,
         table: (v, row) => nameIn(row.schema, v),
-        name,
+        name: (v, row) =>
+          shimObjects.has(`${row.schema}.${row.table}`) &&
+          userKey.test(v) &&
+          within(
+            v.slice(SHIM_KEY_PREFIX.length),
+            uniques.get(JSON.stringify([row.schema, row.table])) ?? 0,
+          )
+            ? v
+            : name(v),
         kind: same,
         definition: expression,
         references: nullable(tableRef),
@@ -548,7 +655,7 @@ function mapSnapshot(
           return made;
         },
         signature: (v, row) => {
-          if (platformOwn(row.schema, row.name)) return v;
+          if (signatureOwn(row.schema, row.name, v)) return v;
           for (const word of argumentNames(v)) name(word);
           return text(v);
         },
@@ -557,7 +664,7 @@ function mapSnapshot(
         security_definer: same,
         owner: name,
         search_path: (path) => (path === null ? null : path.map(name)),
-        result_type: (v, row) => (platformOwn(row.schema, row.name) ? v : text(v)),
+        result_type: (v, row) => (inventoried(row.schema, row.name) ? v : text(v)),
         body: nullable(expression),
         extension: same,
       }),
@@ -619,7 +726,14 @@ function mapSnapshot(
     ),
     database_settings: list(setting),
     dependencies: list((row) => mapRow(row, { from: subject, to: subject })),
-    comments: list((row) => mapRow(row, { on: subject, length_bucket: same })),
+    // Only a shipped shim's marker is kept: any other id or version is text of the database's own.
+    comments: list((row) =>
+      mapRow(row, {
+        on: subject,
+        length_bucket: same,
+        shim: (v) => (typeof v === "string" && isShipped(v) ? v : null),
+      }),
+    ),
     cron_jobs: list((row) =>
       mapRow(row, {
         name,

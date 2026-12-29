@@ -9,48 +9,48 @@ Code      files: 45 parsed, 0 skipped, 0 failed
           ignored: 0 by default, 0 by .gitignore, 0 by the configuration; links skipped: 0
 
 Ties by area      redesign  replacement  |  extension  open-source  hosted-only  |  portable
-  database               1           52  |         18           34            1  |        10
-  auth                  16           48  |          0           64            0  |         0
-  storage               24            0  |          0           24            0  |         0
-  realtime              14            0  |          0           14            0  |         0
+  database               3           53  |         20           35            1  |        10
+  auth                  17           48  |          0           65            0  |         0
+  storage               25            0  |          0           25            0  |         0
+  realtime              15            0  |          0           15            0  |         0
   edge-functions        13           10  |          0           13           10  |         0
   rest                   0          407  |          0          404            3  |         0
-  total                 68          517  |         18          553           14  |        10
+  total                 73          518  |         20          557           14  |        10
 Severity and tie kind are two counts of the same ties; the blocks are not added together.
-Counted findings: 544 certain, 50 probable, 1 possible
+Counted findings: 549 certain, 51 probable, 1 possible
 
 Dependency score by area
-Confidence  redesign  replacement  |  extension  open-source  hosted-only
-database: band high, status incomplete, share 4/64 tied
+Confidence  redesign  replacement  |  extension  open-source  hosted-only  |  by shim  per item
+database: band high, status incomplete, share 6/65 tied
   gaps: code incomplete
-  certain          1           47  |         16           31            1
-  probable         0            5  |          2            3            0
-  possible         0            1  |          0            1            0
+  certain          2           48  |         17           32            1  |        0        50
+  probable         1            5  |          3            3            0  |        0         6
+  possible         0            1  |          0            1            0  |        0         1
 auth: band high, status incomplete
   gaps: code incomplete
-  certain         16           36  |          0           52            0
-  probable         0           11  |          0           11            0
-  possible         0            1  |          0            1            0
+  certain         17           36  |          0           53            0  |       14        39
+  probable         0           11  |          0           11            0  |        6         5
+  possible         0            1  |          0            1            0  |        0         1
 storage: band high, status incomplete
   gaps: code incomplete
-  certain         24            0  |          0           24            0
-  probable         0            0  |          0            0            0
-  possible         0            0  |          0            0            0
+  certain         25            0  |          0           25            0  |        0        25
+  probable         0            0  |          0            0            0  |        0         0
+  possible         0            0  |          0            0            0  |        0         0
 realtime: band high, status incomplete
   gaps: code incomplete
-  certain         11            0  |          0           11            0
-  probable         3            0  |          0            3            0
-  possible         0            0  |          0            0            0
+  certain         12            0  |          0           12            0  |        0        12
+  probable         3            0  |          0            3            0  |        0         3
+  possible         0            0  |          0            0            0  |        0         0
 edge-functions: band high, status incomplete
   gaps: code incomplete
-  certain         11           10  |          0           11           10
-  probable         2            0  |          0            2            0
-  possible         0            0  |          0            0            0
+  certain         11           10  |          0           11           10  |        0        21
+  probable         2            0  |          0            2            0  |        0         2
+  possible         0            0  |          0            0            0  |        0         0
 rest: band high, status incomplete, share 39/39 tied
   gaps: code incomplete
-  certain          0           84  |          0           81            3
-  probable         0           24  |          0           24            0
-  possible         0            0  |          0            0            0
+  certain          0           84  |          0           81            3  |       21        63
+  probable         0           24  |          0           24            0  |        0        24
+  possible         0            0  |          0            0            0  |        0         0
 Each confidence counts an item once; tie kinds are not added together. The score is not an effort or
 time estimate.
 
@@ -75,6 +75,9 @@ database
   Scheduled job in pg_cron (db.cron.job)
     severity: needs-replacement   tie kind: postgres-extension   count: 2
       weekly-grape-sync, nightly-restock
+  Call to a pgsodium function (db.ext.pgsodium-call)
+    severity: needs-redesign   tie kind: postgres-extension   count: 2
+      private.sealed_notes_encrypt_secret_note(), private.decrypted_sealed_notes
   Reference to the extensions schema (db.ext.schema-qualified-call)
     severity: needs-replacement   tie kind: open-source-service   count: 4
       public.new_share_code(), public.shelves.id, public.shelves.shelves_layout_check (+1 more)
@@ -104,6 +107,9 @@ database
       schema public to supabase_auth_admin (USAGE),
       table public.members to supabase_auth_admin (SELECT),
       function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE)
+  Row-level security policy for a platform role (db.roles.policy-to-platform-role)
+    severity: needs-replacement   tie kind: open-source-service   count: 1
+      public.members.members_select_auth_admin
   pgsodium security label (db.seclabel.pgsodium)
     severity: needs-redesign   tie kind: postgres-extension   count: 1
       private.sealed_notes.note
@@ -151,6 +157,7 @@ auth
       auth.hook.custom_access_token in supabase/config.jsonc
   Call to an auth helper function (db.auth.helper-call)
     severity: needs-replacement   tie kind: open-source-service   count: 28
+    shim: auth-helpers for 22
       public.profiles.profiles_insert_self, public.profiles.profiles_admin_all,
       public.profiles.profiles_update_own (+25 more)
   Function granted to the Auth hook role (db.auth.hook-function)
@@ -159,8 +166,11 @@ auth
   Read of a JWT claim session setting (db.auth.jwt-claim-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 1
       public.members.members_select_own_setting
+  Trigger on a table of the auth schema (db.auth.table-trigger)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      auth.identities.announce_sommelier_identity
   Foreign key to auth.users (db.auth.users-foreign-key)
-    severity: needs-replacement   tie kind: open-source-service   count: 4
+    severity: needs-replacement   tie kind: open-source-service   count: 4   shim: auth-users
       public.tasting_notes.tasting_notes_author_id_fkey, public.cellars.cellars_created_by_fkey,
       public.profiles.profiles_id_fkey (+1 more)
   Trigger on auth.users (db.auth.users-trigger)
@@ -185,6 +195,9 @@ storage
     severity: needs-redesign   tie kind: open-source-service   count: 8
       storage.objects.cellar_photos_public_read, storage.objects.labels_insert_own_folder,
       storage.objects.labels_images_only (+5 more)
+  Trigger on a table of the storage schema (db.storage.table-trigger)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      storage.objects.announce_label_upload
 realtime
   Realtime broadcast (code.realtime.broadcast)
     severity: needs-redesign   tie kind: open-source-service   count: 4
@@ -209,6 +222,9 @@ realtime
   Table in the supabase_realtime publication (db.realtime.publication-member)
     severity: needs-redesign   tie kind: open-source-service   count: 2
       public.tasting_notes, public.bottles
+  Trigger on a table of the realtime schema (db.realtime.table-trigger)
+    severity: needs-redesign   tie kind: open-source-service   count: 1
+      realtime.messages.announce_pour_message
 edge-functions
   Edge function of the project (code.edge.function)
     severity: needs-redesign   tie kind: open-source-service   count: 4
@@ -278,12 +294,12 @@ rest
     severity: needs-replacement   tie kind: open-source-service   count: 2
       authenticated (pgrst.cellar_partner_key), authenticator (pgrst.db_pre_request)
   Privilege granted to an API role (db.roles.grant-to-api-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 307
+    severity: needs-replacement   tie kind: open-source-service   count: 307   shim: roles for 271
       sequence public.grape_varieties_id_seq to service_role (SELECT),
       default privileges of supabase_admin in public on sequence to authenticated (SELECT),
       table public.profiles to authenticated (UPDATE) (+304 more)
   Row-level security policy for an API role (db.roles.policy-to-api-role)
-    severity: needs-replacement   tie kind: open-source-service   count: 24
+    severity: needs-replacement   tie kind: open-source-service   count: 24   shim: roles for 15
       public.cellars.cellars_insert_creator, public.profiles.profiles_admin_all,
       public.tasting_notes.tasting_notes_select_member (+21 more)
 

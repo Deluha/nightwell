@@ -53,6 +53,41 @@ rules:
       all:
         - { subject-kind: [policy] }
         - { names-role: { exact: [anon, authenticated, service_role] } }
+  - id: db.roles.policy-to-platform-role
+    title: Row-level security policy for a platform role
+    area: database
+    category: role-reference
+    severity: needs-replacement
+    tie_kind: open-source-service
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-28"
+    component: { name: Supabase Postgres image, licence: PostgreSQL }
+    rationale: "The roles named here are on the reserved-role list of the supautils configuration in the Supabase Postgres image."
+    resolution: "A role of this name has to exist in the destination, or the policy has to name a role that exists there."
+    message: "{subject} applies to the role {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2",
+          read: 2026-12-28,
+        }
+    match:
+      all:
+        - { subject-kind: [policy] }
+        - names-role:
+            exact:
+              - supabase_admin
+              - supabase_auth_admin
+              - supabase_storage_admin
+              - supabase_read_only_user
+              - supabase_realtime_admin
+              - supabase_replication_admin
+              - supabase_etl_admin
+              - dashboard_user
+              - pgbouncer
+              - authenticator
+              - supabase_privileged_role
+              - multigres_probe
   - id: db.roles.grant-to-platform-role
     title: Privilege granted to a platform role
     area: database

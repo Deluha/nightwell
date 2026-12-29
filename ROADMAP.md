@@ -240,8 +240,8 @@ not guard against temp-table creation.
 | 2 — Trilliax: database scan, terminal and JSON | Merged | [#6](https://github.com/Deluha/nightwell/pull/6) |
 | 3 — Trilliax: database scan hardening | Merged | [#11](https://github.com/Deluha/nightwell/pull/11) |
 | 4 — Tel'arn: application code scan | Merged | [#17](https://github.com/Deluha/nightwell/pull/17) |
-| 5 — Krosus: dependency score | In review | [#21](https://github.com/Deluha/nightwell/pull/21) |
-| 6 — Elisande: compatibility shims and the portability proof | Not started | |
+| 5 — Krosus: dependency score | Merged | [#21](https://github.com/Deluha/nightwell/pull/21) |
+| 6 — Elisande: compatibility shims and the portability proof | In review | [#22](https://github.com/Deluha/nightwell/pull/22) |
 | 7 — Etraeus: migration plan and options | Not started | |
 | 8 — Aluriel: HTML and Markdown report | Not started | |
 | 9 — Tichondrius: lock-in gate, SARIF and drift watch | Not started | |
@@ -990,6 +990,74 @@ Sign-off: the shim list and each one's exact semantics; whether the `auth.users`
 stubs for platform trigger functions ship at all (*proposed*: no; if yes, they warn on every call and are
 listed by the self-check); the contract and warning wording; output layout. Boundary (R5): a shim keeps
 existing SQL valid — it authenticates nobody, stores no file and delivers no message.
+
+Decided by the session under the owner's delegation; for the owner to ratify (2026-12-28):
+
+- Seven shims ship: `roles`, `roles-no-bypass` (its variant), `auth-helpers`, `auth-users`,
+  `extensions-schema`, `self-check` and `no-bypass-policies`, the per-table policies the variant needs after
+  the schema is loaded. Their SQL and their index are data in `data/shims/`.
+- The `auth.users` stand-in ships and is emitted only when the audit records a dependency on that table. Its
+  columns are the recorded ones, with types from a built-in list; a column of any other type is left out and
+  named in the output. Each referenced set of columns other than `id` gets a unique constraint where
+  `references/domain/shims.md` says it can have one; a foreign key to any other set is named in the output
+  and its finding is not marked covered.
+- `shims --no-bypass-role` writes the variant and the per-table policies in place of `roles`.
+- A script's number is the shim's position in the shipped index, so it is the same in every selection.
+- A script of an earlier selection that a run would not write refuses the run; no file is deleted.
+- A suppressed finding still selects its shim.
+- An item counts as covered by a shim only when every counted tie on it is.
+- No stub ships for a platform trigger function (as proposed); each such trigger is a finding of its own.
+- The helper functions keep the published bodies, including their order: the legacy per-claim setting wins over
+  the claims document. They add an empty search path and an explicit execute grant, so the planner cannot inline
+  them. A malformed claims document raises an error, as the published bodies do, and so yields no rows.
+- A dedicated role that cannot log in, `nightwell_shim_owner`, owns the shim schemas and functions. The login
+  roles are `nightwell_user_login` (a member of `anon` and `authenticated` only) and `nightwell_service_login`
+  (a member of `service_role` only). Neither inherits, and both are created without a password.
+- Which rules a shim lists as answered follows the definition of `answers` in
+  `.claude/skills/nightwell-development/references/domain/shims.md`. Under it, `auth-helpers` does not list
+  `db.auth.jwt-claim-setting`: that rule also matches the legacy settings, which the contract does not set.
+- The marker is the object's whole comment, `nightwell-shim:<shim id>:<version>`. An audit reads only whether a
+  comment is such a marker, never its other text. A marked object counts as a shim only when the shipped index
+  lists that object under that shim; otherwise it is reported like any other.
+- Comments on roles are not read by the audit. The marked schema `nightwell_shim`, created with the roles,
+  stands for them.
+- An apply script can be run again and changes nothing the second time, except that `auth-users` asks for its
+  removal first. Scripts are tested as a superuser only; the headers say so.
+- The self-check is `nightwell_shim.self_check(claims_set boolean)`, executable by the stand-in and login roles.
+  Called with false at the start of a transaction it reports claims left at session level; called with true
+  after the contract's last step it reports a role claim that differs from the current role.
+- Output: `index.json` (versioned) with `NN-<shim id>.apply.sql` and `NN-<shim id>.remove.sql`. Nothing is
+  overwritten without `--force`.
+- Three rules report a user's trigger on a managed table: `db.auth.table-trigger` (every table of `auth`
+  except `auth.users`), `db.storage.table-trigger` and `db.realtime.table-trigger`, each at severity
+  `needs-redesign`.
+- Two limits of those rules: a trigger that calls a function of the same platform schema as its table, as its
+  trigger function or in its WHEN condition, is not matched, and triggers on extension tables (`cron`,
+  `pgsodium`) are not covered.
+- Row 6's phrase "writes to this table fail on the target until this trigger is dropped or replaced" was tested
+  on stock PostgreSQL 17 and holds only when the function exists and what it calls is absent. With the function
+  absent, the trigger cannot be created. The finding says both.
+- An audit of a target recognises a shim object by its marker and the shipped index together. `outdated`
+  takes precedence over `removable`, and the dependents are listed in every state.
+- Incomplete coverage never gives `removable`: the shim then reads `in-use`, with or without a listed
+  dependent.
+- A recorded dependency covers, for this list, what stands in a shim's schema and what a stand-in role
+  owns. A shim that lists no object is not recognised, so the per-table policies keep their findings.
+- Portability proof (`tests/fixture/portability.live.test.ts`): a rule blocks loading when a manifest entry of
+  oracle mode `load-fails` expects it, leaving out the recorded cascades and every rule a `probe-same` entry
+  expects. An extension tie is met when the name it matched exists in `extensions` after the extensions the
+  stock image offers are installed there.
+- The policy cases on the fixture connect as `postgres` and switch role inside the transaction; on the stock
+  database they use the shipped login roles. Cases that write run in rolled-back transactions with explicit
+  ids, so the fixture keeps its rows and sequences.
+- The proof runs on PostgreSQL 17 only: the harness has no stock PostgreSQL 15 image.
+- What the proof expects is derived, never listed by object (`references/domain/shims.md`, "The portability
+  proof").
+- 2026-12-28: two rules close gaps the proof found: `db.roles.policy-to-platform-role` (`needs-replacement`)
+  and `db.ext.pgsodium-call` (`needs-redesign`).
+- 2026-12-28: default privileges set for a platform role and granted to no API role are not reported: the
+  platform's image creates them. The statements fail on a stock server.
+- 2026-12-28: `no-bypass-policies` skips a table that does not exist, with a warning, and applies the rest.
 
 ### Phase 7 — Etraeus: migration plan and options
 

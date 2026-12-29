@@ -3,8 +3,8 @@
 ## The public contract
 
 - The command-line interface: commands, flags and exit codes.
-- The file formats: report, catalog snapshot, rule pack, gate baseline and configuration file. Each
-  carries its own schema version.
+- The file formats: report, catalog snapshot, rule pack, gate baseline, configuration file and the
+  index of a shim directory. Each carries its own schema version.
 - Finding ids and rule ids.
 - The exported API. It is pinned by `docs/api-report.d.ts`, and a change to that report is reviewed as an
   API change.
@@ -18,6 +18,7 @@ may change in any release.
 | ----------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `audit`                 | Scans a database or reads a snapshot; writes the report       | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--config`, `--rules`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`, `--no-inline-suppressions` |
 | `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--pseudonymize`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                                                     |
+| `shims --out <dir>`     | Writes the compatibility shims a database needs; applies none | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--rules`, `--no-bypass-role`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                 |
 | `rules list`            | Lists every rule in the pack, with its pack                   | `--rules`, `--format`                                                                                                                                                                                                                                |
 | `rules explain <id>`    | Shows one rule's full text, including its self-hosted wording | `--rules`, `--format`                                                                                                                                                                                                                                |
 | `reads`                 | Lists every relation, column and function a scan may read     | `--format`                                                                                                                                                                                                                                           |
@@ -203,15 +204,38 @@ covers the code data, which gains `database_links`.
   the score means raises `definition_version`. The score is not an effort or time estimate. The exported API
   gains `BANDS`, `AREA_SCORE_STATUSES`, `TIE_SEVERITIES`, the types `Band`, `AreaScoreStatus`, `TieSeverity`,
   `Score`, `AreaScore`, `ConfidenceTies` and `ScoreShare`, and `AuditReport.score`.
+- The package holds compatibility shims in `data/shims/`, listed by `data/shims/index.yaml`
+  (`schema/shim-index.schema.json`, `schema_version` 1: for each shim `id`, `version`, `title`, `stage`,
+  `requires`, `variant_of`, `answers` and `objects`). A change to the behaviour of a shim's object raises
+  that shim's `version`.
+- `shims --out <dir>` scans as `snapshot` does, or reads a snapshot; it reads no code and no configuration
+  file. `--out` names a directory: it is created (mode 700, without parents) when absent and a link or
+  anything else is refused. Files have mode 600. An existing target is refused before the scan unless
+  `--force` is given, and a script the run would not write is refused also then, never deleted.
+  `--no-bypass-role` selects the variants for services that allow no role bypassing row security.
+- The directory holds `NN-<id>.apply.sql`, `NN-<id>.remove.sql` and `index.json`
+  (`schema/shim-output.schema.json`, `schema_version` 1: `tool`, `shims`, `omitted`, `coverage_complete`). It
+  holds no time, so the same input gives the same bytes. `index.json` is written last: a directory without
+  it holds an incomplete set, and the run is repeated with `--force`.
+- Selection reads findings and recorded dependencies. A function body held as text records none, so a table
+  or column that only such a body reads selects no shim and gets no column in the stand-in user table.
+  Every run without `--quiet` says so on standard error. `omitted.keys` and `omitted.columns` hold names of
+  the scanned database.
+- Within `schema_version` 1 the report gains `Finding.shim` and `score.areas[].ties[].resolutions`
+  (`shim`, `per_item`), both optional: a report without them reads and renders as before. The exported types
+  include both; no function is added.
+- Within `schema_version` 1 the report gains `installed_shims` and a snapshot's `comments` gain `shim`, both
+  optional: a report or snapshot without them reads as before. The exported types include both, with
+  `InstalledShim`, `InstalledShimState` and `INSTALLED_SHIM_STATES`.
 
 ## Exit codes
 
-| Code | Meaning                                                                                     |
-| ---- | ------------------------------------------------------------------------------------------- |
-| 0    | The command finished, whatever the scan found                                               |
-| 2    | A usage or configuration error, including an input file that fails its schema               |
-| 3    | A connection or runtime error, including a scan that passes its deadline                    |
-| 4    | Coverage is incomplete; `--allow-gaps` on `audit`, `snapshot` or `render` turns this into 0 |
+| Code | Meaning                                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------- |
+| 0    | The command finished, whatever the scan found                                                        |
+| 2    | A usage or configuration error, including an input file that fails its schema                        |
+| 3    | A connection or runtime error, including a scan that passes its deadline                             |
+| 4    | Coverage is incomplete; `--allow-gaps` on `audit`, `snapshot`, `shims` or `render` turns this into 0 |
 
 When more than one applies, the order is 2, 3, then 4.
 

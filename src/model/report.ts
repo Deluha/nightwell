@@ -5,12 +5,13 @@ import type {
   IgnoreSource,
   Input,
   InputStatus,
+  InstalledShimState,
   InventoryState,
   RuleStatus,
   RuleWording,
   TlsState,
 } from "./enumerations.ts";
-import type { Finding } from "./finding.ts";
+import type { Finding, Subject } from "./finding.ts";
 import type { Score } from "./score.ts";
 import type { CoverageEntry, RolePosture } from "./snapshot.ts";
 
@@ -114,6 +115,18 @@ export interface AuditReport {
   /** Absent from a report written before the score existed. */
   score?: Score;
   not_assessed: string[];
+  /** The shims the database carries; absent when none was recognised. */
+  installed_shims?: InstalledShim[];
+}
+
+export interface InstalledShim {
+  id: string;
+  /** The oldest version a marker of the shim states. */
+  version: number;
+  shipped_version: number;
+  state: InstalledShimState;
+  /** The user's objects that depend on the shim, sorted. */
+  dependents: Subject[];
 }
 
 /**

@@ -1,10 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { MAX_YAML_BYTES, MAX_YAML_SIZE_TEXT, parseYaml } from "../../src/engine/yaml.ts";
 import { InputFormatError } from "../../src/model/errors.ts";
 import { buildSchemas, SCHEMA_NAMES, validate } from "../../src/model/index.ts";
 import { seededRandom } from "../collect/random.ts";
 
-const LIMIT_MS = 2000;
+// Catches a hang only, never a slow parse: a slow runner needs over 2 s for what takes 0.5 s elsewhere.
+// The growth test below catches time quadratic in the input, and only in the shapes it lists.
+const LIMIT_MS = 10_000;
+// Raised from the default so that one slow parse fails on LIMIT_MS, with its assertion, before the
+// runner's timeout. A test of many parses is bounded by this timeout as a whole.
+vi.setConfig({ testTimeout: 90_000 });
 
 /** Parses, and returns the outcome; anything but a value or an InputFormatError fails the test. */
 function attempt(text: string): { value: unknown; error: InputFormatError | null } {
@@ -135,6 +140,33 @@ describe("parseYaml fuzz", () => {
     test("ends with a value or an InputFormatError within the limit", () => {
       attempt(text);
     });
+  });
+
+  // The large sizes. A scalar parses so fast that even near the size cap it takes only tens of ms.
+  test.each([
+    ["sequence items", 30_000, (n: number) => "- 1\n".repeat(n)],
+    [
+      "distinct keys",
+      30_000,
+      (n: number) => Array.from({ length: n }, (_, i) => `${i}: 1`).join("\n"),
+    ],
+    [
+      "distinct flow keys",
+      30_000,
+      (n: number) => `{${Array.from({ length: n }, (_, i) => `${i}:1`).join(",")}}`,
+    ],
+    ["characters of a quoted scalar", 128_000, (n: number) => `a: '${"''".repeat(n)}'\n`],
+    ["lines of a block scalar", 250_000, (n: number) => `a: |\n${"\n".repeat(n)}  x\n`],
+  ])("four times the %s takes about four times as long, not sixteen", (_, size, build) => {
+    const best = (text: string): number =>
+      Math.min(
+        ...[1, 2, 3, 4, 5].map(() => {
+          const started = performance.now();
+          expect(attempt(text).error).toBeNull();
+          return performance.now() - started;
+        }),
+      );
+    expect(best(build(size)) / best(build(size / 4))).toBeLessThan(10);
   });
 
   test("a file of the cap plus one byte is refused before parsing", () => {

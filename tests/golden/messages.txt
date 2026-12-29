@@ -2,10 +2,12 @@ Direct
 db.auth.helper-call  public.profiles.profiles_insert_self calls auth.role, which is defined by Supabase Auth.
 db.auth.hook-function  function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE) grants EXECUTE to the role supabase_auth_admin.
 db.auth.jwt-claim-setting  public.members.members_select_own_setting reads the session setting request.jwt.claims.
+db.auth.table-trigger  auth.identities.announce_sommelier_identity is a trigger on a table of the auth schema.
 db.auth.users-foreign-key  public.tasting_notes.tasting_notes_author_id_fkey references auth.users.
 db.auth.users-trigger  auth.users.on_auth_user_created is a trigger on auth.users.
 db.cron.job  weekly-grape-sync is a pg_cron job.
 db.cron.outbound-request  nightly-restock is a pg_cron job that calls net.http_post.
+db.ext.pgsodium-call  private.sealed_notes_encrypt_secret_note() calls pgsodium.crypto_aead_det_encrypt.
 db.ext.schema-qualified-call  public.new_share_code() refers to extensions.gen_random_bytes in the extensions schema.
 db.ext.ships-with-postgres  The extension pg_stat_statements is installed in the schema extensions.
 db.ext.supabase-maintained  The extension wrappers is installed in the schema extensions.
@@ -18,15 +20,18 @@ db.queue.queue  restock_requests is a pgmq queue.
 db.realtime.broadcast-call  public.broadcast_tasting_room() calls realtime.broadcast_changes, which is defined by Supabase Realtime.
 db.realtime.policy  realtime.messages.cellar_members_track_presence is a policy in the realtime schema.
 db.realtime.publication-member  public.tasting_notes is a member of the publication supabase_realtime.
+db.realtime.table-trigger  realtime.messages.announce_pour_message is a trigger on a table of the realtime schema.
 db.rest.exposed-relation  public.##[group]nightwell is reachable by the role service_role in an exposed schema.
 db.rest.exposed-routine  public.count_rows(target text) is executable by the role service_role in an exposed schema.
 db.rest.pgrst-role-setting  The role setting authenticated (pgrst.cellar_partner_key) uses the pgrst. prefix of the Data API's settings.
 db.roles.grant-to-api-role  sequence public.grape_varieties_id_seq to service_role (SELECT) grants a privilege to the role service_role.
 db.roles.grant-to-platform-role  schema public to supabase_auth_admin (USAGE) grants a privilege to the role supabase_auth_admin.
 db.roles.policy-to-api-role  public.cellars.cellars_insert_creator applies to the role authenticated.
+db.roles.policy-to-platform-role  public.members.members_select_auth_admin applies to the role supabase_auth_admin.
 db.seclabel.pgsodium  private.sealed_notes.note is a security label of the provider pgsodium.
 db.storage.bucket  labels is a storage bucket.
 db.storage.policy  storage.objects.cellar_photos_public_read is a policy in the storage schema.
+db.storage.table-trigger  storage.objects.announce_label_upload is a trigger on a table of the storage schema.
 db.vault.decrypted-read  nightly-restock reads vault.decrypted_secrets.
 db.vault.secret  restock_token is a Vault secret.
 db.webhook.http-request-trigger  public.bottles.new_bottle_webhook is a trigger that calls supabase_functions.http_request.

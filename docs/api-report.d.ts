@@ -70,6 +70,8 @@ export interface AuditReport {
   /** Absent from a report written before the score existed. */
   score?: Score;
   not_assessed: string[];
+  /** The shims the database carries; absent when none was recognised. */
+  installed_shims?: InstalledShim[];
 }
 /** How large an area's dependency is by the score definition, in ascending order. */
 export declare const BANDS: readonly ["none", "low", "medium", "high"];
@@ -266,9 +268,14 @@ export interface CatalogSnapshot {
     from: ObjectRef;
     to: ObjectRef;
   }[];
+  /**
+   * `shim` is the comment itself when the whole of it is a shim marker, else null; an older snapshot
+   * lacks the field.
+   */
   comments: {
     on: ObjectRef;
     length_bucket: LengthBucket;
+    shim?: string | null;
   }[];
   /**
    * Scheduled jobs; `command` is the command as redacted tokens, null when the row is over the field cap
@@ -332,6 +339,14 @@ export interface ConfidenceTies {
   severities: Record<TieSeverity, number>;
   /** Never added together. */
   tie_kinds: Record<TieKind, number>;
+  /**
+   * The same items by what resolves them: `shim` when every counted tie on the item names one, else
+   * `per_item`.
+   */
+  resolutions?: {
+    shim: number;
+    per_item: number;
+  };
 }
 /** The configuration file, `nightwell.config.json`. */
 export interface Config {
@@ -510,6 +525,8 @@ export interface Finding {
   suppression?: FindingSuppression;
   /** The database object the call of a code finding names, where the snapshot holds it. */
   reaches?: Subject;
+  /** The id of the compatibility shim that answers a database finding. */
+  shim?: string;
 }
 /** A suppression that matched the finding; the finding is kept, never removed. */
 export interface FindingSuppression {
@@ -531,6 +548,11 @@ export declare const GRANT_TARGETS: readonly [
 ];
 export declare const INPUTS: readonly ["database", "code", "project-config"];
 export declare const INPUT_STATUSES: readonly ["scanned", "not-provided", "incomplete"];
+/**
+ * What an audit says of a shim it finds installed. A newer shipped version reads `outdated` whatever
+ * depends on the shim; `removable` needs complete coverage and no dependent.
+ */
+export declare const INSTALLED_SHIM_STATES: readonly ["in-use", "removable", "outdated"];
 /** How a scanned database compares with the platform inventory the engine used. */
 export declare const INVENTORY_STATES: readonly ["matched", "differs", "none"];
 export interface IdSuppression {
@@ -547,6 +569,16 @@ export declare class InputFormatError extends ConfigurationError {
   constructor(message: string, file: string | null, problems: readonly string[]);
 }
 export type InputStatus = (typeof INPUT_STATUSES)[number];
+export interface InstalledShim {
+  id: string;
+  /** The oldest version a marker of the shim states. */
+  version: number;
+  shipped_version: number;
+  state: InstalledShimState;
+  /** The user's objects that depend on the shim, sorted. */
+  dependents: Subject[];
+}
+export type InstalledShimState = (typeof INSTALLED_SHIM_STATES)[number];
 export type InventoryState = (typeof INVENTORY_STATES)[number];
 /** The buckets a redacted string, a long number or a comment length falls into, shortest first. */
 export declare const LENGTH_BUCKETS: readonly ["0", "1-7", "8-31", "32-127", "128+"];

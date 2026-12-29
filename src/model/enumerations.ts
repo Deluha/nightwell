@@ -190,6 +190,13 @@ export const CONNECTION_FAILURES = [
 ] as const;
 export type ConnectionFailure = (typeof CONNECTION_FAILURES)[number];
 
+/**
+ * What an audit says of a shim it finds installed. A newer shipped version reads `outdated` whatever
+ * depends on the shim; `removable` needs complete coverage and no dependent.
+ */
+export const INSTALLED_SHIM_STATES = ["in-use", "removable", "outdated"] as const;
+export type InstalledShimState = (typeof INSTALLED_SHIM_STATES)[number];
+
 /** What kind of database a scan found: Supabase's hosted platform, a self-hosted or local one, or neither. */
 export const DEPLOYMENTS = ["hosted", "self-hosted-or-local", "not-supabase", "unknown"] as const;
 export type Deployment = (typeof DEPLOYMENTS)[number];

@@ -1,0 +1,83 @@
+# The shipped compatibility shims, in apply order, and the objects each creates, in creation order.
+# A change of an object's behaviour raises the shim's version.
+schema_version: 1
+shims:
+  - id: roles
+    version: 1
+    title: Stand-in roles
+    stage: before-schema
+    requires: []
+    variant_of: null
+    answers: [db.roles.grant-to-api-role, db.roles.policy-to-api-role]
+    objects:
+      - { kind: role, name: nightwell_shim_owner }
+      - { kind: role, name: anon }
+      - { kind: role, name: authenticated }
+      - { kind: role, name: service_role }
+      - { kind: role, name: nightwell_user_login }
+      - { kind: role, name: nightwell_service_login }
+      - { kind: schema, name: nightwell_shim }
+  - id: roles-no-bypass
+    version: 1
+    title: Stand-in roles, none bypassing row security
+    stage: before-schema
+    requires: []
+    variant_of: roles
+    answers: [db.roles.grant-to-api-role, db.roles.policy-to-api-role]
+    objects:
+      - { kind: role, name: nightwell_shim_owner }
+      - { kind: role, name: anon }
+      - { kind: role, name: authenticated }
+      - { kind: role, name: service_role }
+      - { kind: role, name: nightwell_user_login }
+      - { kind: role, name: nightwell_service_login }
+      - { kind: schema, name: nightwell_shim }
+  - id: auth-helpers
+    version: 1
+    title: Auth helper functions
+    stage: before-schema
+    requires: [roles]
+    variant_of: null
+    answers: [db.auth.helper-call]
+    objects:
+      - { kind: schema, name: auth }
+      - { kind: function, name: auth.uid() }
+      - { kind: function, name: auth.role() }
+      - { kind: function, name: auth.email() }
+      - { kind: function, name: auth.jwt() }
+  - id: extensions-schema
+    version: 1
+    title: A schema for extensions
+    stage: before-schema
+    requires: [roles]
+    variant_of: null
+    answers: []
+    asked_by: [db.ext.schema-qualified-call]
+    objects:
+      - { kind: schema, name: extensions }
+  - id: auth-users
+    version: 1
+    title: Stand-in user table
+    stage: before-schema
+    requires: [auth-helpers]
+    variant_of: null
+    answers: [db.auth.users-foreign-key]
+    objects:
+      - { kind: table, name: auth.users }
+  - id: self-check
+    version: 1
+    title: Self-check of the contract
+    stage: before-schema
+    requires: [auth-helpers]
+    variant_of: null
+    answers: []
+    objects:
+      - { kind: function, name: nightwell_shim.self_check(pg_catalog.bool) }
+  - id: no-bypass-policies
+    version: 1
+    title: Policies for the service role
+    stage: after-schema
+    requires: [roles-no-bypass]
+    variant_of: null
+    answers: []
+    objects: []

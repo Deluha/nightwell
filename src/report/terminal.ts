@@ -16,7 +16,7 @@ import {
   type AuditReport,
   type RenderOptions,
 } from "../model/report.ts";
-import type { AreaScore } from "../model/score.ts";
+import type { AreaScore, ConfidenceTies } from "../model/score.ts";
 import { paint, visibleLength, type Style } from "./ansi.ts";
 import { encodeForTerminal as encode, encodeWithin, encodeWithinMiddle } from "./encode.ts";
 
@@ -222,6 +222,7 @@ function counts(findings: readonly Finding[], width: number): string[] {
 }
 
 const SCORE_HEAD = "Confidence";
+const RESOLUTION_COLUMNS = ["by shim", "per item"];
 const SCORE_NOTES =
   "Each confidence counts an item once; tie kinds are not added together. The score is not an effort or time estimate.";
 
@@ -231,10 +232,26 @@ function scoreLines(areas: readonly AreaScore[], width: number): string[] {
   const first = Math.max(SCORE_HEAD.length, ...labels.map((label) => label.length));
   const severities = SERIOUS_FIRST.map((severity) => SEVERITY_COLUMN[severity]);
   const kinds = TIE_KINDS.map((kind) => TIE_COLUMN[kind]);
-  const row = (label: string, left: readonly string[], right: readonly string[]): string => {
-    const pad = (cells: readonly string[], heads: readonly string[]): string =>
-      cells.map((cell, column) => cell.padStart(heads[column]?.length ?? 0)).join("  ");
-    return `${label.padEnd(first)}  ${pad(left, severities)}  ${SEPARATOR}  ${pad(right, kinds)}`;
+  const pad = (cells: readonly string[], heads: readonly string[]): string =>
+    cells.map((cell, column) => cell.padStart(heads[column]?.length ?? 0)).join("  ");
+  const row = (label: string, left: readonly string[], right: readonly string[]): string =>
+    `${label.padEnd(first)}  ${pad(left, severities)}  ${SEPARATOR}  ${pad(right, kinds)}`;
+  const split = areas.some((area) => area.ties?.some((ties) => ties.resolutions !== undefined));
+  const header = row(SCORE_HEAD, severities, kinds);
+  const block = `  ${SEPARATOR}  ${pad(RESOLUTION_COLUMNS, RESOLUTION_COLUMNS)}`;
+  // Where the two columns do not fit beside the others, each row states them on a line of its own.
+  const beside = header.length + block.length <= width;
+  const counts = (label: string, ties: ConfidenceTies): string[] => {
+    const line = row(
+      label,
+      SERIOUS_FIRST.map((severity) => String(ties.severities[severity])),
+      TIE_KINDS.map((kind) => String(ties.tie_kinds[kind])),
+    );
+    if (ties.resolutions === undefined) return [line];
+    const { shim, per_item } = ties.resolutions;
+    if (!beside) return [line, `      by shim ${shim}, per item ${per_item}`];
+    const cells = pad([String(shim), String(per_item)], RESOLUTION_COLUMNS);
+    return [`${line}  ${SEPARATOR}  ${cells}`];
   };
   const body = areas.flatMap((entry) => {
     const share =
@@ -247,18 +264,12 @@ function scoreLines(areas: readonly AreaScore[], width: number): string[] {
     return [
       `${encode(entry.area)}: ${summary}`,
       ...(gaps.length === 0 ? [] : wrap(`gaps: ${gaps.join(", ")}`.split(" "), "", "  ", width)),
-      ...(entry.ties ?? []).map((ties) =>
-        row(
-          `  ${encode(ties.confidence)}`,
-          SERIOUS_FIRST.map((severity) => String(ties.severities[severity])),
-          TIE_KINDS.map((kind) => String(ties.tie_kinds[kind])),
-        ),
-      ),
+      ...(entry.ties ?? []).flatMap((ties) => counts(`  ${encode(ties.confidence)}`, ties)),
     ];
   });
   return [
     "Dependency score by area",
-    row(SCORE_HEAD, severities, kinds),
+    split && beside ? `${header}${block}` : header,
     ...body,
     ...wrap(SCORE_NOTES.split(" "), "", "", width),
   ];
@@ -332,6 +343,15 @@ function subjects(group: Group, { verbose, width }: Context): string[] {
   return wrap(shown, ",", indent, width);
 }
 
+/** The shim the findings of one rule name, with how many do when not all of them. */
+function shimNote(findings: readonly Finding[]): string[] {
+  const covered = findings.filter((finding) => finding.shim !== undefined);
+  const shim = covered[0]?.shim;
+  if (shim === undefined) return [];
+  const some = covered.length < findings.length ? ` for ${covered.length}` : "";
+  return [`shim: ${encode(shim)}${some}`];
+}
+
 function groupLines(group: Group, context: Context): string[] {
   const first = group.findings[0];
   if (first === undefined) return [];
@@ -343,7 +363,12 @@ function groupLines(group: Group, context: Context): string[] {
   return [
     `  ${encodeWithin(title ?? group.ruleId, room)}${id}`,
     ...wrap(
-      [`severity: ${severity}`, `tie kind: ${kind}`, `count: ${group.findings.length}`],
+      [
+        `severity: ${severity}`,
+        `tie kind: ${kind}`,
+        `count: ${group.findings.length}`,
+        ...shimNote(group.findings),
+      ],
       "",
       "    ",
       context.width,
@@ -410,6 +435,25 @@ function suppressedLines(suppressed: readonly Finding[], { report, width }: Cont
     );
 }
 
+/** One line for each installed shim; no section when the database carries none. */
+function installed({ report, width }: Context): string[][] {
+  const shims = report.installed_shims ?? [];
+  if (shims.length === 0) return [];
+  const lines = shims.map(({ id, version, shipped_version: shipped, state, dependents }) => {
+    const newer = state === "outdated" ? ` (${shipped} shipped)` : "";
+    const count = dependents.length;
+    // In use with nothing listed: another shim, an unlisted dependent, a listed object without the
+    // marker or an incomplete read holds it.
+    const use =
+      state === "in-use" && count === 0
+        ? "no dependent object is listed"
+        : `${count} ${count === 1 ? "object depends" : "objects depend"} on it`;
+    const text = `${id}  version ${version}${newer}  ${words(state)}: ${use}`;
+    return `  ${encodeWithin(text, width - 2)}`;
+  });
+  return [["Installed shims", ...lines]];
+}
+
 /** The counts, the findings and the coverage gaps of what was scanned. */
 function results(context: Context): string[][] {
   const { report, width } = context;
@@ -448,6 +492,7 @@ function results(context: Context): string[][] {
     ...(suppressed.length === 0
       ? []
       : [["Suppressed (not listed or counted above)", ...suppressedLines(suppressed, context)]]),
+    ...installed(context),
     coverage(context),
   ];
 }

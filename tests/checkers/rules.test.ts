@@ -20,7 +20,7 @@ const only = <T>(item: T | undefined): T => {
   if (item === undefined) throw new Error("the test input lacks an item");
   return item;
 };
-const TODAY = "2026-12-24";
+const TODAY = "2026-12-28";
 
 let base: RulesInput;
 beforeAll(async () => {
@@ -89,7 +89,7 @@ describe("sources (R3)", () => {
     expect(run((i) => (first(i).url = "http://supabase.com/docs/a")).length).toBe(1);
   });
   test("a date in the future, before the floor, or malformed", () => {
-    expect(run((i) => (first(i).read = "2026-12-25"))).toEqual([
+    expect(run((i) => (first(i).read = "2026-12-29"))).toEqual([
       expect.stringContaining("in the future"),
     ]);
     expect(run((i) => (first(i).read = "2026-11-24"))).toEqual([
@@ -147,8 +147,8 @@ describe("self-hosted overrides (R3, R11)", () => {
     expect(run((i) => (only(override(i).sources[0]).url = "https://example.com/a"))).toEqual([
       expect.stringMatching(/self_hosted: source 'https:\/\/example.com\/a' is not on an accepted/),
     ]);
-    expect(run((i) => (only(override(i).sources[0]).read = "2026-12-25"))).toEqual([
-      expect.stringContaining("self_hosted: source read date 2026-12-25 is in the future"),
+    expect(run((i) => (only(override(i).sources[0]).read = "2026-12-29"))).toEqual([
+      expect.stringContaining("self_hosted: source read date 2026-12-29 is in the future"),
     ]);
     expect(run((i) => (override(i).sources = []))).toEqual([
       expect.stringContaining("self_hosted: cites no source"),

@@ -33,6 +33,7 @@ export {
   EXPOSED_SCHEMA_SOURCES,
   FACT_SOURCES,
   INPUT_STATUSES,
+  INSTALLED_SHIM_STATES,
   INPUTS,
   INVENTORY_STATES,
   MATCHER_KINDS,
@@ -58,6 +59,7 @@ export {
   type FactSource,
   type Input,
   type InputStatus,
+  type InstalledShimState,
   type InventoryState,
   type MatcherKind,
   type OutputFormat,
@@ -92,6 +94,7 @@ export type {
 export type {
   AuditReport,
   ConfigReport,
+  InstalledShim,
   PlatformReport,
   RenderOptions,
   RuleSummary,

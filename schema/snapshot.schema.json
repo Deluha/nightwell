@@ -409,7 +409,13 @@
         "type": "object",
         "properties": {
           "on": { "$ref": "#/$defs/Subject" },
-          "length_bucket": { "enum": ["0", "1-7", "8-31", "32-127", "128+"] }
+          "length_bucket": { "enum": ["0", "1-7", "8-31", "32-127", "128+"] },
+          "shim": {
+            "anyOf": [
+              { "type": "string", "pattern": "^nightwell-shim:[a-z0-9-]{1,64}:[0-9]{1,6}$" },
+              { "type": "null" }
+            ]
+          }
         },
         "required": ["on", "length_bucket"],
         "additionalProperties": false

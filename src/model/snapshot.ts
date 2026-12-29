@@ -232,7 +232,11 @@ export interface CatalogSnapshot {
   /** Settings that apply to a database for every role. */
   database_settings: { name: string; database: string | null; value: Expression }[];
   dependencies: { from: ObjectRef; to: ObjectRef }[];
-  comments: { on: ObjectRef; length_bucket: LengthBucket }[];
+  /**
+   * `shim` is the comment itself when the whole of it is a shim marker, else null; an older snapshot
+   * lacks the field.
+   */
+  comments: { on: ObjectRef; length_bucket: LengthBucket; shim?: string | null }[];
   /**
    * Scheduled jobs; `command` is the command as redacted tokens, null when the row is over the field cap
    * or the redactor's token cap tripped (`over_cap` is false then). A name over the cap reads `job <id>`;

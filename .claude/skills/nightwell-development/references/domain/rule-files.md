@@ -241,6 +241,9 @@ has none; the text is not encoded there, the renderers encode it. Findings are s
 The score is computed after the rules: `analyzeWith` takes the shares from the facts, and `scannedReport`
 scores again once the code findings are joined, carrying the shares over (`score.md`).
 
+After suppressions, `analyze` sets `shim` on each database finding whose rule a shipped shim answers
+(`shims.md`, which also lists the exceptions); no rule file names a shim.
+
 ## Facts
 
 `extractFacts` (`src/engine/facts.ts`) turns a catalog snapshot into a `FactBase`: per subject a list of
@@ -301,6 +304,10 @@ object whose `extension` is set (the `extension` subject itself stays; so does a
 extension-owned relation, sequence or routine). A grant whose grantee is the object's owner is skipped
 too (owner privileges are implicit); so is a grant on a relation or routine that is missing from a `relations` or `routines` read that is not complete (its owner and extension are unknown). Policies and triggers on a table of a managed schema (users add
 them) and `extension` subjects, wherever the extension is installed, `pg_catalog` included, are kept.
+
+The `table-trigger` rules (families `auth`, `storage`, `realtime`) match a kept trigger by its table's schema.
+A trigger that calls a function of that same schema, as its trigger function or in its WHEN condition, is not
+matched, so a user's trigger of that shape is not reported. Triggers on extension tables (`cron`, `pgsodium`) are not covered.
 
 What the pack's `platform.managed_schemas` skip depends on the platform inventory selected for the scan
 (`#platform-inventory`):

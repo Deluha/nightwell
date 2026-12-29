@@ -1,0 +1,42 @@
+Usage: nightwell shims --out <dir> [options]
+
+Write the compatibility shims one database needs, without applying them.
+
+Options:
+  --db <source>            Where the connection string comes from (default env:NIGHTWELL_DATABASE_URL):
+                           env:NAME, file:PATH (owner-only), or - for standard input
+  --snapshot <file>        Read a snapshot instead of connecting
+  --ssl-ca <file>          A PEM file with the certificate authority to trust for the database, instead of the default roots
+  --tls-no-verify          Do not verify the database's TLS certificate; refused for hosted platform hosts
+  --timeout <seconds>      Whole-scan deadline (default 120)
+  --rules <dir>            Add the detection rules of an external pack: a directory with a manifest.yaml and
+                           the rule files it lists
+  --no-bypass-role         Write for services that allow no role bypassing row security: explicit per-table
+                           policies instead
+  --allow-gaps             Exit 0 although coverage is incomplete
+  --out <dir>              Write the files into this directory, mode 600; a missing directory is created,
+                           an existing file is never overwritten without --force
+  --force                  Replace existing files in the --out directory; a symbolic link is never replaced
+  --quiet                  Print nothing on standard error except errors
+  --verbose                Print progress on standard error and list every subject in the summary
+  --color                  Colour the terminal summary; the default is a terminal without NO_COLOR or
+                           TERM=dumb, or FORCE_COLOR
+  --no-color               Never colour; the last of --color and --no-color wins
+  -h, --help               Show this help
+
+shims scans no code and reads no configuration file. It applies nothing: review the
+files, then apply the .apply.sql files in the order of their numbers.
+A function body held as text records no dependency, so what only such a body reads
+selects no shim and gets no column in the stand-in user table.
+
+Exit codes:
+  0  Done, whatever the findings
+  2  Usage or configuration error
+  3  Connection or runtime error
+  4  Coverage is incomplete, unless --allow-gaps
+
+Examples:
+  nightwell shims --out shims
+      Write the shims for the database in NIGHTWELL_DATABASE_URL into the directory shims
+  nightwell shims --snapshot catalog.json --no-bypass-role --out shims
+      Write them from a snapshot, for services that allow no bypass role

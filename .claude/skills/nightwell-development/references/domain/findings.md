@@ -9,7 +9,8 @@ The definitions are confirmed by the owner (`ROADMAP.md`, Phase 2) and defined o
 the catalog snapshot in `src/model/snapshot.ts`, the report in `src/model/report.ts`, the typed errors
 in `src/model/errors.ts`. The JSON Schemas in
 `schema/` are generated from the model by `npm run schemas`; never edit them by hand. Report, snapshot,
-rule file and pack manifest each carry `schema_version: 1`.
+rule file, pack manifest and shim index each carry `schema_version: 1`; the shim index's shape is in
+`src/model/shim.ts` and described in `shims.md`.
 
 The snapshot header and the report carry `tls`: `verified`, `unverified` (`--tls-no-verify`) or `none`
 (no TLS, a local connection). A `ConnectionError` carries `failure` (one of `CONNECTION_FAILURES`) and
@@ -95,6 +96,9 @@ is one call; what their callbacks receive is not followed unless it is for anoth
 not written as an identifier, or looks like a key, is `?`, and a symbol with such a part is null or the
 enclosing named one.
 
+A database finding whose rule a compatibility shim answers carries `shim`, the shim's id (`shims.md`, which also
+lists the exceptions). The key is present only then and changes no id, order, count, severity or confidence.
+
 A code finding of an audit with a database, scanned or from a snapshot, can carry `reaches`: the subject of the
 object its call names, built as the database subject of that object is. The key is present only then, and
 changes no id, order, count, severity or confidence. Which calls name an object is the pack's `database_links`
@@ -176,7 +180,9 @@ area (`score.md`); a report written before it existed has none. When no database
 gaps of the code scan and of the project configuration (all three empty from `analyze` itself) and `created_at` is the time of the run; which
 runs give none is decided by `databaseRequested` (`src/cli/db-source.ts`). A finding may carry `suppression` (`reason`,
 `expires`, `expired`, and `by: "inline"` when an inline directive suppressed it rather than the configuration
-file); a suppressed finding stays in the report.
+file); a suppressed finding stays in the report. The optional `installed_shims` lists each shim the database
+carries (`id`, `version`, `shipped_version`, `state`, `dependents` as subjects) and is absent when there is
+none; `state` is one of `INSTALLED_SHIM_STATES` (`shims.md#shims-on-the-target`).
 The exposed schemas come from `--exposed-schemas` (`flag`), else from the configuration file's
 `exposed_schemas` (`config`), else from a role or database setting of the pack's
 `exposed_schemas_setting` whose value was kept (`setting`, the first role setting, then the first
@@ -291,10 +297,12 @@ lists at most 500,000 entries, directories and ignored ones included (`limit-exc
 `render(report, "terminal", options)` in `src/report/terminal.ts` prints, in order: a header (pack version,
 label); a warning when `tls` is `unverified`; a warning on the connecting role's posture, when it has one;
 the inputs; when a configuration file applied, its path, digest and the count of rules switched off; the
-platform lines, with the hosted reference; the counts; the dependency score by area (`score.md`); the
+platform lines, with the hosted reference; the counts; the dependency score by area (`score.md`, with the
+split by resolution beside each row, or under it where the width does not allow); the
 findings grouped by area and rule; the
 `possible` and experimental sections; when any suppression has not expired, a block of its own counting the
-findings suppressed, by `<path>` or by inline directives; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
+findings suppressed, by `<path>` or by inline directives; when shims are installed, one line for each with its
+version, state and count of dependent objects; coverage gaps; what was not assessed; the rule pack version, a line for each external pack
 (name, version, digest) and a note when a rule carries the wording `hosted-deployment-unknown` (a
 self-hosted wording exists, but the deployment is unknown, so the hosted one is used); the two fixed
 statements of R11; and the next-step commands. A finding whose suppression has not expired is left out of
@@ -317,7 +325,8 @@ sentence takes the place of the counts and findings, and coverage gaps are still
   counted whatever their confidence.
 - A code finding is listed as `<call> at <file>:<line>:<column>`. Inline suppressions are counted on a line of
   their own, apart from those of the configuration file.
-- A group shows the rule title, id, severity, tie kind, count and the first three subjects; `verbose` lists
+- A group shows the rule title, id, severity, tie kind, count, the shim that answers it (with how many of its
+  findings, when not all) and the first three subjects; `verbose` lists
   every subject on a line of its own: the subject, its confidence and its evidence path, cut to the width
   from the path first (a subject too long for its line keeps its start and end), then
   `reaches <kind> <name>` on a further-indented line. Severity is always a word; colour (SGR only) is decoration and is on
@@ -371,5 +380,7 @@ Beside the objects, the snapshot holds three kinds of fact that are not objects:
   readable or holds no plain identifier. With the extension versions and the server version they are
   the platform fingerprint. The header's `platform_host` says whether the connection host matched the
   pack's platform host shapes; a snapshot read from a file keeps what the file says.
+- A comment's text is not held: it has a length bucket and `shim`, the whole comment when it is a shim
+  marker, else `null` (a snapshot written before the field has none).
 - `dependencies` and `comments` refer to objects by subject; a dependency on a sequence, or on an
   object of a kind not listed in `SUBJECT_KINDS`, is dropped.

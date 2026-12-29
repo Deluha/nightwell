@@ -126,3 +126,25 @@ rules:
         - { subject-kind: [security-label] }
         - { extension: { exact: pgsodium } }
         - not: { in-schema: { exact: pgsodium } }
+  - id: db.ext.pgsodium-call
+    title: Call to a pgsodium function
+    area: database
+    category: extension
+    severity: needs-redesign
+    tie_kind: postgres-extension
+    status: stable
+    since: "0.1.0"
+    verified: "2026-12-28"
+    component: { name: "pgsodium", licence: "PostgreSQL (by text)" }
+    rationale: "The pgsodium guide describes pgsodium as an extension that gives SQL access to libsodium's cryptographic algorithms and says it is pending deprecation. It says pgsodium and Vault share the same per-project root encryption key."
+    resolution: "The destination has to offer pgsodium and, for data encrypted with the project's key, that key; or the call has to be replaced."
+    message: "{subject} calls {matched}."
+    sources:
+      - {
+          url: "https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx",
+          read: 2026-12-28,
+        }
+    match:
+      all:
+        - { calls-routine: { prefix: "pgsodium." } }
+        - not: { in-schema: { exact: pgsodium } }

@@ -17,37 +17,37 @@ Severity and tie kind are two counts of the same ties; the blocks are not added 
 Counted findings: 105 certain, 31 probable
 
 Dependency score by area
-Confidence  redesign  replacement  |  extension  open-source  hosted-only
+Confidence  redesign  replacement  |  extension  open-source  hosted-only  |  by shim  per item
 database: band medium, status incomplete
   gaps: database not provided, code incomplete
-  certain          0           26  |          0           25            1
-  probable         0            2  |          0            2            0
-  possible         0            1  |          0            1            0
+  certain          0           26  |          0           25            1  |        0        26
+  probable         0            2  |          0            2            0  |        0         2
+  possible         0            1  |          0            1            0  |        0         1
 auth: band high, status incomplete
   gaps: database not provided, code incomplete
-  certain         14           15  |          0           29            0
-  probable         0            0  |          0            0            0
-  possible         0            0  |          0            0            0
+  certain         14           15  |          0           29            0  |        0        29
+  probable         0            0  |          0            0            0  |        0         0
+  possible         0            0  |          0            0            0  |        0         0
 storage: band high, status incomplete
   gaps: database not provided, code incomplete
-  certain         14            0  |          0           14            0
-  probable         0            0  |          0            0            0
-  possible         0            0  |          0            0            0
+  certain         14            0  |          0           14            0  |        0        14
+  probable         0            0  |          0            0            0  |        0         0
+  possible         0            0  |          0            0            0  |        0         0
 realtime: band medium, status incomplete
   gaps: database not provided, code incomplete
-  certain          7            0  |          0            7            0
-  probable         0            0  |          0            0            0
-  possible         0            0  |          0            0            0
+  certain          7            0  |          0            7            0  |        0         7
+  probable         0            0  |          0            0            0  |        0         0
+  possible         0            0  |          0            0            0  |        0         0
 edge-functions: band medium, status incomplete
   gaps: database not provided, code incomplete
-  certain          9           10  |          0            9           10
-  probable         0            0  |          0            0            0
-  possible         0            0  |          0            0            0
+  certain          9           10  |          0            9           10  |        0        19
+  probable         0            0  |          0            0            0  |        0         0
+  possible         0            0  |          0            0            0  |        0         0
 rest: band medium, status incomplete
   gaps: database not provided, code incomplete
-  certain          0           10  |          0            7            3
-  probable         0           24  |          0           24            0
-  possible         0            0  |          0            0            0
+  certain          0           10  |          0            7            3  |        0        10
+  probable         0           24  |          0           24            0  |        0        24
+  possible         0            0  |          0            0            0  |        0         0
 Each confidence counts an item once; tie kinds are not added together. The score is not an effort or
 time estimate.
 

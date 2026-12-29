@@ -242,7 +242,7 @@ not guard against temp-table creation.
 | 4 — Tel'arn: application code scan | Merged | [#17](https://github.com/Deluha/nightwell/pull/17) |
 | 5 — Krosus: dependency score | Merged | [#21](https://github.com/Deluha/nightwell/pull/21) |
 | 6 — Elisande: compatibility shims and the portability proof | Merged | [#22](https://github.com/Deluha/nightwell/pull/22) |
-| 7 — Etraeus: migration plan and options | In progress | |
+| 7 — Etraeus: migration plan and options | In review | [#23](https://github.com/Deluha/nightwell/pull/23) |
 | 8 — Aluriel: HTML and Markdown report | Not started | |
 | 9 — Tichondrius: lock-in gate, SARIF and drift watch | Not started | |
 | 10 — Release | Not started | |

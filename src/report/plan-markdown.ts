@@ -30,7 +30,7 @@ function code(value: string): string {
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 
-const prose = (text: string): string => encode(text).replace(/[`*_[\]<>#~!|@]/g, "\\$&");
+const prose = (text: string): string => encode(text).replace(/[\\`*_[\]<>#~!|@]/g, "\\$&");
 
 /** A link only to an https address that holds nothing a link destination could be ended with. */
 function linkable(url: string): boolean {

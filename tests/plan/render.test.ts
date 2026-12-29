@@ -34,6 +34,14 @@ describe("the printed plan", () => {
     },
   );
 
+  test("shows an encoded control character apart from a hand-written escape in Markdown", () => {
+    const title = "\u001b \\x1b \\*";
+    const steps = plan.steps.map((step, at) => (at === 0 ? { ...step, title } : step));
+    expect(renderPlanMarkdown(report, { ...plan, steps })).toContain(
+      String.raw`- [ ] **\\x1b \\\\x1b \\\\\***`,
+    );
+  });
+
   test("keeps the lines of what a step comes after within 80 columns", () => {
     const lines = renderPlanTerminal(report, plan, { width: 80 }).split("\n");
     const after: string[] = [];

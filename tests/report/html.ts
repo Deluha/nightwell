@@ -83,7 +83,9 @@ export function readHtml(html: string): Page {
       at += closing[0].length;
       continue;
     }
-    const start = /^<([a-z0-9]+)((?: [a-z0-9-]+(?:="[^"<>]*")?)*)>/.exec(html.slice(at, at + 2000));
+    const start = /^<([a-z0-9]+)((?: [a-z0-9-]+(?:="[^"<>]*")?)*)\s*>/.exec(
+      html.slice(at, at + 2000),
+    );
     const tag = start?.[1] ?? "";
     const allowed = TAGS[tag];
     if (start === null || allowed === undefined) {
@@ -99,7 +101,9 @@ export function readHtml(html: string): Page {
     page.elements.push({ tag, attributes });
     at += start[0].length;
     if (tag === "style" || tag === "script") {
-      const end = html.indexOf(`</${tag}>`, at);
+      const end = at + html.slice(at).search(new RegExp(`</${tag}`, "i"));
+      // A browser ends the element at any spelling of the closing tag; the page writes only this one.
+      if (!html.startsWith(`</${tag}>`, end)) throw new Error(`${tag} is not closed`);
       page.raw[tag].push(html.slice(at, end));
       at = end + tag.length + 3;
     } else if (!VOID.has(tag)) {

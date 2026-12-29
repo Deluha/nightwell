@@ -15,7 +15,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["bin/**/*.js", ".claude/hooks/**/*.js", "data/report/*.js", "*.config.js"],
+    files: ["bin/**/*.js", ".claude/hooks/**/*.js", "data/report/report.js", "*.config.js"],
     ...tseslint.configs.disableTypeChecked,
   },
   prettier,

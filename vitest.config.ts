@@ -10,6 +10,8 @@ export default defineConfig({
     // fixture lists every role; live files therefore run one after another.
     fileParallelism: process.env["NIGHTWELL_LIVE"] !== "1",
     setupFiles: ["tests/setup/offline.ts"],
+    // The hosted Windows runners need several times as long as the others for the heavier tests.
+    ...(process.platform === "win32" ? { testTimeout: 30_000 } : {}),
     coverage: {
       provider: "v8",
       include: [

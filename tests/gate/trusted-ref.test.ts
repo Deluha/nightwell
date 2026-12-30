@@ -1,17 +1,22 @@
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
+  accessSync,
   chmodSync,
+  constants,
+  existsSync,
   mkdirSync,
   readFileSync,
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 import { describe, expect, test } from "vitest";
 import { urlFor } from "../proofs/live.ts";
 import { EXIT_GATE, EXIT_OK, EXIT_USAGE } from "../../src/cli/exit.ts";
@@ -28,7 +33,24 @@ const BASELINE = "nightwell.baseline.json";
 const CONFIG = "nightwell.config.json";
 const PATH = process.env["PATH"] ?? "";
 const HOME = tempDir();
-const REAL_GIT = execFileSync("/bin/sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+// On Windows a link needs a privilege, and a script cannot stand in for git.exe.
+const WINDOWS = process.platform === "win32";
+
+function realGit(): string {
+  const name = WINDOWS ? "git.exe" : "git";
+  for (const entry of PATH.split(delimiter).filter((one) => isAbsolute(one))) {
+    const file = join(entry, name);
+    if (!existsSync(file) || !statSync(file).isFile()) continue;
+    try {
+      accessSync(file, constants.X_OK);
+      return file;
+    } catch {
+      // Not a program: the next directory may hold one.
+    }
+  }
+  throw new Error(`No ${name} is in the directories of PATH.`);
+}
+const REAL_GIT = realGit();
 
 // The stand-in author comes from the environment; no configuration of git is read or written.
 const GIT_ENV = {
@@ -346,7 +368,7 @@ export const db = createClient("http://localhost", "k");
     expect(document.newly_skipped).toEqual([{ path: "web/a.ts", reason: "too-large" }]);
   });
 
-  test("a source file, and a directory, replaced by a link", async () => {
+  test.skipIf(WINDOWS)("a source file, and a directory, replaced by a link", async () => {
     const dir = await repository((at) => {
       write(at, "lib/c.ts", "export const x = 1;\n");
     });
@@ -405,7 +427,8 @@ export const db = createClient("http://localhost", "k");
 
   test("the summary names the differences, encoded", async () => {
     const dir = await repository();
-    write(dir, "web/\u001b[2J.ts", call("second"));
+    // Windows has no control character in a file name.
+    write(dir, WINDOWS ? "web/[2J.ts" : "web/\u001b[2J.ts", call("second"));
     write(dir, ".gitignore", "*.ts\n!a.ts\n");
     config(dir, { ignore: ["x/"] });
     git(dir, "add", "-A", "-f");
@@ -501,11 +524,14 @@ describe("an external pack of the repository", { timeout: 120_000 }, () => {
     await changed(dir);
   });
 
-  test("a file added, a file removed and a link in it fail", async () => {
+  test("a file added to it fails", async () => {
     const dir = await withPack();
     write(dir, "pack/more/extra.txt", "x");
     await changed(dir);
-    rmSync(join(dir, "pack", "more"), { recursive: true });
+  });
+
+  test.skipIf(WINDOWS)("a file removed and a link in it fail", async () => {
+    const dir = await withPack();
     renameSync(join(dir, "pack", "team.yaml"), join(dir, "team.yaml"));
     symlinkSync("../team.yaml", join(dir, "pack", "team.yaml"));
     const result = await run(dir, [...RULES, ...TRUSTED]);
@@ -525,7 +551,7 @@ describe("an external pack of the repository", { timeout: 120_000 }, () => {
     await changed(dir);
   });
 
-  test("a pack the ref does not have, and one reached through a link", async () => {
+  test("a pack the ref does not have", async () => {
     const dir = await withPack();
     teamPack(join(dir, "other"));
     const absent = await checked(dir, "--rules", "other", ...TRUSTED);
@@ -533,6 +559,10 @@ describe("an external pack of the repository", { timeout: 120_000 }, () => {
       change: "rules-changed",
       detail: "other",
     });
+  });
+
+  test.skipIf(WINDOWS)("a pack reached through a link", async () => {
+    const dir = await withPack();
     symlinkSync("pack", join(dir, "linked"));
     const linked = await run(dir, ["--rules", "linked", ...TRUSTED]);
     expect(linked.code).toBe(EXIT_USAGE);
@@ -661,7 +691,7 @@ process.exit(run.status ?? 1);
 }
 
 describe("a hostile repository and git", { timeout: 120_000 }, () => {
-  test("git gets a fixed environment and nothing else", async () => {
+  test.skipIf(WINDOWS)("git gets a fixed environment and nothing else", async () => {
     const dir = await repository();
     const stub = recording();
     const result = await capture(["check", ...TRUSTED], {
@@ -679,7 +709,11 @@ describe("a hostile repository and git", { timeout: 120_000 }, () => {
     expect(seen.length).toBeGreaterThan(2);
     for (const { env, argv } of seen) {
       expect(argv.slice(0, 2)).toEqual(["-c", "core.fsmonitor=false"]);
-      expect(Object.keys(env).sort()).toEqual([
+      // macOS itself adds this one to every process.
+      const given = Object.keys(env).filter(
+        (key) => !(process.platform === "darwin" && key === "__CF_USER_TEXT_ENCODING"),
+      );
+      expect(given.sort()).toEqual([
         "GIT_ALLOW_PROTOCOL",
         "GIT_CONFIG_NOSYSTEM",
         "GIT_LITERAL_PATHSPECS",
@@ -696,12 +730,15 @@ describe("a hostile repository and git", { timeout: 120_000 }, () => {
   test("a git planted in the project is never run", async () => {
     const dir = await repository();
     const ran = join(tempDir(), "ran");
-    write(dir, "git", `#!/bin/sh\ntouch '${ran}'\nexit 1\n`);
-    chmodSync(join(dir, "git"), 0o755);
-    write(dir, "tools/git", `#!/bin/sh\ntouch '${ran}'\nexit 1\n`);
-    chmodSync(join(dir, "tools", "git"), 0o755);
+    // On Windows the planted files are no program, so running one would fail the check.
+    const name = WINDOWS ? "git.exe" : "git";
+    const planted = WINDOWS ? "no program\n" : `#!/bin/sh\ntouch '${ran}'\nexit 1\n`;
+    write(dir, name, planted);
+    chmodSync(join(dir, name), 0o755);
+    write(dir, `tools/${name}`, planted);
+    chmodSync(join(dir, "tools", name), 0o755);
     const linked = tempDir();
-    symlinkSync(join(dir, "git"), join(linked, "git"));
+    if (!WINDOWS) symlinkSync(join(dir, name), join(linked, name));
     commit(dir);
     const hostile = [dir, join(dir, "tools"), ".", "", "tools", linked, PATH].join(delimiter);
     const result = await run(dir, TRUSTED, { PATH: hostile, HOME });
@@ -766,19 +803,21 @@ describe("a hostile repository and git", { timeout: 120_000 }, () => {
     const dir = await repository();
     commit(dir);
     const clone = join(tempDir(), "clone");
-    git(dir, "clone", "-q", "--depth=1", "--no-tags", `file://${realpathSync(dir)}`, clone);
+    git(dir, "clone", "-q", "--depth=1", "--no-tags", pathToFileURL(realpathSync(dir)).href, clone);
     const result = await run(clone, TRUSTED);
     expect(result.code).toBe(EXIT_USAGE);
     expect(result.err).toContain("The clone is shallow");
   });
 
-  test("no repository, and a directory reached through a link, are refused", async () => {
+  test("no repository is refused", async () => {
     const outside = tempDir();
     write(outside, "web/a.ts", call("first"));
     const none = await run(outside, TRUSTED);
     expect(none.code).toBe(EXIT_USAGE);
     expect(none.err).toContain("in a git repository");
+  });
 
+  test.skipIf(WINDOWS)("a directory reached through a link is refused", async () => {
     const dir = await repository(() => {}, ["app"]);
     renameSync(join(dir, "app"), join(dir, "moved"));
     symlinkSync("moved", join(dir, "app"));
@@ -954,23 +993,41 @@ describe("a tie the scan is kept from reading", { timeout: 120_000 }, () => {
     expect(document.newly_skipped).toEqual([]);
   });
 
+  const named = (byte: number): Buffer[] => [Buffer.from([byte]), Buffer.from(".ts")];
   const undecodable = (dir: string, byte: number): void => {
-    const name = [Buffer.from(join(dir, "web", "a")), Buffer.from([byte]), Buffer.from(".ts")];
+    const name = [Buffer.from(join(dir, "web", "a")), ...named(byte)];
     writeFileSync(Buffer.concat(name), call("second"));
+  };
+  /** The same names in the index alone: macOS refuses such a file, and Windows cannot hold one. */
+  const indexed = (dir: string, bytes: number[]): void => {
+    const stored = { cwd: dir, env: GIT_ENV, input: call("second"), encoding: "utf8" as const };
+    const id = execFileSync(REAL_GIT, ["hash-object", "-w", "--stdin"], stored).trim();
+    const start = Buffer.from(`100644 ${id} 0\tweb/a`);
+    const input = Buffer.concat(bytes.flatMap((byte) => [start, ...named(byte), Buffer.alloc(1)]));
+    const options = { cwd: dir, env: GIT_ENV, input };
+    execFileSync(REAL_GIT, ["update-index", "--add", "-z", "--index-info"], options);
   };
 
   test("names that are not UTF-8 are listed, each as its own", async () => {
+    const onDisk = process.platform === "linux";
     const dir = await repository();
-    undecodable(dir, 0xfe);
-    undecodable(dir, 0xff);
-    write(dir, "web/a\\xff.ts", "export const a = 1;\n");
-    write(dir, ".gitignore", "web/a\\\\xff.ts\n");
-    git(dir, "add", "-f", "web/a\\xff.ts");
+    if (onDisk) {
+      undecodable(dir, 0xfe);
+      undecodable(dir, 0xff);
+    }
+    // Windows takes a backslash for a separator, so no file is named like an escaped one there.
+    if (!WINDOWS) {
+      write(dir, "web/a\\xff.ts", "export const a = 1;\n");
+      write(dir, ".gitignore", "web/a\\\\xff.ts\n");
+      git(dir, "add", "-f", "web/a\\xff.ts");
+    }
     commit(dir);
+    // After the commit: its `add -A` would take out an entry that has no file.
+    if (!onDisk) indexed(dir, [0xfe, 0xff]);
     const { code, document } = await checked(dir, ...TRUSTED);
     expect(code).toBe(EXIT_GATE);
     expect(document.newly_skipped.map(({ path, reason }) => [path, reason])).toEqual([
-      ["web/a\\\\xff.ts", "gitignore"],
+      ...(WINDOWS ? [] : [["web/a\\\\xff.ts", "gitignore"]]),
       ["web/a\\xfe.ts", "not-read"],
       ["web/a\\xff.ts", "not-read"],
     ]);
@@ -1043,7 +1100,8 @@ describe("what the trusted run is told", { timeout: 120_000 }, () => {
     commit(source);
     git(source, "config", "uploadpack.allowFilter", "true");
     const clone = join(tempDir(), "clone");
-    git(source, "clone", "-q", "--filter=blob:none", `file://${source}`, clone);
+    const url = pathToFileURL(realpathSync(source)).href;
+    git(source, "clone", "-q", "--filter=blob:none", url, clone);
     const blob = git(source, "rev-parse", `base:${BASELINE}`).trim();
     const missing = () => git(clone, "rev-list", "--objects", "--missing=print", "base");
     expect(missing()).toContain(`?${blob}`);
@@ -1054,7 +1112,7 @@ describe("what the trusted run is told", { timeout: 120_000 }, () => {
     expect(missing()).toContain(`?${blob}`);
   });
 
-  test("the ref is never read as an option of git", async () => {
+  test.skipIf(WINDOWS)("the ref is never read as an option of git", async () => {
     const dir = await repository();
     const stub = recording();
     expect((await run(dir, TRUSTED, stub.env)).code).toBe(EXIT_OK);
@@ -1065,7 +1123,7 @@ describe("what the trusted run is told", { timeout: 120_000 }, () => {
     expect(verify.slice(-2)).toEqual(["--end-of-options", "base^{commit}"]);
   });
 
-  test("git that does not answer is stopped at the deadline", async () => {
+  test.skipIf(WINDOWS)("git that does not answer is stopped at the deadline", async () => {
     const dir = await repository();
     const bin = tempDir();
     write(bin, "git", `#!${process.execPath}\nsetTimeout(() => {}, 60_000);\n`);
@@ -1076,16 +1134,24 @@ describe("what the trusted run is told", { timeout: 120_000 }, () => {
     expect(performance.now() - deadline).toBeLessThan(10_000);
   });
 
-  test("--config through a link that leads into the repository is not moved", async () => {
-    const dir = await repository((at) => {
-      config(at, {}, "ci.json");
-    });
-    const outside = join(tempDir(), "link");
-    symlinkSync(dir, outside);
-    const { code, document } = await checked(dir, "--config", join(outside, "ci.json"), ...TRUSTED);
-    expect(document.gate_changed).toEqual([]);
-    expect(code).toBe(EXIT_OK);
-  });
+  test.skipIf(WINDOWS)(
+    "--config through a link that leads into the repository is not moved",
+    async () => {
+      const dir = await repository((at) => {
+        config(at, {}, "ci.json");
+      });
+      const outside = join(tempDir(), "link");
+      symlinkSync(dir, outside);
+      const { code, document } = await checked(
+        dir,
+        "--config",
+        join(outside, "ci.json"),
+        ...TRUSTED,
+      );
+      expect(document.gate_changed).toEqual([]);
+      expect(code).toBe(EXIT_OK);
+    },
+  );
 
   test("a blob the clone does not hold is said to be missing", async () => {
     const dir = await repository();
@@ -1133,7 +1199,7 @@ describe("a trusted run that cannot compare the skipped files", { timeout: 120_0
     expect((await checked(dir)).document.skipped_listed.current).toBe(false);
   });
 
-  test("git failing to list the files fails it", async () => {
+  test.skipIf(WINDOWS)("git failing to list the files fails it", async () => {
     const dir = await repository();
     const env = failingToList();
     const result = await run(dir, TRUSTED, env);
@@ -1150,7 +1216,7 @@ describe("links, modes and limits", { timeout: 120_000 }, () => {
     expect(result.err).toContain(message);
   };
 
-  test("--config through a link of the repository is refused", async () => {
+  test.skipIf(WINDOWS)("--config through a link of the repository is refused", async () => {
     const dir = await repository((at) => {
       config(at, {}, "cfg/ci.json");
     });
@@ -1158,7 +1224,7 @@ describe("links, modes and limits", { timeout: 120_000 }, () => {
     await refused(dir, ["--config", "linked/ci.json"], "goes through a symbolic link");
   });
 
-  test("a head configuration that became a link is unreadable", async () => {
+  test.skipIf(WINDOWS)("a head configuration that became a link is unreadable", async () => {
     const dir = await repository((at) => {
       config(at, {});
     });
@@ -1169,7 +1235,7 @@ describe("links, modes and limits", { timeout: 120_000 }, () => {
     expect(document.gate_changed).toContainEqual({ change: "config-unreadable", detail: null });
   });
 
-  test("a head baseline reached through a link is unreadable", async () => {
+  test.skipIf(WINDOWS)("a head baseline reached through a link is unreadable", async () => {
     const dir = tempDir();
     git(dir, "init", "-q");
     write(dir, "web/a.ts", call("first"));
@@ -1185,14 +1251,16 @@ describe("links, modes and limits", { timeout: 120_000 }, () => {
     expect(document.gate_changed).toContainEqual({ change: "baseline-unreadable", detail: null });
   });
 
-  test("a link as the ref's baseline, and a configuration of the ref over its limit", async () => {
+  test.skipIf(WINDOWS)("a link as the ref's baseline", async () => {
     const linked = await repository();
     renameSync(join(linked, BASELINE), join(linked, "b.json"));
     symlinkSync("b.json", join(linked, BASELINE));
     commit(linked);
     git(linked, "tag", "-f", "base");
     await refused(linked, [], "is a link, a submodule or a directory in the trusted ref");
+  });
 
+  test("a configuration of the ref over its limit", async () => {
     const large = await repository();
     write(large, CONFIG, `{"schema_version":1}${" ".repeat(MAX_CONFIG_BYTES)}`);
     commit(large);
@@ -1234,18 +1302,21 @@ describe("links, modes and limits", { timeout: 120_000 }, () => {
     expect(await held(dir)).toBe(false);
   });
 
-  test("a link of the ref's pack that became a file of the same bytes is not held", async () => {
-    const dir = await packed(() => {});
-    symlinkSync("x", join(dir, "pack", "extra"));
-    commit(dir);
-    git(dir, "tag", "-f", "base");
-    rmSync(join(dir, "pack", "extra"));
-    write(dir, "pack/extra", "x");
-    expect(await held(dir)).toBe(false);
-  });
+  test.skipIf(WINDOWS)(
+    "a link of the ref's pack that became a file of the same bytes is not held",
+    async () => {
+      const dir = await packed(() => {});
+      symlinkSync("x", join(dir, "pack", "extra"));
+      commit(dir);
+      git(dir, "tag", "-f", "base");
+      rmSync(join(dir, "pack", "extra"));
+      write(dir, "pack/extra", "x");
+      expect(await held(dir)).toBe(false);
+    },
+  );
 });
 
-describe("what git is run with", { timeout: 120_000 }, () => {
+describe.skipIf(WINDOWS)("what git is run with", { timeout: 120_000 }, () => {
   test("the repository is named to it, never looked for", async () => {
     const dir = await repository();
     const stub = recording();

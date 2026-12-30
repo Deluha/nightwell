@@ -18,7 +18,8 @@ import {
   UNKNOWN_STEP,
   type StepView,
 } from "./plan-view.ts";
-import { coverage, STATEMENTS, wrap } from "./terminal.ts";
+import { coverage, wrap } from "./terminal.ts";
+import { STATEMENTS, UNVERIFIED_TLS } from "./wording.ts";
 
 const DEFAULT_WIDTH = 100;
 const MIN_WIDTH = 80;
@@ -83,7 +84,12 @@ function stepLines(view: StepView, context: Context): string[] {
       : [`${BODY}Findings`, ...findings.flatMap((group) => findingLines(group, context))]),
     ...(shims.length === 0
       ? []
-      : labelled("Interim shims:", shimEntries(shims, encode, encode), ",", width)),
+      : labelled(
+          "Interim shims:",
+          shimEntries(shims, encode, encode).map((parts) => parts.join("")),
+          ",",
+          width,
+        )),
     ...options.flatMap(({ area, kinds }) => [
       `${BODY}Options, ${encode(area)}`,
       ...kinds.flatMap(({ title, entries }) => {
@@ -114,9 +120,7 @@ export function renderPlanTerminal(
       : ` · label: ${encodeWithin(report.label, Math.max(10, width - base.length - 10))}`;
   const posture = report.connecting_role === null ? null : postureWarning(report.connecting_role);
   const warnings = [
-    ...(report.tls === "unverified"
-      ? ["TLS certificate verification was turned off for this scan."]
-      : []),
+    ...(report.tls === "unverified" ? [UNVERIFIED_TLS] : []),
     ...(posture === null ? [] : [posture]),
   ];
   const states = inputStates(report).map(

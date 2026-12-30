@@ -1,8 +1,9 @@
 // Live: needs Docker, the started fixture and NIGHTWELL_LIVE=1. The proof that nothing of the
 // fixture's canary credentials, and no part of the connection string, reaches any output (R9): the
-// snapshot, the JSON report, the terminal output, the file a snapshot command writes, an error and its
-// stack, and the command line's standard error. The scan runs as a login role of its own, with a
-// random name and password, so that those parts are values no output has a reason to hold.
+// snapshot, the JSON, HTML and Markdown reports, the terminal output, the file a snapshot command
+// writes, an error and its stack, and the command line's standard error. The scan runs as a login role
+// of its own, with a random name and password, so that those parts are values no output has a reason
+// to hold.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -85,7 +86,7 @@ describe.skipIf(!LIVE)("secrets never leave", () => {
     if (role !== undefined) await dropRole(role);
   }, 60_000);
 
-  test("the snapshot and the JSON report hold no canary and no part of the connection string", async () => {
+  test("the snapshot and the JSON, HTML and Markdown reports hold no canary and no part of the connection string", async () => {
     const snapshot = await collectSnapshot({ connectionString: url });
     const report = analyze(snapshot, loadRulePack());
     expect(report.inputs.database).toBe("scanned");
@@ -94,6 +95,11 @@ describe.skipIf(!LIVE)("secrets never leave", () => {
     // The role exists in the database, so a snapshot may name it as it names every role; nothing
     // else of the connection reaches the report.
     expect(render(report, "json")).not.toContain(role?.name ?? "");
+    for (const format of ["html", "markdown"] as const) {
+      const written = render(report, format, { verbose: true });
+      expectNoSecret(`the ${format} report`, written, parts);
+      expect(written).not.toContain(role?.name ?? "");
+    }
   }, 120_000);
 
   test("the terminal output holds none of them, with colour on and off and verbose on", async () => {

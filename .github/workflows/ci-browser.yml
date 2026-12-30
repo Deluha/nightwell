@@ -1,0 +1,29 @@
+# Runs the HTML report in the runner's Chrome: content-security violations,
+# requests, hostile text and the automated accessibility check.
+name: ci-browser
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  browser:
+    name: browser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install from the lockfile, install scripts off
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Browser test of the HTML report
+        env:
+          NIGHTWELL_BROWSER: chrome
+        run: npx vitest run tests/browser

@@ -242,8 +242,8 @@ not guard against temp-table creation.
 | 4 — Tel'arn: application code scan | Merged | [#17](https://github.com/Deluha/nightwell/pull/17) |
 | 5 — Krosus: dependency score | Merged | [#21](https://github.com/Deluha/nightwell/pull/21) |
 | 6 — Elisande: compatibility shims and the portability proof | Merged | [#22](https://github.com/Deluha/nightwell/pull/22) |
-| 7 — Etraeus: migration plan and options | In review | [#23](https://github.com/Deluha/nightwell/pull/23) |
-| 8 — Aluriel: HTML and Markdown report | Not started | |
+| 7 — Etraeus: migration plan and options | Merged | [#23](https://github.com/Deluha/nightwell/pull/23) |
+| 8 — Aluriel: HTML and Markdown report | In review | [#24](https://github.com/Deluha/nightwell/pull/24) |
 | 9 — Tichondrius: lock-in gate, SARIF and drift watch | Not started | |
 | 10 — Release | Not started | |
 
@@ -1124,6 +1124,19 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
 | 5 | Golden tests, the hostile-content and canary tests repeated for both forms, the "adding an output form" workflow file, docs with a screenshot of the fixture's report, release-notes entry. |
 
 Sign-off: the layout from a rendered sample of the fixture's report; what the summary leads with.
+
+Decided by the session under the owner's delegation; for the owner to ratify (2026-12-29):
+
+- `audit`, `render` and the configuration's `format` accept `terminal`, `json`, `markdown` and `html`; the
+  listing commands keep `terminal` and `json`, and `plan` keeps its three forms, without HTML. Defaults are
+  unchanged.
+- The summary leads with what was and was not assessed, then the ties per kind, then the counts by severity.
+  No single headline number, and the kinds are never added together.
+- Section order: summary, inputs and coverage gaps, not assessed, scores, findings, migration plan, shims,
+  suppressions, method, what a tie is, independence. Both forms are written from one document.
+- In HTML, every finding is always in the page: the filters only hide rows, are absent without scripts, and
+  do not apply in print. The page embeds no copy of the report as data.
+- The wording and layout of both forms may change in any release; JSON is the form for programs.
 
 ### Phase 9 — Tichondrius: lock-in gate, SARIF and drift watch
 

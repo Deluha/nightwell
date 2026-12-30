@@ -10,7 +10,7 @@
       "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_$]{0,62}$" },
       "minItems": 1
     },
-    "format": { "enum": ["terminal", "json"] },
+    "format": { "enum": ["terminal", "json", "markdown", "html"] },
     "rules_off": {
       "type": "array",
       "items": {

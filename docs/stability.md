@@ -25,8 +25,14 @@ may change in any release.
 | `reads`                 | Lists every relation, column and function a scan may read     | `--format`                                                                                                                                                                                                                                           |
 | `render <report.json>`  | Writes a saved report in another form, without scanning       | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                                                                                                      |
 
-- `--format` is `terminal` or `json`. The default is `terminal` when standard output is a terminal and
+- `--format` is `terminal`, `json`, `markdown` or `html` for `audit` and `render`, and `terminal` or `json`
+  for `rules` and `reads`. The default is `terminal` when standard output is a terminal and
   `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
+- The JSON report is the form for programs: its shape follows the report's `schema_version`. The text,
+  markup and layout of the terminal, Markdown and HTML forms are not part of the contract and may change in
+  any release. HTML and Markdown are written by `audit` and `render`; `plan` has no HTML form.
+- The exported `OUTPUT_FORMATS` and `OutputFormat` hold `markdown` and `html`; `RenderOptions.verbose`
+  applies to the terminal and Markdown forms.
 - For `plan`, `--format` is `terminal`, `json` (the report as `audit --format json` writes it) or `markdown`
   (a checklist), and the default is `terminal` wherever the output goes. A configuration file's `format` does
   not apply to it. `--no-shims` plans without interim shims (`plan.shims_assumed` is then false). The
@@ -39,7 +45,8 @@ may change in any release.
   regular file atomically; a symbolic link is never replaced or followed.
 - A report over 64 MiB is refused by `render`, though `audit` writes it: about 48,000 findings reach that size.
 - Results go to standard output; everything else goes to standard error. `--quiet` leaves only errors on
-  standard error; `--verbose` adds progress lines and lists every subject in the terminal summary and in the plan.
+  standard error; `--verbose` adds progress lines and lists every subject in the terminal summary, the Markdown
+  report and the plan (Markdown lists the first 20 of a rule without it; HTML always lists all).
 - Colour is on when standard output is a terminal and neither `NO_COLOR` (non-empty) nor `TERM=dumb` is
   set; `FORCE_COLOR` (non-empty, not `0`) turns it on. `--color` and `--no-color` override all of that, the
   last one given wins, and colour never goes into a file.
@@ -103,7 +110,7 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
 
 - Keys: `label` and `exposed_schemas` (of the forms `--label` and `--exposed-schemas` take; the file also refuses
   a key of the platform in them, which the flags do not), `format`
-  (`terminal` or `json`), `rules_off` (a list of `{ rule, reason }`), `ignore` (a list of `.gitignore` lines the code scan skips, at most 5000 of
+  (`terminal`, `json`, `markdown` or `html`; the form `audit` writes when `--format` is not given), `rules_off` (a list of `{ rule, reason }`), `ignore` (a list of `.gitignore` lines the code scan skips, at most 5000 of
   at most 1000 characters, without control characters) and `suppressions`. The `ignore` patterns are relative
   to the directory of the configuration file; the working directory is always scanned, even when a pattern from above names it or a directory that holds it, and only the entries below it are judged. A file that is neither at, above nor below
   the working directory applies none. A suppression is

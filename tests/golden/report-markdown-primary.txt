@@ -1,0 +1,1435 @@
+# Nightwell report
+
+Rule pack `0.1.0`, label `local`
+
+## Summary
+
+- database: scanned
+- code: not scanned
+- project config: not scanned
+- Coverage gaps: 0
+
+The connecting role bypasses row security, owns user tables and can write to user tables; a least-privilege role is in sql/scanner-role.sql.
+
+**Counted ties by tie kind**
+
+| Tie kind | Findings |
+| --- | ---: |
+| extension | 20 |
+| open-source | 440 |
+| hosted-only | 0 |
+
+**Counted findings by severity**
+
+| Severity | Findings |
+| --- | ---: |
+| needs redesign | 29 |
+| needs replacement | 431 |
+| portable | 5 |
+
+Severity and tie kind are two counts of the same ties; the blocks are not added together.
+
+## Inputs and coverage gaps
+
+**Inputs**
+
+| Input | State |
+| --- | --- |
+| database | scanned |
+| code | not scanned |
+| project config | not scanned |
+
+Coverage gaps: none
+
+## Not assessed
+
+- Authentication providers and their settings
+- Storage and bucket settings
+- Edge-function secrets
+- Gateway and network configuration
+- The project's dashboard settings
+- Code in languages other than JavaScript and TypeScript
+- The hosted platform's own operations
+
+## Scores
+
+### database
+
+band medium, status incomplete, share 6/65 tied
+
+gaps: code not provided
+
+**Ties in database by confidence**
+
+| Confidence | redesign | replacement | extension | open-source | hosted-only | by shim | per item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| certain | 2 | 22 | 17 | 7 | 0 | 0 | 24 |
+| probable | 1 | 3 | 3 | 1 | 0 | 0 | 4 |
+| possible | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+### auth
+
+band medium, status incomplete
+
+gaps: code not provided, project config not provided
+
+**Ties in auth by confidence**
+
+| Confidence | redesign | replacement | extension | open-source | hosted-only | by shim | per item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| certain | 2 | 21 | 0 | 23 | 0 | 14 | 9 |
+| probable | 1 | 11 | 0 | 12 | 0 | 6 | 6 |
+| possible | 0 | 1 | 0 | 1 | 0 | 0 | 1 |
+
+### storage
+
+band high, status incomplete
+
+gaps: code not provided, project config not provided
+
+**Ties in storage by confidence**
+
+| Confidence | redesign | replacement | extension | open-source | hosted-only | by shim | per item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| certain | 11 | 0 | 0 | 11 | 0 | 0 | 11 |
+| probable | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| possible | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+### realtime
+
+band medium, status incomplete
+
+gaps: code not provided, project config not provided
+
+**Ties in realtime by confidence**
+
+| Confidence | redesign | replacement | extension | open-source | hosted-only | by shim | per item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| certain | 5 | 0 | 0 | 5 | 0 | 0 | 5 |
+| probable | 3 | 0 | 0 | 3 | 0 | 0 | 3 |
+| possible | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+### edge-functions
+
+band medium, status incomplete
+
+gaps: code not provided, project config not provided
+
+**Ties in edge-functions by confidence**
+
+| Confidence | redesign | replacement | extension | open-source | hosted-only | by shim | per item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| certain | 2 | 0 | 0 | 2 | 0 | 0 | 2 |
+| probable | 2 | 0 | 0 | 2 | 0 | 0 | 2 |
+| possible | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+### rest
+
+band high, status incomplete, share 39/39 tied
+
+gaps: code not provided, project config not provided
+
+**Ties in rest by confidence**
+
+| Confidence | redesign | replacement | extension | open-source | hosted-only | by shim | per item |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| certain | 0 | 74 | 0 | 74 | 0 | 21 | 53 |
+| probable | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| possible | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Each confidence counts an item once; tie kinds are not added together. The score is not an effort or time estimate.
+
+## Findings
+
+### Counted findings
+
+#### `Scheduled job in pg_cron`
+
+- Rule: `db.cron.job`
+- Area: database
+- Severity: needs replacement
+- Tie kind: postgres extension
+- Count: 2
+- Why: Supabase Cron uses the pg\_cron extension. The Cron guide describes its jobs as rows of the cron schema (cron.job).
+- Resolution: The destination has to offer pg\_cron or another scheduler, and the job has to be created there with the same schedule and command.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `weekly-grape-sync` | certain | database cron job |
+| `nightly-restock` | certain | database cron job |
+
+#### `Call to a pgsodium function`
+
+- Rule: `db.ext.pgsodium-call`
+- Area: database
+- Severity: needs redesign
+- Tie kind: postgres extension
+- Count: 2
+- Why: The pgsodium guide describes pgsodium as an extension that gives SQL access to libsodium's cryptographic algorithms and says it is pending deprecation. It says pgsodium and Vault share the same per-project root encryption key.
+- Resolution: The destination has to offer pgsodium and, for data encrypted with the project's key, that key; or the call has to be replaced.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `private.sealed_notes_encrypt_secret_note()` | probable | database function |
+| `private.decrypted_sealed_notes` | certain | database view |
+
+#### `Reference to the extensions schema`
+
+- Rule: `db.ext.schema-qualified-call`
+- Area: database
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 4
+- Why: The Supabase Postgres image installs extensions in a schema named extensions. The extensions guide describes this.
+- Resolution: The destination needs a schema of this name holding the same extension objects, or the references have to name the schema where they are installed.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `public.new_share_code()` | probable | database function |
+| `public.shelves.id` | certain | database column default |
+| `public.shelves.shelves_layout_check` | certain | database constraint |
+| `public.bottle_embeddings.flavour_embedding` | certain | database column |
+
+#### `Extension supplied with PostgreSQL`
+
+- Rule: `db.ext.ships-with-postgres`
+- Area: database
+- Severity: portable
+- Tie kind: none
+- Count: 4
+- Why: The modules pgcrypto, uuid-ossp, pg\_stat\_statements and postgres\_fdw are listed in the supplied modules appendix of the PostgreSQL 17 documentation.
+- Resolution: The module is part of the PostgreSQL distribution; the destination has to have it installed and enabled.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `pg_stat_statements` | certain | database extension |
+| `uuid-ossp` | certain | database extension |
+| `pgcrypto` | certain | database extension |
+| `postgres_fdw` | certain | database extension |
+
+#### `Extension maintained by Supabase`
+
+- Rule: `db.ext.supabase-maintained`
+- Area: database
+- Severity: needs replacement
+- Tie kind: postgres extension
+- Count: 6
+- Why: The extensions pg\_graphql, pg\_net, supabase\_vault, pg\_jsonschema, wrappers and index\_advisor are in the extension list of the Supabase Postgres image and are maintained in Supabase repositories.
+- Resolution: The destination has to offer the extension, or the objects that use it have to be replaced.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `wrappers` | certain | database extension |
+| `pg_net` | certain | database extension |
+| `index_advisor` | certain | database extension |
+| `supabase_vault` | certain | database extension |
+| `pg_graphql` | certain | database extension |
+| `pg_jsonschema` | certain | database extension |
+
+#### `Third-party open source extension`
+
+- Rule: `db.ext.third-party`
+- Area: database
+- Severity: needs replacement
+- Tie kind: postgres extension
+- Count: 4
+- Why: The extensions vector, pg\_cron, pgmq, hypopg, pgjwt and plv8 are in the extension list of the Supabase Postgres image and are maintained outside Supabase.
+- Resolution: The extension is portable where the destination offers it; where it does not, the objects that use it have to be replaced.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `pg_cron` | certain | database extension |
+| `pgmq` | certain | database extension |
+| `vector` | certain | database extension |
+| `hypopg` | certain | database extension |
+
+#### `Foreign server on postgres_fdw`
+
+- Rule: `db.fdw.server`
+- Area: database
+- Severity: portable
+- Tie kind: none
+- Count: 1
+- Why: The postgres\_fdw guide sets up a foreign server with create server, create user mapping and import foreign schema.
+- Resolution: The destination has to offer postgres\_fdw, and the server and its user mappings have to be created again.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `cellar_archive` | certain | database foreign server |
+
+#### `Foreign server on a Wrappers wrapper`
+
+- Rule: `db.fdw.wrappers-server`
+- Area: database
+- Severity: needs replacement
+- Tie kind: postgres extension
+- Count: 1
+- Why: Wrappers is a foreign data wrapper framework maintained by Supabase. The Wrappers guide notes that foreign tables have no row-level security.
+- Resolution: The destination has to offer the wrappers extension, or the data has to be reached another way; the server, its user mappings and its foreign tables have to be created again.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `cellar_hello_server` | certain | database foreign server |
+
+#### `Call to a pgmq function`
+
+- Rule: `db.queue.call`
+- Area: database
+- Severity: needs replacement
+- Tie kind: postgres extension
+- Count: 1
+- Why: The functions of the pgmq schema, such as pgmq.send and pgmq.read, are described in the pgmq guide. The Queues API guide exposes functions of the pgmq\_public schema through the Data API.
+- Resolution: The destination has to offer pgmq, or the call has to be replaced with the destination's own queue.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `public.request_restock(bottle bigint)` | probable | database function |
+
+#### `Message queue`
+
+- Rule: `db.queue.queue`
+- Area: database
+- Severity: needs replacement
+- Tie kind: postgres extension
+- Count: 1
+- Why: Supabase Queues is built on the pgmq extension. The Queues quickstart shows each queue as the tables q\_\<name\> and a\_\<name\>.
+- Resolution: The destination has to offer pgmq, or the queue and the code that sends to it and reads from it have to be replaced.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `restock_requests` | certain | database queue |
+
+#### `Privilege granted to a platform role`
+
+- Rule: `db.roles.grant-to-platform-role`
+- Area: database
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 3
+- Why: The roles named here are on the reserved-role list of the supautils configuration in the Supabase Postgres image. Platform services connect as them.
+- Resolution: Roles with these names have to exist in the destination, or the grant has to name a role the destination uses for the same service.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `schema public to supabase_auth_admin (USAGE)` | certain | database grant |
+| `table public.members to supabase_auth_admin (SELECT)` | certain | database grant |
+| `function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE)` | certain | database grant |
+
+#### `Row-level security policy for a platform role`
+
+- Rule: `db.roles.policy-to-platform-role`
+- Area: database
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 1
+- Why: The roles named here are on the reserved-role list of the supautils configuration in the Supabase Postgres image.
+- Resolution: A role of this name has to exist in the destination, or the policy has to name a role that exists there.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `public.members.members_select_auth_admin` | certain | database policy |
+
+#### `pgsodium security label`
+
+- Rule: `db.seclabel.pgsodium`
+- Area: database
+- Severity: needs redesign
+- Tie kind: postgres extension
+- Count: 1
+- Why: The pgsodium guide says the extension is pending deprecation. Its root key is shared with Vault and is held outside the database.
+- Resolution: The destination has to offer pgsodium and the key the label refers to, or the labelled column has to be handled another way.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `private.sealed_notes.note` | certain | database security label |
+
+#### `Read of vault.decrypted_secrets`
+
+- Rule: `db.vault.decrypted-read`
+- Area: database
+- Severity: needs replacement
+- Tie kind: postgres extension
+- Count: 1
+- Why: The Vault guide decrypts secrets through the view vault.decrypted\_secrets. The scheduling guide keeps the URL and key of a scheduled call in Vault and reads them from that view.
+- Resolution: The destination has to offer a view of the same name that returns decrypted secrets, or the code has to read its secrets another way.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `nightly-restock` | probable | database cron job |
+
+#### `Secret stored in Vault`
+
+- Rule: `db.vault.secret`
+- Area: database
+- Severity: needs replacement
+- Tie kind: postgres extension
+- Count: 1
+- Why: In the Docker deployment, the compose file mounts the named volume db-config at /etc/postgresql-custom, and its comment says the volume persists the pgsodium decryption key between restarts.
+- Resolution: The Docker deployment keeps the pgsodium decryption key in the db-config volume mounted at /etc/postgresql-custom.
+- The self-hosted wording is used.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `restock_token` | certain | database vault secret |
+
+#### `Call to an auth helper function`
+
+- Rule: `db.auth.helper-call`
+- Area: auth
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 28
+- Why: The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.
+- Resolution: A function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects.
+
+| Subject | Confidence | Place | Evidence path | Shim |
+| --- | --- | --- | --- | --- |
+| `public.profiles.profiles_insert_self` | certain | database policy |  | `auth-helpers` |
+| `public.profiles.profiles_admin_all` | certain | database policy |  | `auth-helpers` |
+| `public.profiles.profiles_update_own` | certain | database policy |  | `auth-helpers` |
+| `public.shelves.shelves_select_member` | probable | database policy | `public.shelves.shelves_select_member > app_private.is_cellar_member(cellar uuid)` | `auth-helpers` |
+| `public.cellars.cellars_select_member` | probable | database policy | `public.cellars.cellars_select_member > app_private.is_cellar_member(cellar uuid)` | `auth-helpers` |
+| `app_private.is_cellar_member(cellar uuid)` | probable | database function |  | `auth-helpers` |
+| `public.members.members_select_own` | certain | database policy |  | `auth-helpers` |
+| `public.count_rows(target text)` | possible | database function |  | `auth-helpers` |
+| `public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer)` | probable | database function |  | `auth-helpers` |
+| `public.bottles.bottles_update_member` | probable | database policy | `public.bottles.bottles_update_member > app_private.is_cellar_member(cellar uuid)` | `auth-helpers` |
+| `public.cellars.cellars_insert_creator` | certain | database policy |  | `auth-helpers` |
+| `storage.objects.labels_delete_own_folder` | certain | database policy |  |  |
+| `public.cellar_stats` | certain | database materialized view |  | `auth-helpers` |
+| `public.tasting_notes.tasting_notes_insert_author` | certain | database policy |  | `auth-helpers` |
+| `public.my_bottles` | certain | database view |  | `auth-helpers` |
+| `realtime.messages.cellar_members_receive_broadcast` | probable | database policy | `realtime.messages.cellar_members_receive_broadcast > app_private.is_cellar_member(cellar uuid)` |  |
+| `storage.objects.labels_update_own_folder` | certain | database policy |  |  |
+| `public.profiles.profiles_id_self` | certain | database constraint |  | `auth-helpers` |
+| `storage.objects.labels_select_own_folder` | certain | database policy |  |  |
+| `public.tasting_notes.tasting_notes_select_member` | probable | database policy | `public.tasting_notes.tasting_notes_select_member > app_private.is_cellar_member(cellar uuid)` | `auth-helpers` |
+
+and 8 more not listed; --verbose lists all
+
+#### `Function granted to the Auth hook role`
+
+- Rule: `db.auth.hook-function`
+- Area: auth
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 1
+- Why: The Auth hooks guide grants EXECUTE on a hook function to supabase\_auth\_admin and revokes it from authenticated, anon and public. The hook is turned on in the dashboard or in config.toml under \[auth.hook.\<name\>\], so the database alone does not show whether it is enabled. Where the one configuration file of the project declares an enabled hook with a pg-functions URI that names the function, the finding is certain.
+- Resolution: The destination needs an auth service that calls the function, and the role it connects as has to be able to run it.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)` | probable | database grant |
+
+#### `Read of a JWT claim session setting`
+
+- Rule: `db.auth.jwt-claim-setting`
+- Area: auth
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 1
+- Why: The settings request.jwt.claims and request.jwt.claim.\<name\> hold the claims of the current request. The Supabase Auth migrations read them in the auth helper functions.
+- Resolution: Whatever connects to the destination has to set these session settings for each request, or the code reading them has to take the claims from another source.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `public.members.members_select_own_setting` | certain | database policy |
+
+#### `Trigger on a table of the auth schema`
+
+- Rule: `db.auth.table-trigger`
+- Area: auth
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 1
+- Why: The self-hosting restore guide says that policies and triggers added to tables in auth are not restored. The project migration guide says that changes made to the auth schema, such as added triggers, have to be restored separately. A trigger that calls a function of the auth schema, as its trigger function or in its WHEN condition, is not matched.
+- Resolution: The trigger fires only when something writes to the table it is on. Where the table the trigger is on is absent from the destination, the trigger cannot be created there.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `auth.identities.announce_sommelier_identity` | certain | database trigger |
+
+#### `Foreign key to auth.users`
+
+- Rule: `db.auth.users-foreign-key`
+- Area: auth
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 4
+- Why: The table auth.users is created and populated by Supabase Auth. The user-data guide shows a foreign key from a public table to it.
+- Resolution: A table with the referenced key has to exist in the auth schema of the destination, or the constraint has to reference a table the destination provides for users.
+
+| Subject | Confidence | Place | Shim |
+| --- | --- | --- | --- |
+| `public.tasting_notes.tasting_notes_author_id_fkey` | certain | database constraint | `auth-users` |
+| `public.cellars.cellars_created_by_fkey` | certain | database constraint | `auth-users` |
+| `public.profiles.profiles_id_fkey` | certain | database constraint | `auth-users` |
+| `public.members.members_user_id_fkey` | certain | database constraint | `auth-users` |
+
+#### `Trigger on auth.users`
+
+- Rule: `db.auth.users-trigger`
+- Area: auth
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 1
+- Why: Supabase Auth inserts rows into auth.users when a user signs up. The user-data guide shows a trigger on that table that copies a new row into a public table.
+- Resolution: Rows have to be created in the destination by a service that fills a users table. The trigger fires only when something writes to the table it is on; on the platform Supabase Auth does. Where auth.users is absent from the destination, the trigger cannot be created there.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `auth.users.on_auth_user_created` | certain | database trigger |
+
+#### `Storage bucket`
+
+- Rule: `db.storage.bucket`
+- Area: storage
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 2
+- Why: The Storage guides keep buckets in storage.buckets. A bucket is public or private.
+- Resolution: The destination needs a storage service with buckets of the same names and the same public or private setting.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `labels` | certain | database bucket |
+| `cellar-photos` | certain | database bucket |
+
+#### `Policy in the storage schema`
+
+- Rule: `db.storage.policy`
+- Area: storage
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 8
+- Why: Supabase Storage keeps object metadata in tables of the storage schema and decides access through policies on them. The helper functions storage.filename, storage.foldername and storage.extension are defined there.
+- Resolution: The destination needs a storage service with its own access rules; the policy applies only if that service keeps its metadata in the same tables. Plain PostgreSQL has no storage schema and no storage service, so no service enforces the policy there.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `storage.objects.cellar_photos_public_read` | certain | database policy |
+| `storage.objects.labels_insert_own_folder` | certain | database policy |
+| `storage.objects.labels_images_only` | certain | database policy |
+| `storage.objects.labels_shared_download` | certain | database policy |
+| `storage.buckets.buckets_canary` | certain | database policy |
+| `storage.objects.labels_select_own_folder` | certain | database policy |
+| `storage.objects.labels_delete_own_folder` | certain | database policy |
+| `storage.objects.labels_update_own_folder` | certain | database policy |
+
+#### `Trigger on a table of the storage schema`
+
+- Rule: `db.storage.table-trigger`
+- Area: storage
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 1
+- Why: The self-hosting restore guide says that policies and triggers added to tables in storage are not restored. The project migration guide says that changes made to the storage schema, such as added triggers, have to be restored separately. A trigger that calls a function of the storage schema, as its trigger function or in its WHEN condition, is not matched, which leaves out the storage triggers found on the pack's two verified images.
+- Resolution: The trigger fires only when something writes to the table it is on. Where the table the trigger is on is absent from the destination, the trigger cannot be created there.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `storage.objects.announce_label_upload` | certain | database trigger |
+
+#### `Call to a realtime broadcast function`
+
+- Rule: `db.realtime.broadcast-call`
+- Area: realtime
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 3
+- Why: The functions realtime.send and realtime.broadcast\_changes are defined by Supabase Realtime. The broadcast and database-changes guides show them called from SQL.
+- Resolution: The destination needs a service that accepts these calls and delivers the messages to subscribed clients.
+
+| Subject | Confidence | Place | Evidence path |
+| --- | --- | --- | --- |
+| `public.broadcast_tasting_room()` | probable | database function |  |
+| `public.bottles.broadcast_tasting_room` | probable | database trigger | `public.bottles.broadcast_tasting_room > public.broadcast_tasting_room()` |
+| `public.announce_pour(cellar uuid)` | probable | database function |  |
+
+#### `Policy in the realtime schema`
+
+- Rule: `db.realtime.policy`
+- Area: realtime
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 2
+- Why: Supabase Realtime authorises channel access through policies on realtime.messages, which can call realtime.topic. The authorization guide describes this.
+- Resolution: The destination needs a service that delivers messages to clients and applies its own access rules; the policy applies only if that service reads the same table. Plain PostgreSQL has no realtime schema and no realtime service, so no service enforces the policy there.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `realtime.messages.cellar_members_track_presence` | certain | database policy |
+| `realtime.messages.cellar_members_receive_broadcast` | certain | database policy |
+
+#### `Table in the supabase_realtime publication`
+
+- Rule: `db.realtime.publication-member`
+- Area: realtime
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 2
+- Why: The publication supabase\_realtime is created by the Supabase Postgres image. Supabase Realtime reads changes to the tables in it, and the Postgres Changes guide adds tables with alter publication.
+- Resolution: The destination needs a service that reads the logical replication stream of the publication and delivers changes to clients.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `public.tasting_notes` | certain | database publication table |
+| `public.bottles` | certain | database publication table |
+
+#### `Trigger on a table of the realtime schema`
+
+- Rule: `db.realtime.table-trigger`
+- Area: realtime
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 1
+- Why: The table realtime.messages is created and owned by Supabase Realtime, in its own migrations. A trigger that calls a function of the realtime schema, as its trigger function or in its WHEN condition, is not matched, which leaves out the realtime triggers found on the pack's two verified images.
+- Resolution: The trigger fires only when something writes to the table it is on. Where the table the trigger is on is absent from the destination, the trigger cannot be created there.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `realtime.messages.announce_pour_message` | certain | database trigger |
+
+#### `Scheduled job sending an HTTP request`
+
+- Rule: `db.cron.outbound-request`
+- Area: edge-functions
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 2
+- Why: The Cron quickstart shows a job that calls net.http\_post, which needs the pg\_net extension. The scheduling guide invokes an Edge Function from a job with net.http\_post, to the path /functions/v1/\<name\>.
+- Resolution: The destination needs a way to send HTTP requests from the database or from a service that runs on a schedule, and a service that answers at the URL the job calls.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `nightly-restock` | probable | database cron job |
+| `weekly-grape-sync` | probable | database cron job |
+
+#### `Trigger calling supabase_functions.http_request`
+
+- Rule: `db.webhook.http-request-trigger`
+- Area: edge-functions
+- Severity: needs redesign
+- Tie kind: open source service
+- Count: 2
+- Why: Database webhooks are triggers that run supabase\_functions.http\_request, which sends an HTTP request through pg\_net. The webhooks guide describes this.
+- Resolution: The destination needs a function of the same name that sends the request, and a way to send HTTP requests from the database or from a service that listens for changes. Where the function is absent from the destination, the trigger cannot be created there; where the function exists but what it calls is absent, writes that fire the trigger fail.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `public.bottles.new_bottle_webhook` | certain | database trigger |
+| `public.grape_varieties.grape_webhook` | certain | database trigger |
+
+#### `User mapping for an API role`
+
+- Rule: `db.fdw.user-mapping-api-role`
+- Area: rest
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 1
+- Why: The roles anon and authenticated are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request. This mapping names one of them.
+- Resolution: Roles with these names have to exist in the destination before the user mapping can be created.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `cellar_archive (authenticated)` | certain | database user mapping |
+
+#### `Relation exposed through the Data API`
+
+- Rule: `db.rest.exposed-relation`
+- Area: rest
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 15
+- Why: A relation in an exposed schema on which an API role holds a privilege is reachable through the Data API. The exposed schemas are public and graphql\_public unless the setting says otherwise.
+- Resolution: The destination needs a service that serves these relations over HTTP, or callers have to connect to the database directly.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `public.##[group]nightwell` | certain | database table |
+| `public.archived_bottles` | certain | database foreign table |
+| `public.my_bottles` | certain | database view |
+| `public.profiles` | certain | database table |
+| `public.tasting_notes` | certain | database table |
+| `public.hostile_view` | certain | database view |
+| `public.shelves` | certain | database table |
+| `public.partner_feed` | certain | database view |
+| `public.bottle_embeddings` | certain | database table |
+| `public.<script>alert(1)</script>` | certain | database table |
+| `public.grape_varieties` | certain | database table |
+| `public.bottles` | certain | database table |
+| `public.cellars` | certain | database table |
+| `public.members` | certain | database table |
+| `public.cellar_stats` | certain | database materialized view |
+
+#### `Function exposed through the Data API`
+
+- Rule: `db.rest.exposed-routine`
+- Area: rest
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 24
+- Why: A function in an exposed schema that an API role may execute is callable through the Data API rpc path. The exposed schemas are public and graphql\_public unless the setting says otherwise.
+- Resolution: The destination needs a service that serves these functions over HTTP, or callers have to connect to the database directly.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `public.count_rows(target text)` | certain | database function |
+| `public.public_cellar_count()` | certain | database function |
+| `public.##[group]fn()` | certain | database function |
+| `public.canary_text_equals(text, text)` | certain | database function |
+| `public.cellar_summary(cellar uuid)` | certain | database function |
+| `public.hostile_text()` | certain | database function |
+| `public.now()` | certain | database function |
+| `public.helper_name_text()` | certain | database function |
+| `public.bottle_age(vintage integer, in_year integer)` | certain | database function |
+| `public.http_request()` | certain | database function |
+| `public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer)` | certain | database function |
+| `public.<script>fn</script>()` | certain | database function |
+| `public.\x1b[31mfn()` | certain | database function |
+| `public.broadcast_tasting_room()` | certain | database function |
+| `public.request_restock(bottle bigint)` | certain | database function |
+| ``public.fn'quote"double`tick()`` | certain | database function |
+| `public.handle_new_user()` | certain | database function |
+| `public.reader_label()` | certain | database function |
+| `public.new_share_code()` | certain | database function |
+| `public.custom_access_token_hook(event jsonb)` | certain | database function |
+
+and 4 more not listed; --verbose lists all
+
+#### `Role setting with a pgrst prefix`
+
+- Rule: `db.rest.pgrst-role-setting`
+- Area: rest
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 2
+- Why: Settings that begin with pgrst. on a role configure the Data API. The securing guide describes pgrst.db\_pre\_request on the authenticator role.
+- Resolution: The destination needs a service that reads the same settings, or the behaviour they configure has to be set in that service's own configuration.
+
+| Subject | Confidence | Place |
+| --- | --- | --- |
+| `authenticated (pgrst.cellar_partner_key)` | certain | database role setting |
+| `authenticator (pgrst.db_pre_request)` | certain | database role setting |
+
+#### `Privilege granted to an API role`
+
+- Rule: `db.roles.grant-to-api-role`
+- Area: rest
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 307
+- Why: The roles anon, authenticated and service\_role are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request.
+- Resolution: Roles with these names have to exist in the destination, with the same memberships, before the grant can be applied.
+
+| Subject | Confidence | Place | Shim |
+| --- | --- | --- | --- |
+| `sequence public.grape_varieties_id_seq to service_role (SELECT)` | certain | database grant | `roles` |
+| `default privileges of supabase_admin in public on sequence to authenticated (SELECT)` | certain | database default privilege |  |
+| `table public.profiles to authenticated (UPDATE)` | certain | database grant | `roles` |
+| `function public.##[group]fn() to service_role (EXECUTE)` | certain | database grant | `roles` |
+| `table public.<script>alert(1)</script> to service_role (TRUNCATE)` | certain | database grant | `roles` |
+| `table public.profiles to service_role (INSERT)` | certain | database grant | `roles` |
+| `table public.hostile_view to service_role (DELETE)` | certain | database grant | `roles` |
+| `default privileges of supabase_admin in public on table to anon (UPDATE)` | certain | database default privilege |  |
+| `table public.archived_bottles to service_role (INSERT)` | certain | database grant | `roles` |
+| `default privileges of supabase_admin in public on table to anon (DELETE)` | certain | database default privilege |  |
+| `table public.bottles to authenticated (INSERT)` | certain | database grant | `roles` |
+| `table public.tasting_notes to service_role (REFERENCES)` | certain | database grant | `roles` |
+| `table public.hostile_view to service_role (SELECT)` | certain | database grant | `roles` |
+| `function public.\x1b[31mfn() to service_role (EXECUTE)` | certain | database grant | `roles` |
+| `function public.custom_access_token_hook(event jsonb) to service_role (EXECUTE)` | certain | database grant | `roles` |
+| `table public.members to service_role (SELECT)` | certain | database grant | `roles` |
+| `table public.cellars to service_role (DELETE)` | certain | database grant | `roles` |
+| `table public.cellar_stats to service_role (DELETE)` | certain | database grant | `roles` |
+| `table public.cellars to service_role (MAINTAIN)` | certain | database grant | `roles` |
+| `table public.hostile_view to service_role (TRUNCATE)` | certain | database grant | `roles` |
+
+and 287 more not listed; --verbose lists all
+
+#### `Row-level security policy for an API role`
+
+- Rule: `db.roles.policy-to-api-role`
+- Area: rest
+- Severity: needs replacement
+- Tie kind: open source service
+- Count: 24
+- Why: The roles anon, authenticated and service\_role are created by the Supabase Postgres image initial schema. The roles guide describes the API as switching to them for each request.
+- Resolution: Roles with these names have to exist in the destination, with the same memberships, before the policy can be created.
+
+| Subject | Confidence | Place | Shim |
+| --- | --- | --- | --- |
+| `public.cellars.cellars_insert_creator` | certain | database policy | `roles` |
+| `public.profiles.profiles_admin_all` | certain | database policy | `roles` |
+| `public.tasting_notes.tasting_notes_select_member` | certain | database policy | `roles` |
+| `public.tasting_notes.tasting_notes_insert_author` | certain | database policy | `roles` |
+| `storage.buckets.buckets_canary` | certain | database policy |  |
+| `public.cellars.cellars_select_public` | certain | database policy | `roles` |
+| `public.profiles.profiles_select_own` | certain | database policy | `roles` |
+| `public.grape_varieties.grape_varieties_partner_header` | certain | database policy | `roles` |
+| `storage.objects.labels_update_own_folder` | certain | database policy |  |
+| `public.bottles.bottles_update_member` | certain | database policy | `roles` |
+| `storage.objects.labels_insert_own_folder` | certain | database policy |  |
+| `public.members.members_select_own` | certain | database policy | `roles` |
+| `public.shelves.shelves_select_member` | certain | database policy | `roles` |
+| `storage.objects.labels_select_own_folder` | certain | database policy |  |
+| `public.members.members_select_own_setting` | certain | database policy | `roles` |
+| `realtime.messages.cellar_members_receive_broadcast` | certain | database policy |  |
+| `public.cellars.cellars_select_member` | certain | database policy | `roles` |
+| `storage.objects.cellar_photos_public_read` | certain | database policy |  |
+| `public.profiles.profiles_update_own` | certain | database policy | `roles` |
+| `public.profiles.profiles_insert_self` | certain | database policy | `roles` |
+
+and 4 more not listed; --verbose lists all
+
+## Migration plan
+
+The code was not scanned, so steps triggered by code findings are missing from the plan, not absent from the project.
+
+The project configuration was not read, so steps triggered by configuration findings are missing from the plan, not absent from the project.
+
+- Nightwell recommends no destination.
+- Steps in one layer have no order between them.
+- Interim shims are assumed: where a step names a shim, the order marked so need not be kept.
+
+### Layer 1
+
+- [ ] **Confirm by hand what no scan reads**
+  - The report lists under not\_assessed what Nightwell does not read. Confirm each of those by hand.
+  - Not assessed by Nightwell; confirm by hand.
+- [ ] **Check the destination's extensions**
+  - Check that every extension the database uses is available on the destination, and enable it there before the schema is loaded.
+  - Findings:
+    - `Reference to the extensions schema` (open-source-service 4)
+      - `public.bottle_embeddings.flavour_embedding`
+      - `public.new_share_code()`
+      - `public.shelves.id`
+      - `public.shelves.shelves_layout_check`
+    - `Extension maintained by Supabase` (postgres-extension 6)
+      - `index_advisor`
+      - `pg_graphql`
+      - `pg_jsonschema`
+      - `pg_net`
+      - `supabase_vault`
+      - `wrappers`
+    - `Third-party open source extension` (postgres-extension 4)
+      - `hypopg`
+      - `pg_cron`
+      - `pgmq`
+      - `vector`
+    - `Foreign server on a Wrappers wrapper` (postgres-extension 1)
+      - `cellar_hello_server`
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Keep every user's id**
+  - Every user keeps the same id. Settle how before anything that refers to an id is loaded.
+- [ ] **Decide what happens to passwords**
+  - Decide before the cut-over: carry the stored password hashes over to a login that can verify them, or every user sets a new password. The hashes are in the encrypted\_password column of auth.users. Supabase's guide says Auth uses bcrypt; the source of its Auth server also verifies Argon2 and Firebase scrypt hashes, told apart by their prefix. Where every user sets a new password, the way to reset it has to work at the cut-over.
+  - Options, auth:
+    - Identity and access servers: [Authelia](<https://github.com/authelia/authelia>), [Keycloak](<https://github.com/keycloak/keycloak>), [Ory Kratos](<https://github.com/ory/kratos>), [Supabase Auth](<https://github.com/supabase/auth>), [SuperTokens Core](<https://github.com/supertokens/supertokens-core>), [ZITADEL](<https://github.com/zitadel/zitadel>)
+    - Authentication libraries used in the application: [Better Auth](<https://github.com/better-auth/better-auth>)
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/auth/password-security.mdx> (read 2026-12-28)
+    - <https://github.com/supabase/auth/blob/bd9b93fdcfbe698e85298c3d2ffd4b108d7cecaa/internal/crypto/password.go> (read 2026-12-28)
+- [ ] **Settle the roles that grants and policies name**
+  - Provide on the destination the database roles that grants, policies and settings name, or rewrite those statements for the destination's roles in what is loaded there. The source keeps its own.
+  - Findings:
+    - `Privilege granted to a platform role` (open-source-service 3)
+      - `function extensions.cellar_label_checksum(label text) to supabase_storage_admin (EXECUTE)`
+      - `schema public to supabase_auth_admin (USAGE)`
+      - `table public.members to supabase_auth_admin (SELECT)`
+    - `Row-level security policy for a platform role` (open-source-service 1)
+      - `public.members.members_select_auth_admin`
+    - `User mapping for an API role` (open-source-service 1)
+      - `cellar_archive (authenticated)`
+    - `Role setting with a pgrst prefix` (open-source-service 2)
+      - `authenticated (pgrst.cellar_partner_key)`
+      - `authenticator (pgrst.db_pre_request)`
+    - `Privilege granted to an API role` (open-source-service 307)
+      - `default privileges of postgres in public on function to anon (EXECUTE)`
+      - `default privileges of postgres in public on function to authenticated (EXECUTE)`
+      - `default privileges of postgres in public on function to service_role (EXECUTE)`
+      - `default privileges of postgres in public on sequence to anon (SELECT)`
+      - `default privileges of postgres in public on sequence to anon (UPDATE)`
+      - `default privileges of postgres in public on sequence to anon (USAGE)`
+      - `default privileges of postgres in public on sequence to authenticated (SELECT)`
+      - `default privileges of postgres in public on sequence to authenticated (UPDATE)`
+      - `default privileges of postgres in public on sequence to authenticated (USAGE)`
+      - `default privileges of postgres in public on sequence to service_role (SELECT)`
+      - `default privileges of postgres in public on sequence to service_role (UPDATE)`
+      - `default privileges of postgres in public on sequence to service_role (USAGE)`
+      - `default privileges of postgres in public on table to anon (DELETE)`
+      - `default privileges of postgres in public on table to anon (INSERT)`
+      - `default privileges of postgres in public on table to anon (MAINTAIN)`
+      - `default privileges of postgres in public on table to anon (REFERENCES)`
+      - `default privileges of postgres in public on table to anon (SELECT)`
+      - `default privileges of postgres in public on table to anon (TRIGGER)`
+      - `default privileges of postgres in public on table to anon (TRUNCATE)`
+      - `default privileges of postgres in public on table to anon (UPDATE)`
+      - and 287 more not listed; --verbose lists all
+    - `Row-level security policy for an API role` (open-source-service 24)
+      - `public.bottles.bottles_select_member`
+      - `public.bottles.bottles_update_member`
+      - `public.cellars.cellars_insert_creator`
+      - `public.cellars.cellars_select_member`
+      - `public.cellars.cellars_select_public`
+      - `public.grape_varieties.grape_varieties_partner_header`
+      - `public.members.members_select_own`
+      - `public.members.members_select_own_setting`
+      - `public.profiles.profiles_admin_all`
+      - `public.profiles.profiles_insert_self`
+      - `public.profiles.profiles_select_own`
+      - `public.profiles.profiles_update_own`
+      - `public.shelves.shelves_select_member`
+      - `public.tasting_notes.tasting_notes_insert_author`
+      - `public.tasting_notes.tasting_notes_select_member`
+      - `realtime.messages.cellar_members_receive_broadcast`
+      - `realtime.messages.cellar_members_track_presence`
+      - `storage.buckets.buckets_canary`
+      - `storage.objects.cellar_photos_public_read`
+      - `storage.objects.labels_delete_own_folder`
+      - and 4 more not listed; --verbose lists all
+  - Interim shims: `roles`
+- [ ] **Replace the auth functions and claim settings**
+  - In what is loaded and deployed on the destination, rewrite the expressions that call the platform's auth functions or read its token claim settings, or provide what they call. The source keeps its own until the cut-over.
+  - Findings:
+    - `Call to an auth helper function` (open-source-service 28)
+      - `app_private.is_cellar_member(cellar uuid)`
+      - `public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer)`
+      - `public.announce_pour(cellar uuid)`
+      - `public.bottles.added_by`
+      - `public.bottles.bottles_select_member`
+      - `public.bottles.bottles_update_member`
+      - `public.cellar_stats`
+      - `public.cellar_summary(cellar uuid)`
+      - `public.cellars.cellars_insert_creator`
+      - `public.cellars.cellars_select_member`
+      - `public.cellars.created_by`
+      - `public.count_rows(target text) (possible)`
+      - `public.members.members_select_own`
+      - `public.my_bottles`
+      - `public.profiles.profiles_admin_all`
+      - `public.profiles.profiles_id_self`
+      - `public.profiles.profiles_insert_self`
+      - `public.profiles.profiles_select_own`
+      - `public.profiles.profiles_update_own`
+      - `public.shelves.shelves_select_member`
+      - and 8 more not listed; --verbose lists all
+    - `Read of a JWT claim session setting` (open-source-service 1)
+      - `public.members.members_select_own_setting`
+  - Interim shims: `auth-helpers`
+- [ ] **Repoint references to the user table**
+  - Give the foreign keys that point at the platform's user table a table of users to point at on the destination.
+  - Findings:
+    - `Foreign key to auth.users` (open-source-service 4)
+      - `public.cellars.cellars_created_by_fkey`
+      - `public.members.members_user_id_fkey`
+      - `public.profiles.profiles_id_fkey`
+      - `public.tasting_notes.tasting_notes_author_id_fkey`
+  - Interim shims: `auth-users`
+- [ ] **Put a realtime replacement in place**
+  - Put in place on the destination what replaces the subscriptions, broadcasts and presence that the application uses. Prepare the application's changes here; they are tried in the parallel run and go live at the cut-over.
+  - Options, realtime:
+    - Messaging servers: [Centrifugo](<https://github.com/centrifugal/centrifugo>), [NATS Server](<https://github.com/nats-io/nats-server>), [Supabase Realtime](<https://github.com/supabase/realtime>)
+    - Messaging libraries used in the application: [Socket.IO](<https://github.com/socketio/socket.io>)
+    - Streams of database changes: [Debezium](<https://github.com/debezium/debezium>), [Electric](<https://github.com/neondatabase/electric>)
+- [ ] **Add the destination's OAuth redirect URLs**
+  - Where a social sign-in provider allows one URL only, leave it as it is until the cut-over and change it then. Configure each provider on the destination, and in the provider's console add the redirect URL of the new host name beside the old one. Remove the old one only after the cut-over.
+  - Not assessed by Nightwell; confirm by hand.
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Prepare mail and custom domains**
+  - Mail sending and custom domains are configured separately from the database. Before the cut-over only prepare: set up and verify mail sending for the destination, and write down the DNS records that will change. Records that verify mail sending may be added beside the existing ones; replace none that the source's mail uses. For a sender policy (SPF) record, extend the existing one, keeping what it already allows, rather than add a second one on the same name. Records that serve live traffic are switched at the cut-over.
+  - Not assessed by Nightwell; confirm by hand.
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Decide what happens to sessions**
+  - On a self-hosted instance, access tokens signed with the source's secret are not valid. The restore guide says sessions are restored with the data dump, refresh tokens included: a client that holds one can exchange it for a new session, and deleting the restored sessions requires every user to sign in again. Restored refresh tokens are live credentials, and the dump that holds them, with password hashes and MFA factor secrets, is a secret. When restored sessions are to end, delete them on the destination after the final sync and before the cut-over.
+  - Not assessed by Nightwell; confirm by hand.
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+
+### Layer 2
+
+- [ ] **Apply the interim shims**
+  - Apply to the destination, before the schema, the shims that findings name, in their apply order; a shim that the emitted index marks after-schema is applied once the schema is loaded. A shim stands in for what the platform provided; the tie it covers remains until what uses it is changed.
+  - After:
+    - Check the destination's extensions
+  - Interim shims: `auth-helpers`, `auth-users`, `roles`
+- [ ] **Read the stored secrets on the source**
+  - Read the plaintext of the stored secrets on the source before the move. The encryption root key is kept outside the database, so a dump loaded elsewhere cannot be decrypted without that key. Columns with a pgsodium security label are encrypted under the same key, and so is data that calls to pgsodium functions encrypted with the project's key: where the key is not carried over, read the plaintext of both on the source too. Where the database calls pgsodium functions, the destination has to offer pgsodium and, for data encrypted with the project's key, that key, or the call has to be replaced. If the key is carried over, carry it over before anything is encrypted on the destination, and only then create the secrets there: Supabase's backup and restore guide says that overwriting a project's root key makes data encrypted under a different key inaccessible. Without the key, create the vault secrets from their plaintext on the destination, under its own key. The tables that hold the encrypted columns and data do not exist there yet: keep those columns' plaintext safe, and that of the data the calls encrypted. It is written into them after the data load, and deleted after the final sync.
+  - After:
+    - Check the destination's extensions
+  - Findings:
+    - `Call to a pgsodium function` (postgres-extension 2)
+      - `private.decrypted_sealed_notes`
+      - `private.sealed_notes_encrypt_secret_note()`
+    - `pgsodium security label` (postgres-extension 1)
+      - `private.sealed_notes.note`
+    - `Read of vault.decrypted_secrets` (postgres-extension 1)
+      - `nightly-restock`
+    - `Secret stored in Vault` (postgres-extension 1)
+      - `restock_token`
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx> (read 2026-12-28)
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/database/vault.mdx> (read 2026-12-28)
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+    - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx> (read 2026-12-28)
+- [ ] **Put the login service in place**
+  - Put a login service in place on the destination, before the users are loaded into it.
+  - After:
+    - Keep every user's id
+    - Decide what happens to passwords
+  - Options, auth:
+    - Identity and access servers: [Authelia](<https://github.com/authelia/authelia>), [Keycloak](<https://github.com/keycloak/keycloak>), [Ory Kratos](<https://github.com/ory/kratos>), [Supabase Auth](<https://github.com/supabase/auth>), [SuperTokens Core](<https://github.com/supertokens/supertokens-core>), [ZITADEL](<https://github.com/zitadel/zitadel>)
+    - Authentication libraries used in the application: [Better Auth](<https://github.com/better-auth/better-auth>)
+- [ ] **Provide what sends webhooks and outbound requests**
+  - Provide on the destination what sends the webhooks and outbound requests, under the names that triggers and jobs call, before the schema is loaded: a trigger executes a function, so it cannot be created where that function is missing. Switch a webhook on at the destination only at the cut-over, with the function it calls deployed there.
+  - After:
+    - Check the destination's extensions
+  - Findings:
+    - `Scheduled job sending an HTTP request` (open-source-service 2)
+      - `nightly-restock`
+      - `weekly-grape-sync`
+    - `Trigger calling supabase_functions.http_request` (open-source-service 2)
+      - `public.bottles.new_bottle_webhook`
+      - `public.grape_varieties.grape_webhook`
+  - Sources:
+    - <https://www.postgresql.org/docs/17/sql-createtrigger.html> (read 2026-12-28)
+
+### Layer 3
+
+- [ ] **Load the schema**
+  - The restore guide first resets the default privileges of the public schema: a self-hosted instance's defaults may be broader, and each restored object would keep those grants too. Do that before you load. Then load the schema into the destination database, and in the same load enable row level security on each table that has it on the source. The restore guide says its dump leaves out the definitions of the schemas Supabase maintains, such as auth, storage, cron and vault; that policies and triggers added to auth and storage tables, and cron jobs, are not restored; and that the restore does not report them as missing. If you applied interim shims, apply any marked after-schema once the schema is loaded.
+  - After:
+    - Check the destination's extensions
+    - Apply the interim shims
+    - Read the stored secrets on the source
+    - Provide what sends webhooks and outbound requests
+    - Settle the roles that grants and policies name
+    - Replace the auth functions and claim settings
+    - Repoint references to the user table (need not be kept: shim `auth-users` stands in)
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/ddl-rowsecurity.html> (read 2026-12-28)
+
+### Layer 4
+
+- [ ] **Load the row level security policies**
+  - Load the policies, with the roles and functions their expressions name in place, before any data is loaded.
+  - After:
+    - Apply the interim shims
+    - Load the schema
+    - Settle the roles that grants and policies name
+    - Replace the auth functions and claim settings
+    - Repoint references to the user table (need not be kept: shim `auth-users` stands in)
+- [ ] **Copy the stored files and their metadata**
+  - Keep the destination private, from before the first file is copied until the access rules for its files are in force. Copy the files and their metadata, and leave the files on the source in place. The metadata is in the storage.buckets and storage.objects tables, stored separately from the files; the restore guide says storage objects are transferred separately from the database dump, and that the dump holds the data of the storage schema: carry the metadata once, with the data or with the files.
+  - After:
+    - Keep every user's id
+    - Load the schema
+  - Findings:
+    - `Storage bucket` (open-source-service 2)
+      - `cellar-photos`
+      - `labels`
+    - `Trigger on a table of the storage schema` (open-source-service 1)
+      - `storage.objects.announce_label_upload`
+  - Options, storage:
+    - Object storage with an S3 interface: [SeaweedFS](<https://github.com/seaweedfs/seaweedfs>), [Supabase Storage](<https://github.com/supabase/storage>), [Versity S3 Gateway](<https://github.com/versity/versitygw>)
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/storage/management/download-objects.mdx> (read 2026-12-28)
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Leave the realtime objects off the destination**
+  - On the destination, leave out or replace the publication members, broadcast calls, realtime policies and triggers on realtime tables. The source keeps its own until the cut-over.
+  - After:
+    - Put a realtime replacement in place
+    - Load the schema
+  - Findings:
+    - `Call to a realtime broadcast function` (open-source-service 3)
+      - `public.announce_pour(cellar uuid)`
+      - `public.bottles.broadcast_tasting_room`
+      - `public.broadcast_tasting_room()`
+    - `Policy in the realtime schema` (open-source-service 2)
+      - `realtime.messages.cellar_members_receive_broadcast`
+      - `realtime.messages.cellar_members_track_presence`
+    - `Table in the supabase_realtime publication` (open-source-service 2)
+      - `public.bottles`
+      - `public.tasting_notes`
+    - `Trigger on a table of the realtime schema` (open-source-service 1)
+      - `realtime.messages.announce_pour_message`
+- [ ] **Prepare the queues**
+  - Provide the queue extension on the destination or replace the queues: create the queues and prepare their consumers, and start no consumer yet. Messages still waiting on the source are carried over in the final sync.
+  - After:
+    - Check the destination's extensions
+    - Load the schema
+  - Findings:
+    - `Call to a pgmq function` (postgres-extension 1)
+      - `public.request_restock(bottle bigint)`
+    - `Message queue` (postgres-extension 1)
+      - `restock_requests`
+- [ ] **Keep jobs and webhooks inactive on the destination**
+  - Schedule the jobs again on the destination as inactive, and keep jobs, webhooks and outbound requests inactive there from the moment they are created until the cut-over, so that each runs on one side only. The restore guide says cron jobs are left out of its dump, and that an active job runs on its schedule from the moment it is created.
+  - After:
+    - Load the schema
+  - Findings:
+    - `Scheduled job in pg_cron` (postgres-extension 2)
+      - `nightly-restock`
+      - `weekly-grape-sync`
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Set the passwords of custom login roles**
+  - On the destination, set the passwords of custom database roles that have the LOGIN attribute; the dump does not include them.
+  - Not assessed by Nightwell; confirm by hand.
+  - After:
+    - Load the schema
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx> (read 2026-12-28)
+
+### Layer 5
+
+- [ ] **Load the users**
+  - Triggers on the user table fire during the user load too: before it, switch triggers off for this load by setting session\_replication\_role to replica, as for the data load, and switch them on again after it. Load the users with their ids, and their password hashes if those are carried over. Where users go to a separate login service, the user table that the foreign keys point at still has to be filled, ids first, before those keys are validated. The restore guide's data dump holds password hashes, MFA factor secrets and active refresh tokens: treat it as a secret and delete it after the last load.
+  - After:
+    - Keep every user's id
+    - Load the schema
+    - Put the login service in place
+    - Keep jobs and webhooks inactive on the destination
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+- [ ] **Enforce the storage access rules**
+  - Enforce in the destination's replacement the access rules the storage policies express, before those policies are retired there. The source keeps its policies until the cut-over.
+  - After:
+    - Copy the stored files and their metadata
+  - Findings:
+    - `Policy in the storage schema` (open-source-service 8)
+      - `storage.buckets.buckets_canary`
+      - `storage.objects.cellar_photos_public_read`
+      - `storage.objects.labels_delete_own_folder`
+      - `storage.objects.labels_images_only`
+      - `storage.objects.labels_insert_own_folder`
+      - `storage.objects.labels_select_own_folder`
+      - `storage.objects.labels_shared_download`
+      - `storage.objects.labels_update_own_folder`
+- [ ] **Replace the calls through the REST API**
+  - For the destination, replace the data and procedure calls made through the platform's REST API, and the exposure of relations and routines that it serves. The source's API and exposure serve until the final sync closes the source to writes, and are not removed before the cut-over.
+  - After:
+    - Settle the roles that grants and policies name
+    - Load the schema
+    - Load the row level security policies
+  - Findings:
+    - `Relation exposed through the Data API` (open-source-service 15)
+      - `public.##[group]nightwell`
+      - `public.<script>alert(1)</script>`
+      - `public.archived_bottles`
+      - `public.bottle_embeddings`
+      - `public.bottles`
+      - `public.cellar_stats`
+      - `public.cellars`
+      - `public.grape_varieties`
+      - `public.hostile_view`
+      - `public.members`
+      - `public.my_bottles`
+      - `public.partner_feed`
+      - `public.profiles`
+      - `public.shelves`
+      - `public.tasting_notes`
+    - `Function exposed through the Data API` (open-source-service 24)
+      - `public.\x1b[31mfn()`
+      - `public.##[group]fn()`
+      - `public.::error file=x::fn()`
+      - `public.<script>fn</script>()`
+      - `public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer)`
+      - `public.announce_pour(cellar uuid)`
+      - `public.bottle_age(vintage integer, in_year integer)`
+      - `public.broadcast_tasting_room()`
+      - `public.canary_text_equals(text, text)`
+      - `public.cellar_summary(cellar uuid)`
+      - `public.check_request()`
+      - `public.count_rows(target text)`
+      - `public.custom_access_token_hook(event jsonb)`
+      - ``public.fn'quote"double`tick()``
+      - `public.handle_new_user()`
+      - `public.helper_name_text()`
+      - `public.hostile_text()`
+      - `public.http_request()`
+      - `public.new_share_code()`
+      - `public.now()`
+      - and 4 more not listed; --verbose lists all
+  - Options, rest:
+    - API servers over the database: [Hasura GraphQL Engine](<https://github.com/hasura/graphql-engine>), [PostGraphile](<https://github.com/graphile/crystal>), [PostgREST](<https://github.com/PostgREST/postgrest>)
+    - Database libraries for the project's own server code: [Drizzle ORM](<https://github.com/drizzle-team/drizzle-orm>), [Kysely](<https://github.com/kysely-org/kysely>), [Prisma ORM](<https://github.com/prisma/orm>)
+
+### Layer 6
+
+- [ ] **Load the data**
+  - Triggers fire during a load unless they are switched off for it; the restore guide switches them off by setting session\_replication\_role to replica. Load users and storage metadata once, where the dump holds them too. Carry waiting queue messages once: if the dump holds them, leave them out of this load, or empty the destination's queues before the final copy. Then load the data with a role that row level security does not restrict: superusers and roles with BYPASSRLS bypass it, and table owners normally do. When the rows are loaded, and where the root key is not carried over, write the columns encrypted under it again from their plaintext; if a trigger encrypts them on the destination, note that one enabled the default way does not fire while session\_replication\_role is replica: set that trigger to ENABLE ALWAYS for this write, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. PostgreSQL says foreign keys are implemented as triggers, and that setting session\_replication\_role to replica also disables all foreign key checks: a load does not then report a missing user, so check for rows without a user.
+  - After:
+    - Keep every user's id
+    - Read the stored secrets on the source
+    - Load the schema
+    - Load the users
+    - Load the row level security policies
+    - Keep jobs and webhooks inactive on the destination
+  - Sources:
+    - <https://www.postgresql.org/docs/17/sql-altertable.html> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/runtime-config-client.html> (read 2026-12-28)
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/ddl-rowsecurity.html> (read 2026-12-28)
+- [ ] **Move sign-in to it**
+  - Move sign-in, sessions, user administration and auth hooks to the login service. Prepare the code here; it is tried in the parallel run, and users are switched at the cut-over. The restore guide says triggers added to auth tables are not restored by its dump, and that social sign-in providers are configured again.
+  - After:
+    - Put the login service in place
+    - Load the users
+  - Findings:
+    - `Function granted to the Auth hook role` (open-source-service 1)
+      - `function public.custom_access_token_hook(event jsonb) to supabase_auth_admin (EXECUTE)`
+    - `Trigger on a table of the auth schema` (open-source-service 1)
+      - `auth.identities.announce_sommelier_identity`
+    - `Trigger on auth.users` (open-source-service 1)
+      - `auth.users.on_auth_user_created`
+  - Options, auth:
+    - Identity and access servers: [Authelia](<https://github.com/authelia/authelia>), [Keycloak](<https://github.com/keycloak/keycloak>), [Ory Kratos](<https://github.com/ory/kratos>), [Supabase Auth](<https://github.com/supabase/auth>), [SuperTokens Core](<https://github.com/supertokens/supertokens-core>), [ZITADEL](<https://github.com/zitadel/zitadel>)
+    - Authentication libraries used in the application: [Better Auth](<https://github.com/better-auth/better-auth>)
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+
+### Layer 7
+
+- [ ] **Run both sides**
+  - The trials run on real users' data: first send the destination's mail, payments and other calls to outside services to test accounts, or switch them off. Then run the destination beside the source and compare what they do before the cut-over. Writes made on one side are not on the other: keep the trial writes made on the destination out of what is kept.
+  - After:
+    - Load the data
+    - Keep jobs and webhooks inactive on the destination
+    - Load the row level security policies
+    - Leave the realtime objects off the destination
+    - Enforce the storage access rules
+    - Move sign-in to it
+    - Put the login service in place
+    - Replace the calls through the REST API
+    - Prepare the queues
+    - Put a realtime replacement in place
+    - Set the passwords of custom login roles
+    - Copy the stored files and their metadata
+
+### Layer 8
+
+- [ ] **Verify the destination**
+  - The checks run on real users' data: first send the destination's mail, payments and other calls to outside services to test accounts, or switch them off. Then check on the destination that tables, row counts, extensions and privileges match the source, row counts apart from what was written since the load, and that the application works against it. Keep the trial writes made while checking out of what is kept, as in the parallel run.
+  - After:
+    - Load the data
+    - Load the row level security policies
+    - Copy the stored files and their metadata
+    - Enforce the storage access rules
+    - Put a realtime replacement in place
+    - Leave the realtime objects off the destination
+    - Put the login service in place
+    - Move sign-in to it
+    - Replace the calls through the REST API
+    - Prepare the queues
+    - Keep jobs and webhooks inactive on the destination
+    - Run both sides
+    - Set the passwords of custom login roles
+    - Add the destination's OAuth redirect URLs
+    - Prepare mail and custom domains
+    - Settle the roles that grants and policies name
+    - Replace the auth functions and claim settings
+    - Repoint references to the user table (need not be kept: shim `auth-users` stands in)
+  - Sources:
+    - <https://github.com/supabase/supabase/blob/9da172edac98ba338cbd30c08e140fe07745c12a/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+
+### Layer 9
+
+- [ ] **Stop writes on the source and carry over the rest**
+  - Rows, sign-ups, files and queued messages written on the source after the load are not on the destination. Stop the writers on the source first, its scheduled jobs and queue workers included. Keep the source closed to writes from now on. Keep the destination's queue consumers off until the cut-over: one started earlier could process a message twice. On the destination, switch triggers off, as for the load, while rows are copied or undone. PostgreSQL says foreign keys are implemented as triggers, and that setting session\_replication\_role to replica also disables all foreign key checks. Do not count on foreign keys to delete rows then: delete the rows that depend on a deleted row too. Undo what the trials of the parallel run and the verification added, changed or deleted there, in rows, files and queued messages, or load it again. Then carry over what was added, changed or deleted on the source since the load. If an earlier load filled the destination's queues, empty the destination's queues first. Then copy the waiting messages of the queues, each once. When the rows are copied, and where the root key is not carried over, read the plaintext of the columns encrypted under it on the source again, and write the columns encrypted under it again on the destination from that plaintext; if a trigger encrypts them on the destination, set it to ENABLE ALWAYS for this write as in the data load, set it back afterwards. Whether or not a trigger encrypts them, check that the stored values are not plaintext. Then switch all triggers on again, whether or not any column was written this way. Read again any stored secret that changed since it was read, and set it on the destination. Check again for rows without a user. Check each sequence on the destination against the highest value in its column: PostgreSQL says logical replication does not replicate sequence data, and that a switchover needs the sequences updated. Then compare the contents of both sides, not the row counts only, and the encrypted columns by their plaintext. Then delete the kept plaintext. If restored sessions are to end, delete them on the destination now, before the cut-over.
+  - After:
+    - Verify the destination
+    - Load the data
+    - Load the users
+    - Copy the stored files and their metadata
+    - Prepare the queues
+    - Run both sides
+  - Sources:
+    - <https://www.postgresql.org/docs/17/sql-altertable.html> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/runtime-config-client.html> (read 2026-12-28)
+    - <https://www.postgresql.org/docs/17/logical-replication-restrictions.html> (read 2026-12-28)
+
+### Layer 10
+
+- [ ] **Cut over**
+  - First set the destination's mail, payments and other calls to outside services back to their live accounts, or switch them on again. Then switch the application and its users to the destination: the clients, sign-in, and the active side of jobs, webhooks and outbound requests, together. Switch the DNS records that serve live traffic, change the redirect URL at providers that allow one only, and start the queue consumers. Where every user sets a new password, check that the reset route works as you switch. The source stays closed to writes from the final sync on: clients and cached DNS answers may still reach it after the switch.
+  - After:
+    - Confirm by hand what no scan reads
+    - Decide what happens to passwords
+    - Load the data
+    - Copy the stored files and their metadata
+    - Put a realtime replacement in place
+    - Put the login service in place
+    - Move sign-in to it
+    - Replace the calls through the REST API
+    - Prepare the queues
+    - Keep jobs and webhooks inactive on the destination
+    - Run both sides
+    - Set the passwords of custom login roles
+    - Add the destination's OAuth redirect URLs
+    - Prepare mail and custom domains
+    - Decide what happens to sessions
+    - Verify the destination
+    - Stop writes on the source and carry over the rest
+
+### Layer 11
+
+- [ ] **Rotate the keys and secrets**
+  - Rotate the passwords, keys and secrets that were used or copied during the move, except the encryption root key: keep it unless what is encrypted under it is first read in plaintext and encrypted again, since replacing it can leave that data unreadable. Give clients the new keys before the old ones are withdrawn, and expect a new token signing secret to end the access tokens already issued. Remove the old redirect URL at each social sign-in provider.
+  - Not assessed by Nightwell; confirm by hand.
+  - After:
+    - Cut over
+- [ ] **Remove the interim shims**
+  - Remove the shims once nothing depends on what they stand in for.
+  - After:
+    - Settle the roles that grants and policies name
+    - Replace the auth functions and claim settings
+    - Repoint references to the user table
+    - Cut over
+  - Interim shims: `auth-helpers`, `auth-users`, `roles`
+
+- Unplanned findings (no step lists them): 0
+- Suppressed findings left out: 0
+- Portable findings left out (not ties): 5
+
+## Compatibility shims
+
+No installed shim was recognised.
+
+Shims the plan names: `auth-helpers`, `auth-users`, `roles`
+
+## Suppressions
+
+No finding is suppressed.
+
+## Method
+
+- Tool: nightwell `0.1.0-dev.0`
+- Scanned at: `2026-12-02T00:00:00.000Z`
+- Label: `local`
+- TLS: none
+- Connecting role: The connecting role bypasses row security, owns user tables and can write to user tables; a least-privilege role is in sql/scanner-role.sql.
+- Platform deployment: self hosted or local
+- Platform inventory: matched
+- Basis: signature schemas, signature roles
+- hosted reference: none (rules proven on local boots only)
+- Exposed schemas: `public`, `graphql_public` (from assumed)
+- Code: not scanned
+- Configuration: none applied
+- Rule pack: `0.1.0`, format 1, digest `sha256:63f6b4e406a6912b457ab01eda91fb46bc35785a8a40f5d34394fcaf0c9f9875`
+
+### Sources by rule
+
+- `db.auth.helper-call`
+  - <https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql> (read 2026-12-02)
+  - <https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220531120530_add_auth_jwt_function.up.sql> (read 2026-12-02)
+- `db.auth.hook-function`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/auth/auth-hooks.mdx> (read 2026-12-09)
+- `db.auth.jwt-claim-setting`
+  - <https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220224000811_update_auth_functions.up.sql> (read 2026-12-02)
+  - <https://github.com/supabase/auth/blob/0725a1d90cd9fbbb2a26f3baf18afd400a436f66/migrations/20220531120530_add_auth_jwt_function.up.sql> (read 2026-12-02)
+- `db.auth.table-trigger`
+  - <https://github.com/supabase/supabase/blob/762b2495774a2b7d55840105a67a8269339b698c/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+  - <https://github.com/supabase/supabase/blob/b103d6098b788fe42c5dfa2e0f7d0964b7a2f10a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx> (read 2026-12-28)
+- `db.auth.users-foreign-key`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/auth/managing-user-data.mdx> (read 2026-12-02)
+- `db.auth.users-trigger`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/auth/managing-user-data.mdx> (read 2026-12-02)
+- `db.cron.job`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron.mdx> (read 2026-12-09)
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron/quickstart.mdx> (read 2026-12-09)
+- `db.cron.outbound-request`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/cron/quickstart.mdx> (read 2026-12-09)
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/functions/schedule-functions.mdx> (read 2026-12-09)
+- `db.ext.pgsodium-call`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx> (read 2026-12-28)
+- `db.ext.schema-qualified-call`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/extensions.mdx> (read 2026-12-02)
+- `db.ext.ships-with-postgres`
+  - <https://www.postgresql.org/docs/17/contrib.html> (read 2026-12-02)
+- `db.ext.supabase-maintained`
+  - <https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/nix/ext/versions.json> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/extensions.mdx> (read 2026-12-02)
+- `db.ext.third-party`
+  - <https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/nix/ext/versions.json> (read 2026-12-02)
+- `db.fdw.server`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/postgres_fdw.mdx> (read 2026-12-09)
+- `db.fdw.user-mapping-api-role`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/postgres_fdw.mdx> (read 2026-12-09)
+  - <https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx> (read 2026-12-02)
+- `db.fdw.wrappers-server`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/wrappers/overview.mdx> (read 2026-12-09)
+- `db.queue.call`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/pgmq.mdx> (read 2026-12-09)
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/api.mdx> (read 2026-12-09)
+- `db.queue.queue`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/pgmq.mdx> (read 2026-12-09)
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/queues/quickstart.mdx> (read 2026-12-09)
+- `db.realtime.broadcast-call`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/realtime/broadcast.mdx> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/realtime/subscribing-to-database-changes.mdx> (read 2026-12-02)
+- `db.realtime.policy`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/realtime/authorization.mdx> (read 2026-12-02)
+- `db.realtime.publication-member`
+  - <https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/schema-17.sql> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/realtime/postgres-changes.mdx> (read 2026-12-02)
+- `db.realtime.table-trigger`
+  - <https://github.com/supabase/realtime/blob/37995f69270e4aa69b8bb77163858bf6c3e25a06/lib/realtime/tenants/repo/migrations/20241030150047_messages_partitioning.ex> (read 2026-12-28)
+- `db.rest.exposed-relation`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/using-custom-schemas.mdx> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/functions.mdx> (read 2026-12-02)
+  - <https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts> (read 2026-12-02)
+- `db.rest.exposed-routine`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/using-custom-schemas.mdx> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/functions.mdx> (read 2026-12-02)
+  - <https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/packages/config/src/api.ts> (read 2026-12-02)
+- `db.rest.pgrst-role-setting`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/api/securing-your-api.mdx> (read 2026-12-02)
+- `db.roles.grant-to-api-role`
+  - <https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx> (read 2026-12-02)
+- `db.roles.grant-to-platform-role`
+  - <https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2> (read 2026-12-02)
+- `db.roles.policy-to-api-role`
+  - <https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/migrations/db/init-scripts/00000000000000-initial-schema.sql> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/postgres/roles.mdx> (read 2026-12-02)
+- `db.roles.policy-to-platform-role`
+  - <https://github.com/supabase/postgres/blob/de0f94339d4e9d0622932c3a057233c687303f5e/ansible/files/postgresql_config/supautils.conf.j2> (read 2026-12-28)
+- `db.seclabel.pgsodium`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/extensions/pgsodium.mdx> (read 2026-12-09)
+- `db.storage.bucket`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/storage/buckets/fundamentals.mdx> (read 2026-12-09)
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/storage/buckets/creating-buckets.mdx> (read 2026-12-09)
+- `db.storage.policy`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/storage/security/access-control.mdx> (read 2026-12-02)
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/storage/schema/helper-functions.mdx> (read 2026-12-02)
+- `db.storage.table-trigger`
+  - <https://github.com/supabase/supabase/blob/762b2495774a2b7d55840105a67a8269339b698c/apps/docs/content/guides/self-hosting/restore-from-platform.mdx> (read 2026-12-28)
+  - <https://github.com/supabase/supabase/blob/b103d6098b788fe42c5dfa2e0f7d0964b7a2f10a/apps/docs/content/guides/platform/migrating-within-supabase/backup-restore.mdx> (read 2026-12-28)
+- `db.vault.decrypted-read`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx> (read 2026-12-09)
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/functions/schedule-functions.mdx> (read 2026-12-09)
+- `db.vault.secret`
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/docker/docker-compose.yml> (read 2026-12-11)
+  - <https://github.com/supabase/supabase/blob/95dd618e9582b26c5abc7a5899826beb7260520b/apps/docs/content/guides/database/vault.mdx> (read 2026-12-11)
+- `db.webhook.http-request-trigger`
+  - <https://github.com/supabase/supabase/blob/05cbf8ca50e1ac167d722f21a961b65339876f6b/apps/docs/content/guides/database/webhooks.mdx> (read 2026-12-02)
+
+This report describes the project's structure; treat it as confidential.
+
+## What a tie is
+
+- A tie is a dependency, not a defect.
+- Nightwell is not a security or performance linter.
+
+## Independence
+
+Not affiliated with Supabase. Nightwell is an independent project. It is not affiliated with, endorsed by or sponsored by Supabase. "Supabase" is a trademark of its owner and is used here only to describe what the tool examines.

@@ -5,7 +5,7 @@ import { canonicalJson } from "../model/canonical.ts";
 import type { FeatureArea } from "../model/areas.ts";
 import type {
   Category,
-  OutputFormat,
+  ListingFormat,
   RuleStatus,
   Severity,
   TieKind,
@@ -192,7 +192,7 @@ function terminalReads(reads: ReadsListing): string {
 /** Each listing in the requested form. */
 export function renderListing(
   listing: RuleList | RuleExplanation | ReadsListing,
-  format: OutputFormat,
+  format: ListingFormat,
 ): string {
   if (format === "json") return canonicalJson(listing);
   if ("rules" in listing) return terminalRules(listing);

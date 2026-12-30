@@ -108,7 +108,7 @@ describe("parseConfig", () => {
     expect(bad({ schema_version: 1, exposed_schemas: [] })).not.toEqual([]);
     expect(bad({ schema_version: 1, exposed_schemas: ["a b"] })).not.toEqual([]);
     expect(bad({ schema_version: 1, exposed_schemas: ["a", "b_1"] })).toEqual([]);
-    expect(bad({ schema_version: 1, format: "html" })).not.toEqual([]);
+    expect(bad({ schema_version: 1, format: "yaml" })).not.toEqual([]);
     expect(bad({ schema_version: 1, format: "terminal" })).toEqual([]);
     expect(
       bad({ schema_version: 1, rules_off: [{ rule: "not a rule", reason: "r" }] }),

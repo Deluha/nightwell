@@ -48,7 +48,7 @@ import {
 } from "./files.ts";
 import { helpFor } from "./help.ts";
 import type { Io } from "./io.ts";
-import { chooseFormat, renderOptions } from "./output.ts";
+import { chooseFormat, chooseListingFormat, renderOptions } from "./output.ts";
 
 export type Api = Pick<
   typeof publicApi,
@@ -421,12 +421,12 @@ function rulesCommand(args: Arguments, io: Io, api: Api): number {
       `The rule ${quote(args.ruleId ?? "")} is not in the pack. Run 'nightwell rules list' to see every rule id.`,
     );
   }
-  io.out(renderListing(listing, chooseFormat(args, io)));
+  io.out(renderListing(listing, chooseListingFormat(args, io)));
   return EXIT_OK;
 }
 
 function readsCommand(args: Arguments, io: Io): number {
-  io.out(renderListing(listReads(loadReadList()), chooseFormat(args, io)));
+  io.out(renderListing(listReads(loadReadList()), chooseListingFormat(args, io)));
   return EXIT_OK;
 }
 

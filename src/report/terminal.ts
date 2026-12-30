@@ -6,33 +6,51 @@ import {
   TIE_SEVERITIES,
   type Severity,
   type IgnoreSource,
-  type TieKind,
 } from "../model/enumerations.ts";
 import { subjectDisplay, type Finding } from "../model/finding.ts";
 import { postureWarning } from "../model/posture.ts";
-import {
-  DATABASE_VARIABLE,
-  splitFindings,
-  type AuditReport,
-  type RenderOptions,
-} from "../model/report.ts";
+import { DATABASE_VARIABLE, type AuditReport, type RenderOptions } from "../model/report.ts";
 import type { AreaScore, ConfidenceTies } from "../model/score.ts";
 import { paint, visibleLength, type Style } from "./ansi.ts";
 import { encodeForTerminal as encode, encodeWithin, encodeWithinMiddle } from "./encode.ts";
+import {
+  distinctEnd,
+  groups,
+  marked,
+  placed,
+  scanState,
+  selectFindings,
+  type Group,
+} from "./select.ts";
+import {
+  EXPERIMENTAL_TITLE,
+  EXPIRED_MARKER,
+  hostedReferenceLine,
+  INVENTORY_DIFFERS,
+  INVENTORY_NONE,
+  NOTE_ON_BLOCKS,
+  NOTHING_SCANNED,
+  ONLY_CODE_COUNTED,
+  ONLY_CODE_READ,
+  possibleTitle,
+  RESOLUTION_COLUMNS,
+  SCORE_NOTES,
+  SELF_HOSTED_UNKNOWN,
+  SEVERITY_COLUMN,
+  shimUse,
+  spaced,
+  STATEMENTS,
+  SUPPRESSED_TITLE,
+  TIE_COLUMN,
+  UNVERIFIED_TLS,
+} from "./wording.ts";
 
 const DEFAULT_WIDTH = 100;
 const MIN_WIDTH = 80;
 const FIRST_SUBJECTS = 3;
 const SEPARATOR = "|";
-const NOTE_ON_BLOCKS =
-  "Severity and tie kind are two counts of the same ties; the blocks are not added together.";
 const NOT_ASSESSED_LABEL = "Not assessed: ";
 
-// R11: stated in every terminal summary and in both text forms of the plan.
-export const STATEMENTS = [
-  "A tie is a dependency, not a defect.",
-  "Nightwell is not a security or performance linter.",
-];
 const NEXT_STEPS = [
   "nightwell audit --format json --out report.json",
   "nightwell render report.json",
@@ -40,30 +58,11 @@ const NEXT_STEPS = [
 const PLAN_STEP = "nightwell plan";
 const ADD_DATABASE = [`nightwell audit --db env:${DATABASE_VARIABLE}`];
 
-// Zero counts and empty lists would read as "no ties found", so this stands in their place.
-const NOTHING_SCANNED =
-  "The database was not scanned, so no ties are counted or listed. This says nothing about whether the project has any.";
-const ONLY_CODE_READ =
-  "No ties are counted or listed: the database was not scanned, and no rule matched the code that was read. This says nothing about whether the project has any.";
-const ONLY_CODE_COUNTED =
-  "The database was not scanned, so only ties found in the project's files are counted and listed.";
-
-const SEVERITY_COLUMN: Record<Severity, string> = {
-  portable: "portable",
-  "needs-replacement": "replacement",
-  "needs-redesign": "redesign",
-};
 const SEVERITY_STYLE: Record<Severity, Style> = {
   portable: "green",
   "needs-replacement": "yellow",
   "needs-redesign": "red",
 };
-const TIE_COLUMN: Record<TieKind, string> = {
-  "postgres-extension": "extension",
-  "open-source-service": "open-source",
-  "hosted-platform": "hosted-only",
-};
-
 const SERIOUS_FIRST = [...TIE_SEVERITIES].reverse();
 
 interface Context {
@@ -73,7 +72,6 @@ interface Context {
   width: number;
 }
 
-export const spaced = (value: string): string => value.replaceAll("-", " ");
 const words = (value: string): string => spaced(encode(value));
 
 /** Greedy wrap of already encoded items; every line starts with the indent. */
@@ -106,8 +104,6 @@ function header({ report, width }: Context): string {
   const room = Math.max(10, width - base.length - " · label: ".length);
   return `${base} · label: ${encodeWithin(report.label, room)}`;
 }
-
-const UNVERIFIED_TLS = "TLS certificate verification was turned off for this scan.";
 
 function configuration({ report, width }: Context): string[] {
   if (report.config === null) return [];
@@ -147,17 +143,6 @@ function code({ report, width }: Context): string[] {
 }
 
 const BASIS_LABEL = "          basis: ";
-const INVENTORY_DIFFERS =
-  "The platform inventory differs from this database: findings on managed-schema objects and database-level grants that the inventory does not list are capped at probable.";
-const INVENTORY_NONE =
-  "No platform inventory applies to this database: objects in the managed schemas were skipped.";
-
-// The pack's hosted reference, stated once (R11): what the rules were and were not checked against.
-const HOSTED_REFERENCE_LINE = (value: string): string =>
-  value === "none"
-    ? "hosted reference: none (rules proven on local boots only)"
-    : `hosted reference: ${encode(value)}`;
-
 /** The deployment, what it rests on, and what the inventory state means for the findings. */
 function platform({ report, width }: Context): string[] {
   if (report.platform === null) return [];
@@ -177,7 +162,7 @@ function platform({ report, width }: Context): string[] {
     ...wrap(basis.map(words), ",", "", width - BASIS_LABEL.length).map(
       (line, index) => `${index === 0 ? BASIS_LABEL : " ".repeat(BASIS_LABEL.length)}${line}`,
     ),
-    `          ${HOSTED_REFERENCE_LINE(hostedReference)}`,
+    `          ${hostedReferenceLine(hostedReference, encode)}`,
     ...note,
   ];
 }
@@ -224,9 +209,6 @@ function counts(findings: readonly Finding[], width: number): string[] {
 }
 
 const SCORE_HEAD = "Confidence";
-const RESOLUTION_COLUMNS = ["by shim", "per item"];
-const SCORE_NOTES =
-  "Each confidence counts an item once; tie kinds are not added together. The score is not an effort or time estimate.";
 
 /** The band, counts and share of each feature area; an area that was not scanned shows none. */
 function scoreLines(areas: readonly AreaScore[], width: number): string[] {
@@ -275,42 +257,6 @@ function scoreLines(areas: readonly AreaScore[], width: number): string[] {
     ...body,
     ...wrap(SCORE_NOTES.split(" "), "", "", width),
   ];
-}
-
-interface Group {
-  area: FeatureArea;
-  ruleId: string;
-  findings: Finding[];
-}
-
-export function groups(findings: readonly Finding[]): Group[] {
-  const result: Group[] = [];
-  for (const area of FEATURE_AREAS) {
-    const inArea = findings.filter((finding) => finding.area === area);
-    for (const ruleId of [...new Set(inArea.map((finding) => finding.rule_id))].sort()) {
-      result.push({ area, ruleId, findings: inArea.filter((f) => f.rule_id === ruleId) });
-    }
-  }
-  return result;
-}
-
-const EXPIRED_MARKER = " (suppression expired)";
-/** A call of the code is told apart from another of its shape by its place. */
-export function placed({ subject, location }: Finding): string {
-  return location.input === "code"
-    ? `${subject.name} at ${location.file}:${location.line}:${location.column}`
-    : subjectDisplay(subject);
-}
-
-/** The subject of a finding as a listing names it. */
-export const marked = (finding: Finding): string =>
-  `${placed(finding)}${finding.suppression?.expired === true ? EXPIRED_MARKER : ""}`;
-
-/** What tells subjects of one rule apart at their end: the place of a call, the grantee of a grant. */
-export function distinctEnd({ location }: Finding, subject: string): string {
-  if (location.input === "code") return `${location.file}:${location.line}:${location.column}`;
-  const at = subject.lastIndexOf(" to ");
-  return at < 0 ? "" : subject.slice(at);
 }
 
 /** One subject in full: the path is cut first, the subject only to leave room for the confidence. */
@@ -408,10 +354,6 @@ export function coverage({ report, width }: Pick<Context, "report" | "width">): 
   ];
 }
 
-/** Matched by name and call shape alone, so listed apart and outside every total. */
-const isPossibleCode = (finding: Finding): boolean =>
-  finding.location.input === "code" && finding.confidence === "possible";
-
 /** How sure the counted findings are, shown once a finding of the project's files is among them. */
 function split(counted: readonly Finding[], width: number): string[] {
   if (!counted.some((finding) => finding.location.input !== "database")) return [];
@@ -442,16 +384,10 @@ function suppressedLines(suppressed: readonly Finding[], { report, width }: Cont
 function installed({ report, width }: Context): string[][] {
   const shims = report.installed_shims ?? [];
   if (shims.length === 0) return [];
-  const lines = shims.map(({ id, version, shipped_version: shipped, state, dependents }) => {
+  const lines = shims.map((shim) => {
+    const { id, version, shipped_version: shipped, state } = shim;
     const newer = state === "outdated" ? ` (${shipped} shipped)` : "";
-    const count = dependents.length;
-    // In use with nothing listed: another shim, an unlisted dependent, a listed object without the
-    // marker or an incomplete read holds it.
-    const use =
-      state === "in-use" && count === 0
-        ? "no dependent object is listed"
-        : `${count} ${count === 1 ? "object depends" : "objects depend"} on it`;
-    const text = `${id}  version ${version}${newer}  ${words(state)}: ${use}`;
+    const text = `${id}  version ${version}${newer}  ${words(state)}: ${shimUse(shim)}`;
     return `  ${encodeWithin(text, width - 2)}`;
   });
   return [["Installed shims", ...lines]];
@@ -460,41 +396,18 @@ function installed({ report, width }: Context): string[][] {
 /** The counts, the findings and the coverage gaps of what was scanned. */
 function results(context: Context): string[][] {
   const { report, width } = context;
-  // A suppression that has not expired takes its finding out of the listing; the JSON report keeps it.
-  const {
-    stable,
-    experimental: separate,
-    suppressed,
-  } = splitFindings(report.findings, report.rules);
-  const counted = stable.filter((finding) => !isPossibleCode(finding));
-  const possible = stable.filter(isPossibleCode);
-  const uncounted =
-    report.score === undefined ? "not counted above" : "counted only as possible in the score";
+  const { counted, possible, experimental: separate, suppressed } = selectFindings(report);
   return [
     [...counts(counted, width), ...split(counted, width)],
     ...(report.score === undefined ? [] : [scoreLines(report.score.areas, width)]),
     findingsSection("Findings", counted, context),
     ...(possible.length === 0
       ? []
-      : [
-          findingsSection(
-            `Possible matches, by name and call shape (${uncounted})`,
-            possible,
-            context,
-          ),
-        ]),
-    ...(separate.length === 0
-      ? []
-      : [
-          findingsSection(
-            "Experimental rules (shown apart and not counted above)",
-            separate,
-            context,
-          ),
-        ]),
+      : [findingsSection(possibleTitle(report.score !== undefined), possible, context)]),
+    ...(separate.length === 0 ? [] : [findingsSection(EXPERIMENTAL_TITLE, separate, context)]),
     ...(suppressed.length === 0
       ? []
-      : [["Suppressed (not listed or counted above)", ...suppressedLines(suppressed, context)]]),
+      : [[SUPPRESSED_TITLE, ...suppressedLines(suppressed, context)]]),
     ...installed(context),
     coverage(context),
   ];
@@ -510,8 +423,7 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
   };
   const { width } = context;
   const posture = report.connecting_role === null ? null : postureWarning(report.connecting_role);
-  // Without the database there are no counts to show, whatever else was read.
-  const unscanned = report.inputs.database === "not-provided";
+  const state = scanState(report);
   const sections = [
     [
       paint(header(context), "bold", context.color),
@@ -526,11 +438,11 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
       ...platform(context),
       ...code(context),
     ],
-    ...(!unscanned
+    ...(state === "database"
       ? results(context)
-      : report.findings.length > 0
+      : state === "code-only"
         ? [wrap(ONLY_CODE_COUNTED.split(" "), "", "", width), ...results(context)]
-        : report.code === null
+        : state === "nothing"
           ? [
               wrap(NOTHING_SCANNED.split(" "), "", "", width),
               ...(report.coverage.some((entry) => entry.status !== "complete")
@@ -551,13 +463,11 @@ export function renderTerminal(report: AuditReport, options: RenderOptions): str
           `External pack: ${encode(pack.name)} ${encode(pack.version)} ${encode(pack.digest)}`,
       ),
       ...(report.rules.some((rule) => rule.wording === "hosted-deployment-unknown")
-        ? [
-            "Some rules have self-hosted wording; the deployment is unknown, so the hosted wording is used.",
-          ]
+        ? [SELF_HOSTED_UNKNOWN]
         : []),
     ],
     wrap(STATEMENTS, "", "", context.width),
-    [...(unscanned ? ADD_DATABASE : NEXT_STEPS), PLAN_STEP].map(
+    [...(state === "database" ? NEXT_STEPS : ADD_DATABASE), PLAN_STEP].map(
       (command, index) => `${index === 0 ? "Next: " : "      "}${command}`,
     ),
   ];

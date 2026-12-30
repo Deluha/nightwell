@@ -3,16 +3,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, test } from "vitest";
 import { loadCodeReport } from "../../scripts/lib/variants.ts";
-import { analyze, loadRulePack, render, type AuditReport } from "../../src/index.ts";
+import { loadRulePack, render, type AuditReport } from "../../src/index.ts";
 import { subjectDisplay } from "../../src/model/finding.ts";
 import { encodeForHtml, encodeForTerminal } from "../../src/report/encode.ts";
 import { documentOf } from "../../src/report/sections.ts";
 import { expectGolden } from "./golden.ts";
 import { readHtml } from "./html.ts";
 import { primaryReport } from "./primary.ts";
-
-const WHEN = "2026-12-02T00:00:00.000Z";
-const pinned = (report: AuditReport): AuditReport => ({ ...report, created_at: WHEN });
+import { full, incomplete, nothingScanned, PAYLOAD, pinned, poisoned } from "./reports.ts";
 
 const html = (report: AuditReport): string => render(report, "html");
 const markdown = (report: AuditReport, verbose = false): string =>
@@ -26,52 +24,12 @@ beforeAll(async () => {
   codeOnly = pinned((await loadCodeReport(pack, false)).report);
 }, 60_000);
 
-function incomplete(): AuditReport {
-  const report = primaryReport();
-  report.inputs.database = "incomplete";
-  report.coverage = [
-    ...report.coverage,
-    { query: "relations", status: "no-privilege", rows: 0, detail: "permission denied" },
-  ];
-  return pinned(report);
-}
-
 const cases: [string, () => AuditReport][] = [
   ["primary", () => pinned(primaryReport())],
   ["code-only", () => codeOnly],
-  ["nothing-scanned", () => pinned(analyze(null, loadRulePack()))],
+  ["nothing-scanned", nothingScanned],
   ["incomplete", incomplete],
 ];
-
-/** Every field a report can carry, filled: what the primary report leaves out is added. */
-function full(): AuditReport {
-  const report = structuredClone(joined);
-  const [first, second] = report.findings;
-  if (first === undefined || second === undefined) throw new Error("no findings");
-  first.suppression = { reason: "kept for now", by: "inline", expires: null, expired: false };
-  second.suppression = { reason: "was kept", expires: "2026-01-01", expired: true };
-  report.config = {
-    path: "nightwell.config.json",
-    digest: `sha256:${"0".repeat(64)}`,
-    rules_off: [{ id: "db.vault.secret", reason: "not used" }],
-  };
-  report.pack.external = [{ name: "extra", version: "1", digest: `sha256:${"1".repeat(64)}` }];
-  report.tls = "unverified";
-  report.coverage = [
-    ...report.coverage,
-    { query: "relations", status: "no-privilege", rows: 0, detail: "permission denied" },
-  ];
-  report.installed_shims = [
-    {
-      id: "auth-helpers",
-      version: 1,
-      shipped_version: 2,
-      state: "outdated",
-      dependents: [first.subject],
-    },
-  ];
-  return report;
-}
 
 const sectionTitles = (page: string): string[] =>
   [...page.matchAll(/<h2 id="[a-z-]+-title">([^<]*)<\/h2>/g)].map((match) => match[1] ?? "");
@@ -96,7 +54,7 @@ describe("the HTML and Markdown reports", () => {
       "What a tie is",
       "Independence",
     ];
-    for (const report of [...cases.map(([, make]) => make()), full()]) {
+    for (const report of [...cases.map(([, make]) => make()), full(joined)]) {
       expect(sectionTitles(html(report))).toEqual(expected);
       const written = [...markdown(report).matchAll(/^## (.*)$/gm)].map((match) => match[1]);
       expect(written).toEqual(expected);
@@ -105,13 +63,13 @@ describe("the HTML and Markdown reports", () => {
 
   test("are the same bytes for the same report, and colour and width change nothing", () => {
     for (const format of ["html", "markdown"] as const) {
-      const text = render(full(), format);
-      expect(render(full(), format, { color: true, width: 80 })).toBe(text);
+      const text = render(full(joined), format);
+      expect(render(full(joined), format, { color: true, width: 80 })).toBe(text);
     }
   });
 
   test("hold every finding without the script, the filters hidden", () => {
-    const report = full();
+    const report = full(joined);
     const text = html(report);
     const page = readHtml(text);
     const listed = report.findings.filter((f) => f.suppression?.expired !== false);
@@ -196,34 +154,6 @@ describe("the HTML and Markdown reports", () => {
 
 // ---- hostile values ----
 
-const PAYLOAD =
-  'zzMARK<script>alert(1)</script>"><img src=x onerror=alert(1)></style></script>]]>```a`|b\\|c\n# h ![x](http://x) @name javascript:alert(1) www.x.test\u202e\u0007 &commat;x &rlm; &lt;b&gt; &#64;x';
-
-// The keys whose values come from a closed enumeration of the tool's own.
-const ENUMERATED = new Set(
-  (
-    "area areas category severity confidence tie_kind target kind status input fact_source deployment " +
-    "inventory state by source basis wording tls options because facts band"
-  ).split(" "),
-);
-
-/** The report with every string outside the enumerations that `pick` takes replaced. */
-function poisoned(report: AuditReport, pick: (path: string) => boolean): AuditReport {
-  const walk = (value: unknown, path: string, key: string): unknown => {
-    if (typeof value === "string") {
-      // The state of each input is enumerated too, under the input's own name.
-      const closed = ENUMERATED.has(key) || path.startsWith(".inputs.");
-      return !closed && pick(path) ? `${PAYLOAD}${value}` : value;
-    }
-    if (Array.isArray(value)) return value.map((entry) => walk(entry, `${path}[]`, key));
-    if (value === null || typeof value !== "object") return value;
-    return Object.fromEntries(
-      Object.entries(value).map(([name, entry]) => [name, walk(entry, `${path}.${name}`, name)]),
-    );
-  };
-  return walk(report, "", "") as AuditReport;
-}
-
 function stringPaths(report: AuditReport): string[] {
   const paths = new Set<string>();
   poisoned(report, (path) => {
@@ -299,7 +229,7 @@ function check(report: AuditReport): { html: string; markdown: string } {
 
 describe("a hostile report", () => {
   test("adds no markup through any one string field", { timeout: 120_000 }, () => {
-    const report = full();
+    const report = full(joined);
     const paths = stringPaths(report);
     let shown = 0;
     for (const path of paths) {
@@ -314,7 +244,7 @@ describe("a hostile report", () => {
   });
 
   test("adds none through all of them at once", () => {
-    const { html: text } = check(poisoned(full(), () => true));
+    const { html: text } = check(poisoned(full(joined), () => true));
     expect(text).toContain(encodeForTerminal(PAYLOAD));
   });
 
@@ -389,7 +319,7 @@ describe("the HTML page", () => {
     for (const content of [CSS, SCRIPT]) {
       expect(content).not.toMatch(/<\/|url\(|@import|https?:/i);
     }
-    const page = readHtml(html(full()));
+    const page = readHtml(html(full(joined)));
     for (const { tag, attributes } of page.elements) {
       for (const [name, value] of Object.entries(attributes)) {
         expect(name).not.toMatch(/^(style|on)/);
@@ -402,7 +332,7 @@ describe("the HTML page", () => {
   });
 
   test("names every label, caption and target that an attribute points at", () => {
-    const page = readHtml(html(full()));
+    const page = readHtml(html(full(joined)));
     const ids = page.elements.flatMap((e) => e.attributes["id"] ?? []);
     expect(new Set(ids).size).toBe(ids.length);
     for (const { attributes } of page.elements) {

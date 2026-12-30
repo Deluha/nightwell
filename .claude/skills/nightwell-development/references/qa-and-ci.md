@@ -26,9 +26,6 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 
 `.claude/settings.json` holds the session's permissions and hooks; changing it is ask-first.
 
-Until 2026-12-30 (owner, 2026-12-28) edits to `package.json`, the skill documents and the registration files
-`scripts/data/docs-map.json` and `scripts/data/future-paths.json` do not prompt; the ask-first list still applies.
-
 - **Allow:** the verify command and its parts, a single test file through the test runner, and
   read-only git commands. The formatter is not on the allow list, so it prompts, because it
   rewrites files whose edits must ask.
@@ -52,12 +49,13 @@ Until 2026-12-30 (owner, 2026-12-28) edits to `package.json`, the skill document
 
 | Workflow                                   | Does                                                                                                                                                                                               |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci`                                       | Calls the five below and ends in the required check `CI gate`                                                                                                                                      |
+| `ci`                                       | Calls the six below and ends in the required check `CI gate`                                                                                                                                       |
 | `ci-pre-commit`                            | Every hook on the whole tree; the secret scan over the pull request's commits, messages, text and the tree; the workflow linter                                                                    |
 | `ci-docs-sync`                             | Docs sync against the pull-request base                                                                                                                                                            |
 | `ci-tests`                                 | Type-check and the offline suite with coverage, on three operating systems and every supported Node line                                                                                           |
 | `ci-package`                               | Packs the tarball, installs it into an empty directory with scripts off, runs the binary, lints the export map and types                                                                           |
 | `ci-fixture`                               | Boots the fixture on PostgreSQL 17 and runs every live test (`vitest run .live.test.ts`), then on PostgreSQL 15 runs the manifest, collector and snapshot live tests; part of `CI gate`            |
+| `ci-browser`                               | Runs the HTML report in the runner's Chrome: content-security violations, requests, hostile text and the automated accessibility check; part of `CI gate`                                          |
 | `fixture-artifacts`                        | Started by hand: uploads schema-only dumps of the fixture and the results of the platform-object queries                                                                                           |
 | `mutation`                                 | Weekly and by hand, never on a pull request and never a required check: mutation testing of `src/engine/` (`npm run mutation`, locally the same), failures tolerated; the HTML report is uploaded  |
 | `path-guard`                               | The check `Path guard` (see text below): fails an outside pull request that touches protected paths until a maintainer labels it. It runs from the base branch, so a pull request cannot change it |
@@ -81,6 +79,8 @@ event text directly into a `run:` script.
 - `tests/` is the only test location; `tests/README.md` explains the layout.
 - The offline suite runs on a bare checkout with network and database connections blocked by the
   harness in `tests/setup/offline.ts`.
+- The browser test runs locally with `NIGHTWELL_BROWSER=chrome npx vitest run tests/browser`, or with the
+  absolute path of a Chromium executable as the value; without the variable it is skipped.
 - Live tests run on Linux with Docker. Where a live test cannot run, it is reported as skipped, never
   as passed.
 - Golden files are regenerated only for an intended change, through an explicit switch; a missing
@@ -96,7 +96,8 @@ The demo project lives in `fixture/`; the CLI project directory is `fixture/supa
   `--with-pooler`; `NIGHTWELL_FIXTURE_LATEST=1` runs the newest CLI and images, unpinned.
 - `fixture/` is excluded from lint, format, static analysis and dependency updates (owner, 2026-11-26),
   but not from the secret scan. Dependency review has no path filter, so it still reviews the fixture's
-  manifests; only its Flutter package is exempt from the licence check (owner, 2026-11-27).
+  manifests; its Flutter package is exempt from the licence check (owner, 2026-11-27). The one other
+  exemption is `axe-core` (MPL-2.0), a development dependency that is never published with the package.
 - Canary credentials live in `fixture/canaries.json` and are allow-listed by exact value in
   `.gitleaks.toml`. A second allow-list there holds the exact synthetic connection strings and pooler
   host the collector's tests use, scoped to `tests/collect/`

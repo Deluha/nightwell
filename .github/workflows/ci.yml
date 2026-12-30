@@ -1,4 +1,4 @@
-# The one entry point for required checks: calls the five CI workflows and ends
+# The one entry point for required checks: calls the six CI workflows and ends
 # in the single check to require on the default branch, "CI gate".
 name: ci
 
@@ -35,11 +35,15 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/ci-fixture.yml
+  browser:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-browser.yml
 
   gate:
     name: CI gate
     if: always()
-    needs: [pre-commit, docs-sync, tests, package, fixture]
+    needs: [pre-commit, docs-sync, tests, package, fixture, browser]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

@@ -415,4 +415,5 @@ Nothing is released yet. Entries are added phase by phase and become the release
   plan, shims, suppressions, method, what a tie is and independence.
 - The HTML page loads nothing, carries a content security policy and filters the findings by area, severity,
   confidence and tie kind; without scripts every finding is shown.
+- The HTML page is checked in a real browser with an automated accessibility check (WCAG 2.2 A and AA rules).
 - `--verbose` lists every subject in the Markdown report too.

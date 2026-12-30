@@ -1,7 +1,7 @@
 # Findings
 
 Contents (read the section the task needs): `#severity`, `#confidence-and-target`, `#tie-kind`,
-`#categories`, `#feature-areas`, `#the-finding`, `#subject-conventions`, `#the-report`,
+`#categories`, `#feature-areas`, `#the-finding`, `#subject-conventions`, `#the-report`, `#the-gate`,
 `#the-catalog-snapshot`.
 
 The definitions are confirmed by the owner (`ROADMAP.md`, Phase 2) and defined once in `src/model/`
@@ -376,6 +376,51 @@ method (tool, scan, configuration, rule pack and the sources by rule), what a ti
 - The HTML page is one file: the style and the script of `data/report/` are put inside it, and the script
   only filters the listed findings by area, severity, confidence and tie kind. Without it the filters stay
   hidden and every finding is shown.
+
+## The gate
+
+`src/gate/` compares a report with a gate baseline (`compare`); the shapes are in `src/model/baseline.ts`
+and the file formats in [stability.md](../../../../../docs/stability.md#gate-baseline-and-check-formats).
+Every finding of the report, and every entry no finding answers, is in one class:
+
+| Class          | Holds                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new`          | A tie the baseline does not record, or whose suppression ended                                                                                              |
+| `raised`       | A recorded tie now at or above the threshold that was below it; only a hand-edited baseline gives it                                                        |
+| `pack_changed` | As the two above, where the rule detects otherwise than when recorded                                                                                       |
+| `unchanged`    | A recorded tie                                                                                                                                              |
+| `suppressed`   | A suppressed tie the baseline does not record                                                                                                               |
+| `resolved`     | A recorded tie that is gone                                                                                                                                 |
+| `not_compared` | With its reason: `input-not-scanned`, `input-incomplete`, `input-not-in-baseline` (for a finding, the database input only), `rule-off` or `stale` (no rule) |
+
+A check fails on these classes; a finding counts when its severity is at or above the threshold and its
+rule is not experimental:
+
+| Failing         | When                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `new`           | A finding that counts is new                                                                     |
+| `raised`        | A finding that counts was raised                                                                 |
+| `pack-changed`  | With `--trusted-ref`: one that counts, of a pack the ref does not have                           |
+| `gate-changed`  | With `--trusted-ref`: the head changes what decides the gate                                     |
+| `newly-skipped` | With `--trusted-ref`: a file is unread that the baseline does not list, or a submodule has moved |
+
+The ref has the built-in pack when its root `package.json` names `nightwell` at exactly the running version,
+and an external pack when `--rules` names a directory of the repository that is byte for byte the ref's.
+`newly_skipped` is listed by every check.
+
+The gate change kinds (`GATE_CHANGES`): `config-added`, `config-removed`, `config-moved`,
+`config-unreadable`, `exposed-schemas-changed` (in the configuration, or in what the head's project files
+give), `threshold-changed`, `ignore-changed`, `rule-off-added`, `rule-off-removed`, `suppression-added`,
+`suppression-removed`, `baseline-removed`, `baseline-unreadable`, `baseline-changed`,
+`inline-suppression-added`, `rules-changed` and `coverage-gap-added`. The configuration is compared as parsed,
+without `label` and `format`.
+
+The baseline records each input's gaps by query and status, and for the code and project-configuration inputs
+a `count`: the sum of the coverage entries' `rows`. `coverage-gap-added` (detail: input, query, status) is
+given, with `--trusted-ref` only, for a gap the baseline does not record or counts fewer of, in an input it
+has scanned. A head that removes one gap and adds another of the same query and status is not seen. A baseline
+that counts gaps which are gone hides as many new ones; refresh it from a clean checkout after gaps go away.
+An input that is no longer scanned keeps its recorded gaps.
 
 ## The catalog snapshot
 

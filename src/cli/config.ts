@@ -7,7 +7,9 @@ import {
   isExpired,
   MAX_CONFIG_BYTES,
   suppressionMatches,
+  suppressionName,
   type Config,
+  type Suppression,
 } from "../model/config.ts";
 import { mayBeShown } from "../engine/shown.ts";
 import { ConfigurationError, InputFormatError } from "../model/errors.ts";
@@ -34,7 +36,7 @@ export interface LoadedConfig {
   digest: string;
 }
 
-const exists = (path: string): boolean => {
+export const exists = (path: string): boolean => {
   try {
     lstatSync(path);
     return true;
@@ -43,7 +45,7 @@ const exists = (path: string): boolean => {
   }
 };
 
-function repositoryRoot(start: string): string | null {
+export function repositoryRoot(start: string): string | null {
   for (let dir = start; ; dir = dirname(dir)) {
     if (exists(join(dir, ".git"))) return dir;
     if (dirname(dir) === dir) return null;
@@ -122,7 +124,16 @@ export function loadConfig(
   const file = args.config === undefined ? discover(from) : resolve(cwd, args.config);
   if (file === null) return null;
   const bytes = readRegularBytes(file, { maxBytes: MAX_CONFIG_BYTES, ownerOnly: false });
-  const path = relative(from, file).split(sep).join("/");
+  return readConfig(bytes, relative(from, file).split(sep).join("/"), parse, keyShapes);
+}
+
+/** The configuration the bytes hold; `path` is what the file is called. */
+export function readConfig(
+  bytes: Buffer,
+  path: string,
+  parse: (text: string) => Config,
+  keyShapes: readonly string[],
+): LoadedConfig {
   let config: Config;
   try {
     config = parse(bytes.toString("utf8"));
@@ -156,10 +167,38 @@ export function withConfig(args: Arguments, config: Config): Arguments {
 export const today = (io: Io): string => (io.now?.() ?? new Date()).toISOString().slice(0, 10);
 
 /**
+ * Whether the suppression matches no finding and the scan could have found one. With no database,
+ * only a suppression of a code rule can be said to match none. A suppression of a config rule can be
+ * said to match none only when the project configuration was scanned.
+ */
+function matchesNothing(
+  suppression: Suppression,
+  findings: readonly Finding[],
+  databaseRead: boolean,
+  projectConfigScanned: boolean,
+): boolean {
+  if (findings.some((finding) => suppressionMatches(suppression, finding))) return false;
+  const input = "rule" in suppression ? ruleInput(suppression.rule) : null;
+  return input === "config" ? projectConfigScanned : databaseRead || input === "code";
+}
+
+/** The names of the suppressions that match no finding. */
+export function staleSuppressions(
+  config: Config,
+  findings: readonly Finding[],
+  databaseRead: boolean,
+  projectConfigScanned: boolean,
+): string[] {
+  return (config.suppressions ?? []).flatMap((suppression, index) =>
+    matchesNothing(suppression, findings, databaseRead, projectConfigScanned)
+      ? [suppressionName(suppression, index)]
+      : [],
+  );
+}
+
+/**
  * One line for each suppression that matches no finding, and one for each expired suppression whose
  * finding no unexpired suppression and no inline directive covers, saying that finding counts again.
- * With no database, only a suppression of a code rule can be said to match none. A suppression of a
- * config rule can be said to match none only when the project configuration was scanned.
  */
 export function configWarnings(
   config: Config,
@@ -170,11 +209,9 @@ export function configWarnings(
 ): string[] {
   const suppressions = config.suppressions ?? [];
   return suppressions.flatMap((suppression, index) => {
-    const name = `suppression ${index} (${"id" in suppression ? `id ${suppression.id}` : `rule ${suppression.rule}`})`;
+    const name = suppressionName(suppression, index);
     if (!findings.some((finding) => suppressionMatches(suppression, finding))) {
-      const input = "rule" in suppression ? ruleInput(suppression.rule) : null;
-      const judged = input === "config" ? projectConfigScanned : databaseRead || input === "code";
-      if (!judged) return [];
+      if (!matchesNothing(suppression, findings, databaseRead, projectConfigScanned)) return [];
       return [`nightwell: warning: ${encodeForTerminal(name)} matches no finding.\n`];
     }
     if (!isExpired(suppression, day)) return [];

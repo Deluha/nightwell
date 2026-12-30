@@ -1,0 +1,6 @@
+::warning title=Call to an auth helper function::New tie: public.fresh (db.t.hard, abcc55822a35d17f)
+::notice file=web/app.ts,line=3,title=Call to an auth helper function::Severity rose to the threshold: a.b at web/app.ts:3:1 (code.t.a, 270d82b2324d96bf)
+::notice file=config.toml,title=Call to an auth helper function::Changed by a rule pack the trusted ref does not have: auth.enabled in config.toml (config.t.a, d9aa21774630d514)
+::warning file=web/big.ts,title=Newly skipped file::Newly skipped file: web/big.ts (too-large)
+::warning title=Change to what decides the gate::Change to what decides the gate: rule-off-added db.t.a
+nightwell check fail, annotations 5.

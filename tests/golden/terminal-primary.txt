@@ -161,10 +161,11 @@ rest
       cellar_archive (authenticated)
   Relation exposed through the Data API (db.rest.exposed-relation)
     severity: needs-replacement   tie kind: open-source-service   count: 15
-      public.##[group]nightwell, public.archived_bottles, public.my_bottles (+12 more)
+      public.##\x5bgroup]nightwell, public.archived_bottles, public.my_bottles (+12 more)
   Function exposed through the Data API (db.rest.exposed-routine)
     severity: needs-replacement   tie kind: open-source-service   count: 24
-      public.count_rows(target text), public.public_cellar_count(), public.##[group]fn() (+21 more)
+      public.count_rows(target text), public.public_cellar_count(),
+      public.##\x5bgroup]fn() (+21 more)
   Role setting with a pgrst prefix (db.rest.pgrst-role-setting)
     severity: needs-replacement   tie kind: open-source-service   count: 2
       authenticated (pgrst.cellar_partner_key), authenticator (pgrst.db_pre_request)

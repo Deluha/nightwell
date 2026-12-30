@@ -793,7 +793,7 @@ footer {
 <tr data-area="storage" data-severity="needs-redesign" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>client.storage.from(&quot;labels&quot;).move</code></th><td>certain</td><td><code>app/web/src/app/labels/storage.ts:42:10</code></td></tr>
 <tr data-area="storage" data-severity="needs-redesign" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>client.storage.from(&quot;labels&quot;).remove</code></th><td>certain</td><td><code>app/web/src/app/labels/storage.ts:36:10</code></td></tr>
 <tr data-area="storage" data-severity="needs-redesign" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>client.storage.from(&quot;labels&quot;).createSignedUrl</code></th><td>certain</td><td><code>app/web/src/app/labels/storage.ts:30:10</code></td></tr>
-<tr data-area="storage" data-severity="needs-redesign" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>client.storage.from(&quot;##[group]labels&quot;).list</code></th><td>certain</td><td><code>app/web/src/app/hostile/strings.ts:15:22</code></td></tr>
+<tr data-area="storage" data-severity="needs-redesign" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>client.storage.from(&quot;##\x5bgroup]labels&quot;).list</code></th><td>certain</td><td><code>app/web/src/app/hostile/strings.ts:15:22</code></td></tr>
 <tr data-area="storage" data-severity="needs-redesign" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>client.storage.from(&quot;labels&quot;).upload</code></th><td>certain</td><td><code>app/web/src/app/labels/storage.ts:6:10</code></td></tr>
 <tr data-area="storage" data-severity="needs-redesign" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>client.storage.from(&quot;labels&quot;).getPublicUrl</code></th><td>certain</td><td><code>app/web/src/app/labels/storage.ts:24:10</code></td></tr>
 </tbody>
@@ -1474,7 +1474,7 @@ footer {
 <li><code>client.storage.createBucket(&quot;labels&quot;) at app/worker/src/admin.ts:39:10</code></li>
 </ul></li>
 <li><code>File call on a storage bucket</code> (open-source-service 12)<ul>
-<li><code>client.storage.from(&quot;##[group]labels&quot;).list at app/web/src/app/hostile/strings.ts:15:22</code></li>
+<li><code>client.storage.from(&quot;##\x5bgroup]labels&quot;).list at app/web/src/app/hostile/strings.ts:15:22</code></li>
 <li><code>client.storage.from(&quot;../../etc/passwd&quot;).list at app/web/src/app/hostile/strings.ts:24:26</code></li>
 <li><code>client.storage.from(&quot;labels&quot;).createSignedUrl at app/web/src/app/labels/storage.ts:30:10</code></li>
 <li><code>client.storage.from(&quot;labels&quot;).download at app/web/src/app/labels/storage.ts:12:10</code></li>

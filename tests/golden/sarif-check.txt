@@ -1,0 +1,471 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "columnKind": "utf16CodeUnits",
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": [
+            {
+              "descriptor": {
+                "id": "portable-left-out",
+                "index": 2
+              },
+              "level": "note",
+              "message": {
+                "text": "Portable findings are no ties and are left out: 1."
+              }
+            }
+          ]
+        }
+      ],
+      "results": [
+        {
+          "baselineState": "new",
+          "fingerprints": {
+            "nightwell/v1": "abcc55822a35d17f"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "public.fresh",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: public.fresh"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "abcc55822a35d17f"
+          },
+          "properties": {
+            "confidence": "certain"
+          },
+          "ruleId": "db.t.hard",
+          "ruleIndex": 3
+        },
+        {
+          "baselineState": "updated",
+          "fingerprints": {
+            "nightwell/v1": "270d82b2324d96bf"
+          },
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "web/app.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startColumn": 1,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: a.b at web/app.ts:3:1"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "270d82b2324d96bf"
+          },
+          "properties": {
+            "confidence": "certain"
+          },
+          "ruleId": "code.t.a",
+          "ruleIndex": 0
+        },
+        {
+          "baselineState": "updated",
+          "fingerprints": {
+            "nightwell/v1": "d9aa21774630d514"
+          },
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "config.toml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: auth.enabled in config.toml"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "d9aa21774630d514"
+          },
+          "properties": {
+            "confidence": "certain"
+          },
+          "ruleId": "config.t.a",
+          "ruleIndex": 1
+        },
+        {
+          "baselineState": "unchanged",
+          "fingerprints": {
+            "nightwell/v1": "6a263419749b6ce1"
+          },
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "public.same",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: public.same"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "6a263419749b6ce1"
+          },
+          "properties": {
+            "confidence": "certain"
+          },
+          "ruleId": "db.t.a",
+          "ruleIndex": 2
+        },
+        {
+          "fingerprints": {
+            "nightwell/v1": "e2cc9e243b645969"
+          },
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "web/inline.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startColumn": 1,
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: a.b at web/inline.ts:4:1"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "e2cc9e243b645969"
+          },
+          "properties": {
+            "confidence": "certain"
+          },
+          "ruleId": "code.t.a",
+          "ruleIndex": 0,
+          "suppressions": [
+            {
+              "justification": "accepted",
+              "kind": "inSource",
+              "status": "accepted"
+            }
+          ]
+        },
+        {
+          "fingerprints": {
+            "nightwell/v1": "d574ba697f1b459d"
+          },
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "public.external",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: public.external"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "d574ba697f1b459d"
+          },
+          "properties": {
+            "confidence": "certain"
+          },
+          "ruleId": "db.t.a",
+          "ruleIndex": 2,
+          "suppressions": [
+            {
+              "justification": "accepted",
+              "kind": "external",
+              "status": "accepted"
+            }
+          ]
+        },
+        {
+          "fingerprints": {
+            "nightwell/v1": "2900094585cddbcb"
+          },
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "public.expired",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: public.expired (suppression expired)"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "2900094585cddbcb"
+          },
+          "properties": {
+            "confidence": "certain"
+          },
+          "ruleId": "db.t.a",
+          "ruleIndex": 2
+        },
+        {
+          "baselineState": "new",
+          "fingerprints": {
+            "nightwell/v1": "1292172d7e4d8455"
+          },
+          "kind": "review",
+          "level": "none",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "public.trial",
+                  "kind": "resource"
+                }
+              ]
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: public.trial"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "1292172d7e4d8455"
+          },
+          "properties": {
+            "confidence": "certain"
+          },
+          "ruleId": "db.t.trial",
+          "ruleIndex": 4
+        },
+        {
+          "fingerprints": {
+            "nightwell/v1": "a3a4c84b70230ec8"
+          },
+          "kind": "review",
+          "level": "none",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "web/maybe.ts",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startColumn": 1,
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Call to an auth helper function: a.b at web/maybe.ts:9:1"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "a3a4c84b70230ec8"
+          },
+          "properties": {
+            "confidence": "possible"
+          },
+          "ruleId": "code.t.a",
+          "ruleIndex": 0
+        },
+        {
+          "baselineState": "absent",
+          "fingerprints": {
+            "nightwell/v1": "00000000000000aa"
+          },
+          "level": "note",
+          "message": {
+            "text": "Resolved: Call to an auth helper function"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash": "00000000000000aa"
+          },
+          "ruleId": "db.t.a",
+          "ruleIndex": 2
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/Deluha/nightwell",
+          "name": "nightwell",
+          "notifications": [
+            {
+              "id": "coverage-gap",
+              "shortDescription": {
+                "text": "A part of the project was not read in full."
+              }
+            },
+            {
+              "id": "input-not-scanned",
+              "shortDescription": {
+                "text": "An input was not scanned."
+              }
+            },
+            {
+              "id": "portable-left-out",
+              "shortDescription": {
+                "text": "Portable findings are no ties and are left out."
+              }
+            },
+            {
+              "id": "results-left-out",
+              "shortDescription": {
+                "text": "Results past the limit of a run are left out."
+              }
+            }
+          ],
+          "properties": {
+            "packDigest": "sha256:63f6b4e406a6912b457ab01eda91fb46bc35785a8a40f5d34394fcaf0c9f9875",
+            "packVersion": "0.1.0"
+          },
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value."
+              },
+              "help": {
+                "markdown": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects.",
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects."
+              },
+              "id": "code.t.a",
+              "properties": {
+                "tags": [
+                  "auth",
+                  "needs-replacement"
+                ]
+              },
+              "shortDescription": {
+                "text": "Call to an auth helper function"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value."
+              },
+              "help": {
+                "markdown": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects.",
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects."
+              },
+              "id": "config.t.a",
+              "properties": {
+                "tags": [
+                  "auth",
+                  "needs-replacement"
+                ]
+              },
+              "shortDescription": {
+                "text": "Call to an auth helper function"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value."
+              },
+              "help": {
+                "markdown": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects.",
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects."
+              },
+              "id": "db.t.a",
+              "properties": {
+                "tags": [
+                  "auth",
+                  "needs-replacement"
+                ]
+              },
+              "shortDescription": {
+                "text": "Call to an auth helper function"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value."
+              },
+              "help": {
+                "markdown": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects.",
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects."
+              },
+              "id": "db.t.hard",
+              "properties": {
+                "tags": [
+                  "auth",
+                  "needs-redesign"
+                ]
+              },
+              "shortDescription": {
+                "text": "Call to an auth helper function"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "fullDescription": {
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value."
+              },
+              "help": {
+                "markdown": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects.",
+                "text": "The functions auth.uid, auth.role, auth.email and auth.jwt are defined by the Supabase Auth migrations. Each reads the request's JWT claims from session settings and returns a claim value.\n\nA function with the same name and result type has to exist in the auth schema of the destination, and the session settings it reads have to be set by whatever connects."
+              },
+              "id": "db.t.trial",
+              "properties": {
+                "tags": [
+                  "auth",
+                  "needs-replacement"
+                ]
+              },
+              "shortDescription": {
+                "text": "Call to an auth helper function"
+              }
+            }
+          ],
+          "semanticVersion": "0.1.0-dev.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

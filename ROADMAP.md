@@ -243,7 +243,7 @@ not guard against temp-table creation.
 | 5 — Krosus: dependency score | Merged | [#21](https://github.com/Deluha/nightwell/pull/21) |
 | 6 — Elisande: compatibility shims and the portability proof | Merged | [#22](https://github.com/Deluha/nightwell/pull/22) |
 | 7 — Etraeus: migration plan and options | Merged | [#23](https://github.com/Deluha/nightwell/pull/23) |
-| 8 — Aluriel: HTML and Markdown report | In review | [#24](https://github.com/Deluha/nightwell/pull/24) |
+| 8 — Aluriel: HTML and Markdown report | Merged | [#24](https://github.com/Deluha/nightwell/pull/24) |
 | 9 — Tichondrius: lock-in gate, SARIF and drift watch | Not started | |
 | 10 — Release | Not started | |
 
@@ -1150,6 +1150,37 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
 | 6 | Docs, release-notes entry. |
 
 Sign-off: the gate baseline format and gate defaults; the SARIF mapping; whether stale entries fail.
+
+
+Decided by the session under the owner's delegation; for the owner to ratify (2026-12-30):
+
+- The baseline (`schema_version` 1, by default beside the scanned directory's configuration, file mode 0600)
+  records the pack with a digest per rule, the coverage gaps of each input, the skipped files (a submodule with its
+  commit), where the exposed-schema list came from and each tie. `--update-baseline` keeps the entries of an
+  input it did not scan.
+- The threshold defaults to `needs-replacement`; experimental rules never fail the gate. Stale entries are
+  reported and never fail it. A failed gate exits 1, which outranks 4.
+- Besides new, resolved, unchanged and pack-changed there are three classes: `raised`, `suppressed` and
+  `not_compared`. No real scan gives `raised` today: keep it or drop it.
+- The first ties of the code or the configuration are new even when the baseline did not hold that input; the
+  first ties of the database are not compared.
+- With `--trusted-ref`, `gate-changed`, `newly-skipped` and `pack-changed` fail. A ref that is ambiguous or
+  reads like a commit id while naming a branch or tag is refused, and so is a scanned directory that is
+  itself a submodule.
+- With `--trusted-ref`, a coverage gap that the baseline does not record fails (`coverage-gap-added`), also with
+  `--allow-gaps`: a tie can hide behind it. Three limits stay: one gap swapped for another of the same query and
+  status is not seen, a baseline that counts gaps which are gone hides as many new ones, and a file the
+  baseline lists as skipped can gain ties unseen.
+- The drift watch is not part of this phase's pull request: a workflow that may write issues is the owner's
+  decision, and it follows on its own once confirmed.
+- A pull request cannot accept its own new tie: the baseline changes on the base branch, so accepting one
+  means merging past the failed check or changing the baseline first.
+- SARIF: `needs-redesign` is `warning`, `needs-replacement` is `note`, nothing is `error`; experimental and
+  possible findings are `kind: review`. Configuration findings point at line 1. At most 5,000 results. Gate
+  changes and newly skipped files are not SARIF results.
+- Annotations: at most 50, only for what fails the check. Text that reads as a CI command is escaped in every
+  output form.
+- A tie whose rule was replaced by several rules, one of them switched off, is not compared (`rule-off`).
 
 ### Phase 10 — Release
 

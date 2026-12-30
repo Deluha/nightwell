@@ -44,6 +44,8 @@ const STRINGS: Record<string, string[]> = {
   "^/[^\\r\\n]{0,199}$": ["/rest/v1", "/a b"],
   [SHIM_MARKER_PATTERN]: ["nightwell-shim:roles:1", "nightwell-shim:auth-helpers:123456"],
   "^https://": ["https://example.com/a"],
+  "^([0-9a-f]{40}|[0-9a-f]{64})$": ["0".repeat(40), "a".repeat(64)],
+  "^[a-z][a-z0-9-]{0,63}$": ["closure", "code-files"],
   [SHIM_OBJECT_PATTERN]: ["a_role", "a.f()", "a.g(boolean,pg_catalog.text)"],
 };
 const WORDS = ["a", "", "x y", "public", "select", "ünï", "a/b", "~0", "__proto__", "q\u0000z"];
@@ -331,4 +333,20 @@ describe("the connection fields", () => {
     connection(bad)["hints"] = [{ failure: "refused", hosts: ["*"], message: "m" }];
     expect(validateDocument("pack-manifest", bad)).toEqual([]);
   });
+});
+
+test("a skipped submodule carries its commit, and nothing else does", () => {
+  const submodule = { path: "vendor", reason: "submodule" };
+  const commit = "a".repeat(40);
+  const problems = (entry: object) =>
+    validateDocument("baseline", { ...samples.baseline, skipped: [entry] });
+  expect(problems({ ...submodule, commit })).toEqual([]);
+  expect(problems({ ...submodule, commit: "a".repeat(64) })).toEqual([]);
+  const refused = [
+    submodule,
+    { ...submodule, commit: "A".repeat(40) },
+    { ...submodule, commit: "a".repeat(41) },
+    { path: "a.ts", reason: "too-large", commit },
+  ];
+  for (const entry of refused) expect(problems(entry)).not.toEqual([]);
 });

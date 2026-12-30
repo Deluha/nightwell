@@ -1,5 +1,5 @@
 import { ConfigurationError } from "./errors.ts";
-import type { OutputFormat } from "./enumerations.ts";
+import type { OutputFormat, Severity } from "./enumerations.ts";
 import { subjectKey, type Finding, type Subject } from "./finding.ts";
 
 export const CONFIG_FILE_NAME = "nightwell.config.json";
@@ -63,6 +63,11 @@ export interface Config {
   suppressions?: Suppression[];
   /** Files the code scan leaves out, each a line of `.gitignore`. */
   ignore?: string[];
+  /** What `check` fails on. */
+  gate?: {
+    /** The least severity of a new tie that fails; without it `needs-replacement`, that is, every tie. */
+    fail_on?: Severity;
+  };
 }
 
 /** A parsed configuration with what the report states about the file it came from. */
@@ -82,6 +87,10 @@ export function suppressionMatches(suppression: Suppression, finding: Finding): 
     : suppression.rule === finding.rule_id &&
         subjectKey(suppression.object) === subjectKey(finding.subject);
 }
+
+/** What a suppression is called where one of the configuration file's is named. */
+export const suppressionName = (suppression: Suppression, index: number): string =>
+  `suppression ${index} (${"id" in suppression ? `id ${suppression.id}` : `rule ${suppression.rule}`})`;
 
 /** A suppression applies through its `expires` day. */
 export const isExpired = (suppression: Suppression, today: string): boolean =>

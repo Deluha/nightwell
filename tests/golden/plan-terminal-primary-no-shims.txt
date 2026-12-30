@@ -261,10 +261,10 @@ Layer 5
       Load the row level security policies
     Findings
       Relation exposed through the Data API (open-source-service 15)
-        public.##[group]nightwell, public.<script>alert(1)</script>, public.archived_bottles,
+        public.##\x5bgroup]nightwell, public.<script>alert(1)</script>, public.archived_bottles,
         and 12 more not listed
       Function exposed through the Data API (open-source-service 24)
-        public.\x1b[31mfn(), public.##[group]fn(), public.::error file=x::fn(),
+        public.\x1b[31mfn(), public.##\x5bgroup]fn(), public.::error file=x::fn(),
         and 21 more not listed
     Options, rest
       API servers over the database: Hasura GraphQL Engine, PostGraphile, PostgREST

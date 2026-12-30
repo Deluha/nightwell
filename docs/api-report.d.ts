@@ -360,6 +360,11 @@ export interface Config {
   suppressions?: Suppression[];
   /** Files the code scan leaves out, each a line of `.gitignore`. */
   ignore?: string[];
+  /** What `check` fails on. */
+  gate?: {
+    /** The least severity of a new tie that fails; without it `needs-replacement`, that is, every tie. */
+    fail_on?: Severity;
+  };
 }
 /** The configuration file an audit applied; the report holds `null` when none applied. */
 export interface ConfigReport {
@@ -707,7 +712,7 @@ export declare abstract class NightwellError extends Error {
   abstract readonly kind: ErrorKind;
 }
 /** The forms of a report. */
-export declare const OUTPUT_FORMATS: readonly ["terminal", "json", "markdown", "html"];
+export declare const OUTPUT_FORMATS: readonly ["terminal", "json", "markdown", "html", "sarif"];
 export type ObjectRef = Subject;
 export interface ObjectSuppression {
   rule: string;
@@ -1168,7 +1173,7 @@ export declare function loadRulePack(options?: { external?: string }): RulePack;
 export declare function parseConfig(text: string): Config;
 export declare function parseReport(text: string): AuditReport;
 export declare function parseSnapshot(text: string): CatalogSnapshot;
-/** Renders a report in one output form; the JSON form ignores the options. */
+/** Renders a report in one output form; the JSON and SARIF forms ignore the options. */
 export declare function render(
   report: AuditReport,
   format: OutputFormat,

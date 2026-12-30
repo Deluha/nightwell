@@ -10,6 +10,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -108,15 +109,25 @@ function notCreated(path: string): ConfigurationError {
   );
 }
 
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Fails early, before a scan, when the output path is taken or is a link. With `force` only a regular
- * file may be taken; a link is never replaced or followed.
+ * Fails early, before a scan, when the output path has no directory, is taken or is a link. With
+ * `force` only a regular file may be taken; a link is never replaced or followed.
  */
 export function checkOutput(path: string, force: boolean): void {
   let stat;
   try {
     stat = lstatSync(path);
   } catch {
+    // Nothing is there; a file can be made only in a directory that is.
+    if (!isDirectory(dirname(path))) throw notCreated(path);
     return;
   }
   if (stat.isSymbolicLink()) throw link(path);

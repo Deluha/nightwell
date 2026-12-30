@@ -1174,7 +1174,7 @@ footer {
 <caption id="caption-42">Findings of <code>db.rest.exposed-relation</code></caption>
 <thead><tr><th scope="col">Subject</th><th scope="col">Confidence</th><th scope="col">Place</th></tr></thead>
 <tbody>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.##[group]nightwell</code></th><td>certain</td><td>database table</td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.##\x5bgroup]nightwell</code></th><td>certain</td><td>database table</td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.archived_bottles</code></th><td>certain</td><td>database foreign table</td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.my_bottles</code></th><td>certain</td><td>database view</td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.profiles</code></th><td>certain</td><td>database table</td></tr>
@@ -1211,7 +1211,7 @@ footer {
 <tbody>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.count_rows(target text)</code></th><td>certain</td><td>database function</td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.public_cellar_count()</code></th><td>certain</td><td>database function</td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.##[group]fn()</code></th><td>certain</td><td>database function</td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.##\x5bgroup]fn()</code></th><td>certain</td><td>database function</td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.canary_text_equals(text, text)</code></th><td>certain</td><td>database function</td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.cellar_summary(cellar uuid)</code></th><td>certain</td><td>database function</td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>public.hostile_text()</code></th><td>certain</td><td>database function</td></tr>
@@ -1278,7 +1278,7 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>sequence public.grape_varieties_id_seq to service_role (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of supabase_admin in public on sequence to authenticated (SELECT)</code></th><td>certain</td><td>database default privilege</td><td></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.profiles to authenticated (UPDATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.##[group]fn() to service_role (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.##\x5bgroup]fn() to service_role (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.&lt;script&gt;alert(1)&lt;/script&gt; to service_role (TRUNCATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.profiles to service_role (INSERT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.hostile_view to service_role (DELETE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
@@ -1305,7 +1305,7 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on function to authenticated (EXECUTE)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.grape_varieties to service_role (REFERENCES)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.archived_bottles to service_role (UPDATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.##[group]fn() to authenticated (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.##\x5bgroup]fn() to authenticated (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.helper_name_text() to service_role (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.&lt;script&gt;alert(1)&lt;/script&gt; to service_role (MAINTAIN)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.partner_feed to service_role (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
@@ -1383,7 +1383,7 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.members to service_role (UPDATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on sequence to authenticated (UPDATE)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>sequence public.grape_varieties_id_seq to authenticated (USAGE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##[group]nightwell to service_role (DELETE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##\x5bgroup]nightwell to service_role (DELETE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.shelves to service_role (REFERENCES)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on table to service_role (UPDATE)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>sequence public.bottles_id_seq to anon (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
@@ -1401,7 +1401,7 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.reader_label() to anon (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on table to anon (SELECT)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.&lt;script&gt;fn&lt;/script&gt;() to service_role (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##[group]nightwell to service_role (TRIGGER)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##\x5bgroup]nightwell to service_role (TRIGGER)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>sequence public.bottles_id_seq to anon (USAGE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.archived_bottles to service_role (REFERENCES)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.bottle_embeddings to service_role (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
@@ -1437,7 +1437,7 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.fn&#39;quote&quot;double`tick() to authenticated (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.&lt;script&gt;alert(1)&lt;/script&gt; to service_role (UPDATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.my_bottles to service_role (INSERT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##[group]nightwell to service_role (UPDATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##\x5bgroup]nightwell to service_role (UPDATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on table to anon (TRUNCATE)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of supabase_admin in public on table to authenticated (TRIGGER)</code></th><td>certain</td><td>database default privilege</td><td></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.bottles to service_role (TRIGGER)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
@@ -1454,8 +1454,8 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of supabase_admin in public on sequence to service_role (SELECT)</code></th><td>certain</td><td>database default privilege</td><td></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.bottles to service_role (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>sequence public.tasting_notes_id_seq to authenticated (USAGE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##[group]nightwell to service_role (INSERT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##[group]nightwell to service_role (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##\x5bgroup]nightwell to service_role (INSERT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##\x5bgroup]nightwell to service_role (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.announce_pour(cellar uuid) to service_role (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.my_bottles to service_role (REFERENCES)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.tasting_notes to authenticated (INSERT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
@@ -1466,7 +1466,7 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer) to service_role (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.request_restock(bottle bigint) to service_role (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on sequence to anon (USAGE)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##[group]nightwell to service_role (MAINTAIN)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##\x5bgroup]nightwell to service_role (MAINTAIN)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on sequence to authenticated (SELECT)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of supabase_admin in public on table to anon (INSERT)</code></th><td>certain</td><td>database default privilege</td><td></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on table to authenticated (SELECT)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
@@ -1548,14 +1548,14 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.profiles to service_role (DELETE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of postgres in public on table to service_role (TRUNCATE)</code></th><td>certain</td><td>database default privilege</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>sequence public.grape_varieties_id_seq to authenticated (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.##[group]fn() to anon (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.##\x5bgroup]fn() to anon (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.handle_new_user() to service_role (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.&lt;script&gt;alert(1)&lt;/script&gt; to service_role (INSERT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.tasting_notes to service_role (TRIGGER)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of supabase_admin in public on table to service_role (INSERT)</code></th><td>certain</td><td>database default privilege</td><td></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.my_bottles to service_role (MAINTAIN)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.helper_name_text() to anon (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##[group]nightwell to service_role (TRUNCATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##\x5bgroup]nightwell to service_role (TRUNCATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of supabase_admin in public on sequence to anon (SELECT)</code></th><td>certain</td><td>database default privilege</td><td></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>sequence public.tasting_notes_id_seq to anon (SELECT)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.members to service_role (MAINTAIN)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
@@ -1572,7 +1572,7 @@ footer {
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.check_request() to authenticated (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.shelves to service_role (DELETE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>default privileges of supabase_admin in public on table to service_role (REFERENCES)</code></th><td>certain</td><td>database default privilege</td><td></td></tr>
-<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##[group]nightwell to service_role (REFERENCES)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
+<tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.##\x5bgroup]nightwell to service_role (REFERENCES)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>function public.&lt;script&gt;fn&lt;/script&gt;() to anon (EXECUTE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.cellar_stats to service_role (TRIGGER)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
 <tr data-area="rest" data-severity="needs-replacement" data-confidence="certain" data-tie-kind="open-source-service"><th scope="row"><code>table public.members to service_role (TRUNCATE)</code></th><td>certain</td><td>database grant</td><td><code>roles</code></td></tr>
@@ -1801,9 +1801,9 @@ footer {
 <li><code>function public.\x1b[31mfn() to anon (EXECUTE)</code></li>
 <li><code>function public.\x1b[31mfn() to authenticated (EXECUTE)</code></li>
 <li><code>function public.\x1b[31mfn() to service_role (EXECUTE)</code></li>
-<li><code>function public.##[group]fn() to anon (EXECUTE)</code></li>
-<li><code>function public.##[group]fn() to authenticated (EXECUTE)</code></li>
-<li><code>function public.##[group]fn() to service_role (EXECUTE)</code></li>
+<li><code>function public.##\x5bgroup]fn() to anon (EXECUTE)</code></li>
+<li><code>function public.##\x5bgroup]fn() to authenticated (EXECUTE)</code></li>
+<li><code>function public.##\x5bgroup]fn() to service_role (EXECUTE)</code></li>
 <li><code>function public.::error file=x::fn() to anon (EXECUTE)</code></li>
 <li><code>function public.::error file=x::fn() to authenticated (EXECUTE)</code></li>
 <li><code>function public.::error file=x::fn() to service_role (EXECUTE)</code></li>
@@ -1889,14 +1889,14 @@ footer {
 <li><code>sequence public.tasting_notes_id_seq to service_role (SELECT)</code></li>
 <li><code>sequence public.tasting_notes_id_seq to service_role (UPDATE)</code></li>
 <li><code>sequence public.tasting_notes_id_seq to service_role (USAGE)</code></li>
-<li><code>table public.##[group]nightwell to service_role (DELETE)</code></li>
-<li><code>table public.##[group]nightwell to service_role (INSERT)</code></li>
-<li><code>table public.##[group]nightwell to service_role (MAINTAIN)</code></li>
-<li><code>table public.##[group]nightwell to service_role (REFERENCES)</code></li>
-<li><code>table public.##[group]nightwell to service_role (SELECT)</code></li>
-<li><code>table public.##[group]nightwell to service_role (TRIGGER)</code></li>
-<li><code>table public.##[group]nightwell to service_role (TRUNCATE)</code></li>
-<li><code>table public.##[group]nightwell to service_role (UPDATE)</code></li>
+<li><code>table public.##\x5bgroup]nightwell to service_role (DELETE)</code></li>
+<li><code>table public.##\x5bgroup]nightwell to service_role (INSERT)</code></li>
+<li><code>table public.##\x5bgroup]nightwell to service_role (MAINTAIN)</code></li>
+<li><code>table public.##\x5bgroup]nightwell to service_role (REFERENCES)</code></li>
+<li><code>table public.##\x5bgroup]nightwell to service_role (SELECT)</code></li>
+<li><code>table public.##\x5bgroup]nightwell to service_role (TRIGGER)</code></li>
+<li><code>table public.##\x5bgroup]nightwell to service_role (TRUNCATE)</code></li>
+<li><code>table public.##\x5bgroup]nightwell to service_role (UPDATE)</code></li>
 <li><code>table public.&lt;script&gt;alert(1)&lt;/script&gt; to service_role (DELETE)</code></li>
 <li><code>table public.&lt;script&gt;alert(1)&lt;/script&gt; to service_role (INSERT)</code></li>
 <li><code>table public.&lt;script&gt;alert(1)&lt;/script&gt; to service_role (MAINTAIN)</code></li>
@@ -2422,7 +2422,7 @@ footer {
 </ul></li>
 <li>Findings:<ul>
 <li><code>Relation exposed through the Data API</code> (open-source-service 15)<ul>
-<li><code>public.##[group]nightwell</code></li>
+<li><code>public.##\x5bgroup]nightwell</code></li>
 <li><code>public.&lt;script&gt;alert(1)&lt;/script&gt;</code></li>
 <li><code>public.archived_bottles</code></li>
 <li><code>public.bottle_embeddings</code></li>
@@ -2440,7 +2440,7 @@ footer {
 </ul></li>
 <li><code>Function exposed through the Data API</code> (open-source-service 24)<ul>
 <li><code>public.\x1b[31mfn()</code></li>
-<li><code>public.##[group]fn()</code></li>
+<li><code>public.##\x5bgroup]fn()</code></li>
 <li><code>public.::error file=x::fn()</code></li>
 <li><code>public.&lt;script&gt;fn&lt;/script&gt;()</code></li>
 <li><code>public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer)</code></li>

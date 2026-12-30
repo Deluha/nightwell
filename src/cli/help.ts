@@ -2,7 +2,7 @@ import { DEADLINE_DEFAULT_MS } from "../collect/statements.ts";
 import { DATABASE_VARIABLE } from "../model/report.ts";
 import { COMMAND_FLAGS, COMMANDS, type Command } from "./args.ts";
 import { DEFAULT_DB_SOURCE } from "./db-source.ts";
-import { EXIT_GAPS, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE } from "./exit.ts";
+import { EXIT_GAPS, EXIT_GATE, EXIT_OK, EXIT_RUNTIME, EXIT_USAGE } from "./exit.ts";
 
 interface FlagHelp {
   usage: string;
@@ -36,7 +36,7 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     text: [
       "Read this configuration file; the default is nightwell.config.json, searched",
       "upward from the working directory to the repository root;",
-      "for plan <directory> the search starts at that directory",
+      "for plan <directory> the search starts at that directory, and so for check",
     ],
   },
   rules: {
@@ -52,7 +52,7 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
   },
   "allow-gaps": {
     usage: "--allow-gaps",
-    text: [`Exit ${EXIT_OK} although coverage is incomplete`],
+    text: [`Do not exit ${EXIT_GAPS} for incomplete coverage`],
   },
   "no-inline-suppressions": {
     usage: "--no-inline-suppressions",
@@ -73,11 +73,38 @@ const FLAGS: Readonly<Record<string, FlagHelp>> = {
     ],
   },
   "no-shims": { usage: "--no-shims", text: ["Plan without interim shims"] },
+  baseline: {
+    usage: "--baseline <file>",
+    text: [
+      "The gate baseline; the default is nightwell.baseline.json in the scanned",
+      "directory: [directory], else the working directory",
+    ],
+  },
+  "fail-on": {
+    usage: "--fail-on <severity>",
+    text: [
+      "The least severity that fails: portable, needs-replacement or needs-redesign;",
+      "the default is gate.fail_on of the configuration file, else needs-replacement",
+    ],
+  },
+  "trusted-ref": {
+    usage: "--trusted-ref <ref>",
+    text: [
+      "Take the configuration and the baseline from this commit, branch or tag with git, and",
+      "fail on what the scanned head changes of the gate, newly leaves unread or adds as a",
+      "coverage gap",
+    ],
+  },
+  "update-baseline": {
+    usage: "--update-baseline",
+    text: ["Write the baseline from this scan and print what changed"],
+  },
   format: {
     usage: "--format <form>",
     text: [
-      "terminal or json (audit, render: also markdown or html; plan: also markdown); the",
-      "default is terminal on a terminal when --out is not given, else json (plan: terminal)",
+      "terminal or json (audit, render: also markdown, html or sarif; plan: also markdown;",
+      "check: also sarif or annotations); the default is terminal on a terminal when --out",
+      "is not given, else json (plan, check: terminal)",
     ],
   },
   out: {
@@ -132,6 +159,16 @@ const COMMAND_FLAG_HELP: Partial<Record<Command, Readonly<Record<string, FlagHel
     },
   },
   audit: { verbose: REPORT_VERBOSE_HELP },
+  check: {
+    format: {
+      usage: "--format <form>",
+      text: ["terminal (the default), json, sarif or annotations (workflow commands of CI)"],
+    },
+    verbose: {
+      usage: "--verbose",
+      text: ["Print progress on standard error and list every finding of each class"],
+    },
+  },
   render: { verbose: REPORT_VERBOSE_HELP },
   rules: { format: LISTING_FORMAT_HELP },
   reads: { format: LISTING_FORMAT_HELP },
@@ -156,6 +193,7 @@ const USAGE_WIDTH = 25;
 const SUMMARY: Readonly<Record<Command, string>> = {
   audit: "Scan a database or snapshot and the working directory's code",
   plan: "Scan as audit does and print the migration plan alone",
+  check: "Scan as audit does and fail on a tie the gate baseline does not record",
   snapshot: "Scan a database and write the redacted catalog snapshot",
   render: "Write a saved JSON report in another form, without scanning",
   shims: "Write the compatibility shims one database needs, without applying them",
@@ -166,6 +204,7 @@ const SUMMARY: Readonly<Record<Command, string>> = {
 const USAGE: Readonly<Record<Command, string>> = {
   audit: "nightwell audit [options]",
   plan: "nightwell plan [directory] [options]",
+  check: "nightwell check [directory] [options]",
   snapshot: "nightwell snapshot --out <file> [options]",
   render: "nightwell render <report.json> [options]",
   shims: "nightwell shims --out <dir> [options]",
@@ -196,6 +235,14 @@ const EXAMPLES: Readonly<Record<Command, readonly (readonly [string, string])[]>
     [
       "nightwell plan --snapshot catalog.json --format markdown --out plan.md",
       "Write the plan of a snapshot as a checklist",
+    ],
+  ],
+  check: [
+    ["nightwell check --update-baseline", "Record the ties the project has now"],
+    ["nightwell check", "Fail when a tie appears that the baseline does not record"],
+    [
+      "nightwell check --fail-on needs-redesign --format json --out check.json",
+      "Fail on the harder ties alone and write the comparison as JSON",
     ],
   ],
   snapshot: [
@@ -241,6 +288,15 @@ const NOTES: Partial<Record<Command, readonly string[]>> = {
     "applied. [directory] is the directory whose code and configuration are read; the default is",
     "the working directory. Nightwell recommends no destination.",
   ],
+  check: [
+    "check scans what audit scans, with the same configuration file; the file's format is not",
+    "applied. It compares findings with the baseline by id. [directory] is the directory whose",
+    "code and configuration are read; the default is the working directory. Commit the baseline:",
+    "it holds ids, rule ids, the names of the exposed schemas and the paths of the tracked",
+    "files that are not read, and no name of an object a finding is about.",
+    "With --trusted-ref the workflow itself, its flags and the version of this tool must not",
+    "come from the head.",
+  ],
   shims: [
     "shims scans no code and reads no configuration file. It applies nothing: review the",
     "files, then apply the .apply.sql files in the order of their numbers.",
@@ -267,8 +323,18 @@ function flagLines(flags: readonly string[], scoped: boolean, own?: Command): st
 const HELP_FLAG = `  ${"-h, --help".padEnd(USAGE_WIDTH)}Show this help`;
 const VERSION_FLAG = `  ${"-V, --version".padEnd(USAGE_WIDTH)}Show the version`;
 
-const EXIT_CODES = `Exit codes:
-  ${EXIT_OK}  Done, whatever the findings
+const DONE: Readonly<Record<"overall" | "check" | "other", string>> = {
+  overall: "Done, whatever the findings; check: no tie that fails",
+  check: "Done: no tie that fails, or --update-baseline wrote the baseline",
+  other: "Done, whatever the findings",
+};
+const GATE_EXIT = `
+  ${EXIT_GATE}  check: a tie at or above the threshold that is new or rose to it; with --trusted-ref,
+     also a change to the gate, an added coverage gap, a newly skipped file or a tie of a pack
+     the ref does not have`;
+
+const exitCodes = (scope: keyof typeof DONE): string => `Exit codes:
+  ${EXIT_OK}  ${DONE[scope]}${scope === "other" ? "" : GATE_EXIT}
   ${EXIT_USAGE}  Usage or configuration error
   ${EXIT_RUNTIME}  Connection or runtime error
   ${EXIT_GAPS}  Coverage is incomplete, unless --allow-gaps`;
@@ -298,7 +364,7 @@ export function helpFor(command: Command | null): string {
       "",
       "A command's own options: nightwell <command> --help",
       "",
-      EXIT_CODES,
+      exitCodes("overall"),
       "",
       examples(COMMANDS),
       "",
@@ -315,7 +381,7 @@ export function helpFor(command: Command | null): string {
     HELP_FLAG,
     "",
     ...(note === undefined ? [] : [...note, ""]),
-    EXIT_CODES,
+    exitCodes(command === "check" ? "check" : "other"),
     "",
     examples([command]),
     "",

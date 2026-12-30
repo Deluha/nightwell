@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import process from "node:process";
 import { UNKNOWN_COMMAND, UNKNOWN_OPTION } from "../../src/cli/args.ts";
 import { CONNECTION_STRING_PLACEHOLDER } from "../../src/cli/files.ts";
 import { canonicalJson } from "../../src/model/canonical.ts";
@@ -15,6 +17,8 @@ const LABEL_REFUSED = "The flag --label does not take a connection string.";
 export interface UrlSlot {
   slot: string;
   argv: string[];
+  /** What the run needs of the environment: none of it, unless it starts a program. */
+  env?: Record<string, string>;
   /** A fragment of standard error that proves the argument under test was reached. */
   reaches: string;
 }
@@ -34,6 +38,10 @@ export function urlSlots(url: string): UrlSlot[] {
   // at the flag under test and not at the lookup of the database.
   const dbFile = join(dir, "db.url");
   writeFileSync(dbFile, "postgresql://x@127.0.0.1:1/db", { mode: 0o600 });
+  // A repository, so a slot of --trusted-ref gets as far as git.
+  const tree = tempDir();
+  execFileSync("git", ["init", "-q", tree]);
+  const git = { PATH: process.env["PATH"] ?? "", HOME: tree };
   const keyword = `host=${hostname} user=${username} password=${password}`;
   const slots: UrlSlot[] = [
     { slot: "the command (keyword/value form)", argv: [keyword], reaches: UNKNOWN_COMMAND },
@@ -140,7 +148,7 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "--format",
       argv: ["audit", "--snapshot", snapshotFile, "--format", url],
-      reaches: "The flag --format takes terminal, json, markdown or html.",
+      reaches: "The flag --format takes terminal, json, markdown, html or sarif.",
     },
     {
       slot: "--timeout",
@@ -192,6 +200,24 @@ export function urlSlots(url: string): UrlSlot[] {
     {
       slot: "--config behind a prefix",
       argv: ["audit", "--snapshot", snapshotFile, "--config", `./${url}`],
+      reaches: READ_FAILS,
+    },
+    { slot: "check --baseline", argv: ["check", tree, "--baseline", url], reaches: READ_FAILS },
+    {
+      slot: "check --config",
+      argv: ["check", tree, "--update-baseline", "--config", url],
+      reaches: READ_FAILS,
+    },
+    {
+      slot: "check --trusted-ref",
+      argv: ["check", tree, "--trusted-ref", url],
+      env: git,
+      reaches: "names no commit of this repository.",
+    },
+    {
+      slot: "check --baseline with --trusted-ref",
+      argv: ["check", tree, "--trusted-ref", "HEAD", "--baseline", url],
+      env: git,
       reaches: READ_FAILS,
     },
     { slot: "an unknown flag", argv: ["audit", `--${url}`], reaches: UNKNOWN_OPTION },

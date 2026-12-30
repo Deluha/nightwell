@@ -27,6 +27,7 @@ export default defineConfig({
         "src/model/**": strict,
         "src/score/**": strict,
         "src/plan/**": strict,
+        "src/gate/**": strict,
       },
     },
   },

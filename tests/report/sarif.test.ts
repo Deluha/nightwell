@@ -163,6 +163,12 @@ describe("the SARIF form", () => {
     expect(run.results[0]?.message.text).not.toMatch(/(?<!\\)\[/);
   });
 
+  test("a backslash in a name does not take the escape away from a bracket", () => {
+    const report = formsReport([inDatabase("db.t.a", String.raw`\[a\](https://example.com)`)]);
+    const text = sarifRun(render(report, "sarif")).results[0]?.message.text;
+    expect(text).toContain(String.raw`\\\[a\\\](https://example.com)`);
+  });
+
   test("leaves brackets readable where no embedded link can be read", () => {
     const plain = formsReport([inDatabase("db.t.a", "public.t.text[] [project_ref]")]);
     expect(sarifRun(render(plain, "sarif")).results[0]?.message.text).toContain(

@@ -244,7 +244,7 @@ not guard against temp-table creation.
 | 6 — Elisande: compatibility shims and the portability proof | Merged | [#22](https://github.com/Deluha/nightwell/pull/22) |
 | 7 — Etraeus: migration plan and options | Merged | [#23](https://github.com/Deluha/nightwell/pull/23) |
 | 8 — Aluriel: HTML and Markdown report | Merged | [#24](https://github.com/Deluha/nightwell/pull/24) |
-| 9 — Tichondrius: lock-in gate, SARIF and drift watch | Not started | |
+| 9 — Tichondrius: lock-in gate, SARIF and drift watch | In review | [#26](https://github.com/Deluha/nightwell/pull/26) |
 | 10 — Release | Not started | |
 
 ### Running a phase

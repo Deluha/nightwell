@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/baseline.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "properties": { "name": { "const": "nightwell" }, "version": { "type": "string" } },
+      "required": ["name", "version"],
+      "additionalProperties": false
+    },
+    "pack": {
+      "type": "object",
+      "properties": {
+        "version": { "type": "string" },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "external": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "version": { "type": "string" },
+              "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+            },
+            "required": ["name", "version", "digest"],
+            "additionalProperties": false
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+              "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+            },
+            "required": ["id", "digest"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["version", "digest", "external", "rules"],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "type": "object",
+          "properties": {
+            "status": { "enum": ["scanned", "incomplete", "not-scanned"] },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "query": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+                  "status": {
+                    "enum": [
+                      "complete",
+                      "relation-absent",
+                      "no-privilege",
+                      "row-filtered",
+                      "partial",
+                      "limit-exceeded",
+                      "lock-timeout",
+                      "unsupported-language",
+                      "parse-failed"
+                    ]
+                  }
+                },
+                "required": ["query", "status"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["status", "gaps"],
+          "additionalProperties": false
+        },
+        "code": {
+          "type": "object",
+          "properties": {
+            "status": { "enum": ["scanned", "incomplete", "not-scanned"] },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "query": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+                  "status": {
+                    "enum": [
+                      "complete",
+                      "relation-absent",
+                      "no-privilege",
+                      "row-filtered",
+                      "partial",
+                      "limit-exceeded",
+                      "lock-timeout",
+                      "unsupported-language",
+                      "parse-failed"
+                    ]
+                  },
+                  "count": { "type": "integer", "minimum": 0 }
+                },
+                "required": ["query", "status", "count"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["status", "gaps"],
+          "additionalProperties": false
+        },
+        "project-config": {
+          "type": "object",
+          "properties": {
+            "status": { "enum": ["scanned", "incomplete", "not-scanned"] },
+            "gaps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "query": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$" },
+                  "status": {
+                    "enum": [
+                      "complete",
+                      "relation-absent",
+                      "no-privilege",
+                      "row-filtered",
+                      "partial",
+                      "limit-exceeded",
+                      "lock-timeout",
+                      "unsupported-language",
+                      "parse-failed"
+                    ]
+                  },
+                  "count": { "type": "integer", "minimum": 0 }
+                },
+                "required": ["query", "status", "count"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["status", "gaps"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["database", "code", "project-config"],
+      "additionalProperties": false
+    },
+    "exposed_schemas": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "values": { "type": "array", "items": { "type": "string" } },
+            "source": { "enum": ["flag", "config", "setting", "project-config", "assumed"] }
+          },
+          "required": ["values", "source"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "rule_id": {
+            "type": "string",
+            "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$"
+          },
+          "input": { "enum": ["database", "code", "project-config"] },
+          "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
+          "suppressed": { "enum": ["config", "inline"] },
+          "experimental": { "const": true },
+          "rule_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        },
+        "required": ["id", "rule_id", "input", "severity"],
+        "additionalProperties": false
+      }
+    },
+    "skipped": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "reason": { "const": "submodule" },
+                  "commit": { "type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$" }
+                },
+                "required": ["path", "reason", "commit"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "path": { "type": "string" },
+                  "reason": {
+                    "enum": [
+                      "default-ignore",
+                      "gitignore",
+                      "too-large",
+                      "link",
+                      "parse-failed",
+                      "not-read"
+                    ]
+                  }
+                },
+                "required": ["path", "reason"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        { "type": "null" }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool",
+    "pack",
+    "inputs",
+    "exposed_schemas",
+    "findings",
+    "skipped"
+  ],
+  "additionalProperties": false
+}

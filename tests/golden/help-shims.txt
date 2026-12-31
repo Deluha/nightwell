@@ -13,7 +13,7 @@ Options:
                            the rule files it lists
   --no-bypass-role         Write for services that allow no role bypassing row security: explicit per-table
                            policies instead
-  --allow-gaps             Exit 0 although coverage is incomplete
+  --allow-gaps             Do not exit 4 for incomplete coverage
   --out <dir>              Write the files into this directory, mode 600; a missing directory is created,
                            an existing file is never overwritten without --force
   --force                  Replace existing files in the --out directory; a symbolic link is never replaced

@@ -49,7 +49,9 @@ describe("--format", () => {
   test("another value is a usage error that does not echo it", async () => {
     const result = await capture(["audit", "--format", "yaml\u001b"], SCAN());
     expect(result).toMatchObject({ code: EXIT_USAGE, out: "" });
-    expect(result.err).toContain("The flag --format takes terminal, json, markdown or html.");
+    expect(result.err).toContain(
+      "The flag --format takes terminal, json, markdown, html or sarif.",
+    );
     expect(result.err).not.toContain("yaml");
   });
 

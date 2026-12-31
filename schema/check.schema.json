@@ -1,0 +1,441 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Deluha/nightwell/v0.1.0/schema/check.schema.json",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "properties": { "name": { "const": "nightwell" }, "version": { "type": "string" } },
+      "required": ["name", "version"],
+      "additionalProperties": false
+    },
+    "result": { "enum": ["pass", "fail", "updated"] },
+    "fail_on": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
+    "failing": {
+      "type": "array",
+      "items": { "enum": ["new", "raised", "pack-changed", "gate-changed", "newly-skipped"] }
+    },
+    "baseline": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "tool_version": { "type": "string" },
+            "pack_version": { "type": "string" },
+            "pack_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+          },
+          "required": ["tool_version", "pack_version", "pack_digest"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
+    },
+    "pack": {
+      "type": "object",
+      "properties": {
+        "version": { "type": "string" },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      },
+      "required": ["version", "digest"],
+      "additionalProperties": false
+    },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "database": {
+          "type": "object",
+          "properties": {
+            "baseline": { "enum": ["scanned", "incomplete", "not-scanned"] },
+            "current": { "enum": ["scanned", "incomplete", "not-scanned"] }
+          },
+          "required": ["baseline", "current"],
+          "additionalProperties": false
+        },
+        "code": {
+          "type": "object",
+          "properties": {
+            "baseline": { "enum": ["scanned", "incomplete", "not-scanned"] },
+            "current": { "enum": ["scanned", "incomplete", "not-scanned"] }
+          },
+          "required": ["baseline", "current"],
+          "additionalProperties": false
+        },
+        "project-config": {
+          "type": "object",
+          "properties": {
+            "baseline": { "enum": ["scanned", "incomplete", "not-scanned"] },
+            "current": { "enum": ["scanned", "incomplete", "not-scanned"] }
+          },
+          "required": ["baseline", "current"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["database", "code", "project-config"],
+      "additionalProperties": false
+    },
+    "new": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+    "raised": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+    "pack_changed": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+    "unchanged": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "rule_id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+        },
+        "required": ["id", "rule_id"],
+        "additionalProperties": false
+      }
+    },
+    "suppressed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "rule_id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+        },
+        "required": ["id", "rule_id"],
+        "additionalProperties": false
+      }
+    },
+    "resolved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "rule_id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+        },
+        "required": ["id", "rule_id"],
+        "additionalProperties": false
+      }
+    },
+    "not_compared": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+          "rule_id": {
+            "type": "string",
+            "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$"
+          },
+          "reason": {
+            "enum": [
+              "input-not-scanned",
+              "input-incomplete",
+              "input-not-in-baseline",
+              "rule-off",
+              "stale"
+            ]
+          }
+        },
+        "required": ["id", "rule_id", "reason"],
+        "additionalProperties": false
+      }
+    },
+    "experimental_rules": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" }
+    },
+    "trusted_commit": {
+      "anyOf": [
+        { "type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$" },
+        { "type": "null" }
+      ]
+    },
+    "gate_changed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "enum": [
+              "config-added",
+              "config-removed",
+              "config-moved",
+              "config-unreadable",
+              "exposed-schemas-changed",
+              "threshold-changed",
+              "ignore-changed",
+              "rule-off-added",
+              "rule-off-removed",
+              "suppression-added",
+              "suppression-removed",
+              "baseline-removed",
+              "baseline-unreadable",
+              "baseline-changed",
+              "inline-suppression-added",
+              "rules-changed",
+              "coverage-gap-added"
+            ]
+          },
+          "detail": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+        },
+        "required": ["change", "detail"],
+        "additionalProperties": false
+      }
+    },
+    "newly_skipped": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string" },
+              "reason": { "const": "submodule" },
+              "commit": { "type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$" }
+            },
+            "required": ["path", "reason", "commit"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string" },
+              "reason": {
+                "enum": [
+                  "default-ignore",
+                  "gitignore",
+                  "too-large",
+                  "link",
+                  "parse-failed",
+                  "not-read"
+                ]
+              }
+            },
+            "required": ["path", "reason"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "skipped_listed": {
+      "type": "object",
+      "properties": { "baseline": { "type": "boolean" }, "current": { "type": "boolean" } },
+      "required": ["baseline", "current"],
+      "additionalProperties": false
+    },
+    "stale_suppressions": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": [
+    "schema_version",
+    "tool",
+    "result",
+    "fail_on",
+    "failing",
+    "baseline",
+    "pack",
+    "inputs",
+    "new",
+    "raised",
+    "pack_changed",
+    "unchanged",
+    "suppressed",
+    "resolved",
+    "not_compared",
+    "experimental_rules",
+    "trusted_commit",
+    "gate_changed",
+    "newly_skipped",
+    "skipped_listed",
+    "stale_suppressions"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Subject": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "schema",
+            "table",
+            "column",
+            "column-default",
+            "constraint",
+            "index",
+            "policy",
+            "rls",
+            "function",
+            "trigger",
+            "view",
+            "materialized-view",
+            "grant",
+            "default-privilege",
+            "extension",
+            "publication",
+            "publication-table",
+            "replica-identity",
+            "role-setting",
+            "cron-job",
+            "vault-secret",
+            "queue",
+            "foreign-server",
+            "user-mapping",
+            "foreign-table",
+            "bucket",
+            "comment",
+            "operator",
+            "role",
+            "event-trigger",
+            "type",
+            "security-label",
+            "code-call",
+            "code-import",
+            "code-literal",
+            "environment-name",
+            "source-file",
+            "config-key",
+            "edge-function"
+          ]
+        },
+        "schema": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "name": { "type": "string" },
+        "signature": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+        "parent": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+      },
+      "required": ["kind", "schema", "name", "signature", "parent"],
+      "additionalProperties": false
+    },
+    "SourceRef": {
+      "type": "object",
+      "properties": {
+        "url": { "type": "string" },
+        "read": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      },
+      "required": ["url", "read"],
+      "additionalProperties": false
+    },
+    "Finding": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "rule_id": { "type": "string", "pattern": "^(db|code|config)\\.[a-z0-9-]+\\.[a-z0-9-]+$" },
+        "area": { "enum": ["database", "auth", "storage", "realtime", "edge-functions", "rest"] },
+        "category": {
+          "enum": [
+            "function-call",
+            "role-reference",
+            "object-reference",
+            "policy-on-platform-table",
+            "publication",
+            "extension",
+            "outbound-request",
+            "api-exposure",
+            "role-setting",
+            "client-creation",
+            "sdk-call",
+            "superseded-package",
+            "environment-variable",
+            "gateway-request",
+            "data-access-path",
+            "generated-artefact",
+            "project-config",
+            "edge-function"
+          ]
+        },
+        "severity": { "enum": ["portable", "needs-replacement", "needs-redesign"] },
+        "confidence": { "enum": ["certain", "probable", "possible"] },
+        "tie_kind": {
+          "enum": ["postgres-extension", "open-source-service", "hosted-platform", null]
+        },
+        "target": { "enum": ["static", "dynamic", "unknown"] },
+        "subject": { "$ref": "#/$defs/Subject" },
+        "location": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": { "input": { "const": "database" } },
+              "required": ["input"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "input": { "const": "code" },
+                "file": { "type": "string" },
+                "line": { "type": "integer", "minimum": 1 },
+                "column": { "type": "integer", "minimum": 1 },
+                "symbol": { "anyOf": [{ "type": "string" }, { "type": "null" }] }
+              },
+              "required": ["input", "file", "line", "column", "symbol"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "input": { "const": "project-config" },
+                "file": { "type": "string" },
+                "key": { "type": "string" }
+              },
+              "required": ["input", "file", "key"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "fact_source": {
+              "enum": [
+                "catalog-dependency",
+                "token-stream",
+                "transitive",
+                "data-flow",
+                "type-annotation",
+                "framework-convention",
+                "call-shape",
+                "literal",
+                "config-file"
+              ]
+            },
+            "matched": { "type": "string" },
+            "path": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": ["fact_source", "matched", "path"],
+          "additionalProperties": false
+        },
+        "message": { "type": "string" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/SourceRef" } },
+        "suppression": {
+          "type": "object",
+          "properties": {
+            "reason": { "type": "string" },
+            "expires": {
+              "anyOf": [
+                { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+                { "type": "null" }
+              ]
+            },
+            "expired": { "type": "boolean" },
+            "by": { "const": "inline" }
+          },
+          "required": ["reason", "expires", "expired"],
+          "additionalProperties": false
+        },
+        "reaches": { "$ref": "#/$defs/Subject" },
+        "shim": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+      },
+      "required": [
+        "id",
+        "rule_id",
+        "area",
+        "category",
+        "severity",
+        "confidence",
+        "tie_kind",
+        "target",
+        "subject",
+        "location",
+        "evidence",
+        "message",
+        "sources"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

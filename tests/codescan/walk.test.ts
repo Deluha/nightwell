@@ -411,3 +411,32 @@ describe("the project walk", () => {
     },
   );
 });
+
+describe("why a listed file was not read", () => {
+  it("is recorded for each way a read fails", async () => {
+    const root = tree({ big: "12345", a: "123", b: "123", gone: "", locked: "" });
+    const limits = { fileBytes: 4, totalBytes: 5 };
+    const walked = await walk(root, { limits });
+    denied.add(join(root, "locked"));
+    rmSync(join(root, "gone"));
+    mkdirSync(join(root, "gone"));
+    for (const path of ["a", "b", "big", "gone", "locked"]) walked.read(path);
+    expect(Object.fromEntries(walked.unread)).toEqual({
+      b: "not-read",
+      big: "too-large",
+      gone: "not-read",
+      locked: "not-read",
+    });
+  });
+});
+
+describe("a file that the configuration ignores", () => {
+  it("is not passed over, though the defaults ignore it too", async () => {
+    const root = tree({ "node_modules/x/a.ts": "" });
+    const defaultPatterns = ["node_modules/"];
+    const both = await walk(root, { defaultPatterns, configPatterns: ["node_modules/"] });
+    expect(both.passedOver("node_modules/x/a.ts")).toBeNull();
+    const byDefault = await walk(root, { defaultPatterns });
+    expect(byDefault.passedOver("node_modules/x/a.ts")).toBe("default-ignore");
+  });
+});

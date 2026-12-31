@@ -8236,7 +8236,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.##[group]nightwell is reachable by the role service_role in an exposed schema.",
+      "message": "public.##\u005bgroup]nightwell is reachable by the role service_role in an exposed schema.",
       "rule_id": "db.rest.exposed-relation",
       "severity": "needs-replacement",
       "sources": [
@@ -8259,7 +8259,7 @@
       ],
       "subject": {
         "kind": "table",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": null,
         "schema": "public",
         "signature": null
@@ -8984,7 +8984,7 @@
       "location": {
         "input": "database"
       },
-      "message": "public.##[group]fn() is executable by the role anon in an exposed schema.",
+      "message": "public.##\u005bgroup]fn() is executable by the role anon in an exposed schema.",
       "rule_id": "db.rest.exposed-routine",
       "severity": "needs-replacement",
       "sources": [
@@ -9007,7 +9007,7 @@
       ],
       "subject": {
         "kind": "function",
-        "name": "##[group]fn",
+        "name": "##\u005bgroup]fn",
         "parent": null,
         "schema": "public",
         "signature": ""
@@ -10126,7 +10126,7 @@
       "location": {
         "input": "database"
       },
-      "message": "function public.##[group]fn() to service_role (EXECUTE) grants a privilege to the role service_role.",
+      "message": "function public.##\u005bgroup]fn() to service_role (EXECUTE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -10142,7 +10142,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]fn",
+        "name": "##\u005bgroup]fn",
         "parent": "function:service_role:EXECUTE",
         "schema": "public",
         "signature": ""
@@ -11122,7 +11122,7 @@
       "location": {
         "input": "database"
       },
-      "message": "function public.##[group]fn() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
+      "message": "function public.##\u005bgroup]fn() to authenticated (EXECUTE) grants a privilege to the role authenticated.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -11138,7 +11138,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]fn",
+        "name": "##\u005bgroup]fn",
         "parent": "function:authenticated:EXECUTE",
         "schema": "public",
         "signature": ""
@@ -14001,7 +14001,7 @@
       "location": {
         "input": "database"
       },
-      "message": "table public.##[group]nightwell to service_role (DELETE) grants a privilege to the role service_role.",
+      "message": "table public.##\u005bgroup]nightwell to service_role (DELETE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -14017,7 +14017,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": "table:service_role:DELETE",
         "schema": "public",
         "signature": null
@@ -14665,7 +14665,7 @@
       "location": {
         "input": "database"
       },
-      "message": "table public.##[group]nightwell to service_role (TRIGGER) grants a privilege to the role service_role.",
+      "message": "table public.##\u005bgroup]nightwell to service_role (TRIGGER) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -14681,7 +14681,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": "table:service_role:TRIGGER",
         "schema": "public",
         "signature": null
@@ -15995,7 +15995,7 @@
       "location": {
         "input": "database"
       },
-      "message": "table public.##[group]nightwell to service_role (UPDATE) grants a privilege to the role service_role.",
+      "message": "table public.##\u005bgroup]nightwell to service_role (UPDATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -16011,7 +16011,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": "table:service_role:UPDATE",
         "schema": "public",
         "signature": null
@@ -16622,7 +16622,7 @@
       "location": {
         "input": "database"
       },
-      "message": "table public.##[group]nightwell to service_role (INSERT) grants a privilege to the role service_role.",
+      "message": "table public.##\u005bgroup]nightwell to service_role (INSERT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -16638,7 +16638,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": "table:service_role:INSERT",
         "schema": "public",
         "signature": null
@@ -16659,7 +16659,7 @@
       "location": {
         "input": "database"
       },
-      "message": "table public.##[group]nightwell to service_role (SELECT) grants a privilege to the role service_role.",
+      "message": "table public.##\u005bgroup]nightwell to service_role (SELECT) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -16675,7 +16675,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": "table:service_role:SELECT",
         "schema": "public",
         "signature": null
@@ -17065,7 +17065,7 @@
       "location": {
         "input": "database"
       },
-      "message": "table public.##[group]nightwell to service_role (MAINTAIN) grants a privilege to the role service_role.",
+      "message": "table public.##\u005bgroup]nightwell to service_role (MAINTAIN) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -17081,7 +17081,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": "table:service_role:MAINTAIN",
         "schema": "public",
         "signature": null
@@ -20087,7 +20087,7 @@
       "location": {
         "input": "database"
       },
-      "message": "function public.##[group]fn() to anon (EXECUTE) grants a privilege to the role anon.",
+      "message": "function public.##\u005bgroup]fn() to anon (EXECUTE) grants a privilege to the role anon.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -20103,7 +20103,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]fn",
+        "name": "##\u005bgroup]fn",
         "parent": "function:anon:EXECUTE",
         "schema": "public",
         "signature": ""
@@ -20345,7 +20345,7 @@
       "location": {
         "input": "database"
       },
-      "message": "table public.##[group]nightwell to service_role (TRUNCATE) grants a privilege to the role service_role.",
+      "message": "table public.##\u005bgroup]nightwell to service_role (TRUNCATE) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -20361,7 +20361,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": "table:service_role:TRUNCATE",
         "schema": "public",
         "signature": null
@@ -20970,7 +20970,7 @@
       "location": {
         "input": "database"
       },
-      "message": "table public.##[group]nightwell to service_role (REFERENCES) grants a privilege to the role service_role.",
+      "message": "table public.##\u005bgroup]nightwell to service_role (REFERENCES) grants a privilege to the role service_role.",
       "rule_id": "db.roles.grant-to-api-role",
       "severity": "needs-replacement",
       "shim": "roles",
@@ -20986,7 +20986,7 @@
       ],
       "subject": {
         "kind": "grant",
-        "name": "##[group]nightwell",
+        "name": "##\u005bgroup]nightwell",
         "parent": "table:service_role:REFERENCES",
         "schema": "public",
         "signature": null
@@ -22670,7 +22670,7 @@
       "confidence": "certain",
       "evidence": {
         "fact_source": "data-flow",
-        "matched": "client.storage.from(\"##[group]labels\").list",
+        "matched": "client.storage.from(\"##\u005bgroup]labels\").list",
         "path": []
       },
       "id": "9b2502854e7dd8f2",
@@ -22681,7 +22681,7 @@
         "line": 15,
         "symbol": "group"
       },
-      "message": "client.storage.from(\"##[group]labels\").list in app/web/src/app/hostile/strings.ts works with files in a bucket through client.storage.from(\"##[group]labels\").list.",
+      "message": "client.storage.from(\"##\u005bgroup]labels\").list in app/web/src/app/hostile/strings.ts works with files in a bucket through client.storage.from(\"##\u005bgroup]labels\").list.",
       "rule_id": "code.storage.object",
       "severity": "needs-redesign",
       "sources": [
@@ -22696,7 +22696,7 @@
       ],
       "subject": {
         "kind": "code-call",
-        "name": "client.storage.from(\"##[group]labels\").list",
+        "name": "client.storage.from(\"##\u005bgroup]labels\").list",
         "parent": "app/web/src/app/hostile/strings.ts",
         "schema": null,
         "signature": null

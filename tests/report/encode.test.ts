@@ -61,7 +61,7 @@ describe("encodeForTerminal", () => {
   });
 
   test("leaves ordinary text, including non-ASCII letters and markup, alone", () => {
-    const text = "ünï <b>x</b> ::error::boom 'q' \"d\"";
+    const text = "ünï <b>x</b> 'a'::text ## [y] 'q' \"d\"";
     expect(encodeForTerminal(text)).toBe(text);
   });
 });

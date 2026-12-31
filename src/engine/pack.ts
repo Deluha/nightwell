@@ -18,6 +18,7 @@ import type {
 import {
   BUILT_IN_PACK_NAME,
   MAX_EXTERNAL_FILES,
+  PACK_FORMAT_VERSIONS,
   ruleInput,
   VERSION_PATTERN,
   type RuleInput,
@@ -145,6 +146,9 @@ function load(
   const bytes = readPackFile(root, file);
   seen.push({ path: file, bytes });
   const document = parseYaml(decode(file, bytes), file);
+  if (schema === "pack-manifest" || schema === "external-pack-manifest") {
+    checkPackFormat(document, file);
+  }
   const problems = validateDocument(schema, document);
   if (problems.length > 0) {
     throw new InputFormatError(
@@ -154,6 +158,18 @@ function load(
     );
   }
   return document;
+}
+
+// Before the schema: a pack of another format also differs in shape, which would hide the reason.
+// Only a whole number is repeated back; anything else is left to the schema (R10).
+function checkPackFormat(document: unknown, file: string): void {
+  const format = (document as { pack_format_version?: unknown } | null)?.pack_format_version;
+  if (typeof format !== "number" || !Number.isInteger(format)) return;
+  if ((PACK_FORMAT_VERSIONS as readonly number[]).includes(format)) return;
+  fail(
+    file,
+    `the pack_format_version is ${format} and this Nightwell reads format ${PACK_FORMAT_VERSIONS.join(", ")}; update Nightwell or the pack`,
+  );
 }
 
 function compareVersions(a: string, b: string): number {

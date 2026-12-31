@@ -292,6 +292,68 @@ const planOptions = {
   ],
 };
 
+const digest = `sha256:${"0".repeat(64)}`;
+const covered = { status: "scanned", gaps: [] };
+
+const baseline = {
+  schema_version: 1,
+  tool: { name: "nightwell", version: "0.1.0" },
+  pack: {
+    version: "0.1.0",
+    digest,
+    external: [{ name: "extra", version: "1.0.0", digest }],
+    rules: [{ id: "db.vault.secret", digest }],
+  },
+  inputs: {
+    database: { status: "incomplete", gaps: [{ query: "cron-jobs", status: "no-privilege" }] },
+    code: covered,
+    "project-config": { status: "not-scanned", gaps: [] },
+  },
+  exposed_schemas: { values: ["public"], source: "flag" },
+  findings: [
+    {
+      id: "0123456789abcdef",
+      rule_id: "db.vault.secret",
+      input: "database",
+      severity: "needs-replacement",
+      suppressed: "config",
+      experimental: true,
+      rule_digest: digest,
+    },
+  ],
+  skipped: [
+    { path: "vendor/a.ts", reason: "default-ignore" },
+    { path: "vendor/b", reason: "submodule", commit: "0".repeat(40) },
+  ],
+};
+
+const ref = { id: "0123456789abcdef", rule_id: "db.vault.secret" };
+const compared = { baseline: "scanned", current: "scanned" };
+
+const check = {
+  schema_version: 1,
+  tool: { name: "nightwell", version: "0.1.0" },
+  result: "pass",
+  fail_on: "needs-replacement",
+  failing: [],
+  baseline: { tool_version: "0.1.0", pack_version: "0.1.0", pack_digest: digest },
+  pack: { version: "0.1.0", digest },
+  inputs: { database: compared, code: compared, "project-config": compared },
+  new: [],
+  raised: [],
+  pack_changed: [],
+  unchanged: [ref],
+  suppressed: [],
+  resolved: [ref],
+  not_compared: [{ ...ref, reason: "stale" }],
+  experimental_rules: [],
+  trusted_commit: "0".repeat(40),
+  gate_changed: [{ change: "suppression-added", detail: "suppression 0 (rule db.vault.secret)" }],
+  newly_skipped: [{ path: "web/a.ts", reason: "too-large" }],
+  skipped_listed: { baseline: true, current: true },
+  stale_suppressions: ["suppression 0 (id 0123456789abcdef)"],
+};
+
 export const samples = {
   report,
   snapshot,
@@ -306,4 +368,6 @@ export const samples = {
   "plan-options": planOptions,
   "shim-index": shimIndex,
   "shim-output": shimOutput,
+  baseline,
+  check,
 };

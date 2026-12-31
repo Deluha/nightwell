@@ -1,7 +1,7 @@
 // The configuration files of a scanned project: which are read, and what is missed. Their names are
 // the rule pack's (R2). What is read stays in memory: no value of it is ever shown (R9).
 import { compareText } from "../model/canonical.ts";
-import type { CoverageStatus, InputStatus } from "../model/enumerations.ts";
+import type { CoverageStatus, InputStatus, SkipReason } from "../model/enumerations.ts";
 import type { CodePack } from "../model/rule.ts";
 import type { CoverageEntry } from "../model/snapshot.ts";
 import type { ConfigTable } from "./config-text.ts";
@@ -61,6 +61,8 @@ export async function readProjectConfig(
   parser: Parser,
   signal: AbortSignal | undefined,
   check: Check,
+  /** Told each file of the configuration that was found and not read. */
+  unread?: (path: string, why: SkipReason) => void,
 ): Promise<ProjectConfig> {
   const gaps = new Gaps();
   const files: ConfigurationFile[] = [];
@@ -74,12 +76,17 @@ export async function readProjectConfig(
     const found = pack.project_config.files.flatMap(({ name, format }) => {
       const path = `${directory}/${name}`;
       const state = walk.find(path);
-      return state === "absent" ? [] : [{ path, format, state }];
+      // An ignored form is not there for the scan; tracked, it is listed as skipped.
+      return state === "listed" || state === "blocked" ? [{ path, format, state }] : [];
     });
     const json = found.filter(({ format }) => format !== "toml");
     const [chosen] = json.length > 0 ? json : found;
     if (chosen === undefined) continue;
     present = true;
+    // Every form that is there and is not read.
+    for (const form of found) {
+      if (form !== chosen || json.length > 1) unread?.(form.path, "not-read");
+    }
     if (json.length > 1) {
       gap("parse-failed", "not read, two JSON forms of the configuration", directory);
       continue;
@@ -90,6 +97,7 @@ export async function readProjectConfig(
       continue;
     }
     if (kept + bytes.length > MAX_CONFIG_TOTAL_BYTES) {
+      unread?.(chosen.path, "not-read");
       const reason = `over ${MAX_CONFIG_TOTAL_BYTES} bytes of configuration files in the project`;
       gap("limit-exceeded", reason, chosen.path);
       continue;
@@ -98,6 +106,7 @@ export async function readProjectConfig(
     try {
       text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
+      unread?.(chosen.path, "parse-failed");
       gap("parse-failed", "not read, it is not valid UTF-8", chosen.path);
       continue;
     }
@@ -106,6 +115,7 @@ export async function readProjectConfig(
       kept += bytes.length;
       files.push({ file: chosen.path, root: read.value });
     } else {
+      unread?.(chosen.path, "parse-failed");
       gap("parse-failed", `not read, ${read.reason}`, chosen.path);
     }
   }

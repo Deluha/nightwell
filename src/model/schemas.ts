@@ -3,6 +3,7 @@ import {
   AREA_SCORE_STATUSES,
   BANDS,
   CATEGORIES,
+  CHECK_RESULTS,
   CONFIDENCES,
   CONNECTION_FAILURES,
   COVERAGE_STATUSES,
@@ -10,15 +11,20 @@ import {
   DEPLOYMENTS,
   EXPOSED_SCHEMA_SOURCES,
   FACT_SOURCES,
+  FAILING_CLASSES,
+  GATE_CHANGES,
   INPUT_STATUSES,
   INPUTS,
   INSTALLED_SHIM_STATES,
   INVENTORY_STATES,
+  NOT_COMPARED_REASONS,
   OUTPUT_FORMATS,
   RULE_STATUSES,
   RULE_WORDINGS,
   SEVERITIES,
+  SKIP_REASONS,
   SUBJECT_KINDS,
+  SUPPRESSION_SOURCES,
   TARGETS,
   TIE_KINDS,
   TIE_SEVERITIES,
@@ -37,6 +43,7 @@ import {
   DATE_PATTERN,
   EXTERNAL_FILE_PATTERN,
   HOSTED_REFERENCE_PATTERN,
+  PACK_FORMAT_VERSIONS,
   PACK_LINE_PATTERN,
   PACK_NAME_PATTERN,
   MEMBER_PATTERN,
@@ -81,10 +88,16 @@ export const SCHEMA_NAMES = [
   "plan-options",
   "shim-index",
   "shim-output",
+  "baseline",
+  "check",
 ] as const;
 export type SchemaName = (typeof SCHEMA_NAMES)[number];
 
 const FINDING_ID_PATTERN = "^[0-9a-f]{16}$";
+/** The name of a coverage entry's query. */
+const QUERY_NAME_PATTERN = "^[a-z][a-z0-9-]{0,63}$";
+/** A commit id of git, in either of its hashes. */
+const COMMIT_PATTERN = "^([0-9a-f]{40}|[0-9a-f]{64})$";
 
 const str: Schema = { type: "string" };
 const bool: Schema = { type: "boolean" };
@@ -94,6 +107,7 @@ const nullable = (schema: Schema): Schema => ({ anyOf: [schema, { type: "null" }
 const list = (items: Schema): Schema => ({ type: "array", items });
 const ref = (name: string): Schema => ({ $ref: `#/$defs/${name}` });
 const oneOf = (values: readonly string[]): Schema => ({ enum: [...values] });
+const packFormat: Schema = { enum: [...PACK_FORMAT_VERSIONS] };
 const date: Schema = { type: "string", pattern: DATE_PATTERN };
 const hostedReference: Schema = { type: "string", pattern: HOSTED_REFERENCE_PATTERN };
 
@@ -693,7 +707,7 @@ const ruleFileBody = object({
 const packManifestBody = object({
   schema_version: { const: 1 },
   pack_version: str,
-  pack_format_version: { const: 1 },
+  pack_format_version: packFormat,
   verified_against: object({ cli: str, images: list(str), sdk: list(str) }),
   platform: object({
     connection: object({
@@ -737,7 +751,7 @@ const externalPackManifestBody = object({
   schema_version: { const: 1 },
   name: { type: "string", pattern: PACK_NAME_PATTERN },
   pack_version: version,
-  pack_format_version: { const: 1 },
+  pack_format_version: packFormat,
   files: list({ type: "string", pattern: EXTERNAL_FILE_PATTERN }),
 });
 
@@ -832,8 +846,9 @@ const configBody = object(
       ],
     }),
     ignore: list({ type: "string", pattern: IGNORE_LINE_PATTERN }),
+    gate: object({ fail_on: oneOf(SEVERITIES) }, ["fail_on"]),
   },
-  ["label", "exposed_schemas", "format", "rules_off", "suppressions", "ignore"],
+  ["label", "exposed_schemas", "format", "rules_off", "suppressions", "ignore", "gate"],
 );
 
 const atLeastOne: Schema = { type: "integer", minimum: 1 };
@@ -951,6 +966,92 @@ const shimOutputBody = object({
   coverage_complete: bool,
 });
 
+const digest: Schema = { type: "string", pattern: DIGEST_PATTERN };
+const findingId: Schema = { type: "string", pattern: FINDING_ID_PATTERN };
+const toolStamp: Schema = object({ name: { const: "nightwell" }, version: str });
+const perInput = (value: (input: (typeof INPUTS)[number]) => Schema): Schema =>
+  object(Object.fromEntries(INPUTS.map((input) => [input, value(input)])));
+
+// A submodule is told with its commit, and nothing else has one.
+const skippedFile: Schema = {
+  oneOf: [
+    object({
+      path: str,
+      reason: { const: "submodule" },
+      commit: { type: "string", pattern: COMMIT_PATTERN },
+    }),
+    object({ path: str, reason: oneOf(SKIP_REASONS.filter((reason) => reason !== "submodule")) }),
+  ],
+};
+
+const gapFields = {
+  query: { type: "string", pattern: QUERY_NAME_PATTERN },
+  status: oneOf(COVERAGE_STATUSES),
+};
+const baselineInput = (gap: Record<string, Schema>): Schema =>
+  object({ status: oneOf(AREA_SCORE_STATUSES), gaps: list(object(gap)) });
+
+const baselineBody = object({
+  schema_version: { const: 1 },
+  tool: toolStamp,
+  pack: object({
+    version: str,
+    digest,
+    external: list(object({ name: str, version: str, digest })),
+    rules: list(object({ id: ruleId, digest })),
+  }),
+  // A database query's rows are its results, so only the other inputs count their gaps.
+  inputs: perInput((input) =>
+    baselineInput(input === "database" ? gapFields : { ...gapFields, count: int }),
+  ),
+  exposed_schemas: nullable(object({ values: list(str), source: oneOf(EXPOSED_SCHEMA_SOURCES) })),
+  findings: list(
+    object(
+      {
+        id: findingId,
+        rule_id: ruleId,
+        input: oneOf(INPUTS),
+        severity: oneOf(SEVERITIES),
+        suppressed: oneOf(SUPPRESSION_SOURCES),
+        experimental: { const: true },
+        rule_digest: digest,
+      },
+      ["suppressed", "experimental", "rule_digest"],
+    ),
+  ),
+  skipped: nullable(list(skippedFile)),
+});
+
+const findingRef: Schema = object({ id: findingId, rule_id: ruleId });
+
+const checkBody = object({
+  schema_version: { const: 1 },
+  tool: toolStamp,
+  result: oneOf(CHECK_RESULTS),
+  fail_on: oneOf(SEVERITIES),
+  failing: list(oneOf(FAILING_CLASSES)),
+  baseline: nullable(object({ tool_version: str, pack_version: str, pack_digest: digest })),
+  pack: object({ version: str, digest }),
+  inputs: perInput(() =>
+    object({ baseline: oneOf(AREA_SCORE_STATUSES), current: oneOf(AREA_SCORE_STATUSES) }),
+  ),
+  new: list(ref("Finding")),
+  raised: list(ref("Finding")),
+  pack_changed: list(ref("Finding")),
+  unchanged: list(findingRef),
+  suppressed: list(findingRef),
+  resolved: list(findingRef),
+  not_compared: list(
+    object({ id: findingId, rule_id: ruleId, reason: oneOf(NOT_COMPARED_REASONS) }),
+  ),
+  experimental_rules: list(ruleId),
+  trusted_commit: nullable({ type: "string", pattern: COMMIT_PATTERN }),
+  gate_changed: list(object({ change: oneOf(GATE_CHANGES), detail: nullable(str) })),
+  newly_skipped: list(skippedFile),
+  skipped_listed: object({ baseline: bool, current: bool }),
+  stale_suppressions: list(str),
+});
+
 // The definitions each schema reaches, directly or through another definition.
 const NEEDS: Record<SchemaName, readonly string[]> = {
   report: ["Subject", "CoverageEntry", "RolePosture", "SourceRef", "Finding"],
@@ -966,6 +1067,8 @@ const NEEDS: Record<SchemaName, readonly string[]> = {
   "plan-options": [],
   "shim-index": [],
   "shim-output": [],
+  baseline: [],
+  check: ["Subject", "SourceRef", "Finding"],
 };
 
 const BODIES: Record<SchemaName, Schema> = {
@@ -982,6 +1085,8 @@ const BODIES: Record<SchemaName, Schema> = {
   "plan-options": planOptionsBody,
   "shim-index": shimIndexBody,
   "shim-output": shimOutputBody,
+  baseline: baselineBody,
+  check: checkBody,
 };
 
 // The release tag a package version belongs to: the version without any prerelease suffix.
@@ -1017,5 +1122,7 @@ export function buildSchemas(tag: string): Record<SchemaName, object> {
     "plan-options": build("plan-options"),
     "shim-index": build("shim-index"),
     "shim-output": build("shim-output"),
+    baseline: build("baseline"),
+    check: build("check"),
   };
 }

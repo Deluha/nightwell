@@ -21,7 +21,7 @@ db.realtime.broadcast-call  public.broadcast_tasting_room() calls realtime.broad
 db.realtime.policy  realtime.messages.cellar_members_track_presence is a policy in the realtime schema.
 db.realtime.publication-member  public.tasting_notes is a member of the publication supabase_realtime.
 db.realtime.table-trigger  realtime.messages.announce_pour_message is a trigger on a table of the realtime schema.
-db.rest.exposed-relation  public.##[group]nightwell is reachable by the role service_role in an exposed schema.
+db.rest.exposed-relation  public.##\x5bgroup]nightwell is reachable by the role service_role in an exposed schema.
 db.rest.exposed-routine  public.count_rows(target text) is executable by the role service_role in an exposed schema.
 db.rest.pgrst-role-setting  The role setting authenticated (pgrst.cellar_partner_key) uses the pgrst. prefix of the Data API's settings.
 db.roles.grant-to-api-role  sequence public.grape_varieties_id_seq to service_role (SELECT) grants a privilege to the role service_role.

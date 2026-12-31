@@ -318,3 +318,12 @@ test(
     expect(result.code?.files).toEqual({ parsed: 1, failed: 1, skipped: 0 });
   },
 );
+
+test("a file left out for a limit of the project is not read", { timeout: 60_000 }, async () => {
+  mkdirSync(root, { recursive: true });
+  writeText("a.ts", constants(40));
+  writeText("z.ts", CLIENT);
+  const result = await under(["a.ts"]);
+  expect(result.skipReason("a.ts")).toBe("not-read");
+  expect(result.skipReason("z.ts")).toBeNull();
+});

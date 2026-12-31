@@ -650,7 +650,7 @@ and 8 more not listed; --verbose lists all
 
 | Subject | Confidence | Place |
 | --- | --- | --- |
-| `public.##[group]nightwell` | certain | database table |
+| `public.##\x5bgroup]nightwell` | certain | database table |
 | `public.archived_bottles` | certain | database foreign table |
 | `public.my_bottles` | certain | database view |
 | `public.profiles` | certain | database table |
@@ -680,7 +680,7 @@ and 8 more not listed; --verbose lists all
 | --- | --- | --- |
 | `public.count_rows(target text)` | certain | database function |
 | `public.public_cellar_count()` | certain | database function |
-| `public.##[group]fn()` | certain | database function |
+| `public.##\x5bgroup]fn()` | certain | database function |
 | `public.canary_text_equals(text, text)` | certain | database function |
 | `public.cellar_summary(cellar uuid)` | certain | database function |
 | `public.hostile_text()` | certain | database function |
@@ -731,7 +731,7 @@ and 4 more not listed; --verbose lists all
 | `sequence public.grape_varieties_id_seq to service_role (SELECT)` | certain | database grant | `roles` |
 | `default privileges of supabase_admin in public on sequence to authenticated (SELECT)` | certain | database default privilege |  |
 | `table public.profiles to authenticated (UPDATE)` | certain | database grant | `roles` |
-| `function public.##[group]fn() to service_role (EXECUTE)` | certain | database grant | `roles` |
+| `function public.##\x5bgroup]fn() to service_role (EXECUTE)` | certain | database grant | `roles` |
 | `table public.<script>alert(1)</script> to service_role (TRUNCATE)` | certain | database grant | `roles` |
 | `table public.profiles to service_role (INSERT)` | certain | database grant | `roles` |
 | `table public.hostile_view to service_role (DELETE)` | certain | database grant | `roles` |
@@ -1123,7 +1123,7 @@ The project configuration was not read, so steps triggered by configuration find
     - Load the row level security policies
   - Findings:
     - `Relation exposed through the Data API` (open-source-service 15)
-      - `public.##[group]nightwell`
+      - `public.##\x5bgroup]nightwell`
       - `public.<script>alert(1)</script>`
       - `public.archived_bottles`
       - `public.bottle_embeddings`
@@ -1140,7 +1140,7 @@ The project configuration was not read, so steps triggered by configuration find
       - `public.tasting_notes`
     - `Function exposed through the Data API` (open-source-service 24)
       - `public.\x1b[31mfn()`
-      - `public.##[group]fn()`
+      - `public.##\x5bgroup]fn()`
       - `public.::error file=x::fn()`
       - `public.<script>fn</script>()`
       - `public.add_bottle(cellar uuid, bottle_name text, bottle_vintage integer)`

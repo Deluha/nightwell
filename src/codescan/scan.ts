@@ -1,9 +1,11 @@
 // The code scan of one directory: what is read of it, and what was skipped or missed. Everything it
 // returns is project text that a reader accepted as plain, a count or fixed wording (R9).
+import { lstatSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { globMatches } from "../engine/match.ts";
 import { mayBeShown } from "../engine/shown.ts";
 import { compareText } from "../model/canonical.ts";
-import type { CoverageStatus, InputStatus } from "../model/enumerations.ts";
+import type { CoverageStatus, InputStatus, SkipReason } from "../model/enumerations.ts";
 import { IGNORE_SOURCES } from "../model/enumerations.ts";
 import { RuntimeError } from "../model/errors.ts";
 import type { CodeReport, CodeUnit } from "../model/report.ts";
@@ -176,7 +178,17 @@ export interface Scan {
   /** The function directories that hold a source file that was read, in path order. */
   directories: FunctionDirectory[];
   projectConfig: ProjectConfig;
+  /**
+   * Why a file of the directory that the scan takes was not read or not parsed; null when it was,
+   * when the scan takes no file of that name, when none is there or when the configuration ignores it.
+   * A link to a directory is one it takes. A submodule, and a name that is not UTF-8, is told unless
+   * the configuration ignores it.
+   */
+  skipReason(path: string, kind?: TrackedKind): SkipReason | null;
 }
+
+/** What the index of a repository can hold under a name. */
+export type TrackedKind = "file" | "submodule" | "undecodable";
 
 interface State {
   walk: ProjectWalk;
@@ -197,6 +209,10 @@ interface State {
   sizes: Map<string, Size>;
   /** The files that did not fit in path order, with the specifiers of what was left of them. */
   over: Map<string, Set<string>>;
+  /** The listed files that were not parsed, or left out of what is kept. */
+  unread: Map<string, SkipReason>;
+  /** The files that linking asked for and an ignore source hid. */
+  needed: Set<string>;
   /** The files counted as failed; the gaps of each are told. */
   failed: Set<string>;
   /** How many specifiers `over` took; the project's limit bounds them too. */
@@ -224,6 +240,7 @@ function readText({ walk, signal, check }: State, path: string): string | null {
 /** The value of a reader, or a gap with its fixed reason and null. */
 function accept<T>(state: State, path: string, result: Parsed<T>): T | null {
   if (result.ok) return result.value;
+  state.unread.set(path, "parse-failed");
   state.gaps.add(MANIFEST_QUERY, "parse-failed", `not read, ${result.reason}`, path);
   return null;
 }
@@ -394,6 +411,7 @@ function passed({ entries, members }: Size): string | null {
 }
 
 function leftOut(state: State, path: string, reason: string): void {
+  state.unread.set(path, "not-read");
   state.gaps.add(TRACKING_QUERY, "limit-exceeded", reason, path);
 }
 
@@ -438,6 +456,7 @@ function unparsed(
   reason: string,
   where = path,
 ): void {
+  state.unread.set(path, "parse-failed");
   if (!state.failed.has(path)) state.gaps.add(FILES_QUERY, status, reason, where);
 }
 
@@ -640,6 +659,7 @@ async function readEnvironmentFiles(state: State): Promise<void> {
     if (text === null) continue;
     const { names, stopped } = await environmentNames(text, pause);
     if (stopped) {
+      state.unread.set(path, "parse-failed");
       const reason = "not read past a line whose value cannot be told apart";
       state.gaps.add(FILES_QUERY, "parse-failed", reason, path);
     }
@@ -717,7 +737,8 @@ async function readAliases(state: State): Promise<Map<string, Aliases>> {
     let config = configs.get(path);
     if (config !== undefined) return config;
     const found = state.walk.find(path);
-    if (found === "absent") return undefined;
+    if (found === "ignored") state.needed.add(path);
+    if (found === "absent" || found === "ignored") return undefined;
     if (found === "blocked") {
       const reason = "an extended configuration that is not a plain file is not read";
       state.gaps.add(TRACKING_QUERY, "partial", reason, path);
@@ -766,7 +787,9 @@ async function readImportMaps(state: State): Promise<Map<string, ImportMap>> {
     // Deno reads the file named by `importMap` only where the configuration has no map of its own.
     const pointer = map.importMap;
     if (pointer !== null && map.imports.size === 0 && map.scopes.size === 0) {
-      if (pointer.kind === "project" && state.walk.find(pointer.path) === "listed") {
+      const found = pointer.kind === "project" ? state.walk.find(pointer.path) : null;
+      if (pointer.kind === "project" && found === "ignored") state.needed.add(pointer.path);
+      if (pointer.kind === "project" && found === "listed") {
         map = readImportMap(state, pointer.path) ?? map;
       } else {
         const reason = "the import map it names is not read";
@@ -854,6 +877,32 @@ function isWanted(pack: CodePack): (path: string) => boolean {
   };
 }
 
+function skipReasons(
+  walk: ProjectWalk,
+  { unread, needed }: Pick<State, "unread" | "needed">,
+  wanted: (path: string) => boolean,
+): Scan["skipReason"] {
+  const listed = new Set(walk.files);
+  // Followed by no one here: the target is only asked whether it is a directory.
+  const linkedDirectory = (path: string): boolean => {
+    const at = join(walk.root, path);
+    try {
+      return lstatSync(at).isSymbolicLink() && statSync(at).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  return (path, kind = "file") => {
+    // A submodule has ignore files of its own, and a name that is not UTF-8 is never opened.
+    if (kind !== "file") {
+      if (walk.configIgnores(path, kind === "submodule")) return null;
+      return kind === "submodule" ? "submodule" : "not-read";
+    }
+    if (listed.has(path)) return walk.unread.get(path) ?? unread.get(path) ?? null;
+    return wanted(path) || needed.has(path) || linkedDirectory(path) ? walk.passedOver(path) : null;
+  };
+}
+
 /**
  * Reads the manifests, lockfiles and source files below `root` and parses the sources. Nothing of the
  * project is executed.
@@ -861,6 +910,7 @@ function isWanted(pack: CodePack): (path: string) => boolean {
 export async function scanProject(options: ScanOptions): Promise<Scan> {
   const { pack, signal, check } = options;
   cancelled(signal, check);
+  const wanted = isWanted(pack);
   const walk = await walkProject({
     root: options.root,
     defaultPatterns: pack.ignore,
@@ -868,7 +918,7 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     configDirectory: options.configDirectory,
     signal,
     check,
-    wanted: isWanted(pack),
+    wanted,
     // A configuration may extend a file of any `.json` name.
     linkable: (path) => path.endsWith(".json"),
   });
@@ -886,6 +936,8 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     kept: { entries: 0, members: 0 },
     sizes: new Map(),
     over: new Map(),
+    unread: new Map(),
+    needed: new Set(),
     specifiers: 0,
     failed: new Set(),
     packages: new Map(),
@@ -896,7 +948,9 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
     await readOtherSdks(state, pack);
     const files = await parseFiles(state, pack);
     await readEnvironmentFiles(state);
-    const projectConfig = await readProjectConfig(pack, walk, parser, signal, check);
+    const projectConfig = await readProjectConfig(pack, walk, parser, signal, check, (path, why) =>
+      state.unread.set(path, why),
+    );
     const tracked = {
       ...(await track(state, pack)),
       ...placesOf(state),
@@ -905,6 +959,7 @@ export async function scanProject(options: ScanOptions): Promise<Scan> {
       ),
       directories: functionDirectories(pack, state.read),
       projectConfig,
+      skipReason: skipReasons(walk, state, wanted),
     };
     // An abort during the last unit of work is seen only after one more turn.
     await breathe(signal, check);

@@ -70,11 +70,13 @@ the run (`src/engine/run.ts`), with fact extraction and the closure, are in `src
 - A value is `exact`, `prefix` or `glob`, each one string or a list of strings.
 - `confidence` (`certain`, `probable`, `possible`) is the most a finding of the rule may have; it is
   additive within `schema_version` 1. See `#confidence-ladder`.
-- The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version: 1`,
+- The pack manifest has `schema_version: 1`, `pack_version`, `pack_format_version`,
   `verified_against` (`cli`, `images`, `sdk`), `platform` (`connection`, `managed_schemas`,
   `tooling_schemas`, `signature`, `exposed_schemas_default`, `exposed_schemas_setting`,
   `hosted_reference`), `files` and a `changelog` of versions, each with the rule ids added and the
   rules retired with what replaces them.
+- The formats the engine reads are `PACK_FORMAT_VERSIONS` (`src/model/rule.ts`). A manifest, built-in or
+  external, with another whole number is refused before its schema is checked.
 - `platform.hosted_reference` (`HOSTED_REFERENCE_PATTERN`, defined once in `src/model/rule.ts`) is
   required: the literal `none` when no rule of the pack has been checked against a snapshot of a
   hosted project (rules are proven on local boots only), else the date (`YYYY-MM-DD`) such a

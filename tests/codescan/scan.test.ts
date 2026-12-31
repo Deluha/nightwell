@@ -90,6 +90,7 @@ describe("scanProject", () => {
       declared: [],
       directories: [],
       projectConfig: { status: "not-provided", files: [], coverage: [] },
+      skipReason: expect.any(Function) as unknown,
       code: {
         units: [
           {
@@ -196,6 +197,7 @@ describe("scanProject", () => {
       declared: [],
       directories: [],
       projectConfig: { status: "not-provided", files: [], coverage: [] },
+      skipReason: expect.any(Function) as unknown,
     };
     expect(await scan(tree())).toEqual(nothing);
     expect(await scan(tree({ "README.md": "x" }))).toEqual(nothing);
@@ -854,4 +856,67 @@ describe("lockfiles over the limit of other files", () => {
     });
     expect(JSON.parse(output)).toEqual([[], 2 * names.length]);
   }, 60_000);
+});
+
+describe("why a file is not read", () => {
+  const reasons = async (files: Record<string, string | Buffer>, paths: string[]) => {
+    const result = await scan(tree(files));
+    return Object.fromEntries(paths.map((path) => [path, result.skipReason(path)]));
+  };
+
+  test("by the file: ignored by default, not parsed, or cut short", async () => {
+    const files = {
+      "node_modules/x/a.ts": "a();",
+      "dist.txt": "",
+      "broken.ts": "const (",
+      "open.vue": "<script>",
+      "package.json": "{",
+      ".env": 'A="x\nB=1\n',
+      "fine.ts": "a();",
+    };
+    expect(await reasons(files, Object.keys(files))).toEqual({
+      "node_modules/x/a.ts": "default-ignore",
+      "dist.txt": null,
+      "broken.ts": "parse-failed",
+      "open.vue": "parse-failed",
+      "package.json": "parse-failed",
+      ".env": "parse-failed",
+      "fine.ts": null,
+    });
+  });
+
+  test("each form of the configuration that was found and not read", async () => {
+    const both = { "supabase/config.json": "{}", "supabase/config.jsonc": "{}" };
+    expect(await reasons(both, Object.keys(both))).toEqual({
+      "supabase/config.json": "not-read",
+      "supabase/config.jsonc": "not-read",
+    });
+    const large = `#${"x".repeat(MAX_FILE_BYTES - 1)}`;
+    const many = MAX_CONFIG_TOTAL_BYTES / MAX_FILE_BYTES + 1;
+    const files = Object.fromEntries(
+      Array.from({ length: many }, (_, i) => [`${10 + i}/supabase/config.toml`, large]),
+    );
+    const last = `${9 + many}/supabase/config.toml`;
+    expect(await reasons(files, ["10/supabase/config.toml", last])).toEqual({
+      "10/supabase/config.toml": null,
+      [last]: "not-read",
+    });
+    for (const text of [Buffer.from('a = "\xff"', "latin1"), "["]) {
+      const one = { "supabase/config.toml": text };
+      expect(await reasons(one, Object.keys(one))).toEqual({
+        "supabase/config.toml": "parse-failed",
+      });
+    }
+  });
+});
+
+test("an ignored form of the configuration does not stand before another", async () => {
+  const root = tree({
+    ".gitignore": "config.json\n",
+    "supabase/config.json": "{}",
+    "supabase/config.toml": "[api]\n",
+  });
+  const result = await scan(root);
+  expect(result.projectConfig.files.map(({ file }) => file)).toEqual(["supabase/config.toml"]);
+  expect(result.skipReason("supabase/config.toml")).toBeNull();
 });

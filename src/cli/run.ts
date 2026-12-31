@@ -1,14 +1,24 @@
 import { randomBytes } from "node:crypto";
-import { statSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { lstatSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import { loadReadList } from "../collect/queries.ts";
-import { scanProject } from "../codescan/scan.ts";
+import { scanProject, type Scan } from "../codescan/scan.ts";
 import { cancelled } from "../codescan/walk.ts";
 import { DEADLINE_DEFAULT_MS } from "../collect/statements.ts";
+import { makeBaseline } from "../gate/baseline.ts";
+import { compare, compareForUpdate, DEFAULT_FAIL_ON } from "../gate/compare.ts";
 import * as publicApi from "../index.ts";
+import {
+  BASELINE_FILE_NAME,
+  MAX_SKIPPED_FILES,
+  type Baseline,
+  type CheckDocument,
+  type SkippedFile,
+} from "../model/baseline.ts";
 import { canonicalJson } from "../model/canonical.ts";
-import { MAX_DOCUMENT_BYTES } from "../model/parse.ts";
+import { INPUTS, type CheckFormat } from "../model/enumerations.ts";
+import { MAX_DOCUMENT_BYTES, parseBaseline } from "../model/parse.ts";
 import {
   ConfigurationError,
   DEADLINE_PASSED,
@@ -25,22 +35,36 @@ import { postureWarning } from "../model/posture.ts";
 import type { AuditReport } from "../model/report.ts";
 import type { RulePack } from "../model/rule.ts";
 import type { CatalogSnapshot, RolePosture } from "../model/snapshot.ts";
+import { renderAnnotations } from "../report/annotations.ts";
+import { renderCheckTerminal } from "../report/check-terminal.ts";
 import { encodeForTerminal } from "../report/encode.ts";
 import { renderPlanMarkdown } from "../report/plan-markdown.ts";
 import { renderPlanTerminal } from "../report/plan-terminal.ts";
 import { explainRule, listReads, listRules, renderListing } from "../report/listings.ts";
+import { MAX_SARIF_RESULTS, renderSarif, sarifLeftOut } from "../report/sarif.ts";
 import { loadShims } from "../shims/load.ts";
 import { selectShims } from "../shims/select.ts";
 import { planShims, possibleNames, SCRIPT_FILE } from "../shims/write-plan.ts";
 import { toolVersion } from "../tool-version.ts";
 import { parseArguments, type Arguments } from "./args.ts";
 import { assertKnownRules } from "../model/config.ts";
-import { configWarnings, ConfigFileError, loadConfig, today, withConfig } from "./config.ts";
+import {
+  configWarnings,
+  ConfigFileError,
+  loadConfig,
+  repositoryRoot,
+  staleSuppressions,
+  today,
+  withConfig,
+  type LoadedConfig,
+} from "./config.ts";
 import { databaseRequested, DEFAULT_DB_SOURCE, resolveDatabase } from "./db-source.ts";
-import { exitCodeFor, exitCodeForCoverage, EXIT_OK } from "./exit.ts";
+import { exitCodeFor, exitCodeForCoverage, EXIT_GAPS, EXIT_GATE, EXIT_OK } from "./exit.ts";
 import {
   checkOutput,
   checkOutputDirectory,
+  CONNECTION_STRING_PLACEHOLDER,
+  containsConnectionString,
   quote,
   readRegularFile,
   writeOutput,
@@ -49,6 +73,14 @@ import {
 import { helpFor } from "./help.ts";
 import type { Io } from "./io.ts";
 import { chooseFormat, chooseListingFormat, renderOptions } from "./output.ts";
+import { readTrustedSources } from "./trusted-gate.ts";
+import {
+  GitError,
+  openRepository,
+  trackedFiles,
+  type GitSetting,
+  type Repository,
+} from "./trusted-ref.ts";
 
 export type Api = Pick<
   typeof publicApi,
@@ -157,44 +189,65 @@ function finish(text: string, report: AuditReport, args: Arguments, io: Io): num
   return exitCodeForCoverage(incomplete, args.allowGaps);
 }
 
+/** Says what a SARIF run could not hold. */
+function noteLeftOut(count: number, io: Io): void {
+  if (count === 0) return;
+  io.err(
+    `nightwell: ${count} results past the limit of ${MAX_SARIF_RESULTS} of a SARIF run were left out.\n`,
+  );
+}
+
 /** Prints the report in the chosen form. */
 function present(report: AuditReport, args: Arguments, io: Io, api: Api): number {
-  const text = api.render(report, chooseFormat(args, io), renderOptions(args, io));
+  const format = chooseFormat(args, io);
+  const text = api.render(report, format, renderOptions(args, io));
+  if (format === "sarif") noteLeftOut(sarifLeftOut(report), io);
   return finish(text, report, args, io);
 }
 
-const NOT_A_DIRECTORY =
-  "The directory given to 'plan' cannot be read as a directory. Check the path and its permissions.";
-const EMPTY_DIRECTORY =
-  "The directory given to 'plan' is empty. Name one, or leave the argument out to use the working directory.";
+const notADirectory = (command: string): string =>
+  `The directory given to '${command}' cannot be read as a directory. Check the path and its permissions.`;
+const emptyDirectory = (command: string): string =>
+  `The directory given to '${command}' is empty. Name one, or leave the argument out to use the working directory.`;
 
-/** The directory `plan` names, refused before any scan when it is none. */
+/** The directory `plan` or `check` names, refused before any scan when it is none. */
 function scannedDirectory(given: Arguments, io: Io): string {
   const cwd = resolve(io.cwd ?? process.cwd());
   if (given.directory === undefined) return cwd;
-  if (given.directory === "") throw new UsageError(EMPTY_DIRECTORY);
+  const command = given.command ?? "";
+  if (given.directory === "") throw new UsageError(emptyDirectory(command));
   const directory = resolve(cwd, given.directory);
   try {
     if (statSync(directory).isDirectory()) return directory;
   } catch {
     // The argument is not echoed: it may be a connection string put in the wrong place (R9).
   }
-  throw new UsageError(NOT_A_DIRECTORY);
+  throw new UsageError(notADirectory(command));
+}
+
+/** Loads a pack; a fault in it gets the remedy given, never the hint about snapshots. */
+function packFrom(load: () => RulePack, remedy: string): RulePack {
+  try {
+    return load();
+  } catch (error) {
+    if (!(error instanceof InputFormatError)) throw error;
+    throw new ConfigFileError(`${error.message}${remedy}`, error.file, error.problems);
+  }
+}
+
+/** The built-in pack alone, so that its fault is never put on an external one. */
+function loadBuiltIn(api: Api): RulePack {
+  return packFrom(() => api.loadRulePack(), "");
 }
 
 /** The built-in pack, with the external pack `--rules` names when it is given. */
-function loadPack(args: Arguments, io: Io, api: Api): RulePack {
-  if (args.rules === undefined) return api.loadRulePack();
-  try {
-    return api.loadRulePack({ external: resolve(io.cwd ?? process.cwd(), args.rules) });
-  } catch (error) {
-    if (!(error instanceof InputFormatError)) throw error;
-    throw new ConfigFileError(
-      `${error.message} Correct the pack in ${quote(args.rules)}.`,
-      error.file,
-      error.problems,
-    );
-  }
+function loadPack(args: Arguments, io: Io, api: Api, builtIn = loadBuiltIn(api)): RulePack {
+  const { rules } = args;
+  if (rules === undefined) return builtIn;
+  return packFrom(
+    () => api.loadRulePack({ external: resolve(io.cwd ?? process.cwd(), rules) }),
+    ` Correct the pack in ${quote(rules)}.`,
+  );
 }
 
 const DIRECTIVE_PROBLEM: Record<DirectiveNote["why"], string> = {
@@ -217,15 +270,29 @@ function directiveWarnings(notes: readonly DirectiveNote[], ignored: number): st
   return lines;
 }
 
-/** The one path of `audit` and `plan`: the report, and the arguments with the configuration's. */
-async function auditReport(given: Arguments, io: Io, api: Api, warn: Warn) {
+/** The end of the run's time, on the clock of `performance.now`. */
+const deadlineOf = (args: Arguments): number =>
+  performance.now() + (args.timeoutMs ?? DEADLINE_DEFAULT_MS);
+
+/** The one path of `audit`, `plan` and `check`: the report, and the arguments with the configuration's. */
+async function auditReport(
+  given: Arguments,
+  io: Io,
+  api: Api,
+  warn: Warn,
+  run: { deadline?: number; config?: LoadedConfig | null; builtIn?: RulePack } = {},
+) {
   if (given.out !== undefined) checkOutput(given.out, given.force);
-  const deadline = performance.now() + (given.timeoutMs ?? DEADLINE_DEFAULT_MS);
+  const deadline = run.deadline ?? deadlineOf(given);
   // The file is read and checked before any scan, so a mistake in it costs no connection.
-  const pack = loadPack(given, io, api);
+  const pack = loadPack(given, io, api, run.builtIn);
   const { code } = loadCodePack();
   const root = scannedDirectory(given, io);
-  const loaded = loadConfig(given, io, api.parseConfig, code.key_shapes, root);
+  // A configuration that is passed in, or none, is the trusted ref's.
+  const loaded =
+    run.config === undefined
+      ? loadConfig(given, io, api.parseConfig, code.key_shapes, root)
+      : run.config;
   if (loaded !== null)
     assertKnownRules(
       loaded.config,
@@ -280,6 +347,7 @@ async function auditReport(given: Arguments, io: Io, api: Api, warn: Warn) {
       }
     },
   });
+  let stale: string[] = [];
   if (loaded !== null) {
     const databaseRead = snapshot !== null;
     const configScanned = report.inputs["project-config"] === "scanned";
@@ -293,9 +361,11 @@ async function auditReport(given: Arguments, io: Io, api: Api, warn: Warn) {
     for (const line of warnings) {
       io.err(line);
     }
+    stale = staleSuppressions(loaded.config, report.findings, databaseRead, configScanned);
   }
   for (const line of directiveWarnings(notes, ignored)) io.err(line);
-  return { report, args };
+  const skipReason: Scan["skipReason"] = (path, kind) => scan.skipReason(path, kind);
+  return { report, args, pack, config: loaded?.config, stale, skipReason };
 }
 
 async function auditCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
@@ -319,13 +389,225 @@ async function planCommand(given: Arguments, io: Io, api: Api, warn: Warn): Prom
   return finish(text, report, args, io);
 }
 
+/** The baseline at the path, or null when nothing is there. */
+function readBaseline(path: string, shown: string): Baseline | null {
+  try {
+    lstatSync(path);
+  } catch {
+    return null;
+  }
+  const text = readRegularFile(path, { maxBytes: MAX_DOCUMENT_BYTES, ownerOnly: false });
+  try {
+    return parseBaseline(text);
+  } catch (error) {
+    if (!(error instanceof InputFormatError)) throw error;
+    throw new ConfigFileError(
+      `${error.message} Nothing was changed. Correct ${quote(shown)}, or name another file with --baseline.`,
+      shown,
+      error.problems,
+    );
+  }
+}
+
+/** Where the baseline is: `--baseline`, else in the scanned directory. */
+function baselinePath(args: Arguments, io: Io, root: string) {
+  const cwd = resolve(io.cwd ?? process.cwd());
+  if (args.baseline !== undefined) {
+    // Before `resolve` puts the working directory in front of it (R9).
+    if (containsConnectionString(args.baseline)) {
+      throw new ConfigurationError(
+        `The file ${CONNECTION_STRING_PLACEHOLDER} cannot be read. Check the path and its permissions.`,
+      );
+    }
+    return { path: resolve(cwd, args.baseline), shown: args.baseline };
+  }
+  const path = resolve(root, BASELINE_FILE_NAME);
+  return { path, shown: relative(cwd, path) };
+}
+
+/**
+ * True when both paths name one file: the same name, letter case aside as some file systems have it,
+ * in what is one directory, or the same thing there. Without a directory, nothing can be written.
+ */
+function sameFile(a: string, b: string): boolean {
+  const identity = (path: string): string => {
+    const { dev, ino } = statSync(path);
+    return `${dev}:${ino}`;
+  };
+  try {
+    const named = basename(a).toLowerCase() === basename(b).toLowerCase();
+    return (named && identity(dirname(a)) === identity(dirname(b))) || identity(a) === identity(b);
+  } catch {
+    return false;
+  }
+}
+
+/** Writes the baseline, unless `check` could not read it back. */
+function writeBaseline(file: { path: string; shown: string }, baseline: Baseline): void {
+  const text = canonicalJson(baseline);
+  try {
+    parseBaseline(text);
+  } catch (error) {
+    if (!(error instanceof InputFormatError)) throw error;
+    throw new ConfigFileError(
+      "The scan's result cannot be recorded as a gate baseline, so nothing was written.",
+      file.shown,
+      error.problems,
+    );
+  }
+  writeOutput(file.path, text, true);
+}
+
+/**
+ * The files git tracks that the scan would take and did not read. Null when they cannot be listed:
+ * no repository, no git, or too many of them. A trusted ref's run gives its repository, and fails
+ * where this would say null.
+ */
+async function skippedFiles(
+  setting: GitSetting,
+  directory: string,
+  skipReason: Scan["skipReason"],
+  trusted: Repository | null,
+): Promise<SkippedFile[] | null> {
+  try {
+    const from = trusted === null ? realpathSync(directory) : directory;
+    const root = trusted?.root ?? repositoryRoot(from);
+    if (root === null) return null;
+    const repository = trusted ?? openRepository(setting, root);
+    const below = relative(root, from).split(sep).join("/");
+    const skipped: SkippedFile[] = [];
+    for (const { path, name, kind, commit } of await trackedFiles(repository, below)) {
+      const reason = skipReason(name, kind);
+      if (reason === null) continue;
+      if (skipped.length === MAX_SKIPPED_FILES) {
+        if (trusted === null) return null;
+        throw new ConfigurationError(
+          `More than ${MAX_SKIPPED_FILES} tracked files are not read, which --trusted-ref cannot compare. Ignore them in the configuration on the trusted branch.`,
+        );
+      }
+      // The reason is "submodule" exactly where there is a commit.
+      skipped.push({ path, reason, ...(commit === undefined ? {} : { commit }) });
+    }
+    return skipped;
+  } catch (error) {
+    if (trusted === null && error instanceof GitError) return null;
+    throw error;
+  }
+}
+
+async function checkCommand(given: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
+  const directory = scannedDirectory(given, io);
+  const file = baselinePath(given, io, directory);
+  if (given.out !== undefined && sameFile(resolve(io.cwd ?? process.cwd(), given.out), file.path)) {
+    throw new UsageError("The flag --out names the gate baseline. Choose another file.");
+  }
+  const deadline = deadlineOf(given);
+  const setting: GitSetting = {
+    env: io.env,
+    cwd: resolve(io.cwd ?? process.cwd()),
+    signal: io.signal,
+    deadline,
+  };
+  // Loaded before the ref and the baseline are read, so that its refusal is what gets reported. An
+  // external pack is loaded after them: --trusted-ref has to refuse a linked path to it first.
+  const builtIn = loadBuiltIn(api);
+  // Before the scan: a scan that no baseline can judge or take is of no use.
+  const trusted =
+    given.trustedRef === undefined
+      ? null
+      : await readTrustedSources({
+          args: given,
+          ref: given.trustedRef,
+          io,
+          parse: api.parseConfig,
+          keyShapes: loadCodePack().code.key_shapes,
+          directory,
+          setting,
+        });
+  const old = trusted?.baseline ?? readBaseline(file.path, file.shown);
+  if (given.updateBaseline) checkOutput(file.path, true);
+  else if (old === null) {
+    throw new UsageError(
+      `No gate baseline at ${quote(file.shown)}. Create it with 'nightwell check --update-baseline', keeping the other arguments.`,
+    );
+  }
+  const { report, args, pack, config, stale, skipReason } = await auditReport(
+    given,
+    io,
+    api,
+    warn,
+    { deadline, builtIn, ...(trusted === null ? {} : { config: trusted.config }) },
+  );
+  const incomplete = INPUTS.filter((input) => report.inputs[input] === "incomplete");
+  const failOn = given.failOn ?? config?.gate?.fail_on ?? DEFAULT_FAIL_ON;
+  if (given.updateBaseline && incomplete.length > 0 && !args.allowGaps) {
+    io.err(
+      `nightwell: coverage is incomplete (${incomplete.join(", ")}), so the baseline is not written; 'nightwell audit' lists each gap. Use --allow-gaps to accept it.\n`,
+    );
+    return EXIT_GAPS;
+  }
+  const skipped = await skippedFiles(setting, directory, skipReason, trusted?.repository ?? null);
+  const scan = { report, pack, failOn, skipped };
+  const compared =
+    given.updateBaseline || old === null
+      ? compareForUpdate({ previous: old, ...scan })
+      : compare({
+          baseline: old,
+          ...scan,
+          trusted: trusted && {
+            commit: trusted.commit,
+            changes: trusted.changes,
+            // An external pack is the ref's only as an unchanged directory of the repository.
+            packHeld: (rule) =>
+              pack.external.some((one) => one.rule_ids.includes(rule))
+                ? trusted.externalPackHeld
+                : trusted.builtInPackHeld,
+          },
+        });
+  const document: CheckDocument = { ...compared, stale_suppressions: stale };
+  if (given.updateBaseline) {
+    const made = makeBaseline(report, pack, old, skipped);
+    writeBaseline(file, made.baseline);
+    io.err(`nightwell: wrote ${quote(file.shown)}\n`);
+    for (const input of made.kept) {
+      io.err(
+        `nightwell: the ${input} input was not scanned, so its entries in the baseline are kept.\n`,
+      );
+    }
+    for (const { input, count } of made.retained) {
+      io.err(
+        `nightwell: the ${input} input was scanned incompletely, so it cannot tell what is gone; entries kept that this scan did not find: ${count}.\n`,
+      );
+    }
+  }
+  const forms: Record<CheckFormat, () => string> = {
+    terminal: () => renderCheckTerminal(document, renderOptions(args, io)),
+    json: () => canonicalJson(document),
+    sarif: () => {
+      const check = { document, rules: pack.rules };
+      noteLeftOut(sarifLeftOut(report, check), io);
+      return renderSarif(report, check);
+    },
+    annotations: () => renderAnnotations(report, document),
+  };
+  emit(forms[given.checkFormat ?? "terminal"](), args, io);
+  if (incomplete.length > 0) {
+    const advice = args.allowGaps ? "" : " Use --allow-gaps to accept it.";
+    io.err(`nightwell: coverage is incomplete; 'nightwell audit' lists each gap.${advice}\n`);
+  }
+  if (document.result === "fail") return EXIT_GATE;
+  return exitCodeForCoverage(incomplete.length > 0, args.allowGaps);
+}
+
 async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   const out = args.out ?? "";
   checkOutput(out, args.force);
+  // Loaded here so that a fault in it is reported as the pack's, before any connection.
+  const pack = loadPack(args, io, api);
   const collected = await collect(args, io, api, warn);
   // The key lives only for this call: nothing stores it, so no pseudonym can be reversed afterwards.
   const taken = args.pseudonymize
-    ? pseudonymize(collected, keepFromPack(api.loadRulePack()), randomBytes(32))
+    ? pseudonymize(collected, keepFromPack(pack), randomBytes(32))
     : collected;
   emit(canonicalJson(taken), args, io);
   const incomplete = taken.coverage.some((entry) => entry.status !== "complete");
@@ -455,6 +737,8 @@ export async function run(argv: readonly string[], io: Io, api: Api = publicApi)
         return await auditCommand(args, notes, api, warn);
       case "plan":
         return await planCommand(args, notes, api, warn);
+      case "check":
+        return await checkCommand(args, notes, api, warn);
       case "snapshot":
         return await snapshotCommand(args, notes, api, warn);
       case "render":

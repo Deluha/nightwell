@@ -58,6 +58,7 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 | `ci-browser`                               | Runs the HTML report in the runner's Chrome: content-security violations, requests, hostile text and the automated accessibility check; part of `CI gate`                                          |
 | `fixture-artifacts`                        | Started by hand: uploads schema-only dumps of the fixture and the results of the platform-object queries                                                                                           |
 | `mutation`                                 | Weekly and by hand, never on a pull request and never a required check: mutation testing of `src/engine/` (`npm run mutation`, locally the same), failures tolerated; the HTML report is uploaded  |
+| `drift-watch`                              | Weekly and by hand, never a required check: boots the fixture on the newest Supabase CLI and images and opens or updates one issue with what differs from the committed snapshot (see text below)  |
 | `path-guard`                               | The check `Path guard` (see text below): fails an outside pull request that touches protected paths until a maintainer labels it. It runs from the base branch, so a pull request cannot change it |
 | `pr-text-scan`                             | The secret scan of a pull request's title and description when they are edited                                                                                                                     |
 | `codeql`, `dependency-review`, `scorecard` | Static analysis of code and workflows; dependency and licence review; supply-chain posture                                                                                                         |
@@ -65,6 +66,13 @@ Never skip a hook. A hook that fails wrongly is fixed through the changing-guida
 Every workflow starts from read-only permissions; third-party actions are pinned to a commit hash;
 checkouts do not persist credentials; installs use the lockfile with install scripts off. The checks the
 default branch must require, `CI gate` and `Path guard`, are on the owner checklist in `ROADMAP.md`.
+
+`drift-watch` keeps the software it runs away from the token it uses. The first job runs the newest CLI and
+images with a token that has no permission and no access to the Actions cache (`cache-mode: none`), and
+leaves one result file; the second holds `issues: write` and no other permission,
+runs only this repository's code and reads that file as data (`scripts/dev/drift-result.ts` caps it and
+checks every character). Never run anything from the first job in the second. What to do with the issue:
+`workflows/updating-for-a-supabase-release.md`.
 
 `path-guard` uses the `pull_request_target` event, which GitHub
 [blocks by default](https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/)

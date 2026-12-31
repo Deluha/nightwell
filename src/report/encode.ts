@@ -1,7 +1,11 @@
 import { TERMINAL_ACTIVE } from "../model/canonical.ts";
 
+// A CI runner takes `##[name]` anywhere in a line of a log, and `::name::` at the start of one after
+// white space (actions/runner, src/Runner.Common/ActionCommand.cs, read 2026-12-29).
+const COMMAND_FORMS = String.raw`(?<=##)\[|(?<=(?:^|\s)):(?=:)`;
+
 // A backslash is encoded too, so an encoded text cannot be forged by writing an escape by hand.
-const ENCODED = new RegExp(`[\\\\${TERMINAL_ACTIVE}]`, "gu");
+const ENCODED = new RegExp(`[\\\\${TERMINAL_ACTIVE}]|${COMMAND_FORMS}`, "gu");
 
 function escape(character: string): string {
   if (character === "\\") return "\\\\";
@@ -19,25 +23,30 @@ export function encodeForTerminal(text: string): string {
   return text.replace(ENCODED, escape);
 }
 
+/** The output piece of each character as the whole text encodes it, so a cut loses no context. */
+function pieces(text: string): string[] {
+  const escaped = new Map<number, string>();
+  for (const match of text.matchAll(ENCODED)) escaped.set(match.index, escape(match[0]));
+  let at = 0;
+  return Array.from(text, (character) => {
+    const piece = escaped.get(at) ?? character;
+    at += character.length;
+    return piece;
+  });
+}
+
 /** The text encoded, cut to at most `max` characters of output with a closing `…` when it is cut. */
 export function encodeWithin(text: string, max: number): string {
   const encoded = encodeForTerminal(text);
   if (encoded.length <= max) return encoded;
-  let kept = "";
-  for (const character of text) {
-    const piece = encodeForTerminal(character);
-    if (kept.length + piece.length > Math.max(0, max - 1)) break;
-    kept += piece;
-  }
-  return `${kept}…`;
+  return `${fitting(pieces(text), Math.max(0, max - 1)).join("")}…`;
 }
 
-/** The leading characters whose encodings together fit in `max`. */
-function fitting(characters: readonly string[], max: number): string[] {
+/** The leading pieces that together fit in `max`. */
+function fitting(all: readonly string[], max: number): string[] {
   const kept: string[] = [];
   let length = 0;
-  for (const character of characters) {
-    const piece = encodeForTerminal(character);
+  for (const piece of all) {
     if (length + piece.length > max) break;
     length += piece.length;
     kept.push(piece);
@@ -58,11 +67,11 @@ export function encodeWithinMiddle(text: string, max: number, tail = ""): string
   const room = Math.max(0, max - 1);
   const half = Math.floor(room / 2);
   const wanted = Math.min(encodeForTerminal(tail).length, room - LEAST_START);
-  const characters = Array.from(text);
-  const end = fitting([...characters].reverse(), Math.max(half, wanted))
+  const all = pieces(text);
+  const end = fitting([...all].reverse(), Math.max(half, wanted))
     .reverse()
     .join("");
-  return `${fitting(characters, room - end.length).join("")}…${end}`;
+  return `${fitting(all, room - end.length).join("")}…${end}`;
 }
 
 const HTML_ENTITIES: Record<string, string> = {
@@ -93,4 +102,16 @@ export function linkable(url: string): boolean {
     !/^https:\/+[^/?#]*@/.test(url) &&
     URL.canParse(url)
   );
+}
+
+/**
+ * The segments of a path that stays below the directory it is relative to, or null: for an absolute
+ * path, one with a drive letter or a `..` segment (either separator), a NUL or a lone surrogate.
+ */
+export function relativeSegments(path: string): string[] | null {
+  if (/\p{Surrogate}/u.test(path) || path.includes("\0") || /^[\\/]/.test(path)) return null;
+  if (path.split(/[\\/]/).includes("..")) return null;
+  const segments = path.split("/").filter((segment) => segment !== "" && segment !== ".");
+  const [first] = segments;
+  return first === undefined || /^[A-Za-z]:/.test(first) ? null : segments;
 }

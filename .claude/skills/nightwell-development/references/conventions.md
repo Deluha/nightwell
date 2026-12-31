@@ -112,6 +112,7 @@ RELEASE_NOTES.md
 THIRD_PARTY_NOTICES.md
 docs/threat-model.md
 docs/stability.md
+docs/ci-recipe.md
 tests/README.md
 fixture/README.md
 .claude/agents/*.md

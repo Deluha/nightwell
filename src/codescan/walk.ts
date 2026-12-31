@@ -14,7 +14,7 @@ import {
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import { compareText } from "../model/canonical.ts";
-import type { CoverageStatus, IgnoreSource } from "../model/enumerations.ts";
+import type { CoverageStatus, IgnoreSource, SkipReason } from "../model/enumerations.ts";
 import { RuntimeError } from "../model/errors.ts";
 import type { CoverageEntry } from "../model/snapshot.ts";
 import {
@@ -97,6 +97,8 @@ export interface WalkOptions {
 }
 
 export interface ProjectWalk {
+  /** The real path of the walked directory. */
+  root: string;
   /** The wanted files, project-relative with `/`, in code-unit order. */
   files: readonly string[];
   /** Entries each source skipped; a skipped directory is one. */
@@ -111,9 +113,18 @@ export interface ProjectWalk {
   /**
    * Whether a path below the root is a file that `read` takes (`listed`), is there and is not read,
    * being a link, not a regular file or not reachable (`blocked`), or is no file or is ignored
-   * (`absent`).
+   * (`absent`); `ignored` is a file that is there and that an ignore source matched.
    */
-  find(path: string): "listed" | "blocked" | "absent";
+  find(path: string): "listed" | "blocked" | "ignored" | "absent";
+  /** Whether the configuration's patterns ignore the path or a directory above it. */
+  configIgnores(path: string, isDirectory: boolean): boolean;
+  /** The listed files that `read` could not take in, and why. */
+  unread: ReadonlyMap<string, SkipReason>;
+  /**
+   * Why a file below the root that was not listed was left out. Null when the configuration's
+   * patterns ignore it, or when nothing but a directory or nothing at all is there.
+   */
+  passedOver(path: string): SkipReason | null;
   /**
    * The content of a file that `find` calls listed; null when it was not read, which `coverage` then says.
    * `fileBytes` is the limit of this file where it is not the walk's own.
@@ -407,7 +418,8 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
   const files: string[] = [];
   const unopened: string[] = [];
   const linkable = new Set<string>();
-  const ignored = new Set<string>();
+  const ignored = new Map<string, IgnoreSource>();
+  const unread = new Map<string, SkipReason>();
   const skipped: Record<IgnoreSource, number> = { default: 0, gitignore: 0, config: 0 };
   let links = 0;
   // The pack's default patterns are not hostile and do not draw on it.
@@ -421,7 +433,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     // project's `!` pattern cannot bring back what the defaults skip.
     if (matchesIgnore(defaults, path, isDirectory)) {
       skipped.default++;
-      ignored.add(path);
+      ignored.set(path, "default");
       continue;
     }
     const source: IgnoreSource | null = matchesIgnore(layers, path, isDirectory, budget)
@@ -440,7 +452,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
     }
     if (source !== null) {
       skipped[source]++;
-      ignored.add(path);
+      ignored.set(path, source);
     } else if (kind === "link") {
       links++;
       if (options.wanted(path)) unopened.push(path);
@@ -473,11 +485,58 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
   await breathe(options.signal, options.check);
   const listed = new Set(files);
   let total = 0;
+  // Of its own, and spent only here; a spent budget ignores nothing more.
+  const asked: StepBudget = { left: limits.matchSteps };
+  const configIgnores = (path: string, isDirectory: boolean): boolean => {
+    const names = path.split("/");
+    // Asked of every part, as the walk says of a directory only which source came first.
+    return names.some((_, index) =>
+      matchesIgnore(
+        configured,
+        names.slice(0, index + 1).join("/"),
+        isDirectory || index < names.length - 1,
+        asked,
+      ),
+    );
+  };
   return {
+    root,
     files,
     skipped,
     links,
     unopened,
+    unread,
+    configIgnores,
+    passedOver(path) {
+      if (configIgnores(path, false)) return null;
+      const names = path.split("/");
+      let below = "";
+      let source: IgnoreSource | undefined;
+      for (const [index, name] of names.entries()) {
+        below = index === 0 ? name : `${below}/${name}`;
+        source ??= ignored.get(below);
+      }
+      let at = root;
+      let link = false;
+      for (const [index, name] of names.entries()) {
+        at = join(at, name);
+        let stat;
+        try {
+          stat = lstatSync(at);
+        } catch (error) {
+          const { code } = error as NodeJS.ErrnoException;
+          if (code === "ENOENT" || code === "ENOTDIR") return null;
+          break;
+        }
+        if (stat.isSymbolicLink()) {
+          link = true;
+          break;
+        }
+        if (index === names.length - 1 && stat.isDirectory()) return null;
+      }
+      if (source !== undefined) return source === "gitignore" ? "gitignore" : "default-ignore";
+      return link ? "link" : "not-read";
+    },
     find(path) {
       if (listed.has(path) || linkable.has(path)) return "listed";
       // The path was made by joining names inside the root; a link on the way is not followed.
@@ -486,7 +545,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
       let below = "";
       for (const [index, name] of names.entries()) {
         below = index === 0 ? name : `${below}/${name}`;
-        if (ignored.has(below)) return "absent";
+        if (ignored.has(below)) return "ignored";
         at = join(at, name);
         let stat;
         try {
@@ -508,15 +567,18 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
       const most = Math.min(fileBytes, remaining);
       const outcome = readBounded(join(root, path), most, fileBytes);
       const tooLarge = (): null => {
+        unread.set(path, "too-large");
         gaps.add(FILES_QUERY, "limit-exceeded", `over ${fileBytes} bytes`, path);
         return null;
       };
       if (outcome === "too-large") return tooLarge();
       if (outcome === "unreadable") {
+        unread.set(path, "not-read");
         gaps.add(FILES_QUERY, "no-privilege", "cannot be read", path);
         return null;
       }
       if (outcome === "changed") {
+        unread.set(path, "not-read");
         gaps.add(FILES_QUERY, "partial", "changed while it was scanned", path);
         return null;
       }
@@ -525,6 +587,7 @@ export async function walkProject(options: WalkOptions): Promise<ProjectWalk> {
       // A file that grew after it was opened.
       if (bytes.length > fileBytes) return tooLarge();
       if (bytes.length > remaining) {
+        unread.set(path, "not-read");
         gaps.add(
           FILES_QUERY,
           "limit-exceeded",

@@ -168,7 +168,7 @@ export const MATCHER_KINDS = [
 export type MatcherKind = (typeof MATCHER_KINDS)[number];
 
 /** The forms of a report. */
-export const OUTPUT_FORMATS = ["terminal", "json", "markdown", "html"] as const;
+export const OUTPUT_FORMATS = ["terminal", "json", "markdown", "html", "sarif"] as const;
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
 /** The forms of a listing: `rules` and `reads`. */
@@ -178,6 +178,72 @@ export type ListingFormat = (typeof LISTING_FORMATS)[number];
 /** The forms of `nightwell plan`: a checklist, and no HTML page. */
 export const PLAN_FORMATS = [...LISTING_FORMATS, "markdown"] as const;
 export type PlanFormat = (typeof PLAN_FORMATS)[number];
+
+/** The forms of `nightwell check`. */
+export const CHECK_FORMATS = [...LISTING_FORMATS, "sarif", "annotations"] as const;
+export type CheckFormat = (typeof CHECK_FORMATS)[number];
+
+/** What suppressed a finding the gate baseline records. */
+export const SUPPRESSION_SOURCES = ["config", "inline"] as const;
+export type SuppressionSource = (typeof SUPPRESSION_SOURCES)[number];
+
+/** `updated`: the run wrote the baseline and judged nothing. */
+export const CHECK_RESULTS = ["pass", "fail", "updated"] as const;
+export type CheckResult = (typeof CHECK_RESULTS)[number];
+
+/** The classes of a comparison with the gate baseline that can fail it. */
+export const FAILING_CLASSES = [
+  "new",
+  "raised",
+  "pack-changed",
+  "gate-changed",
+  "newly-skipped",
+] as const;
+export type FailingClass = (typeof FAILING_CLASSES)[number];
+
+/** How the scanned head differs from the trusted ref in what decides the gate. */
+export const GATE_CHANGES = [
+  "config-added",
+  "config-removed",
+  "config-moved",
+  "config-unreadable",
+  "exposed-schemas-changed",
+  "threshold-changed",
+  "ignore-changed",
+  "rule-off-added",
+  "rule-off-removed",
+  "suppression-added",
+  "suppression-removed",
+  "baseline-removed",
+  "baseline-unreadable",
+  "baseline-changed",
+  "inline-suppression-added",
+  "rules-changed",
+  "coverage-gap-added",
+] as const;
+export type GateChangeKind = (typeof GATE_CHANGES)[number];
+
+/** Why a file git tracks, which the code scan takes, was not read. */
+export const SKIP_REASONS = [
+  "default-ignore",
+  "gitignore",
+  "too-large",
+  "link",
+  "parse-failed",
+  "not-read",
+  "submodule",
+] as const;
+export type SkipReason = (typeof SKIP_REASONS)[number];
+
+/** Why a finding or a baseline entry was not compared; in the order they are looked for. */
+export const NOT_COMPARED_REASONS = [
+  "input-not-scanned",
+  "input-incomplete",
+  "input-not-in-baseline",
+  "rule-off",
+  "stale",
+] as const;
+export type NotComparedReason = (typeof NOT_COMPARED_REASONS)[number];
 
 export const ERROR_KINDS = ["usage", "configuration", "connection", "runtime"] as const;
 export type ErrorKind = (typeof ERROR_KINDS)[number];

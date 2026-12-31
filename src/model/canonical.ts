@@ -7,7 +7,9 @@
  */
 export const TERMINAL_ACTIVE = "\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{Cs}";
 /** The layout's own line feed is left out of the match, so the replace sees only the characters it changes. */
-const ACTIVE = new RegExp(`(?!\\n)[${TERMINAL_ACTIVE}]`, "gu");
+// `##[` in a string is a legacy CI command anywhere in a log line (actions/runner,
+// ActionCommand.cs, read 2026-12-29); only a string holds `#`, so the escape parses back equal.
+const ACTIVE = new RegExp(`(?!\\n)[${TERMINAL_ACTIVE}]|(?<=##)\\[`, "gu");
 
 /** Code-unit order, so a result never depends on the locale. */
 export function compareText(a: string, b: string): number {

@@ -1,17 +1,30 @@
 import { parseArgs } from "node:util";
 import { isValidLabel, LABEL_RULE, SCHEMA_NAME_PATTERN } from "../model/config.ts";
 import {
+  CHECK_FORMATS,
   LISTING_FORMATS,
   OUTPUT_FORMATS,
   PLAN_FORMATS,
+  SEVERITIES,
+  type CheckFormat,
   type OutputFormat,
   type PlanFormat,
+  type Severity,
 } from "../model/enumerations.ts";
 import { UsageError } from "../model/errors.ts";
 import { encodeForTerminal as escapeForTerminal } from "../report/encode.ts";
 import { containsConnectionString } from "./files.ts";
 
-export const COMMANDS = ["audit", "plan", "snapshot", "render", "shims", "rules", "reads"] as const;
+export const COMMANDS = [
+  "audit",
+  "plan",
+  "check",
+  "snapshot",
+  "render",
+  "shims",
+  "rules",
+  "reads",
+] as const;
 export type Command = (typeof COMMANDS)[number];
 
 const AUDIT_FLAGS: readonly string[] = [
@@ -39,6 +52,7 @@ const AUDIT_FLAGS: readonly string[] = [
 export const COMMAND_FLAGS: Readonly<Record<Command, readonly string[]>> = {
   audit: AUDIT_FLAGS,
   plan: [...AUDIT_FLAGS, "no-shims"],
+  check: [...AUDIT_FLAGS, "baseline", "fail-on", "trusted-ref", "update-baseline"],
   snapshot: [
     "db",
     "ssl-ca",
@@ -89,7 +103,7 @@ export interface Arguments {
   tlsNoVerify: boolean;
   exposedSchemas: string[] | undefined;
   label: string | null;
-  /** The configuration file, as given; undefined means search upward from the working directory, or for `plan` from its directory. */
+  /** The configuration file, as given; undefined means search upward from the working directory, or from the directory `plan` or `check` names. */
   config: string | undefined;
   /** The directory of an external rule pack, as given. */
   rules: string | undefined;
@@ -106,8 +120,18 @@ export interface Arguments {
   planFormat: PlanFormat | undefined;
   /** `plan` assumes no interim shim. */
   noShims: boolean;
-  /** The directory `plan` scans, as given; undefined is the working directory. */
+  /** The directory `plan` or `check` scans, as given; undefined is the working directory. */
   directory: string | undefined;
+  /** `--format` of `check`, which has forms of its own. */
+  checkFormat: CheckFormat | undefined;
+  /** The gate baseline `check` reads or writes, as given. */
+  baseline: string | undefined;
+  /** The least severity `check` fails on; it wins over the configuration file. */
+  failOn: Severity | undefined;
+  /** The ref `check` takes the configuration and the baseline from, as given. */
+  trustedRef: string | undefined;
+  /** `check` writes the baseline instead of judging the scan by it. */
+  updateBaseline: boolean;
   out: string | undefined;
   force: boolean;
   quiet: boolean;
@@ -146,6 +170,10 @@ export function parseArguments(argv: readonly string[]): Arguments {
         pseudonymize: { type: "boolean" },
         "no-bypass-role": { type: "boolean" },
         "no-shims": { type: "boolean" },
+        baseline: { type: "string" },
+        "fail-on": { type: "string" },
+        "trusted-ref": { type: "string" },
+        "update-baseline": { type: "boolean" },
         format: { type: "string" },
         out: { type: "string" },
         force: { type: "boolean" },
@@ -187,7 +215,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
       throw usage("The command 'rules explain' needs a rule id.");
     }
     if (beyond.length > 0) throw usage("Unexpected argument after the rule id.");
-  } else if (command === "plan" && !(values.help ?? false)) {
+  } else if ((command === "plan" || command === "check") && !(values.help ?? false)) {
     if (extra.length > 1) throw usage("Unexpected argument after the directory.");
   } else if (extra.length > 0) {
     throw usage("Unexpected argument after the command.");
@@ -220,6 +248,14 @@ export function parseArguments(argv: readonly string[]): Arguments {
     throw usage("The command 'shims' needs --out <dir>.");
   }
 
+  if (values.baseline === "" && !values.help) {
+    throw usage("The flag --baseline needs a path, not an empty value.");
+  }
+
+  if (values["trusted-ref"] !== undefined && values["update-baseline"] && !values.help) {
+    throw usage("The flags --trusted-ref and --update-baseline cannot be used together.");
+  }
+
   if (values.force && values.out === undefined) {
     throw usage("The flag --force needs --out <file>.");
   }
@@ -242,7 +278,7 @@ export function parseArguments(argv: readonly string[]): Arguments {
     pseudonymize: values.pseudonymize ?? false,
     noBypassRole: values["no-bypass-role"] ?? false,
     format:
-      command === "plan"
+      command === "plan" || command === "check"
         ? undefined
         : format(
             values.format,
@@ -250,7 +286,12 @@ export function parseArguments(argv: readonly string[]): Arguments {
           ),
     planFormat: command === "plan" ? format(values.format, PLAN_FORMATS) : undefined,
     noShims: values["no-shims"] ?? false,
-    directory: command === "plan" ? extra[0] : undefined,
+    directory: command === "plan" || command === "check" ? extra[0] : undefined,
+    checkFormat: command === "check" ? format(values.format, CHECK_FORMATS) : undefined,
+    baseline: values.baseline,
+    failOn: oneOfFlag("fail-on", values["fail-on"], SEVERITIES),
+    trustedRef: values["trusted-ref"],
+    updateBaseline: values["update-baseline"] ?? false,
     out: values.out,
     force: values.force ?? false,
     quiet: values.quiet ?? false,
@@ -262,7 +303,13 @@ export function parseArguments(argv: readonly string[]): Arguments {
   };
 }
 
-function format<Form extends string>(
+const format = <Form extends string>(
+  text: string | undefined,
+  forms: readonly Form[],
+): Form | undefined => oneOfFlag("format", text, forms);
+
+function oneOfFlag<Form extends string>(
+  flag: string,
   text: string | undefined,
   forms: readonly Form[],
 ): Form | undefined {
@@ -270,7 +317,7 @@ function format<Form extends string>(
   const known = forms.find((candidate) => candidate === text);
   if (known === undefined) {
     const last = forms[forms.length - 1] ?? "";
-    throw usage(`The flag --format takes ${forms.slice(0, -1).join(", ")} or ${last}.`);
+    throw usage(`The flag --${flag} takes ${forms.slice(0, -1).join(", ")} or ${last}.`);
   }
   return known;
 }

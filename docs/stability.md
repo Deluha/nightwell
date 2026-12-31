@@ -3,7 +3,7 @@
 ## The public contract
 
 - The command-line interface: commands, flags and exit codes.
-- The file formats: report, catalog snapshot, rule pack, gate baseline, configuration file and the
+- The file formats: report, catalog snapshot, rule pack, gate baseline, check result, configuration file and the
   index of a shim directory. Each carries its own schema version.
 - Finding ids and rule ids.
 - The exported API. It is pinned by `docs/api-report.d.ts`, and a change to that report is reviewed as an
@@ -18,6 +18,7 @@ may change in any release.
 | ----------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `audit`                 | Scans a database or reads a snapshot; writes the report       | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--exposed-schemas`, `--label`, `--config`, `--rules`, `--timeout`, `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`, `--no-inline-suppressions` |
 | `plan [directory]`      | Scans as `audit` does; prints the migration plan alone        | the flags of `audit`, and `--no-shims`                                                                                                                                                                                                               |
+| `check [directory]`     | Scans as `audit` does; fails on a tie the baseline lacks      | the flags of `audit`, and `--baseline`, `--fail-on`, `--trusted-ref`, `--update-baseline`                                                                                                                                                            |
 | `snapshot --out <file>` | Scans a database; writes the redacted catalog snapshot        | `--db`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--allow-gaps`, `--pseudonymize`, `--out`, `--force`, `--quiet`, `--verbose`                                                                                                                     |
 | `shims --out <dir>`     | Writes the compatibility shims a database needs; applies none | `--db`, `--snapshot`, `--ssl-ca`, `--tls-no-verify`, `--timeout`, `--rules`, `--no-bypass-role`, `--allow-gaps`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                 |
 | `rules list`            | Lists every rule in the pack, with its pack                   | `--rules`, `--format`                                                                                                                                                                                                                                |
@@ -25,13 +26,20 @@ may change in any release.
 | `reads`                 | Lists every relation, column and function a scan may read     | `--format`                                                                                                                                                                                                                                           |
 | `render <report.json>`  | Writes a saved report in another form, without scanning       | `--allow-gaps`, `--format`, `--out`, `--force`, `--quiet`, `--verbose`, `--color`, `--no-color`                                                                                                                                                      |
 
-- `--format` is `terminal`, `json`, `markdown` or `html` for `audit` and `render`, and `terminal` or `json`
-  for `rules` and `reads`. The default is `terminal` when standard output is a terminal and
-  `--out` is not given, and `json` otherwise. The JSON report is the canonical form.
+- `--format` is `terminal`, `json`, `markdown`, `html` or `sarif` for `audit` and `render`, `terminal`,
+  `json`, `sarif` or `annotations` for `check` (one of them), and `terminal` or `json` for `rules` and `reads`.
+  The default of `check` is `terminal`, also when piped or with `--out`; of the others it is `terminal` when
+  standard output is a terminal and `--out` is not given, and `json` otherwise. The JSON report is the
+  canonical form.
 - The JSON report is the form for programs: its shape follows the report's `schema_version`. The text,
   markup and layout of the terminal, Markdown and HTML forms are not part of the contract and may change in
   any release. HTML and Markdown are written by `audit` and `render`; `plan` has no HTML form.
-- The exported `OUTPUT_FORMATS` and `OutputFormat` hold `markdown` and `html`; `RenderOptions.verbose`
+- SARIF output is version 2.1.0, one run. Its `fingerprints["nightwell/v1"]` and
+  `partialFingerprints.primaryLocationLineHash` are the finding id. A `needs-redesign` finding has the level
+  `warning`, a `needs-replacement` one `note`, none `error`; a finding the terminal lists apart (experimental
+  rule, or possible code finding) has `kind: "review"` and `level: "none"`. The wording and the layout of
+  annotations are not part of the contract.
+- The exported `OUTPUT_FORMATS` and `OutputFormat` hold `markdown`, `html` and `sarif`; `RenderOptions.verbose`
   applies to the terminal and Markdown forms.
 - For `plan`, `--format` is `terminal`, `json` (the report as `audit --format json` writes it) or `markdown`
   (a checklist), and the default is `terminal` wherever the output goes. A configuration file's `format` does
@@ -103,14 +111,64 @@ may change in any release.
   pack given with `--rules` matches may be pseudonymized, so such rules can miss on a shared
   snapshot. The snapshot format is unchanged. `audit` does not accept the flag.
 
+## The gate
+
+- `check [directory]` compares its findings with the gate baseline by finding id: `--baseline <file>`, else
+  `nightwell.baseline.json` in the scanned directory. Without a baseline it exits 2; `--update-baseline`
+  writes one and gives no verdict. With incomplete coverage and no `--allow-gaps` it writes nothing and
+  exits 4. `--out` may not name the baseline. What is compared and what fails is defined in
+  [findings.md](../.claude/skills/nightwell-development/references/domain/findings.md#the-gate).
+- The threshold is `--fail-on <severity>`, else `gate.fail_on` of the configuration file, else
+  `needs-replacement`.
+- `--trusted-ref <ref>` takes the configuration file and the baseline from a commit, branch or tag, at the
+  paths the head would use, and needs `git` on `PATH` and a scanned directory in a git repository.
+  [The CI recipe](ci-recipe.md) says how to use it.
+- With `--trusted-ref`, these are usage errors (exit 2): `--update-baseline`; a ref that is empty, starts with
+  `-`, is over 1000 characters or has control characters; a name that more than one ref carries (give the full
+  name, such as `refs/remotes/origin/main`); a name that reads as a commit id (4 to 39 hex digits, or ending
+  in `-g` and at least 4 hex digits) and is also a ref; and no baseline in the ref (create it on the trusted branch and
+  commit it). A full commit id and a full ref name are taken as they are.
+- With `--trusted-ref`, these are refusals (exit 2), each with its remedy:
+  - a symbolic link of the repository on the way to the scanned directory, to `--config`'s directory or to a
+    `--rules` directory, or a link, submodule or directory in the ref where the configuration or the
+    baseline is read: replace it with a regular file or directory;
+  - `--config` or `--baseline` outside the repository: name a file of the repository;
+  - a submodule as the scanned directory, or a repository that is a submodule of an outer one: check from
+    the outer repository, or without its submodules;
+  - a partial clone that lacks a file the ref is read from: fetch it with `git cat-file blob <id>`, as the
+    message gives it, or clone without `--filter`;
+  - a ref that cannot be resolved: fetch it (the message gives the command for a shallow clone);
+  - no usable `git`, or more than 10,000 tracked files that are not read.
+- An `--out` whose parent directory does not exist is exit 2, found before the scan.
+
+## Gate baseline and check formats
+
+Both are JSON with `schema_version` 1 (`schema/baseline.schema.json`, `schema/check.schema.json`).
+
+- The baseline records the tool and pack versions, a digest of each rule, the state of each input with its
+  gaps (query and status, and for the code and project-configuration inputs a `count`), the exposed
+  schemas, the findings (id, rule id, input, severity, and whether suppressed or experimental) and `skipped`:
+  the tracked files the scan takes and did not read (path and reason), `null` when they could not be listed.
+  A finding's `rule_digest` is present on an entry that an incomplete scan kept, where the rule has since
+  changed. A `skipped` entry with the reason `submodule`, and no other, carries `commit`.
+- The check document (`check --format json`) records the result (`pass`, `fail` or `updated`), the failing
+  classes, the findings by class, `trusted_commit` (null without `--trusted-ref`), `gate_changed` (each a
+  change and a detail), `newly_skipped`, and `skipped_listed`, which says for the baseline and for this run
+  whether the unread files were listed.
+- With `--trusted-ref`, the gate change `coverage-gap-added` (detail: input, query and status) is given for a
+  gap the baseline does not record, or counts fewer of, in an input it has scanned. A head that removes one
+  gap and adds another of the same query and status is not seen. A baseline that counts gaps which are gone
+  hides as many new ones; refresh it from a clean checkout after gaps go away. An input that is no longer
+  scanned keeps its recorded gaps.
+
 ## Configuration file
 
-`nightwell.config.json` is read by `audit` and `plan` only; `snapshot` does not analyse, and `render` re-renders a saved
+`nightwell.config.json` is read by `audit`, `plan` and `check`; `snapshot` does not analyse, and `render` re-renders a saved
 report without analysis. Its format is `schema/config.schema.json`, `schema_version` 1.
 
 - Keys: `label` and `exposed_schemas` (of the forms `--label` and `--exposed-schemas` take; the file also refuses
   a key of the platform in them, which the flags do not), `format`
-  (`terminal`, `json`, `markdown` or `html`; the form `audit` writes when `--format` is not given), `rules_off` (a list of `{ rule, reason }`), `ignore` (a list of `.gitignore` lines the code scan skips, at most 5000 of
+  (`terminal`, `json`, `markdown`, `html` or `sarif`; the form `audit` writes when `--format` is not given), `gate` (`fail_on`, a severity), `rules_off` (a list of `{ rule, reason }`), `ignore` (a list of `.gitignore` lines the code scan skips, at most 5000 of
   at most 1000 characters, without control characters) and `suppressions`. The `ignore` patterns are relative
   to the directory of the configuration file; the working directory is always scanned, even when a pattern from above names it or a directory that holds it, and only the entries below it are judged. A file that is neither at, above nor below
   the working directory applies none. A suppression is
@@ -120,7 +178,7 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   finding with that id.
 - The file is strict: a key that is not listed is a schema error (exit 2). No key sets the rules directory,
   the connection, an output path or a severity. `paths` is not a key.
-- Discovery: from the working directory (for `plan`, the directory it names) upward, stopping at and including the first directory that holds
+- Discovery: from the working directory (for `plan` and `check`, the directory named) upward, stopping at and including the first directory that holds
   `.git`, never above it. With no `.git` in any ancestor only the working directory is looked in. The
   nearest file wins. `--config <file>` names a file and turns discovery off. A link is not followed, and a
   file over 64 KiB, that is not JSON, that nests deeper than 64 levels or that fails its schema is a
@@ -163,15 +221,18 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   `pack` (`built-in` or the external pack's name) and, for a rule with a self-hosted wording, `wording`
   (`hosted`, `self-hosted` or `hosted-deployment-unknown`). The terminal summary names an external pack and
   its digest.
-- `--rules <dir>` (on `audit`, `rules list` and `rules explain`) loads one external pack: a directory with a
+- `--rules <dir>` (on the commands that list it above) loads one external pack: a directory with a
   `manifest.yaml` (`schema/external-pack-manifest.schema.json`, `schema_version` 1: `name`, `pack_version`,
-  `pack_format_version` equal to the built-in pack's, and `files`) and rule files in the built-in format. It
+  `pack_format_version` one this version reads (below), and `files`) and rule files in the built-in format. It
   holds detection rules only: no platform data, inventories or changelog, and a rule needs no changelog
   entry. A rule id that is built-in, retired in the built-in changelog or defined twice, the name `built-in`,
   more than 64 files, a symbolic link as the pack directory, as the manifest or a listed file, or as a
   directory on their paths (links above the pack directory are followed; links the pack never reads are not
   looked at), or a file over the size cap is a configuration error (exit 2). The external rules do not widen
   what a scan collects. `rules_off` and suppressions may name an external rule when the pack is loaded.
+- A pack, built-in or external, whose `pack_format_version` is a whole number this version does not read is
+  refused (exit 2) before the rest of its manifest is checked; the message names its format, the one read and
+  what to do. Any other value is refused by the schema check.
 - A rule may carry `self_hosted` (`tie_kind`, `message`, `sources`, optional `rationale` and `resolution`):
   its wording when the report's deployment is `self-hosted-or-local`. It never changes severity, category or
   area. With deployment `unknown` the hosted wording stays and `wording` says so.
@@ -255,14 +316,15 @@ covers the code data, which gains `database_links`.
 
 ## Exit codes
 
-| Code | Meaning                                                                                                      |
-| ---- | ------------------------------------------------------------------------------------------------------------ |
-| 0    | The command finished, whatever the scan found                                                                |
-| 2    | A usage or configuration error, including an input file that fails its schema                                |
-| 3    | A connection or runtime error, including a scan that passes its deadline                                     |
-| 4    | Coverage is incomplete; `--allow-gaps` on `audit`, `plan`, `snapshot`, `shims` or `render` turns this into 0 |
+| Code | Meaning                                                                                                               |
+| ---- | --------------------------------------------------------------------------------------------------------------------- |
+| 0    | The command finished, whatever the scan found; `check`: no tie that fails, or the baseline was written                |
+| 1    | `check`: the result is `fail`                                                                                         |
+| 2    | A usage or configuration error, including an input file that fails its schema                                         |
+| 3    | A connection or runtime error, including a scan that passes its deadline                                              |
+| 4    | Coverage is incomplete; `--allow-gaps` on `audit`, `plan`, `check`, `snapshot`, `shims` or `render` turns this into 0 |
 
-When more than one applies, the order is 2, 3, then 4.
+When more than one applies, the order is 2, 3, 1, then 4.
 
 ## Versions
 

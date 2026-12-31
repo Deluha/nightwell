@@ -10,7 +10,7 @@
       "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_$]{0,62}$" },
       "minItems": 1
     },
-    "format": { "enum": ["terminal", "json", "markdown", "html"] },
+    "format": { "enum": ["terminal", "json", "markdown", "html", "sarif"] },
     "rules_off": {
       "type": "array",
       "items": {
@@ -63,6 +63,12 @@
     "ignore": {
       "type": "array",
       "items": { "type": "string", "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]{0,1000}$" }
+    },
+    "gate": {
+      "type": "object",
+      "properties": { "fail_on": { "enum": ["portable", "needs-replacement", "needs-redesign"] } },
+      "required": [],
+      "additionalProperties": false
     }
   },
   "required": ["schema_version"],

@@ -89,7 +89,8 @@ Nothing is released yet. Entries are added phase by phase and become the release
 - Every value printed to a terminal is encoded by one function: every control and format character
   (escape, bidirectional, zero-width, tag), line and paragraph separator and lone surrogate becomes a
   visible escape (`\x1b`, `\u202e`, `\u{e0041}`) and a backslash is doubled; the JSON report holds none
-  of them raw.
+  of them raw. What a CI runner would read as a workflow command is escaped too: `[` after `##`, and a
+  `::` that stands first or after white space.
 - A tie that is carried by a call (a call to a platform function, an outbound request, a reference to a
   platform object) also reaches every caller of the function, and the message says so: `<caller> reaches
 <value> through <path>`. REST exposure, role, setting, extension, publication and platform-table
@@ -417,3 +418,25 @@ Nothing is released yet. Entries are added phase by phase and become the release
   confidence and tie kind; without scripts every finding is shown.
 - The HTML page is checked in a real browser with an automated accessibility check (WCAG 2.2 A and AA rules).
 - `--verbose` lists every subject in the Markdown report too.
+
+### SARIF and annotations (Phase 9)
+
+- `audit`, `render` and `check` write SARIF 2.1.0 (`--format sarif`); `check` also writes CI annotations
+  (`--format annotations`). No result is an `error`, and `check` says how each stands to the baseline.
+- `nightwell check [directory]` fails (exit 1) on a tie that the committed gate baseline does not record;
+  `--update-baseline` writes the baseline. The threshold is `--fail-on` or `gate.fail_on`.
+- `check --trusted-ref <ref>` takes the configuration and the baseline from a trusted commit with `git`, and
+  also fails on a change to what decides the gate, on a coverage gap the baseline does not record and on
+  newly unread files.
+- `docs/ci-recipe.md` gives a GitHub Actions workflow for the gate against a local stack.
+- A weekly drift watch runs the fixture on the newest Supabase CLI and images and reports in one issue what
+  differs from the committed snapshot; a workflow file says how to move to a newer release.
+
+### Packaging (Phase 10)
+
+- A rule pack whose format is a whole number this version does not read is refused (exit 2) with its format,
+  the one read and what to do.
+- The terminal form of `check` states the rule pack's version.
+- Tests hold the published files to a committed list and their size to a budget, and show that an audit of a
+  snapshot and of files attempts no network access. For an audit of a database they show the same of
+  everything but the collector, whose own connections are not watched.

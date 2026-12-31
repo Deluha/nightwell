@@ -5,8 +5,8 @@ import { report } from "../model/samples.ts";
 const sample = report as unknown as AuditReport;
 
 describe("render", () => {
-  test("the forms are the terminal summary, json, markdown and html", () => {
-    expect(OUTPUT_FORMATS).toEqual(["terminal", "json", "markdown", "html"]);
+  test("the forms are the terminal summary, json, markdown, html and sarif", () => {
+    expect(OUTPUT_FORMATS).toEqual(["terminal", "json", "markdown", "html", "sarif"]);
   });
 
   test("is deterministic: sorted keys, two-space indent, a trailing newline", () => {

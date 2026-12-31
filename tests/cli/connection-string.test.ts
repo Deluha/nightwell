@@ -16,8 +16,8 @@ test.each(urlSlots(url).map(({ slot }) => slot))(
   async (name) => {
     const found = urlSlots(url).find(({ slot }) => slot === name);
     if (found === undefined) throw new Error(`no slot named ${name}`);
-    const { argv, reaches } = found;
-    const { out, err } = await capture(argv, { api: fakeCollector().api });
+    const { argv, reaches, env = {} } = found;
+    const { out, err } = await capture(argv, { api: fakeCollector().api, env });
     // Standard error shows the message for the argument under test, not an earlier failure.
     expect(err).toContain(reaches);
     for (const form of urlForms(url)) {

@@ -5,7 +5,7 @@ the project configuration and the JavaScript or TypeScript code depends on Supab
 not see, and a plan for moving to plain PostgreSQL.
 
 > **Status: in development.** No release exists yet. This build scans a database and reports its ties
-> (`audit`, `plan`, `snapshot`, `render`, `shims`, `rules`, `reads`), and it reads and parses the JavaScript and TypeScript of the working
+> (`audit`, `plan`, `snapshot`, `render`, `check`, `shims`, `rules`, `reads`), and it reads and parses the JavaScript and TypeScript of the working
 > directory, follows its client calls, reads the project configuration (`supabase/config.toml`, `config.json` or
 > `config.jsonc`) and reports the ties of both. `plan` orders the work those ties call for. The first release is planned in [ROADMAP.md](ROADMAP.md), and
 > [RELEASE_NOTES.md](RELEASE_NOTES.md) records what has been built so far.
@@ -40,8 +40,8 @@ apply it again once the table exists. A partition's own row security gets no suc
 
 ## Report forms
 
-`audit` writes the report as a terminal summary, JSON, Markdown or one self-contained HTML page, chosen with
-`--format`; `render` writes a saved JSON report in any of these forms without scanning again.
+`audit` writes the report as a terminal summary, JSON, Markdown, one self-contained HTML page or SARIF 2.1.0,
+chosen with `--format`; `render` writes a saved JSON report in any of these forms without scanning again.
 
 ```sh
 nightwell audit --db env:NIGHTWELL_DATABASE_URL --format html --out report.html
@@ -54,9 +54,44 @@ The report describes your project's structure in every form: **treat it as confi
 loads nothing from the network. Markdown lists the first 20 subjects of each rule unless `--verbose` is
 given. JSON is the form for programs; the text and layout of the other forms may change in any release.
 
+### SARIF and annotations
+
+`check --format` takes exactly one form: `terminal`, `json`, `sarif` or `annotations`. For the log and a file,
+run it twice:
+
+```sh
+nightwell check --format annotations
+nightwell check --format sarif --out nightwell.sarif
+```
+
+- **Run the scan from the repository's root.** File addresses are relative to the scanned directory, so a
+  code host matches them to its files only when that directory is the root.
+- SARIF lists ties. A tie is a dependency, not a defect, so no result has the level `error`: `needs-redesign`
+  is `warning` and `needs-replacement` is `note`. Portable findings are counted in a notification; `check`
+  lists them, as `note`, when its threshold is `portable`.
+- What the terminal lists apart and outside its totals (experimental rules and possible code findings) is in
+  SARIF with `kind: "review"` and `level: "none"`.
+- A database finding, and a file whose path cannot be given relative to the root, has a logical location
+  only. The code host does not show such a result on a file.
+- A configuration finding records no line; SARIF names line 1.
+- A run holds at most 5,000 results (new ones, then the harder ties, stay); the number left out is in a
+  notification and on standard error.
+- `check` sets `baselineState` on each result. Changes to what decides the gate and newly skipped files are
+  not results; `annotations`, `json` and the terminal form show them.
+- Not verified from the code host's documentation (read 2026-12-29): how it treats `baselineState`,
+  `suppressions` and notifications.
+- Annotations are workflow commands, one for each thing that fails the gate, at most 50, then a line that
+  counts them.
+
 ![The top of the HTML report of the demo project: the title and rule pack version, links to the
 report's sections, and a summary that says which inputs were scanned, warns about the connecting role's
 rights and counts the ties by tie kind.](docs/images/report.png)
+
+## The lock-in gate
+
+`nightwell check` compares a scan with a committed baseline and fails when a tie appears that the baseline
+does not record. It guards against drift, not against obfuscated code. [The CI recipe](docs/ci-recipe.md)
+runs it on pull requests.
 
 ## What it is not
 

@@ -18,8 +18,20 @@ const client = createClient("http://localhost", "k");
 export const read = () => client.from("added_table").select("id");
 `;
 
+// Without what a hook run in a linked worktree inherits: it would name that repository in place of `cwd`.
+const GIT_ENV = {
+  ...process.env,
+  GIT_DIR: undefined,
+  GIT_WORK_TREE: undefined,
+  GIT_INDEX_FILE: undefined,
+};
 const git = (cwd: string, ...args: string[]): string =>
-  execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    env: GIT_ENV,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 
 const commit = (cwd: string, message: string): void => {
   git(cwd, "add", "--all");

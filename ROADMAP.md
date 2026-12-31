@@ -1196,17 +1196,18 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
 Sign-off: who may trigger the release workflow; the release itself (publishing happens only on the
 owner's explicit instruction).
 
-Done on 2026-12-31 (part of rows 1 and 2): the pack version in every report form, and tests for the published
-files, the size budget and no network access (the collector's own connections are not watched).
+Done on 2026-12-31 (row 1, and part of row 2): the pack version in every report form, the refusal of a pack
+format the engine does not read, and tests for the published files, the size budget and no network access
+(the collector's own connections are not watched).
 
 Decided by the session under the owner's delegation; for the owner to ratify (2026-12-31):
 
 - The annotations form of `check` carries no pack version: its lines are read by a CI host for what failed.
 - The size budget is the size measured on 2026-12-31 plus 25 % (`tests/packaging/package-files.json`).
 
-Open: a refusal of an unreadable pack format that names the formats the engine reads (row 1; it needs
-proposal 2; today the schema check refuses it without naming them), the offline install check (row 2;
-proposal 1) and rows 3 to 5.
+The owner approved the text about pack formats in `references/domain/rule-files.md` on 2026-12-31.
+
+Open: the offline install check (row 2; proposal 1) and rows 3 to 5.
 
 Proposals that wait for the owner; none is applied:
 
@@ -1230,16 +1231,7 @@ Proposals that wait for the owner; none is applied:
    }' node_modules/.package-lock.json "$root/scripts/data/production-dependencies.json"
    ```
 
-2. `.claude/skills/nightwell-development/references/domain/rule-files.md`: after the line "rules retired with
-   what replaces them." comes the text below, and in its manifest line `pack_format_version: 1` becomes
-   `pack_format_version`.
-
-   ```
-   - The formats the engine reads are `PACK_FORMAT_VERSIONS` (`src/model/rule.ts`). A manifest, built-in or
-     external, with another whole number is refused before its schema is checked.
-   ```
-
-   In `references/domain/findings.md`, one line: "The terminal form of `check` states the rule pack's
+2. In `references/domain/findings.md`, one line: "The terminal form of `check` states the rule pack's
    version." The form states it since 2026-12-31, so until this line is applied that document is behind it.
 
 3. An outline, with no exact text yet: a documentation generator, `scripts/dev/generate-docs.ts`, writes the

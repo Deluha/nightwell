@@ -225,19 +225,29 @@ function scannedDirectory(given: Arguments, io: Io): string {
   throw new UsageError(notADirectory(command));
 }
 
-/** The built-in pack, with the external pack `--rules` names when it is given. */
-function loadPack(args: Arguments, io: Io, api: Api): RulePack {
-  if (args.rules === undefined) return api.loadRulePack();
+/** Loads a pack; a fault in it gets the remedy given, never the hint about snapshots. */
+function packFrom(load: () => RulePack, remedy: string): RulePack {
   try {
-    return api.loadRulePack({ external: resolve(io.cwd ?? process.cwd(), args.rules) });
+    return load();
   } catch (error) {
     if (!(error instanceof InputFormatError)) throw error;
-    throw new ConfigFileError(
-      `${error.message} Correct the pack in ${quote(args.rules)}.`,
-      error.file,
-      error.problems,
-    );
+    throw new ConfigFileError(`${error.message}${remedy}`, error.file, error.problems);
   }
+}
+
+/** The built-in pack alone, so that its fault is never put on an external one. */
+function loadBuiltIn(api: Api): RulePack {
+  return packFrom(() => api.loadRulePack(), "");
+}
+
+/** The built-in pack, with the external pack `--rules` names when it is given. */
+function loadPack(args: Arguments, io: Io, api: Api, builtIn = loadBuiltIn(api)): RulePack {
+  const { rules } = args;
+  if (rules === undefined) return builtIn;
+  return packFrom(
+    () => api.loadRulePack({ external: resolve(io.cwd ?? process.cwd(), rules) }),
+    ` Correct the pack in ${quote(rules)}.`,
+  );
 }
 
 const DIRECTIVE_PROBLEM: Record<DirectiveNote["why"], string> = {
@@ -270,12 +280,12 @@ async function auditReport(
   io: Io,
   api: Api,
   warn: Warn,
-  run: { deadline?: number; config?: LoadedConfig | null } = {},
+  run: { deadline?: number; config?: LoadedConfig | null; builtIn?: RulePack } = {},
 ) {
   if (given.out !== undefined) checkOutput(given.out, given.force);
   const deadline = run.deadline ?? deadlineOf(given);
   // The file is read and checked before any scan, so a mistake in it costs no connection.
-  const pack = loadPack(given, io, api);
+  const pack = loadPack(given, io, api, run.builtIn);
   const { code } = loadCodePack();
   const root = scannedDirectory(given, io);
   // A configuration that is passed in, or none, is the trusted ref's.
@@ -498,6 +508,9 @@ async function checkCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     signal: io.signal,
     deadline,
   };
+  // Loaded before the ref and the baseline are read, so that its refusal is what gets reported. An
+  // external pack is loaded after them: --trusted-ref has to refuse a linked path to it first.
+  const builtIn = loadBuiltIn(api);
   // Before the scan: a scan that no baseline can judge or take is of no use.
   const trusted =
     given.trustedRef === undefined
@@ -523,7 +536,7 @@ async function checkCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
     io,
     api,
     warn,
-    { deadline, ...(trusted === null ? {} : { config: trusted.config }) },
+    { deadline, builtIn, ...(trusted === null ? {} : { config: trusted.config }) },
   );
   const incomplete = INPUTS.filter((input) => report.inputs[input] === "incomplete");
   const failOn = given.failOn ?? config?.gate?.fail_on ?? DEFAULT_FAIL_ON;
@@ -589,10 +602,12 @@ async function checkCommand(given: Arguments, io: Io, api: Api, warn: Warn): Pro
 async function snapshotCommand(args: Arguments, io: Io, api: Api, warn: Warn): Promise<number> {
   const out = args.out ?? "";
   checkOutput(out, args.force);
+  // Loaded here so that a fault in it is reported as the pack's, before any connection.
+  const pack = loadPack(args, io, api);
   const collected = await collect(args, io, api, warn);
   // The key lives only for this call: nothing stores it, so no pseudonym can be reversed afterwards.
   const taken = args.pseudonymize
-    ? pseudonymize(collected, keepFromPack(api.loadRulePack()), randomBytes(32))
+    ? pseudonymize(collected, keepFromPack(pack), randomBytes(32))
     : collected;
   emit(canonicalJson(taken), args, io);
   const incomplete = taken.coverage.some((entry) => entry.status !== "complete");

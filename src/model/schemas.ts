@@ -43,6 +43,7 @@ import {
   DATE_PATTERN,
   EXTERNAL_FILE_PATTERN,
   HOSTED_REFERENCE_PATTERN,
+  PACK_FORMAT_VERSIONS,
   PACK_LINE_PATTERN,
   PACK_NAME_PATTERN,
   MEMBER_PATTERN,
@@ -106,6 +107,7 @@ const nullable = (schema: Schema): Schema => ({ anyOf: [schema, { type: "null" }
 const list = (items: Schema): Schema => ({ type: "array", items });
 const ref = (name: string): Schema => ({ $ref: `#/$defs/${name}` });
 const oneOf = (values: readonly string[]): Schema => ({ enum: [...values] });
+const packFormat: Schema = { enum: [...PACK_FORMAT_VERSIONS] };
 const date: Schema = { type: "string", pattern: DATE_PATTERN };
 const hostedReference: Schema = { type: "string", pattern: HOSTED_REFERENCE_PATTERN };
 
@@ -705,7 +707,7 @@ const ruleFileBody = object({
 const packManifestBody = object({
   schema_version: { const: 1 },
   pack_version: str,
-  pack_format_version: { const: 1 },
+  pack_format_version: packFormat,
   verified_against: object({ cli: str, images: list(str), sdk: list(str) }),
   platform: object({
     connection: object({
@@ -749,7 +751,7 @@ const externalPackManifestBody = object({
   schema_version: { const: 1 },
   name: { type: "string", pattern: PACK_NAME_PATTERN },
   pack_version: version,
-  pack_format_version: { const: 1 },
+  pack_format_version: packFormat,
   files: list({ type: "string", pattern: EXTERNAL_FILE_PATTERN }),
 });
 

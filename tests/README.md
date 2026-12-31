@@ -18,7 +18,7 @@
 | `tests/hosted-verify/` | The shape of the hosted verification queries in `scripts/hosted-verify/`                                                                                                                                |
 | `tests/dev/`           | The drift watch: what its probe names and looks up, its result file and issue (`scripts/dev/drift-*.ts`)                                                                                                |
 | `tests/fixture/`       | The fixture's pins, canaries, config forms, manifest and oracle; live tests of the fixture, the shims' portability proof among them                                                                     |
-| `tests/packaging/`     | What is published and how large, the rule pack's version in every report form, and an audit with no network                                                                                             |
+| `tests/packaging/`     | What is published and how large, the rule pack's format refusal and version in every report form, and an audit with no network                                                                          |
 | `tests/shims/`         | The shim loader and emitter, their golden scripts, the recognition of installed shims, and the live tests of apply, removal and auditing a target                                                       |
 | `tests/snapshots/`     | The fixture snapshots (17 primary, 15), their provenance and their tests                                                                                                                                |
 

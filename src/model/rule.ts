@@ -157,6 +157,9 @@ export interface ConnectionRules {
   }[];
 }
 
+/** The pack formats this engine reads. */
+export const PACK_FORMAT_VERSIONS: readonly PackManifest["pack_format_version"][] = [1];
+
 export interface PackManifest {
   schema_version: 1;
   pack_version: string;

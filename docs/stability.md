@@ -223,13 +223,16 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   its digest.
 - `--rules <dir>` (on the commands that list it above) loads one external pack: a directory with a
   `manifest.yaml` (`schema/external-pack-manifest.schema.json`, `schema_version` 1: `name`, `pack_version`,
-  `pack_format_version` equal to the built-in pack's, and `files`) and rule files in the built-in format. It
+  `pack_format_version` one this version reads (below), and `files`) and rule files in the built-in format. It
   holds detection rules only: no platform data, inventories or changelog, and a rule needs no changelog
   entry. A rule id that is built-in, retired in the built-in changelog or defined twice, the name `built-in`,
   more than 64 files, a symbolic link as the pack directory, as the manifest or a listed file, or as a
   directory on their paths (links above the pack directory are followed; links the pack never reads are not
   looked at), or a file over the size cap is a configuration error (exit 2). The external rules do not widen
   what a scan collects. `rules_off` and suppressions may name an external rule when the pack is loaded.
+- A pack, built-in or external, whose `pack_format_version` is a whole number this version does not read is
+  refused (exit 2) before the rest of its manifest is checked; the message names its format, the one read and
+  what to do. Any other value is refused by the schema check.
 - A rule may carry `self_hosted` (`tie_kind`, `message`, `sources`, optional `rationale` and `resolution`):
   its wording when the report's deployment is `self-hosted-or-local`. It never changes severity, category or
   area. With deployment `unknown` the hosted wording stays and `wording` says so.

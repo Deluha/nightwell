@@ -434,6 +434,8 @@ Nothing is released yet. Entries are added phase by phase and become the release
 
 ### Packaging (Phase 10)
 
+- A rule pack whose format is a whole number this version does not read is refused (exit 2) with its format,
+  the one read and what to do.
 - The terminal form of `check` states the rule pack's version.
 - Tests hold the published files to a committed list and their size to a budget, and show that an audit of a
   snapshot and of files attempts no network access. For an audit of a database they show the same of

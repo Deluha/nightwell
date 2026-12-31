@@ -245,7 +245,7 @@ not guard against temp-table creation.
 | 7 — Etraeus: migration plan and options | Merged | [#23](https://github.com/Deluha/nightwell/pull/23) |
 | 8 — Aluriel: HTML and Markdown report | Merged | [#24](https://github.com/Deluha/nightwell/pull/24) |
 | 9 — Tichondrius: lock-in gate, SARIF and drift watch | In review | [#26](https://github.com/Deluha/nightwell/pull/26) |
-| 10 — Release | Not started | |
+| 10 — Release | In progress | |
 
 ### Running a phase
 
@@ -1194,6 +1194,57 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
 
 Sign-off: who may trigger the release workflow; the release itself (publishing happens only on the
 owner's explicit instruction).
+
+Done on 2026-12-31 (part of rows 1 and 2): the pack version in every report form, and tests for the published
+files, the size budget and no network access (the collector's own connections are not watched).
+
+Decided by the session under the owner's delegation; for the owner to ratify (2026-12-31):
+
+- The annotations form of `check` carries no pack version: its lines are read by a CI host for what failed.
+- The size budget is the size measured on 2026-12-31 plus 25 % (`tests/packaging/package-files.json`).
+
+Open: a refusal of an unreadable pack format that names the formats the engine reads (row 1; it needs
+proposal 2; today the schema check refuses it without naming them), the offline install check (row 2;
+proposal 1) and rows 3 to 5.
+
+Proposals that wait for the owner; none is applied:
+
+1. `scripts/dev/package-smoke.sh`: this block replaces the line
+   `npm install --ignore-scripts --no-audit --no-fund "$tarball" > /dev/null`.
+
+   ```bash
+   # The dependencies are bundled: with an empty cache and no registry, the tarball is all npm needs.
+   export npm_config_update_notifier=false
+   npm install --offline --cache "$work/cache" --ignore-scripts --no-audit --no-fund "$tarball" > /dev/null
+   npm ls --omit=dev --all > /dev/null
+   # The installed tree holds this package and the committed production list, and nothing else.
+   node -e '
+   const [tree, list] = process.argv.slice(1).map((path) => JSON.parse(require("fs").readFileSync(path)));
+   const names = Object.keys(tree.packages).map((key) => key.slice(key.lastIndexOf("node_modules/") + 13));
+   const installed = [...new Set(names)].sort().join(" ");
+   const listed = [...list, "nightwell"].sort().join(" ");
+   if (installed !== listed) {
+     console.error(`package-smoke: installed [${installed}], listed [${listed}]`);
+     process.exit(1);
+   }' node_modules/.package-lock.json "$root/scripts/data/production-dependencies.json"
+   ```
+
+2. `.claude/skills/nightwell-development/references/domain/rule-files.md`: after the line "rules retired with
+   what replaces them." comes the text below, and in its manifest line `pack_format_version: 1` becomes
+   `pack_format_version`.
+
+   ```
+   - The formats the engine reads are `PACK_FORMAT_VERSIONS` (`src/model/rule.ts`). A manifest, built-in or
+     external, with another whole number is refused before its schema is checked.
+   ```
+
+   In `references/domain/findings.md`, one line: "The terminal form of `check` states the rule pack's
+   version." The form states it since 2026-12-31, so until this line is applied that document is behind it.
+
+3. An outline, with no exact text yet: a documentation generator, `scripts/dev/generate-docs.ts`, writes the
+   command reference from the CLI's definitions and one page per rule from the rule files; its output is
+   committed and a test fails when it is stale. The generated and the hand-written user documents get entries
+   in the permanent-docs list.
 
 ### Not in v0.1
 

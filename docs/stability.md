@@ -221,7 +221,7 @@ report without analysis. Its format is `schema/config.schema.json`, `schema_vers
   `pack` (`built-in` or the external pack's name) and, for a rule with a self-hosted wording, `wording`
   (`hosted`, `self-hosted` or `hosted-deployment-unknown`). The terminal summary names an external pack and
   its digest.
-- `--rules <dir>` (on `audit`, `rules list` and `rules explain`) loads one external pack: a directory with a
+- `--rules <dir>` (on the commands that list it above) loads one external pack: a directory with a
   `manifest.yaml` (`schema/external-pack-manifest.schema.json`, `schema_version` 1: `name`, `pack_version`,
   `pack_format_version` equal to the built-in pack's, and `files`) and rule files in the built-in format. It
   holds detection rules only: no platform data, inventories or changelog, and a rule needs no changelog

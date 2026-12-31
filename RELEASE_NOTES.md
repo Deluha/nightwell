@@ -429,3 +429,10 @@ Nothing is released yet. Entries are added phase by phase and become the release
   also fails on a change to what decides the gate, on a coverage gap the baseline does not record and on
   newly unread files.
 - `docs/ci-recipe.md` gives a GitHub Actions workflow for the gate against a local stack.
+
+### Packaging (Phase 10)
+
+- The terminal form of `check` states the rule pack's version.
+- Tests hold the published files to a committed list and their size to a budget, and show that an audit of a
+  snapshot and of files attempts no network access. For an audit of a database they show the same of
+  everything but the collector, whose own connections are not watched.

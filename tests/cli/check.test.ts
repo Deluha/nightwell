@@ -408,6 +408,7 @@ describe("what an update says", { timeout: 60_000 }, () => {
         "",
         "Unchanged: 0. Suppressed and not in the baseline: 0.",
         "Findings of experimental rules, which never fail: 0.",
+        `Rule pack: ${publicApi.loadRulePack().manifest.pack_version}`,
         ...statements,
       ].join("\n"),
     );
@@ -443,6 +444,7 @@ describe("what an update says", { timeout: 60_000 }, () => {
         "",
         "Unchanged: 2. Suppressed and not in the baseline: 0.",
         "Findings of experimental rules, which never fail: 0.",
+        `Rule pack: ${publicApi.loadRulePack().manifest.pack_version}`,
         ...statements,
       ].join("\n"),
     );

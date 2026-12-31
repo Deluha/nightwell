@@ -158,6 +158,7 @@ export function renderCheckTerminal(
     "",
     `Unchanged: ${check.unchanged.length}. Suppressed and not in the baseline: ${check.suppressed.length}.`,
     `Findings of experimental rules, which never fail: ${every.filter((one) => experimental.has(one.rule_id)).length}.`,
+    `Rule pack: ${encode(check.pack.version)}`,
     "",
     ...STATEMENTS,
   );

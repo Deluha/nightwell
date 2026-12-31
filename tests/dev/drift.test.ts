@@ -22,6 +22,7 @@ import {
   readResult,
   writeResult,
 } from "../../scripts/dev/drift-result.ts";
+import { loadQueries } from "../../src/collect/queries.ts";
 import { parseSnapshot } from "../../src/index.ts";
 import type { CatalogSnapshot } from "../../src/model/snapshot.ts";
 import { SNAPSHOT_PATH } from "../snapshots/paths.ts";
@@ -496,6 +497,11 @@ describe("the probe", () => {
   test("has a committed snapshot whose every query is complete", () => {
     expect(committed.coverage.length).toBeGreaterThan(0);
     expect(committed.coverage.filter(({ status }) => status !== "complete")).toEqual([]);
+    // relation-check is the pre-check of another query's `requires`: the collector gives it no entry.
+    const names = loadQueries()
+      .map(({ name }) => name)
+      .filter((name) => name !== "relation-check");
+    expect(committed.coverage.map(({ query }) => query).sort()).toEqual(names.sort());
   });
 
   const fromSnapshot = ["versions", "rules", "inventory", "snapshot"];
@@ -631,7 +637,20 @@ describe("the workflow", () => {
   const source = readFileSync(".github/workflows/drift-watch.yml", "utf8");
   const workflow = parse(source) as {
     permissions: object;
-    jobs: Record<"probe" | "report", { permissions: object; "cache-mode"?: string }>;
+    jobs: Record<
+      "probe" | "report",
+      {
+        permissions: object;
+        "cache-mode"?: string;
+        steps: {
+          id?: string;
+          name?: string;
+          run?: string;
+          env?: Record<string, string>;
+          "continue-on-error"?: boolean;
+        }[];
+      }
+    >;
   };
 
   test("gives the probe no permission and no token, and the report only issues", () => {
@@ -641,5 +660,18 @@ describe("the workflow", () => {
     expect(source).not.toMatch(/\$\{\{[^}]*\bsecrets\b/);
     expect(JSON.stringify(workflow.jobs.probe)).not.toContain("github.token");
     expect(workflow.jobs.probe["cache-mode"]).toBe("none");
+  });
+
+  test("tells the comparison whether the fixture started", () => {
+    const step = workflow.jobs.probe.steps.find(
+      ({ name }) => name === "Compare it with the committed snapshot",
+    );
+    expect(step?.run).toBe('node scripts/dev/drift-probe.ts drift-result.json "$STARTED"');
+    expect(step?.env?.["STARTED"]).toBe(
+      "${{ steps.start.outcome == 'success' && 'started' || 'start-failed' }}",
+    );
+    // Without this a failed start would end the job before the comparison writes its result.
+    const start = workflow.jobs.probe.steps.find(({ id }) => id === "start");
+    expect(start?.["continue-on-error"]).toBe(true);
   });
 });

@@ -429,6 +429,8 @@ Nothing is released yet. Entries are added phase by phase and become the release
   also fails on a change to what decides the gate, on a coverage gap the baseline does not record and on
   newly unread files.
 - `docs/ci-recipe.md` gives a GitHub Actions workflow for the gate against a local stack.
+- A weekly drift watch runs the fixture on the newest Supabase CLI and images and reports in one issue what
+  differs from the committed snapshot; a workflow file says how to move to a newer release.
 
 ### Packaging (Phase 10)
 

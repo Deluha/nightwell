@@ -23,7 +23,7 @@
     "doc": ".claude/skills/nightwell-development/references/qa-and-ci.md"
   },
   {
-    "area": ["scripts/fixture/**", "fixture/versions.env"],
+    "area": ["scripts/fixture/**", "fixture/versions.env", "scripts/dev/drift-*.ts"],
     "doc": ".claude/skills/nightwell-development/references/qa-and-ci.md"
   },
   {
@@ -49,6 +49,10 @@
   {
     "area": ["src/index.ts", "docs/api-report.d.ts", "src/cli/**"],
     "doc": "docs/stability.md"
+  },
+  {
+    "area": ["src/gate/**"],
+    "doc": ".claude/skills/nightwell-development/references/domain/findings.md"
   },
   {
     "area": ["src/score/**", "data/score/**"],

@@ -1,0 +1,7 @@
+# The pinned linter does not know this key yet, which GitHub documents for a job
+# (https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, read
+# 2026-12-30). Remove this file once a release of the linter knows it.
+paths:
+  .github/workflows/drift-watch.yml:
+    ignore:
+      - '^unexpected key "cache-mode" for "job" section\.'

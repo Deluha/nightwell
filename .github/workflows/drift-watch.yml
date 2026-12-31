@@ -1,0 +1,87 @@
+# Weekly and on demand: boots the fixture on the newest Supabase CLI and images and reports in one issue
+# what differs from the committed snapshot. It is not called by ci and is never a required check.
+# The first job runs software nobody here reviewed, so its token has no permissions and it gets no secret.
+# The second holds the token that writes issues, runs only this repository's code, and reads the first
+# job's file as data (scripts/dev/drift-result.ts checks it).
+name: drift-watch
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: drift-watch
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: {}
+    # Without it, a scheduled or manual run may write the default branch's caches.
+    cache-mode: none
+    steps:
+      # The repository is public, so reading it needs no permission.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No npm cache is asked of this step; `cache-mode` above is what stops writes.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install from the lockfile, install scripts off
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Start the fixture on the newest CLI and images
+        id: start
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          NIGHTWELL_FIXTURE_LATEST: "1"
+        run: npm run fixture:start
+      - name: Compare it with the committed snapshot
+        env:
+          STARTED: ${{ steps.start.outcome == 'success' && 'started' || 'start-failed' }}
+        run: node scripts/dev/drift-probe.ts drift-result.json "$STARTED"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drift-result
+          path: drift-result.json
+          retention-days: 14
+          if-no-files-found: error
+      - name: Stop the fixture
+        if: always()
+        env:
+          NIGHTWELL_FIXTURE_LATEST: "1"
+        run: npm run fixture:stop
+
+  report:
+    needs: probe
+    # A failed probe is reported too.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # Outside the checkout, so that no file of the probe can stand in for one of this repository.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          name: drift-result
+          path: ${{ runner.temp }}/drift
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/dev/drift-report.ts "$RUNNER_TEMP/drift/drift-result.json"

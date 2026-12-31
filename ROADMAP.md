@@ -1171,8 +1171,9 @@ Decided by the session under the owner's delegation; for the owner to ratify (20
   `--allow-gaps`: a tie can hide behind it. Three limits stay: one gap swapped for another of the same query and
   status is not seen, a baseline that counts gaps which are gone hides as many new ones, and a file the
   baseline lists as skipped can gain ties unseen.
-- The drift watch is not part of this phase's pull request: a workflow that may write issues is the owner's
-  decision, and it follows on its own once confirmed.
+- The drift watch joined this phase's pull request late, in commits of its own: a workflow that may write issues
+  is the owner's decision, and the owner approved it on 2026-12-30, with the workflow linter's one exception
+  (`.github/actionlint.yaml`: it does not know the key `cache-mode`).
 - A pull request cannot accept its own new tie: the baseline changes on the base branch, so accepting one
   means merging past the failed check or changing the baseline first.
 - SARIF: `needs-redesign` is `warning`, `needs-replacement` is `note`, nothing is `error`; experimental and

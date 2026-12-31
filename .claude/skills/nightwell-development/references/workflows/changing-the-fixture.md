@@ -27,13 +27,14 @@ and how to run it: `fixture/README.md`.
    oracle proves nothing for ties that share one failing statement (status `shared`), so give each tie its
    own statement, for example a check constraint declared `NOT VALID`, which a dump writes apart from its
    table.
-5. Boot on 17 and on 15 (`npm run fixture:start`, `npm run fixture:start -- --pg 15`) and run the oracle.
-6. A mismatch means the manifest is wrong: correct the entry, never the oracle's verdict rules.
-7. A pin changes only in `fixture/versions.env`, read from the registry on the day, with its digest.
+5. A pin changes only in `fixture/versions.env`, read from the registry on the day, with its digest.
+   After a database pin changes, list the image in `verified_against` in `packs/manifest.yaml` next:
+   `npm run inventory:fixture` refuses one that is not there.
+6. Boot on 17 and on 15 (`npm run fixture:start`, `npm run fixture:start -- --pg 15`) and run the oracle.
+7. A mismatch means the manifest is wrong: correct the entry, never the oracle's verdict rules.
 8. Regenerate the committed snapshots on their boots (`npm run snapshot:fixture`, and
    `npm run snapshot:fixture -- --pg 15` on the PostgreSQL 15 boot); after a database pin changes
-   also that image's inventory (`npm run inventory:fixture`, `-- --pg 15`) and its
-   `verified_against` entry.
+   also that image's inventory (`npm run inventory:fixture`, `-- --pg 15`).
 
 ## Verification
 

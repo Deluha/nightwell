@@ -40,7 +40,10 @@ export function urlSlots(url: string): UrlSlot[] {
   writeFileSync(dbFile, "postgresql://x@127.0.0.1:1/db", { mode: 0o600 });
   // A repository, so a slot of --trusted-ref gets as far as git.
   const tree = tempDir();
-  execFileSync("git", ["init", "-q", tree]);
+  // Without the GIT_DIR that a hook run in a linked worktree inherits: it would name the repository
+  // to initialise in place of `tree`.
+  const env = { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined };
+  execFileSync("git", ["init", "-q", tree], { env });
   const git = { PATH: process.env["PATH"] ?? "", HOME: tree };
   const keyword = `host=${hostname} user=${username} password=${password}`;
   const slots: UrlSlot[] = [
